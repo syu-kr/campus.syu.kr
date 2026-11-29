@@ -23,14 +23,18 @@ export function referenceTables(route:ServiceRoute,now:Date,data:ShuttleServiceD
   const candidates=data.specialPeriods.specialPeriods.filter(p=>!p.id.startsWith("online-class-week")&&
     (p.routes.includes("all")||p.routes.includes(route.scheduleId)));
   const nextSpecial=exception&&!current.period?undefined:candidates.find(p=>isDateInSpecialPeriod(p,date))??candidates
-    .filter(p=>isReplacementSpecialPeriod(p)&&periodDates(p).some(day=>day>=date))
+    .filter(p=>(isReplacementSpecialPeriod(p)||p.addedTimes?.length)&&periodDates(p).some(day=>day>=date))
     .sort((a,b)=>a.startDate.localeCompare(b.startDate))[0];
-  const specialPeriods=nextSpecial?candidates.filter(p=>p===nextSpecial||!!nextSpecial.sourceUrl&&p.sourceUrl===nextSpecial.sourceUrl):[];
+  // Consecutive replacement tables may share a notice. Extensions can share a general source across separate events.
+  const specialPeriods=nextSpecial?candidates.filter(p=>p===nextSpecial||(
+    isReplacementSpecialPeriod(nextSpecial)&&isReplacementSpecialPeriod(p)&&
+    !!nextSpecial.sourceUrl&&p.sourceUrl===nextSpecial.sourceUrl
+  )):[];
   const specialDates=[...new Set([...specialPeriods.flatMap(periodDates),...(exception?[date]:[])])].sort();
   const confirmed=data.source!=="unavailable"&&current.status!=="unknown"&&!!schedule;
   const currentKey=confirmed?(exception?"exception":activeOnline?"online":vacation&&route.id==="hwarangdae"?"vacation":vacation?null:"semester"):null;
   return {date,vacation,period,affects,current,currentKey,defaultKey:currentKey??"semester",defaultFriday:new Date(`${date}T12:00:00Z`).getUTCDay()===5,exception,
-    specialPeriods,specialDates,defaultSpecialDate:specialDates.includes(date)?date:specialDates[0]};
+    specialPeriods,specialDates,defaultSpecialDate:specialDates.find(day=>day>=date)??specialDates[0]};
 }
 export function referenceTimes(route:ServiceRoute,now:Date,data:ShuttleServiceData,key:string,friday:boolean,selectedDate?:string) {
   const context=referenceTables(route,now,data),bus=data.buses.find(item=>item.id===route.scheduleId);

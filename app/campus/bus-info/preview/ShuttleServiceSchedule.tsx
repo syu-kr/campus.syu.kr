@@ -27,7 +27,9 @@ export default function ShuttleServiceSchedule({route,now,data}:{route:ServiceRo
     && vacation.endDate===winterVacation.endDate && (route.id==="hwarangdae" || !times.length);
   const winter=friday?winterDepartures.friday:winterDepartures.weekdays;
   const isEssay=period?.id.startsWith("essay-exam-");
-  const title=isEssay?live.essayTimetable:categories.find(item=>item.key===key)!.label;
+  const periodTitle=isEssay?live.essayTimetable
+    :period?.id==="verified-final-fall-2026"?live.finalsExtension:undefined;
+  const title=periodTitle??categories.find(item=>item.key===key)!.label;
   const groups=publishedWinter
     ? [{label:copy.schoolDeparture,times:winter.campus},{label:live.stationDeparts,times:winter.station}]
     : [{label:title,times}];
@@ -63,6 +65,6 @@ export default function ShuttleServiceSchedule({route,now,data}:{route:ServiceRo
       </ul>
     </div>:<p key={group.label} className="text-sm text-neutral-600">{data.source==="unavailable"||!data.buses.some(bus=>bus.id===route.scheduleId)?live.sourceUnavailable:noService?live.closedDay:key==="vacation"?live.noVacation:key==="online"?live.noOnline:copy.unavailableDay}</p>;})}
     {(period?.additionalServices??[]).filter(item=>item.destination===route.id).map((item,index)=>{const entry=formatShuttleAdditionalService(item,locale);return <p key={index} className="text-sm">{live.extraService} · {entry.value}</p>;})}
-    <SourceAttribution sources={[{name:live.sourceSchool,url:schoolBusSource},...(period?.sourceUrl?[{name:live.sourceSpecial,url:period.sourceUrl}]:[])]} />
+    <SourceAttribution sources={[{name:live.sourceSchool,url:schoolBusSource},...(period?.sourceUrl&&period.sourceUrl!==schoolBusSource?[{name:live.sourceSpecial,url:period.sourceUrl}]:[])]} />
   </section>;
 }

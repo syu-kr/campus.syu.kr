@@ -46,7 +46,8 @@ it.each([
   ["2026-11-24T23:59:59+09:00","exception","2026-11-24"],
   ["2026-11-25T00:00:00+09:00","semester",undefined],
 ])("selects the applicable table at the Korea date boundary %s",(nowISO,key,date)=>{
-  const data={...testServiceData,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO}};
+  const data={...testServiceData,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO},
+    specialPeriods:{...testServiceData.specialPeriods,specialPeriods:testServiceData.specialPeriods.specialPeriods.filter(p=>p.id.startsWith("essay-exam-"))}};
   for(const route of serviceRoutes) {
     const result=referenceTables(route,new Date(nowISO),data);
     expect(result.currentKey).toBe(key);
@@ -67,4 +68,48 @@ it("keeps references from one notice together without mixing another special not
   expect(referenceTimes(hwarangdae,now,data,"exception",false,"2026-11-23")).toEqual([]);
   expect(referenceTables(seokgye,now,data).current.times[0]).toBe("12:00");
   expect(JSON.stringify(data)).toBe(before);
+});
+
+it.each([
+  ["2026-12-07", "2026-12-08", false],
+  ["2026-12-08", "2026-12-08", true],
+  ["2026-12-09", "2026-12-09", true],
+  ["2026-12-10", "2026-12-10", true],
+  ["2026-12-11", "2026-12-14", false],
+  ["2026-12-12", "2026-12-14", false],
+  ["2026-12-13", "2026-12-14", false],
+  ["2026-12-14", "2026-12-14", true],
+  ["2026-12-15", undefined, false],
+])("references only scheduled final exam extensions on %s", (date, referenceDate, appliesToday) => {
+  const nowISO = `${date}T17:00:00+09:00`;
+  const now = new Date(nowISO);
+  const data = { ...testServiceData, holidays: { ...testServiceData.holidays, lastSuccessAt: nowISO } };
+  const result = referenceTables(seokgye, now, data);
+
+  expect(result.defaultSpecialDate).toBe(referenceDate);
+  expect(result.currentKey === "exception").toBe(appliesToday);
+  expect(result.current.times.includes("19:00")).toBe(appliesToday);
+  for (const route of [hwarangdae, byeollae]) {
+    expect(referenceTables(route, now, data).specialDates).toEqual([]);
+  }
+});
+
+it("keeps other extensions from the same school guide out of the finals reference", () => {
+  const nowISO = "2026-12-07T17:00:00+09:00";
+  const calendar = testServiceData.specialPeriods;
+  const finals = calendar.specialPeriods.find(period => period.id === "verified-final-fall-2026")!;
+  const other = {
+    ...finals,
+    id: "other-extension",
+    startDate: "2027-03-05",
+    endDate: "2027-03-05",
+    applicableDates: ["2027-03-05"],
+  };
+  const data = {
+    ...testServiceData,
+    holidays: { ...testServiceData.holidays, lastSuccessAt: nowISO },
+    specialPeriods: { ...calendar, specialPeriods: [...calendar.specialPeriods, other] },
+  };
+
+  expect(referenceTables(seokgye, new Date(nowISO), data).specialDates).toEqual(finals.applicableDates);
 });
