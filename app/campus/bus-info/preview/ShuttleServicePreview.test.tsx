@@ -323,15 +323,19 @@ it("fills the timetable category row when only semester remains",()=>{
   expect(within(categories).getAllByRole("button")).toHaveLength(1);
   expect(within(categories).getByRole("button",{name:"학기중 현재"})).toHaveAttribute("aria-pressed","true");
 });
-it("shows only the ordinary categories after a special timetable ends",()=>{
+it("replaces the ended essay timetable with the upcoming finals extension on the affected route",()=>{
   const nowISO="2026-11-25T13:20:00+09:00";
   render(<ShuttleServicePreview data={{...testServiceData,nowISO,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO}}}/>);
   const categories=()=>screen.getByRole("group",{name:"시간표 종류"});
-  expect(categories()).toHaveAttribute("data-category-count","1");
-  expect(within(categories()).queryByRole("button",{name:/온라인|특별/})).not.toBeInTheDocument();
+  expect(categories()).toHaveAttribute("data-category-count","2");
+  expect(within(categories()).getByRole("button",{name:"학기중 현재"})).toHaveAttribute("aria-pressed","true");
+  fireEvent.click(within(categories()).getByRole("button",{name:"특별운행"}));
+  expect(screen.getByRole("heading",{name:"기말고사 연장 운행"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"11/24(화)"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"화랑대역 학교행"}));
   expect(categories()).toHaveAttribute("data-category-count","2");
   expect(within(categories()).getByRole("button",{name:"방학"})).toBeVisible();
+  expect(within(categories()).queryByRole("button",{name:"특별운행"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"별내역 순환"}));
   expect(categories()).toHaveAttribute("data-category-count","1");
   expect(within(categories()).queryByRole("button",{name:"방학"})).not.toBeInTheDocument();

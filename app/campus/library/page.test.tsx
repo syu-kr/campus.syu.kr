@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import { getDictionary } from "@/lib/i18n";
 import { ROOM_SEAT_MAP_URLS } from "@/lib/library";
@@ -51,4 +51,64 @@ it("shows only English seat-room aliases and retains their original seat-map des
   const finalRoom = within(seats as HTMLElement).getByText("1F Focus Room").closest("div")!;
   fireEvent.click(within(finalRoom).getByRole("button", { name: text.viewSeats }));
   expect(screen.getByRole("dialog", { name: text.seatStatusTitle }).querySelector("iframe")).toHaveAttribute("src", ROOM_SEAT_MAP_URLS[7]);
+});
+
+describe("finals library hours notice", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(useQuery).mockReturnValue({
+      isLoading: false, isFetching: false, isError: false, refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useQuery>);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("shows the notice at the published KST start and opens the Korean announcement on demand", () => {
+    vi.setSystemTime(new Date("2026-11-30T17:59:59+09:00"));
+    const dictionary = getDictionary("ko");
+    const notice = dictionary.pages.library.finalsHours;
+    render(<LibraryPage />);
+    expect(screen.queryByRole("button", { name: notice.details })).not.toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(1_000); });
+    const trigger = screen.getByRole("button", { name: notice.details });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: notice.title });
+    expect(dialog).toHaveAccessibleDescription(notice.period);
+    expect(within(dialog).getByText("1층 열람실과 3층 집중실을 개방합니다.")).toBeInTheDocument();
+    expect(within(dialog).getByText("안식일에는 24시간 개방을 하지 않습니다.")).toBeInTheDocument();
+    expect(within(dialog).getByText("지하 1층 나눔실은 개방하지 않습니다.")).toBeInTheDocument();
+    expect(within(dialog).getByText("1층에 빈백을 한시적으로 비치합니다.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: notice.source })).toHaveAttribute(
+      "href", "https://www.instagram.com/p/DgUSUZyIxH9/?img_index=1",
+    );
+    const closeButton = within(dialog).getByRole("button", { name: dictionary.labels.closeModal });
+    expect(closeButton).toHaveFocus();
+    fireEvent.keyDown(closeButton, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole("dialog", { name: notice.title })).toBeInTheDocument();
+  });
+
+  it("removes the English notice and its open dialog at the exact KST cutoff", () => {
+    vi.setSystemTime(new Date("2026-12-14T16:59:59+09:00"));
+    render(<LocaleProvider locale="en"><LibraryPage /></LocaleProvider>);
+    const trigger = screen.getByRole("button", { name: "View details" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "24-Hour Library Access for Finals" });
+    expect(dialog).toHaveAccessibleDescription("Nov 30 at 18:00 to Dec 14 at 17:00 (KST)");
+    expect(within(dialog).getByText("The 1F Reading Room and 3F Focus Room are open.")).toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(999); });
+    expect(dialog).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(dialog).not.toBeInTheDocument();
+    expect(trigger).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Operating Hours" })).toHaveFocus();
+  });
 });

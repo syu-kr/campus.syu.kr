@@ -89,6 +89,37 @@ it("offers both exam dates in advance while the semester table remains current",
   expect(screen.queryByText(/학기중 시간표와 동일/)).not.toBeInTheDocument();
   expect(screen.getByRole("link",{name:"특별운행 공지"})).toHaveAttribute("href",expect.stringContaining("안내11-23-11-24"));
 });
+
+it("shows both Seokgye finals departures in advance without marking the reference dates current", () => {
+  const data = currentData("2026-11-30T17:00:00+09:00");
+  render(<ShuttleServiceSchedule route={seokgye} now={new Date(data.nowISO)} data={data} />);
+
+  const semester = screen.getByRole("button", { name: "학기중 현재" });
+  expect(semester).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "특별운행" }));
+
+  const dates = within(screen.getByRole("group", { name: "특별운행 날짜" }));
+  expect(dates.getAllByRole("button").map(button => button.textContent)).toEqual([
+    "12/08(화)", "12/09(수)", "12/10(목)", "12/14(월)",
+  ]);
+  expect(dates.getByRole("button", { name: "12/08(화)" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(dates.getByRole("button", { name: "12/14(월)" }));
+  expect(slot("18:40", "기말고사 연장 운행")).toHaveAttribute("data-next", "false");
+  expect(slot("19:00", "기말고사 연장 운행")).toHaveTextContent("막차");
+  expect(screen.queryByText("오늘 적용")).not.toBeInTheDocument();
+  expect(semester).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(semester);
+  expect(screen.getByRole("list", { name: "학기중" }).lastElementChild).toHaveTextContent("18:15");
+});
+
+it("selects the finals timetable by default on an applicable date", () => {
+  const data = currentData("2026-12-08T18:20:00+09:00");
+  render(<ShuttleServiceSchedule route={seokgye} now={new Date(data.nowISO)} data={data} />);
+
+  expect(screen.getByRole("button", { name: "특별운행 현재" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("오늘 적용")).toBeVisible();
+  expect(slot("18:40", "기말고사 연장 운행")).toHaveAttribute("data-next", "true");
+});
 it("keeps the current tag independent of manual category, weekday and date choices, including route changes",()=>{
   const data=currentData("2026-11-23T14:10:00+09:00"),now=new Date(data.nowISO);
   const view=render(<ShuttleServiceSchedule route={seokgye} now={now} data={data}/>);

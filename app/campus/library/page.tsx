@@ -23,7 +23,7 @@ import {
 import { fetchShuttleSpecialPeriods } from "@/lib/api";
 import { getKoreaNow, getTodayInfo } from "@/lib/home";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import type { LiveDataResponse } from "@/types/live-data";
 import initialShuttleSpecialPeriods from "@/public/data/shuttle-special-periods.json";
@@ -56,6 +56,10 @@ function getUsageLabel(percentage: number, text: LibraryDictionary): string {
 const INITIAL_SEMESTER_PERIODS =
   initialShuttleSpecialPeriods.semesterPeriods;
 
+const FINALS_LIBRARY_START = Date.parse("2026-11-30T18:00:00+09:00");
+const FINALS_LIBRARY_END = Date.parse("2026-12-14T17:00:00+09:00");
+const FINALS_LIBRARY_SOURCE = "https://www.instagram.com/p/DgUSUZyIxH9/?img_index=1";
+
 function getInitialLibrarySeason(): LibrarySeason {
   return getLibrarySeason(
     getTodayInfo(getKoreaNow()).dateStringDash,
@@ -71,16 +75,39 @@ export default function LibraryPage() {
     useState<LibrarySeason>(getInitialLibrarySeason);
   const [seatMapUrl, setSeatMapUrl] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null);
+  const [finalsNoticeOpen, setFinalsNoticeOpen] = useState(false);
+  const operatingHoursHeading = useRef<HTMLHeadingElement>(null);
+  const finalsHours = text.finalsHours;
+  const showFinalsNotice = now !== null
+    && now.getTime() >= FINALS_LIBRARY_START
+    && now.getTime() < FINALS_LIBRARY_END;
 
   useEffect(() => {
-    setNow(getKoreaNow());
-
-    const timer = setInterval(() => {
-      setNow(getKoreaNow());
-    }, 60 * 1000);
-
-    return () => clearInterval(timer);
+    let timer: number;
+    const refreshClock = () => {
+      const current = getKoreaNow();
+      setNow(current);
+      const currentTime = current.getTime();
+      const nextBoundary = currentTime < FINALS_LIBRARY_START
+        ? FINALS_LIBRARY_START
+        : FINALS_LIBRARY_END;
+      const delay = nextBoundary > currentTime
+        ? Math.min(nextBoundary - currentTime, 60_000)
+        : 60_000;
+      timer = window.setTimeout(refreshClock, delay);
+    };
+    refreshClock();
+    return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!showFinalsNotice && finalsNoticeOpen) {
+      setFinalsNoticeOpen(false);
+      if (document.activeElement === document.body) {
+        operatingHoursHeading.current?.focus();
+      }
+    }
+  }, [finalsNoticeOpen, showFinalsNotice]);
 
   const { data: shuttleSpecialPeriods } = useQuery({
     queryKey: ["shuttle-special-periods"],
@@ -262,9 +289,50 @@ export default function LibraryPage() {
         </div>
       </Card>
 
+      {showFinalsNotice && (
+        <>
+          <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-neutral-300">
+            <div className="min-w-0">
+              <h2 className="font-semibold text-neutral-900">{finalsHours.title}</h2>
+              <p className="mt-1 text-sm text-neutral-700">{finalsHours.period}</p>
+            </div>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className={buttonStyles("secondary", "shrink-0 whitespace-nowrap")}
+              onClick={() => setFinalsNoticeOpen(true)}
+            >
+              {finalsHours.details}
+            </button>
+          </Card>
+          <Modal
+            isOpen={finalsNoticeOpen}
+            title={finalsHours.title}
+            description={finalsHours.period}
+            onClose={() => setFinalsNoticeOpen(false)}
+            size="sm"
+          >
+            <ul className="list-disc space-y-2 pl-5 text-sm text-neutral-800">
+              <li>{finalsHours.spaces}</li>
+              <li>{finalsHours.sabbath}</li>
+              <li>{finalsHours.sharingRoom}</li>
+              <li>{finalsHours.seating}</li>
+            </ul>
+            <a
+              href={FINALS_LIBRARY_SOURCE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonStyles("secondary", "mt-4")}
+            >
+              {finalsHours.source}
+            </a>
+          </Modal>
+        </>
+      )}
+
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-neutral-900">
+          <h2 ref={operatingHoursHeading} tabIndex={-1} className="text-lg font-bold text-neutral-900">
             {text.operatingHours}
           </h2>
           <div className="m3-selection-track flex gap-2" data-selection-tone="tonal">
