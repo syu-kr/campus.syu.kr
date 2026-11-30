@@ -18,6 +18,7 @@ permissions:
 concurrency:
   group: ${{ vars.PUBLIC_DATA_BACKEND == 'firebase' && 'public-data-firebase' || 'crawl-data-pages' }}
   cancel-in-progress: false
+  queue: ${{ vars.PUBLIC_DATA_BACKEND == 'firebase' && 'max' || 'single' }}
 
 jobs:
   prepare:
