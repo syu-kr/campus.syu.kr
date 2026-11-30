@@ -39,7 +39,10 @@ it("routes legacy data paths through validated Firebase readers only after opt-i
     { source: "/cafeteria/student-restaurant-1.json", destination: "/api/public-data/student-restaurant-1.json" },
   ] });
   expect(config.outputFileTracingIncludes?.["/*"]).toContain("./public/data/*.json");
-  expect(await loadConfig().config.rewrites!()).toMatchObject({ beforeFiles: [] });
+  expect(await loadConfig().config.rewrites!()).toMatchObject({ beforeFiles: [
+    { source: "/data/shuttle-bus-schedule.json", destination: "/api/public-data/shuttle-bus-schedule.json" },
+    { source: "/data/shuttle-special-periods.json", destination: "/api/public-data/shuttle-special-periods.json" },
+  ] });
 });
 
 it("keeps Korean and English admin pages private and unindexed", async () => {

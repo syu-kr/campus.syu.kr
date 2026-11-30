@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { getDictionary } from "@/lib/i18n";
 import { PUBLIC_HOLIDAY_SOURCE_URL } from "@/lib/public-holidays";
-import buses from "@/public/data/shuttle-bus-schedule.json";
+import busFixture from "@/public/data/shuttle-bus-schedule.json";
 import periods from "@/public/data/shuttle-special-periods.json";
-import type { ShuttleSpecialPeriods } from "@/types";
+import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
 import ShuttleSection, { type ShuttleInitialData } from "./ShuttleSection";
 
 vi.mock("@/lib/api", () => ({
@@ -17,6 +17,7 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/app/features/shuttle/ShuttleMap", () => ({ ShuttleMap: () => null }));
 afterEach(() => vi.useRealTimers());
 const text = getDictionary("ko").pages.busInfo;
+const buses = busFixture as ShuttleBusSchedule[];
 function fixture(date = "2026-10-20T18:35:00+09:00"): ShuttleInitialData {
   return { buses, specialPeriods: periods as ShuttleSpecialPeriods, nowISO: date,
     holidays: { schemaVersion: 1, sourceUrl: PUBLIC_HOLIDAY_SOURCE_URL, lastSuccessAt: date, years: [2026], holidays: [] } };

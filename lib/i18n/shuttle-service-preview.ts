@@ -39,6 +39,8 @@ const ko={
   outboundPending:"학교 → 화랑대는 북부간선도로 본선·봉화산역 쪽을 경유합니다. 진입로를 확인한 뒤 해당 방향의 경로와 예시 이동을 표시합니다.",
   pathPending:"확정 노선선은 제공 예정입니다. 지도에는 정류장과 수신 위치만 표시합니다.",
   extraService:"학교 출발 추가 운행", extraServiceNote:"기본 노선 시간표와 별도로 공지된 운행입니다.",
+  byeollaeDeparts:"별내역 2번 출구 출발",regularDates:"정규 시간표 시행일",defaultRegularDates:"기준 시간표",
+  specialAdd:"추가 운행",specialReplace:"대체 운행",specialSuspend:"운휴",
 };
 type Copy={ [K in keyof typeof ko]:string };
 const en:Copy={
@@ -81,5 +83,7 @@ const en:Copy={
   outboundPending:"Campus → Hwarangdae uses the northern arterial mainline via Bonghwasan. The entrance junction needs confirmation before this direction's path and sample movement are shown.",
   pathPending:"Verified route lines are pending. The map shows only stops and received positions.",
   extraService:"Additional campus departures",extraServiceNote:"These services were announced separately from the main route timetable.",
+  byeollaeDeparts:"Departures from Byeollae Station Exit 2",regularDates:"Regular timetable effective date",defaultRegularDates:"Base timetable",
+  specialAdd:"Added departures",specialReplace:"Replacement service",specialSuspend:"Service suspended",
 };
 export function getShuttleServiceCopy(locale:Locale):Copy { return locale==="en"?en:ko; }

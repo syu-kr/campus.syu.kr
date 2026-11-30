@@ -74,7 +74,10 @@ const nextConfig = {
     beforeFiles: process.env.PUBLIC_DATA_BACKEND === "firebase" ? [
       { source: "/data/:fileName", destination: "/api/public-data/:fileName" },
       { source: "/cafeteria/student-restaurant-1.json", destination: "/api/public-data/student-restaurant-1.json" },
-    ] : [],
+    ] : [
+      { source: "/data/shuttle-bus-schedule.json", destination: "/api/public-data/shuttle-bus-schedule.json" },
+      { source: "/data/shuttle-special-periods.json", destination: "/api/public-data/shuttle-special-periods.json" },
+    ],
     afterFiles: [{ source: "/bus/shuttle", destination: "/api/bus/shuttle" }],
     fallback: [],
   }),

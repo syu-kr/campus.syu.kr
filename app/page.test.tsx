@@ -10,17 +10,16 @@ const readers = vi.hoisted(() => ({
 
 const overviewReaders = vi.hoisted(() => ({
   getHomeCafeteriaSnapshot: vi.fn(),
-  getHomeShuttleBuses: vi.fn(),
-  getHomeShuttleSpecialPeriods: vi.fn(),
+  loadShuttleServiceData: vi.fn(),
 }));
 
 vi.mock("@/lib/server/announcements", () => readers);
 vi.mock("@/lib/server/home-public-data", () => ({ getHomePublicData: async () => {
-  const [initialAnnouncements, initialSchedules, initialPublicHolidays, cafeteria, shuttles, specialPeriods] = await Promise.all([
+  const [initialAnnouncements, initialSchedules, initialPublicHolidays, cafeteria, shuttleSchedule] = await Promise.all([
     readers.getAnnouncementSummary(12), readers.getHomeAcademicSchedules(), readers.getHomePublicHolidays(),
-    overviewReaders.getHomeCafeteriaSnapshot().catch(() => undefined), overviewReaders.getHomeShuttleBuses(), overviewReaders.getHomeShuttleSpecialPeriods(),
+    overviewReaders.getHomeCafeteriaSnapshot().catch(() => undefined), overviewReaders.loadShuttleServiceData(),
   ]);
-  return { initialAnnouncements, initialSchedules, initialPublicHolidays, initialOverviewData: { cafeteria, shuttles, specialPeriods, firebaseDataEnabled: process.env.PUBLIC_DATA_BACKEND === "firebase" } };
+  return { initialAnnouncements, initialSchedules, initialPublicHolidays, initialOverviewData: { cafeteria, shuttleSchedule, firebaseDataEnabled: process.env.PUBLIC_DATA_BACKEND === "firebase" } };
 } }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("@/lib/serviceNotices", () => readers);
@@ -47,7 +46,13 @@ const initialProps = {
   initialSchedules: [{ id: "schedule" }],
   initialPublicHolidays: { holidays: [] },
 };
-const initialOverviewData = { cafeteria: { menus: [], checkedAt: null, stale: false }, shuttles: [], specialPeriods: { specialPeriods: [], semesterPeriods: [], vacationPeriods: [] } };
+const initialOverviewData = {
+  cafeteria: { menus: [], checkedAt: null, stale: false },
+  shuttleSchedule: {
+    buses: [], specialPeriods: { specialPeriods: [], semesterPeriods: [], vacationPeriods: [] }, holidays: initialProps.initialPublicHolidays,
+    source: "firebase-storage", version: "test", nowISO: "2026-10-19T00:00:00.000Z",
+  },
+};
 const expectedProps = { ...initialProps, initialServiceNoticesFailed: false, initialBanners: [], initialOverviewData: { ...initialOverviewData, firebaseDataEnabled: false }, initialNowIso: "2026-10-19T00:00:00.000Z" };
 
 function deferred() {

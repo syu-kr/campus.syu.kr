@@ -18,6 +18,7 @@ interface ModalProps {
   children: ReactNode;
   size?: "sm" | "md" | "lg";
   initialFocus?: "close" | "none";
+  returnFocusTo?: HTMLElement | null;
   className?: string;
   overlayClassName?: string;
   headerClassName?: string;
@@ -36,6 +37,7 @@ export function Modal({
   children,
   size = "md",
   initialFocus = "close",
+  returnFocusTo,
   className = "",
   overlayClassName = "",
   headerClassName = "",
@@ -69,7 +71,7 @@ export function Modal({
         !dialogRef.current?.contains(previousActiveElement)) {
       returnFocusRef.current = previousActiveElement;
     }
-    const returnFocusElement = returnFocusRef.current;
+    const returnFocusElement = returnFocusTo ?? returnFocusRef.current;
     if (scrollLockCount === 0) originalBodyOverflow = document.body.style.overflow;
     scrollLockCount += 1;
     document.body.style.overflow = "hidden";
@@ -137,7 +139,7 @@ export function Modal({
         dialogs[dialogs.length - 1]?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
       }
     };
-  }, [initialFocus, visible]);
+  }, [initialFocus, returnFocusTo, visible]);
 
   if (!visible && !(keepMounted && hasOpened)) return null;
 

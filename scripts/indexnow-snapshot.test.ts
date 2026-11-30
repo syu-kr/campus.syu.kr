@@ -234,7 +234,7 @@ describe("IndexNow content snapshots", () => {
     expect(changedIndexNowUrls(buildIndexNowSnapshot(before), buildIndexNowSnapshot(after))).toEqual([]);
   });
 
-  it("tracks the library semester dates without notifying it for shuttle-only service edits", () => {
+  it("tracks the library calendar without notifying it for shuttle-only calendar edits", () => {
     const before = files(), after = files();
     const periods = { semesterPeriods: [{ startDate: "2026-09-01", endDate: "2026-12-20" }], specialPeriods: [] };
     before["public/data/shuttle-special-periods.json"] = { hash: "old", data: periods };
@@ -243,8 +243,13 @@ describe("IndexNow content snapshots", () => {
     expect(changed).not.toContain(`${origin}/campus/library`);
     after["public/data/shuttle-special-periods.json"].data = { ...periods, semesterPeriods: [{ startDate: "2026-09-01", endDate: "2026-12-21" }] };
     changed = changedIndexNowUrls(buildIndexNowSnapshot(before), buildIndexNowSnapshot(after));
-    expect(changed).toContain(`${origin}/campus/library`);
-    expect(changed).toContain(`${origin}/en/campus/library`);
+    expect(changed).not.toContain(`${origin}/campus/library`);
+    expect(changed).not.toContain(`${origin}/en/campus/library`);
+    before["app/campus/library/academic-terms.json"] = { hash: "old-calendar" };
+    after["app/campus/library/academic-terms.json"] = { hash: "new-calendar" };
+    expect(changedIndexNowUrls(buildIndexNowSnapshot(before), buildIndexNowSnapshot(after))).toEqual(expect.arrayContaining([
+      `${origin}/campus/library`, `${origin}/en/campus/library`,
+    ]));
   });
 
   it.each([

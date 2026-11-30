@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { publicDataMaxBytes, validatePublicData, type PublicDataFile } from "../public-data-snapshot";
 import { parseStudentRestaurantMenu, parseStudentRestaurantPublicUrl } from "../student-restaurant";
 import { readResponseBytes } from "./read-response-bytes";
-import { getActivePublicData, publicDataFirebaseEnabled, readFirebasePublicData } from "./public-data-storage";
+import { getActivePublicData, publicDataFirebaseEnabled, readFirebasePublicData, type ActivePublicData } from "./public-data-storage";
 
 async function readBundledPublicData<T>(file: PublicDataFile): Promise<T> {
   const directory = file === "student-restaurant-1.json" ? "cafeteria" : "data";
@@ -31,13 +31,13 @@ async function readBundledPublicData<T>(file: PublicDataFile): Promise<T> {
   const data: unknown = JSON.parse(content); validatePublicData(file, data); return data as T;
 }
 /** A single active manifest is pinned for related datasets; failures fall back as one bundle. */
-export async function readPublicDataBundle<const Files extends readonly PublicDataFile[]>(files: Files): Promise<{ data: Record<Files[number], unknown>; source: "firebase-storage" | "bundled-fallback"; version: string }> {
-  if (publicDataFirebaseEnabled()) {
+export async function readPublicDataBundle<const Files extends readonly PublicDataFile[]>(files: Files, pinned?: ActivePublicData): Promise<{ data: Record<Files[number], unknown>; source: "firebase-storage" | "bundled-fallback"; version: string }> {
+  if (pinned || publicDataFirebaseEnabled()) {
     try {
-      const active = await getActivePublicData();
+      const active = pinned ?? await getActivePublicData();
       const pairs = await Promise.all(files.map(async file => [file, (await readFirebasePublicData(file, active)).data] as const));
       return { data: Object.fromEntries(pairs) as Record<Files[number], unknown>, source: "firebase-storage", version: active.manifest.version };
-    } catch (error) { unstable_rethrow(error); }
+    } catch (error) { unstable_rethrow(error); if (pinned) throw error; }
   }
   const pairs = await Promise.all(files.map(async file => [file, await readBundledPublicData(file)] as const));
   return { data: Object.fromEntries(pairs) as Record<Files[number], unknown>, source: "bundled-fallback", version: "bundled" };

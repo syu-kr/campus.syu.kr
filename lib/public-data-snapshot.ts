@@ -1,5 +1,7 @@
 import { CRAWL_DATA_MAX_BYTES, DAILY_CRAWL_DATA_FILES, isDailyCrawlDataFile, parseCrawlDataManifest, parseCrawlSourceHealthMap, validateCrawlDataVersion, validateDailyCrawlData, type CrawlSourceHealth } from "./crawl-data-contract";
 import { parseStudentRestaurantMenu } from "./student-restaurant";
+import { regularScheduleKeys, shuttleDate, shuttleRegularOriginAllowed } from "./shuttle-regular";
+import { shuttleAdminRouteIds } from "../types/shuttle-admin";
 
 export const REFERENCE_DATA_FILES = [
   "phone-numbers.json", "schedules-major.json", "campus-tips.json", "shuttle-bus-schedule.json", "shuttle-special-periods.json",
@@ -22,6 +24,20 @@ const record = (value: unknown): value is Record<string, unknown> => Boolean(val
 const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const rows = (value: unknown): value is Record<string, unknown>[] => Array.isArray(value) && value.every(record);
 function requireData(valid: boolean, file: string): asserts valid { if (!valid) throw new Error(`Invalid public data: ${file}`); }
+const departureTimes = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(time => typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time));
+
+function regularProfile(value: Record<string, unknown>, routeId: unknown): boolean {
+  const route = shuttleAdminRouteIds.find(item => item === routeId);
+  const { origin, season } = value;
+  if (!route || !text(value.id) || value.routeId !== route
+    || !shuttleDate(value.startDate) || !shuttleDate(value.endDate) || value.endDate < value.startDate
+    || (season !== "semester" && season !== "vacation")
+    || (origin !== "campus" && origin !== "hwarangdae" && origin !== "byeollae")
+    || (value.dayGroup !== "mondayToThursday" && value.dayGroup !== "friday")
+    || !departureTimes(value.times) || value.times.some((time, i, times) => i > 0 && time <= times[i - 1])) return false;
+  return shuttleRegularOriginAllowed({ routeId: route, origin, season });
+}
 export function isPublicDataFile(value: string): value is PublicDataFile { return fileSet.has(value); }
 export function publicDataMaxBytes(file: PublicDataFile): number {
   return isDailyCrawlDataFile(file) ? CRAWL_DATA_MAX_BYTES[file] : file.startsWith("curriculum-courses-") || file.startsWith("graduation-requirements-") ? 4 * 1024 * 1024 : file === "student-restaurant-1.json" ? 128 * 1024 : 1024 * 1024;
@@ -58,7 +74,11 @@ export function validatePublicData(file: PublicDataFile, value: unknown): void {
     requireData(rows(value) && value.every(row => text(row.id) && text(row.title) && text(row.category) && text(row.url) && /^https:\/\//.test(row.url) && Array.isArray(row.tags) && row.tags.every(text)), file); return;
   }
   if (file === "shuttle-bus-schedule.json") {
-    requireData(rows(value) && value.length > 0 && value.every(row => text(row.id) && text(row.routeName) && record(row.schedules) && Object.values(row.schedules).every(times => Array.isArray(times) && times.every(time => typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)))), file); return;
+    requireData(rows(value) && value.length > 0 && value.every(row => {
+      const schedules = row.schedules;
+      return text(row.id) && text(row.routeName) && record(schedules) && regularScheduleKeys.every(key => departureTimes(schedules[key]))
+        && (row.regularProfiles === undefined || rows(row.regularProfiles) && row.regularProfiles.every(profile => regularProfile(profile, row.id)));
+    }), file); return;
   }
   if (file === "shuttle-special-periods.json") {
     requireData(record(value) && ["specialPeriods", "semesterPeriods", "vacationPeriods"].every(key => rows(value[key])), file); return;

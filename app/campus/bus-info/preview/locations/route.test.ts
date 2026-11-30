@@ -1,16 +1,20 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ShuttleSpecialPeriods } from "@/types";
-import buses from "@/public/data/shuttle-bus-schedule.json";
+import { shuttleCalendarForBuses, withOfficialShuttleOrigins } from "@/lib/shuttle-regular";
+import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
+import canonicalBuses from "@/public/data/shuttle-bus-schedule.json";
 import periods from "@/public/data/shuttle-special-periods.json";
 import { AdminAuthError } from "@/lib/server/admin-auth";
+const buses = canonicalBuses as ShuttleBusSchedule[];
+
 let GET: typeof import("./route").GET, POST: typeof import("./route").POST;
-const m = vi.hoisted(()=>({auth:vi.fn(), receiver:vi.fn(), calendar:vi.fn(), holidays:vi.fn(), save:vi.fn(),source:"firebase-storage"}));
+const m = vi.hoisted(()=>({active:vi.fn(),auth:vi.fn(), receiver:vi.fn(), buses:vi.fn(), calendar:vi.fn(), holidays:vi.fn(), save:vi.fn(),source:"firebase-storage"}));
 vi.mock("@/lib/server/admin-auth",async original=>({...await original<typeof import("@/lib/server/admin-auth")>(),requireAdmin:m.auth}));
-vi.mock("@/app/api/bus/shuttle/route",()=>({GET:m.receiver}));
+vi.mock("@/lib/server/shuttle-receiver",()=>({getShuttleReceiverLocations:m.receiver}));
 vi.mock("@/lib/server/shuttle-pilot-store",()=>({savePilotSample:m.save}));
-vi.mock("@/lib/server/shuttle-service-data",()=>({loadShuttleServiceData:async()=>({
-  buses,specialPeriods:await m.calendar(),holidays:await m.holidays(),source:m.source,version:"test",nowISO:new Date().toISOString(),
+vi.mock("@/lib/server/public-data-storage",()=>({firebasePublicDataStore:()=>({readActive:m.active})}));
+vi.mock("@/lib/server/shuttle-service-data",()=>({loadShuttleServiceData:async(_preview?:boolean,active?:{revision:number})=>({
+  buses:m.buses(),specialPeriods:await m.calendar(),holidays:await m.holidays(),source:m.source,activeRevision:active?.revision??1,version:"test",nowISO:new Date().toISOString(),
 })}));
 const req = new Request("https://example.invalid/campus/bus-info/preview/locations",{method:"POST"});
 const date = (day:string,time="12:00")=>new Date(`${day}T${time}:00+09:00`);
@@ -20,10 +24,10 @@ const payload = () => ({success:true,stale:false,sourceStatus:"fresh",timestamp:
 const holiday = () => ({schemaVersion:1,sourceUrl:"",years:[2026],holidays:[],lastSuccessAt:new Date().toISOString()});
 beforeEach(async()=>{
   vi.resetModules();({GET,POST}=await import("./route"));
-  m.source="firebase-storage";
+  m.source="firebase-storage";m.active.mockResolvedValue({revision:1});
   vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(weekday);
   vi.stubEnv("VERCEL_ENV","production"); vi.stubEnv("RATE_LIMIT_SECRET","test-value-not-a-secret");
-  m.auth.mockResolvedValue({uid:"admin"}); m.calendar.mockResolvedValue(periods as ShuttleSpecialPeriods);
+  m.auth.mockResolvedValue({uid:"admin"}); m.buses.mockReturnValue(buses); m.calendar.mockResolvedValue(periods as ShuttleSpecialPeriods);
   m.holidays.mockImplementation(holiday); m.receiver.mockImplementation(()=>Response.json(payload()));
   m.save.mockImplementation(async(_rows,_receipt,writeBlock)=>writeBlock()??"saved");
 });
@@ -102,7 +106,7 @@ it.each([
   ["2026-11-24","12:00",[1,2,3]],
 ] as const)("only exposes and stores routes after the exam-day restart: %s %s",async(day,clock,routeIds)=>{
   vi.setSystemTime(date(day,clock));
-  m.receiver.mockImplementation(()=>Response.json({...payload(),data:[1,2,3].map(routeid=>({...payload().data[0],id:`test-vehicle-${routeid}`,routeid,status:2}))}));
+  m.receiver.mockImplementation(()=>Response.json({...payload(),data:[1,2,3].map(routeid=>({...payload().data[0],id:`test-vehicle-${routeid}`,routeid,status:routeid===3?1:2}))}));
   const response=await(await GET()).json();
   expect(response.data.map((bus:{routeid:number})=>bus.routeid)).toEqual(routeIds);
   if(routeIds.length) expect(m.save.mock.calls[0][0].map((row:{routeId:number})=>row.routeId)).toEqual(routeIds);
@@ -143,4 +147,76 @@ it.each(["future","old","coordinates","badEvent","arrayEvent"])("rejects invalid
   if(mode==="arrayEvent")event.event=["arrival"];
   expect((await POST(fieldRequest(event))).status).toBe(400);
   expect(m.receiver).not.toHaveBeenCalled();expect(m.save).not.toHaveBeenCalled();
+});
+
+
+it("fences a raced revision and retries only unaffected route observations", async () => {
+  const timetable = (times: string[]) => ({
+    ...periods,specialPeriods:[{
+      id:"same-id",name:"임시 운행",type:"replace",startDate:"2026-11-03",endDate:"2026-11-03",
+      applicableDates:["2026-11-03"],routes:["shuttle-1"],replacementSchedules:{"shuttle-1":times},
+    }],
+  });
+  m.calendar.mockResolvedValue(timetable(["11:30","12:00","13:00"]));
+  m.receiver.mockImplementation(() => Response.json({
+    ...payload(),data:[2,3].map(routeid => ({...payload().data[0],id:String(routeid),routeid})),
+  }));
+  m.save.mockImplementationOnce(async () => {
+    m.active.mockResolvedValue({revision:2});
+    m.calendar.mockResolvedValue(timetable(["11:30","12:00","13:30"]));
+    return "schedule-changed";
+  });
+
+  const result = await (await GET()).json();
+  expect(result.data.map((bus: {routeid:number})=>bus.routeid)).toEqual([3]);
+  expect(m.save.mock.calls.map(call => [call[4],call[0].map((row:{routeId:number})=>row.routeId)])).toEqual([[1,[2,3]],[2,[3]]]);
+  expect(m.save.mock.calls[1][0][0].planKey).toBe(m.save.mock.calls[0][0][1].planKey);
+  expect(m.receiver).toHaveBeenCalledOnce();
+});
+
+it.each(["holiday", "expiry"])("closes an in-flight receiver frame when holiday coverage changes through %s", async change => {
+  if (change === "expiry") {
+    m.holidays.mockReturnValue({...holiday(),lastSuccessAt:new Date(+weekday-3*86400_000+1000).toISOString()});
+  }
+  m.receiver.mockImplementation(() => {
+    const frame = payload();
+    if (change === "expiry") vi.setSystemTime(+weekday+2000);
+    else {
+      m.active.mockResolvedValue({revision:2});
+      m.holidays.mockReturnValue({...holiday(),holidays:[{date:"2026-11-03",names:["휴일"]}]});
+    }
+    return Response.json(frame);
+  });
+
+  expect(await (await GET()).json()).toMatchObject({collection:"closed",data:[]});
+  expect(m.save).not.toHaveBeenCalled();
+});
+
+
+it.each([
+  ["2026-11-03",3,1],
+  ["2026-12-16",1,2],
+] as const)("collects only the existing mapped direction with two dated origin tables on %s", async (day,routeid,allowedStatus) => {
+  vi.setSystemTime(date(day));
+  const withOrigins = withOfficialShuttleOrigins(buses);
+  m.buses.mockReturnValue(withOrigins);
+  m.calendar.mockResolvedValue(shuttleCalendarForBuses(withOrigins, periods as ShuttleSpecialPeriods));
+  m.receiver.mockImplementation(() => Response.json({
+    ...payload(),data:[1,2].map(status => ({...payload().data[0],id:String(status),routeid,status})),
+  }));
+
+  const result = await (await GET()).json();
+  expect(result.data.map((bus:{status:number})=>bus.status)).toEqual([allowedStatus]);
+  expect(m.save.mock.calls[0][0].map((row:{status:number})=>row.status)).toEqual([allowedStatus]);
+});
+
+
+it("retains the existing Byeollae campus loop mapping when no separate station timetable applies", async () => {
+  m.buses.mockReturnValue(buses.map(bus=>({ ...bus, regularProfiles: undefined })));
+  m.receiver.mockImplementation(() => Response.json({
+    ...payload(),data:[{...payload().data[0],routeid:3,status:2}],
+  }));
+  const result = await (await GET()).json();
+  expect(result.data).toEqual([expect.objectContaining({routeid:3,status:2})]);
+  expect(m.save.mock.calls[0][0].map((row:{status:number})=>row.status)).toEqual([2]);
 });

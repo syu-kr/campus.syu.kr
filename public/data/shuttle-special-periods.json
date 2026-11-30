@@ -318,6 +318,13 @@
       "startDate": "2026-06-16",
       "endDate": "2026-07-10",
       "scheduleType": "vacation"
+    },
+    {
+      "id": "winter-2026",
+      "name": "동계방학",
+      "startDate": "2026-12-15",
+      "endDate": "2027-01-12",
+      "scheduleType": "vacation"
     }
   ]
 }

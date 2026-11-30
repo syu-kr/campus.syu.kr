@@ -7,11 +7,13 @@ import {
   getShuttleAdditionalServiceBuses,
   timeToMinutes,
 } from "./shuttle-schedule";
-import buses from "@/public/data/shuttle-bus-schedule.json";
+import canonicalBuses from "@/public/data/shuttle-bus-schedule.json";
 import periods from "@/public/data/shuttle-special-periods.json";
-import type { ShuttleSpecialPeriods } from "@/types";
+import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
 import type { PublicHolidaySnapshot } from "@/types/public-holidays";
 import { PUBLIC_HOLIDAY_SOURCE_URL } from "./public-holidays";
+
+const buses = canonicalBuses as ShuttleBusSchedule[];
 
 const specialPeriods = periods as ShuttleSpecialPeriods;
 

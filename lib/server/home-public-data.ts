@@ -3,8 +3,9 @@ import { unstable_rethrow } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { getAnnouncementSummary } from "./announcements";
 import { firebasePublicDataStore, publicDataBucketName, publicDataFirebaseEnabled, type ActivePublicData } from "./public-data-storage";
-import { getHomeAcademicSchedules, getHomeCafeteriaSnapshot, getHomePublicHolidays, getHomeShuttleBuses, getHomeShuttleSpecialPeriods } from "./home-data";
+import { getHomeAcademicSchedules, getHomeCafeteriaSnapshot, getHomePublicHolidays } from "./home-data";
 import { measureHomeTask, traceHomeData } from "./home-performance";
+import { loadShuttleServiceData } from "./shuttle-service-data";
 
 async function readActive() {
   type Confirmed = { active: ActivePublicData; checkedAt: number; readId: string };
@@ -34,7 +35,7 @@ async function readActive() {
 }
 
 async function readHomeData(active?: ActivePublicData) {
-  const [initialAnnouncements, initialSchedules, initialPublicHolidays, cafeteria, shuttles, specialPeriods] = await Promise.all([
+  const [initialAnnouncements, initialSchedules, initialPublicHolidays, cafeteria, shuttleSchedule] = await Promise.all([
     measureHomeTask("announcements", () => getAnnouncementSummary(12, active)),
     measureHomeTask("schedules", () => getHomeAcademicSchedules(active)),
     measureHomeTask("holidays", () => getHomePublicHolidays(active)),
@@ -42,11 +43,10 @@ async function readHomeData(active?: ActivePublicData) {
       try { return await getHomeCafeteriaSnapshot(active); }
       catch (error) { unstable_rethrow(error); if (active) throw error; return undefined; }
     }),
-    measureHomeTask("shuttles", () => getHomeShuttleBuses(active)),
-    measureHomeTask("special-periods", () => getHomeShuttleSpecialPeriods(active)),
+    measureHomeTask("shuttle-schedule", () => loadShuttleServiceData(false, active)),
   ]);
   return { initialAnnouncements, initialSchedules, initialPublicHolidays,
-    initialOverviewData: { cafeteria, shuttles, specialPeriods, firebaseDataEnabled: publicDataFirebaseEnabled() } };
+    initialOverviewData: { cafeteria, shuttleSchedule, firebaseDataEnabled: publicDataFirebaseEnabled() } };
 }
 
 export async function getHomePublicData() {
@@ -57,7 +57,7 @@ export async function getHomePublicData() {
       const read = unstable_cache((snapshot: ActivePublicData) => {
         missed = true;
         return measureHomeTask("home-snapshot-build", () => readHomeData(snapshot));
-      }, ["home-public-snapshot-v1"], { revalidate: false });
+      }, ["home-public-snapshot-v2"], { revalidate: false });
       return await measureHomeTask("home-snapshot-cache", () => read(active), () => missed);
     } catch (error) { unstable_rethrow(error); }
   }

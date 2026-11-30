@@ -1,10 +1,12 @@
-import buses from "@/public/data/shuttle-bus-schedule.json";
+import canonicalBuses from "@/public/data/shuttle-bus-schedule.json";
 import calendar from "@/public/data/shuttle-special-periods.json";
 import holidays from "@/public/data/public-holidays.json";
 import { parsePublicHolidaySnapshot } from "@/lib/public-holidays";
-import type { ShuttleSpecialPeriods } from "@/types";
+import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
 import type { ShuttleServiceData } from "./service-data";
 import { withPublishedWinter } from "./published-vacation";
+
+const buses = canonicalBuses as ShuttleBusSchedule[];
 
 // Test-only collection time; runtime never substitutes the real snapshot's freshness.
 export const testServiceData:ShuttleServiceData={buses,specialPeriods:withPublishedWinter(calendar as ShuttleSpecialPeriods),

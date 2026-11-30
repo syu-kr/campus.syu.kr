@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 import { readPublicDataBundle } from "@/lib/server/public-data";
+import { getActivePublicData, publicDataFirebaseEnabled } from "@/lib/server/public-data-storage";
 import { getHomePublicHolidays } from "@/lib/server/home-data";
 import { loadShuttleServiceData } from "./service-data.server";
 import { testServiceData } from "./service-test-data";
@@ -9,12 +10,24 @@ import provenance from "./data/provenance.json";
 import archivedBuses from "./data/shuttle-bus-schedule.json";
 import archivedCalendar from "./data/shuttle-special-periods.json";
 vi.mock("@/lib/server/public-data",()=>({readPublicDataBundle:vi.fn()}));
+vi.mock("@/lib/server/public-data-storage",()=>({getActivePublicData:vi.fn(),publicDataFirebaseEnabled:vi.fn()}));
 vi.mock("@/lib/server/home-data",()=>({getHomePublicHolidays:vi.fn()}));
 vi.mock("next/navigation",()=>({unstable_rethrow:vi.fn()}));
 beforeEach(()=>{
   vi.clearAllMocks();
+  vi.mocked(publicDataFirebaseEnabled).mockReturnValue(false);
   vi.mocked(getHomePublicHolidays).mockResolvedValue(testServiceData.holidays);
   vi.mocked(readPublicDataBundle<readonly ["shuttle-bus-schedule.json","shuttle-special-periods.json"]>).mockResolvedValue({data:{"shuttle-bus-schedule.json":testServiceData.buses,"shuttle-special-periods.json":testServiceData.specialPeriods},source:"firebase-storage",version:"same-version"});
+});
+
+it("uses reference data if the active pointer cannot be pinned and skips independent remote reads",async()=>{
+  vi.mocked(publicDataFirebaseEnabled).mockReturnValue(true);
+  vi.mocked(getActivePublicData).mockRejectedValue(new Error("active pointer unavailable"));
+  const result=await loadShuttleServiceData();
+  expect(result).toMatchObject({source:"bundled-fallback",version:"bundled",holidays:{stale:true}});
+  expect(result.activeRevision).toBeUndefined();
+  expect(readPublicDataBundle).not.toHaveBeenCalled();
+  expect(getHomePublicHolidays).not.toHaveBeenCalled();
 });
 it("replays the archived operating window without reads or altered source timestamps",async()=>{
   const result=await loadShuttleServiceData(true);

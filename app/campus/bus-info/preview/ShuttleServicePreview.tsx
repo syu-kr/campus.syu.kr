@@ -16,7 +16,7 @@ import { getShuttlePreviewCopy } from "@/lib/i18n/shuttle-preview";
 import { getShuttleServiceCopy } from "@/lib/i18n/shuttle-service-preview";
 import { localizePath } from "@/lib/i18n/routing";
 import { koreaDateKey } from "./preview-timetable";
-import { receivedLocationState, serviceRoutes, serviceTimetable, type ShuttleServiceData } from "./service-data";
+import { isShuttleReferenceOnly, receivedLocationState, serviceRoutes, serviceTimetable, type ShuttleServiceData } from "./service-data";
 import { demoDepartures, demoEventTime, demoLocations, demoProgress } from "./service-demo";
 import { defaultServiceRoute, receivedProgress } from "./service-visits";
 import ShuttlePreviewMap from "./ShuttlePreviewMap";
@@ -24,11 +24,19 @@ import ShuttleServiceSchedule from "./ShuttleServiceSchedule";
 import ShuttleStopTimeline from "./ShuttleStopTimeline";
 import { stopArrivalLabels } from "./service-arrival-labels";
 import { shuttleRefreshDelay } from "@/lib/shuttle-polling";
-import { pilotRoutes } from "@/lib/shuttle-service-window";
+import { pilotRoutes, pilotVehicleStatuses } from "@/lib/shuttle-service-window";
 import { estimatedProgress } from "./service-estimated-progress";
+import { publicShuttleScheduleQuery } from "./public-schedule-query";
 
-export default function ShuttleServicePreview({data,operatingPreview:requestedOperatingPreview=false,surface="preview"}:{data:ShuttleServiceData;operatingPreview?:boolean;surface?:"preview"|"production"}) {
+export default function ShuttleServicePreview({data:initialData,operatingPreview:requestedOperatingPreview=false,surface="preview"}:{data:ShuttleServiceData;operatingPreview?:boolean;surface?:"preview"|"production"}) {
   const operatingPreview=surface==="preview"&&requestedOperatingPreview;
+  const schedule=useQuery({...publicShuttleScheduleQuery,enabled:!operatingPreview,refetchOnMount:"always"});
+  const queryData=!operatingPreview&&schedule.data?.buses&&schedule.data.version!=="initial"?schedule.data:undefined;
+  const olderQuery=queryData?.activeRevision!==undefined&&initialData.activeRevision!==undefined&&queryData.activeRevision<initialData.activeRevision;
+  const publishedData=queryData&&!olderQuery?queryData:initialData;
+  const data=useMemo(()=>!operatingPreview&&schedule.isError
+    ?{...publishedData,referenceOnly:true as const}:publishedData,
+  [operatingPreview,publishedData,schedule.isError]);
   const router=useRouter(),refreshAt=useRef(0);
   const locale=useLocale(),copy=getShuttlePreviewCopy(locale),live=getShuttleServiceCopy(locale);
   const [clock,setClock]=useState(()=>new Date(data.nowISO));
@@ -42,7 +50,7 @@ export default function ShuttleServicePreview({data,operatingPreview:requestedOp
   const currentDay=koreaDateKey(now);
   const clockMinute=Math.floor(now.getTime()/60_000);
   const weekend=[0,6].includes(getKoreaDateTimeParts(now).dayOfWeek);
-  const collectionOpen=pilotRoutes(now,data.buses,data.specialPeriods,data.holidays).length>0;
+  const collectionOpen=data.source==="firebase-storage"&&!isShuttleReferenceOnly(data)&&pilotRoutes(now,data.buses,data.specialPeriods,data.holidays).length>0;
   const receive=!operatingPreview&&collectionOpen;
   const demoSchedules=useMemo(()=>Object.fromEntries(serviceRoutes.map(item=>[item.id,demoDepartures(item,data)])),[data]);
   const route=serviceRoutes.find(item=>item.id===routeId)!;
@@ -53,19 +61,25 @@ export default function ShuttleServicePreview({data,operatingPreview:requestedOp
     return await response.json() as LiveDataResponse<BusLocation[]> & {collection?:string};
   },enabled:receive,staleTime:5_000,refetchInterval:receive?shuttleRefreshDelay:false,refetchIntervalInBackground:false,retry:1});
   const state=receivedLocationState(receive?positions.data:undefined,receive&&positions.isError,now);
-  const fleet=useMemo(()=>({locations:operatingPreview?serviceRoutes.flatMap(item=>demoLocations(item,delayedAt??elapsed,nextAvailable,demoSchedules[item.id])):state.locations,stale:operatingPreview?delayed:state.stale}),[operatingPreview,elapsed,nextAvailable,delayed,delayedAt,state.locations,state.stale,demoSchedules]);
+  const fleet=useMemo(()=>{
+    const eligible=pilotVehicleStatuses(new Date(clockMinute*60_000),data.buses,data.specialPeriods,data.holidays);
+    const locations=operatingPreview?serviceRoutes.flatMap(item=>demoLocations(item,delayedAt??elapsed,nextAvailable,demoSchedules[item.id]))
+      :state.locations.filter(bus=>eligible.get(bus.routeid)?.includes(bus.status));
+    return {locations,stale:operatingPreview?delayed:state.stale};
+  },[operatingPreview,elapsed,nextAvailable,delayed,delayedAt,state.locations,state.stale,demoSchedules,clockMinute,data]);
   const received=useMemo(()=>({...fleet,locations:fleet.locations.filter(bus=>bus.routeid===route.locationRouteId)}),[fleet,route]);
   const today=serviceTimetable({route,date:koreaDateKey(now),now,data});
-  const closed=!operatingPreview&&(weekend||today.status==="closed"&&!received.locations.length);
+  const closed=!operatingPreview&&today.status==="closed";
   const pilotClosed=!collectionOpen||closed||positions.data?.collection==="closed";
   const estimates=useStopArrivals(now,!operatingPreview&&!weekend&&today.status==="ready",undefined,collectionOpen,etaEndpoint,data.version);
   const progress=useMemo(()=>operatingPreview?demoProgress(route,delayedAt??elapsed,nextAvailable,demoSchedules[route.id]):receivedProgress(route,received.locations,received.stale),[operatingPreview,route,received.locations,received.stale,delayedAt,elapsed,nextAvailable,demoSchedules]);
   const arrivals=stopArrivalLabels(route,locale,operatingPreview,elapsed,nextAvailable,delayed,closed,
-    estimates.minutes,{now,departures:closed?[]:today.scheduledTimes,scheduled:estimates.scheduled,observations:estimates.observations,trips:estimates.trips,progress,demoDepartures:demoSchedules[route.id],demoEpoch:Date.parse(data.nowISO)});
+    estimates.minutes,{now,departures:closed||today.status!=="ready"?[]:today.scheduledTimes,scheduled:estimates.scheduled,observations:estimates.observations,trips:estimates.trips,progress,demoDepartures:demoSchedules[route.id],demoEpoch:Date.parse(data.nowISO)});
   const expected=!operatingPreview&&!closed&&!progress.length&&arrivals.some(row=>row.source)?estimatedProgress(route,estimates.trips,now.getTime()):[];
   function routeStatus(item:typeof route) {
     const timetable=serviceTimetable({route:item,date:koreaDateKey(now),now,data});
-    if(weekend||timetable.status==="closed"||!timetable.scheduledTimes.length) return live.noSchedule;
+    if(timetable.status==="unknown"||timetable.status==="unavailable") return live.checking;
+    if(timetable.status==="closed"||!timetable.scheduledTimes.length) return live.noSchedule;
     const departure=(time:string)=>Date.parse(`${koreaDateKey(now)}T${time}:00+09:00`);
     if(now.getTime()<departure(timetable.scheduledTimes[0])) return live.scheduledStart;
     return now.getTime()<=departure(timetable.scheduledTimes.at(-1)!)?live.running:live.noSchedule;
@@ -100,6 +114,7 @@ export default function ShuttleServicePreview({data,operatingPreview:requestedOp
     <div className="shuttle-service-columns">
     <section aria-label={copy.routeDetails} className="shuttle-service-route space-y-3">
       <ShuttleStopTimeline route={route} locale={locale} labels={labels} selected={selected} onSelect={setSelected} delayedAt={delayedAt} sample={operatingPreview} closed={closed} arrivals={arrivals} progress={progress} expected={expected} onMapOpen={()=>setMapOpen(true)} />
+      {today.status==="unknown"&&<p className="px-3 text-sm text-neutral-600">{live.dateUnknown}</p>}
     </section>
     <ShuttleServiceSchedule key={koreaDateKey(now)} route={route} now={now} data={data} />
     </div>

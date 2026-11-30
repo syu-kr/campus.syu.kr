@@ -163,3 +163,23 @@ it("keeps a late cached field event without reversing the latest position clock"
   expect(current.runs).toEqual([expect.objectContaining({observedAt:time+60_000})]);
   expect(current.pending).toContainEqual(expect.objectContaining({method:"field-observer",observedAt:time+61_000}));
 });
+
+
+it("checks the public active revision in the observation transaction before any shuttle writes", async () => {
+  m.records.set("site_public_data/current",{revision:2});
+  const writeBlock = () => undefined;
+  const row = {...point(),planKey:"new-route-plan"};
+  expect(await savePilotSample([row],time,writeBlock,undefined,1)).toBe("schedule-changed");
+  expect([...m.records.keys()]).toEqual(["site_public_data/current"]);
+
+  expect(await savePilotSample([row],time,writeBlock,undefined,2)).toBe("saved");
+  expect(frame()?.rows).toEqual([expect.objectContaining({planKey:"new-route-plan"})]);
+  expect(m.records.get("shuttle_eta/current")?.cursors).toEqual([expect.objectContaining({planKey:"new-route-plan"})]);
+});
+
+it("starts a new run for a revised departure plan under the same special period ID", async () => {
+  await savePilotSample([{...point(),planKey:"old-route-plan"}],time,()=>undefined);
+  await savePilotSample([{...point(60000),planKey:"new-route-plan"}],time+60000,()=>undefined);
+  const previous = (frame().rows as {runId:string}[])[0].runId;
+  expect(frame(time+60000).rows).toEqual([expect.objectContaining({planKey:"new-route-plan",runId:expect.not.stringMatching(previous)})]);
+});

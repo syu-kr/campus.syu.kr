@@ -2,7 +2,7 @@ import { etaServiceDate } from "./shuttle-eta";
 import { serviceVisits } from "./shuttle-visits";
 
 export type PilotObservation = {
-  vehicleKey: string; routeId: 1 | 2 | 3; status: 1 | 2; pattern: string;
+  vehicleKey: string; routeId: 1 | 2 | 3; status: 1 | 2; pattern: string; planKey?: string;
   lat: number; lon: number; observedAt: number; measuredAt: number;
   measurementSource: "source" | "receiver";
 };
@@ -11,7 +11,7 @@ type PilotState = PilotObservation & {
   stopId: string | null; lastVisitIndex: number;
 };
 export type PilotEvent = {
-  vehicleKey: string; runId: string; routeId: number; status: number; pattern: string;
+  vehicleKey: string; runId: string; routeId: number; status: number; pattern: string; planKey?: string;
   visitId: string; event: "arrival" | "departure" | "pass";
   observedAt: number; windowStart: number | null; windowEnd: number;
   measuredAt: number; measurementSource: "source" | "receiver" | "field-observer";
@@ -50,7 +50,7 @@ export function advancePilotObservation(value: unknown, point: PilotObservation)
   const previous = readPilotState(value, point), visits = pilotVisits(point.routeId, point.status);
   if (previous && point.observedAt <= previous.observedAt) return { state: previous, events: [], advanced: false };
   const continuous = previous && previous.routeId === point.routeId && previous.status === point.status &&
-    previous.pattern === point.pattern && previous.measurementSource === point.measurementSource &&
+    previous.pattern === point.pattern && previous.planKey === point.planKey && previous.measurementSource === point.measurementSource &&
     etaServiceDate(previous.observedAt) === etaServiceDate(point.observedAt) &&
     point.observedAt - previous.observedAt <= 120_000;
   // Learning candidates: observed school offsets reach 153m and field-reported exits 106m. Not verified ground truth.
@@ -74,6 +74,7 @@ export function advancePilotObservation(value: unknown, point: PilotObservation)
   const events: PilotEvent[] = [];
   const event = (visitId: string, kind: PilotEvent["event"]) => events.push({
     vehicleKey: point.vehicleKey, runId: state.runId, routeId: point.routeId, status: point.status, pattern: point.pattern,
+    ...(point.planKey && { planKey: point.planKey }),
     visitId, event: kind, observedAt: point.observedAt,
     windowStart: prior?.measuredAt ?? null, windowEnd: point.measuredAt,
     measuredAt: point.measuredAt, measurementSource: point.measurementSource,

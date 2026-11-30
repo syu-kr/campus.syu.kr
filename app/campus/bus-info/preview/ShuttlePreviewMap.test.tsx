@@ -40,7 +40,7 @@ it("initially shows vehicles from every route without drawing an unselected rout
   expect(container.querySelectorAll("polyline,[data-stop-pin]")).toHaveLength(0);
   expect(within(picker()).getAllByRole("button")).toHaveLength(3);
   expect(screen.queryByText(/not-shown-/)).not.toBeInTheDocument();
-  expect(m.eta).toHaveBeenLastCalledWith(now,false,undefined,true,"/campus/bus-info/preview/eta");
+  expect(m.eta).toHaveBeenLastCalledWith(now,false,undefined,true,"/campus/bus-info/preview/eta",undefined);
 });
 it.each([
   {case:"weekend",nowISO:"2026-11-07T13:00:00+09:00",holiday:false,collectionOpen:false,stale:true},
@@ -59,7 +59,7 @@ it.each([
   expect(dialog).not.toHaveTextContent(/위치 수신 지연|현재 표시할 차량 위치 없음|차량을 선택하면/);
   expect(within(dialog).queryByRole("group",{name:"지도 차량 선택"})).not.toBeInTheDocument();
   expect(within(dialog).queryByRole("button",{name:"전체 차량 보기"})).not.toBeInTheDocument();
-  expect(m.eta).toHaveBeenLastCalledWith(clock,false,undefined,collectionOpen,"/campus/bus-info/preview/eta");
+  expect(m.eta).toHaveBeenLastCalledWith(clock,false,undefined,collectionOpen,"/campus/bus-info/preview/eta",testServiceData.version);
 });
 it("selects a vehicle's complete route and scopes predictions to that vehicle",async()=>{
   m.ready=false;m.minutes.set("seokgye-4",7);
@@ -71,13 +71,13 @@ it("selects a vehicle's complete route and scopes predictions to that vehicle",a
   expect(container.querySelectorAll("polyline")).toHaveLength(5);
   expect(container.querySelectorAll("[data-stop-pin]")).toHaveLength(5);
   expect(container.querySelectorAll("[data-received-vehicle]")).toHaveLength(3);
-  expect(m.eta).toHaveBeenLastCalledWith(now,true,"bus-B",true,"/campus/bus-info/preview/eta");
+  expect(m.eta).toHaveBeenLastCalledWith(now,true,"bus-B",true,"/campus/bus-info/preview/eta",undefined);
   fireEvent.click(within(panel).getByRole("button",{name:/석계역 4번 출구/}));
   expect(screen.getByRole("status")).toHaveTextContent("석계역 4번 출구 · 7분 후");
   rerender(<ShuttlePreviewMap {...props} received={{locations:buses,stale:true}}/>);
   expect(within(panel).queryByText(/7분 후/)).not.toBeInTheDocument();
   expect(screen.getByText("위치 수신 지연 · 마지막 수신 자료")).toBeVisible();
-  expect(m.eta).toHaveBeenLastCalledWith(now,false,"bus-B",true,"/campus/bus-info/preview/eta");
+  expect(m.eta).toHaveBeenLastCalledWith(now,false,"bus-B",true,"/campus/bus-info/preview/eta",undefined);
   rerender(<ShuttlePreviewMap {...props} received={{locations:[buses[0],buses[2]],stale:false}}/>);
   expect(screen.queryByRole("region",{name:"선택 차량 정류장별 도착예상"})).not.toBeInTheDocument();
   expect(screen.getByText("선택한 차량의 위치를 다시 확인해 주세요.")).toBeInTheDocument();
@@ -116,7 +116,7 @@ it("uses the selected sample vehicle instead of the next bus's ETA",()=>{
   expect(within(panel).getByRole("button",{name:/석계역 4번 출구/})).toHaveTextContent("통과");
   choose(/차량 2/);panel=screen.getByRole("region",{name:"선택 차량 정류장별 도착예상"});
   expect(within(panel).getByRole("button",{name:/석계역 4번 출구/})).toHaveTextContent("10분 후");
-  expect(m.eta).toHaveBeenLastCalledWith(now,false,sample[1].id,true,"/campus/bus-info/preview/eta");
+  expect(m.eta).toHaveBeenLastCalledWith(now,false,sample[1].id,true,"/campus/bus-info/preview/eta",undefined);
 });
 it("labels only the final sample's confirmed terminal arrival as the last bus arrival",()=>{
   m.ready=false;

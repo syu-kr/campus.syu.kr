@@ -1,0 +1,254 @@
+.admin-shuttle,
+.admin-shuttle-records,
+.admin-shuttle-draft-rows,
+.admin-shuttle-review {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-shuttle > .admin-content-heading {
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 0;
+}
+
+.admin-shuttle .admin-content-heading .admin-content-actions,
+.admin-shuttle-version p {
+  margin: 0;
+}
+
+.admin-shuttle-version {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.admin-shuttle-status,
+.admin-shuttle-origin,
+.admin-shuttle-meta {
+  color: var(--sys-on-surface-variant);
+  font-size: 13px;
+}
+
+.admin-shuttle-filters {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--sys-outline-variant);
+}
+
+.admin-shuttle .admin-shuttle-filters label,
+.admin-shuttle-editor .admin-content-field,
+.admin-shuttle-review .admin-content-field {
+  margin-bottom: 0;
+}
+
+.admin-shuttle-records .admin-content-list li > button:not(.ui-button) {
+  gap: 4px;
+  min-height: 48px;
+  padding: 10px;
+}
+
+.admin-shuttle-records time {
+  font-size: 12px;
+  color: var(--sys-on-surface-variant);
+}
+
+.admin-shuttle-records .ui-button {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+.admin-shuttle-records summary .admin-shuttle-meta {
+  margin-inline-start: 4px;
+  font-weight: 400;
+}
+
+.admin-shuttle-record-entries {
+  display: grid;
+  gap: 12px;
+  max-block-size: 20rem;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.admin-shuttle-record-entries > li {
+  min-width: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sys-outline-variant);
+}
+
+.admin-shuttle-records .admin-shuttle-restore-scope {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  margin: 8px 0 0;
+}
+
+.admin-shuttle-records .admin-shuttle-restore-scope input {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+}
+
+.admin-shuttle-editor h3 {
+  scroll-margin-top: calc(var(--header-height, 76px) + 12px);
+}
+
+.admin-shuttle-editor fieldset {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-shuttle-editor-actions {
+  margin-top: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--sys-outline-variant);
+}
+
+.admin-shuttle-editor-actions .ui-button-ghost {
+  margin-inline-start: auto;
+}
+
+.admin-shuttle-draft-rows > .ui-button {
+  justify-self: start;
+}
+
+.admin-shuttle-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.admin-shuttle-full-field {
+  grid-column: 1 / -1;
+}
+
+.admin-shuttle-row {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--sys-outline-variant);
+  border-radius: var(--shape-card);
+  background: var(--sys-surface-low);
+  overflow-wrap: anywhere;
+}
+
+.admin-shuttle-row-heading,
+.admin-shuttle-date-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+}
+
+.admin-shuttle-row h3,
+.admin-shuttle-row h4 {
+  font-weight: 650;
+}
+
+.admin-shuttle-origin {
+  margin-top: -6px;
+}
+
+.admin-shuttle-date-group {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-shuttle-date-group > p {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin-shuttle-date-group small {
+  color: var(--sys-on-surface-variant);
+  font-weight: 400;
+}
+
+.admin-shuttle-date-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 12px;
+}
+
+.admin-shuttle-date-row input {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-shuttle-date-group .ui-button {
+  justify-self: start;
+  padding-inline: 8px;
+}
+
+.admin-shuttle-times,
+.admin-shuttle-departures,
+.admin-shuttle-changes {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-shuttle-comparisons {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-shuttle-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 12px;
+  border-radius: var(--shape-control);
+  background: var(--sys-secondary-container);
+  color: var(--sys-on-secondary-container);
+}
+
+.admin-shuttle-departures {
+  font-size: 14px;
+}
+
+.admin-shuttle-departures dt {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.admin-shuttle-review > .admin-content-actions {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+@media (max-width: 699px) {
+  .admin-shuttle-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-shuttle-filters > :nth-last-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+
+  .admin-shuttle-record-entries {
+    max-block-size: 14rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-shuttle-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-shuttle-editor-actions .ui-button-ghost {
+    margin-inline-start: 0;
+  }
+}

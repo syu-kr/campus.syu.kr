@@ -20,14 +20,13 @@ import {
   type LibrarySeason,
   type ReadingRoom,
 } from "@/lib/library";
-import { fetchShuttleSpecialPeriods } from "@/lib/api";
 import { getKoreaNow, getTodayInfo } from "@/lib/home";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import type { LiveDataResponse } from "@/types/live-data";
-import initialShuttleSpecialPeriods from "@/public/data/shuttle-special-periods.json";
 import { getPublicContentAlias } from "@/lib/public-content-aliases";
+import libraryAcademicTerms from "./academic-terms.json";
 
 type LibraryDictionary = Dictionary["pages"]["library"];
 type ReadingRoomStatusPayload = LiveDataResponse<ReadingRoom[]>;
@@ -53,9 +52,6 @@ function getUsageLabel(percentage: number, text: LibraryDictionary): string {
   return text.relaxed;
 }
 
-const INITIAL_SEMESTER_PERIODS =
-  initialShuttleSpecialPeriods.semesterPeriods;
-
 const FINALS_LIBRARY_START = Date.parse("2026-11-30T18:00:00+09:00");
 const FINALS_LIBRARY_END = Date.parse("2026-12-14T17:00:00+09:00");
 const FINALS_LIBRARY_SOURCE = "https://www.instagram.com/p/DgUSUZyIxH9/?img_index=1";
@@ -63,7 +59,7 @@ const FINALS_LIBRARY_SOURCE = "https://www.instagram.com/p/DgUSUZyIxH9/?img_inde
 function getInitialLibrarySeason(): LibrarySeason {
   return getLibrarySeason(
     getTodayInfo(getKoreaNow()).dateStringDash,
-    INITIAL_SEMESTER_PERIODS,
+    libraryAcademicTerms,
   );
 }
 
@@ -109,13 +105,6 @@ export default function LibraryPage() {
     }
   }, [finalsNoticeOpen, showFinalsNotice]);
 
-  const { data: shuttleSpecialPeriods } = useQuery({
-    queryKey: ["shuttle-special-periods"],
-    queryFn: () => fetchShuttleSpecialPeriods(),
-    staleTime: 5 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
-  });
-
   const {
     data: readingRoomStatus = EMPTY_READING_ROOM_STATUS,
     isLoading,
@@ -145,19 +134,9 @@ export default function LibraryPage() {
   });
   const rooms = getVisibleReadingRooms(readingRoomStatus.data);
 
-  const defaultSeason = useMemo<LibrarySeason | null>(() => {
-    if (!now) return null;
-
-    const semesterPeriods =
-      shuttleSpecialPeriods?.semesterPeriods?.length
-        ? shuttleSpecialPeriods.semesterPeriods
-        : INITIAL_SEMESTER_PERIODS;
-
-    return getLibrarySeason(
-      getTodayInfo(now).dateStringDash,
-      semesterPeriods,
-    );
-  }, [now, shuttleSpecialPeriods]);
+  const defaultSeason = now
+    ? getLibrarySeason(getTodayInfo(now).dateStringDash, libraryAcademicTerms)
+    : null;
 
   useEffect(() => {
     if (defaultSeason) {

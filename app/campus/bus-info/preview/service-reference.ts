@@ -1,7 +1,9 @@
 import type { ShuttleSpecialPeriod } from "@/types";
-import { applyShuttleSpecialPeriods, getShuttleScheduleType, isDateInSpecialPeriod, isReplacementSpecialPeriod } from "@/lib/shuttle-schedule";
+import { applyShuttleSpecialPeriods, getShuttleDayStatus, getShuttleScheduleType, isDateInSpecialPeriod, isReplacementSpecialPeriod } from "@/lib/shuttle-schedule";
 import { koreaDateKey, shiftPreviewDate, sortedDepartures, validPreviewDate } from "./preview-timetable";
 import { serviceTimetable, type ServiceRoute, type ShuttleServiceData } from "./service-data";
+import { legacyShuttleOrigins, regularShuttleTimes, withOfficialShuttleOrigins } from "@/lib/shuttle-regular";
+import type { ShuttleRegularProfile } from "@/types";
 
 function periodDates(period:ShuttleSpecialPeriod) {
   if(period.applicableDates.length) return period.applicableDates.filter(validPreviewDate);
@@ -19,32 +21,40 @@ export function referenceTables(route:ServiceRoute,now:Date,data:ShuttleServiceD
   const period=online.find(p=>isDateInSpecialPeriod(p,date))??online[0];
   const affects=!!period&&(period.routes.includes("all")||period.routes.includes(route.scheduleId));
   const activeOnline=!!period&&isDateInSpecialPeriod(period,date);
-  const exception=current.status==="ready"&&current.activeType==="special"&&!current.period?.id.startsWith("online-class-week");
+  const confirmed=current.status==="ready"||current.suspended;
+  const exception=confirmed&&current.activeType==="special"&&!current.period?.id.startsWith("online-class-week");
   const candidates=data.specialPeriods.specialPeriods.filter(p=>!p.id.startsWith("online-class-week")&&
     (p.routes.includes("all")||p.routes.includes(route.scheduleId)));
-  const nextSpecial=exception&&!current.period?undefined:candidates.find(p=>isDateInSpecialPeriod(p,date))??candidates
-    .filter(p=>(isReplacementSpecialPeriod(p)||p.addedTimes?.length)&&periodDates(p).some(day=>day>=date))
-    .sort((a,b)=>a.startDate.localeCompare(b.startDate))[0];
-  // Consecutive replacement tables may share a notice. Extensions can share a general source across separate events.
-  const specialPeriods=nextSpecial?candidates.filter(p=>p===nextSpecial||(
-    isReplacementSpecialPeriod(nextSpecial)&&isReplacementSpecialPeriod(p)&&
-    !!nextSpecial.sourceUrl&&p.sourceUrl===nextSpecial.sourceUrl
-  )):[];
-  const specialDates=[...new Set([...specialPeriods.flatMap(periodDates),...(exception?[date]:[])])].sort();
-  const confirmed=data.source!=="unavailable"&&current.status!=="unknown"&&!!schedule;
-  const currentKey=confirmed?(exception?"exception":activeOnline?"online":vacation&&route.id==="hwarangdae"?"vacation":vacation?null:"semester"):null;
-  return {date,vacation,period,affects,current,currentKey,defaultKey:currentKey??"semester",defaultFriday:new Date(`${date}T12:00:00Z`).getUTCDay()===5,exception,
-    specialPeriods,specialDates,defaultSpecialDate:specialDates.find(day=>day>=date)??specialDates[0]};
+  const activeOrUpcoming=candidates.filter(p=>periodDates(p).some(day=>day>=date));
+  // Older replacement notices can be split across several rows sharing a source.
+  const legacySources=new Set(activeOrUpcoming.filter(p=>!p.noticeId&&isReplacementSpecialPeriod(p)&&p.sourceUrl).map(p=>p.sourceUrl));
+  const specialPeriods=candidates.filter(p=>activeOrUpcoming.includes(p)||
+    (!p.noticeId&&isReplacementSpecialPeriod(p)&&legacySources.has(p.sourceUrl)));
+  const officialDates=[...new Set((data.specialPeriods.serviceExceptions??[])
+    .filter(item=>item.routeId===route.scheduleId&&item.date>=date&&validPreviewDate(item.date)).map(item=>item.date))]
+    .filter(day=>getShuttleDayStatus({dateString:day,specialPeriods:data.specialPeriods,holidays:data.holidays,now})
+      .serviceExceptions.some(item=>item.routeId===route.scheduleId));
+  const specialDates=[...new Set([...specialPeriods.flatMap(p=>periodDates(p).filter(day=>!p.noticeId||day>=date)),...officialDates])].sort();
+  const bus=withOfficialShuttleOrigins(data.buses).find(item=>item.id===route.scheduleId);
+  const hasVacation=route.id==="hwarangdae"||!!bus?.regularProfiles?.some(p=>p.season==="vacation");
+  const regularDates=(season: ShuttleRegularProfile["season"])=>[...new Set(bus?.regularProfiles?.filter(p=>p.season===season&&p.startDate>date).map(p=>p.startDate))].sort();
+  const currentKey=confirmed?(exception?"exception":activeOnline?"online":vacation&&hasVacation?"vacation":vacation?null:"semester"):null;
+  const defaultSpecialDate=exception?date:specialDates.find(day=>day>date)??specialDates.find(day=>day===date);
+  return {date,vacation,period,affects,current,currentKey,hasVacation,regularDates,defaultKey:currentKey??"semester",defaultFriday:new Date(`${date}T12:00:00Z`).getUTCDay()===5,exception,
+    specialDates,defaultSpecialDate};
 }
-export function referenceTimes(route:ServiceRoute,now:Date,data:ShuttleServiceData,key:string,friday:boolean,selectedDate?:string) {
-  const context=referenceTables(route,now,data),bus=data.buses.find(item=>item.id===route.scheduleId);
+export function referenceTimes(route:ServiceRoute,now:Date,data:ShuttleServiceData,key:string,friday:boolean,selectedDate?:string,origin?:ShuttleRegularProfile["origin"]) {
+  const context=referenceTables(route,now,data),bus=withOfficialShuttleOrigins(data.buses).find(item=>item.id===route.scheduleId);
   if(!bus||data.source==="unavailable") return [];
   if(key==="exception") {
     const date=selectedDate??context.defaultSpecialDate;
     return date&&context.specialDates.includes(date)?serviceTimetable({route,date,now,data}).scheduledTimes:[];
   }
   const type=key==="vacation"?(friday?"fridayVacation":"mondayToThursdayVacation"):(friday?"friday":"mondayToThursday");
-  if(key!=="online") return sortedDepartures(bus.schedules[type]);
+  if(key!=="online") {
+    const departureOrigin=origin??legacyShuttleOrigins[bus.id as keyof typeof legacyShuttleOrigins];
+    return departureOrigin?sortedDepartures(regularShuttleTimes(bus,departureOrigin,type,selectedDate??context.date,!selectedDate&&context.currentKey!==key)):sortedDepartures(bus.schedules[type]);
+  }
   const period=context.period;
   if(!period) return [];
   if(!context.affects) return sortedDepartures(bus.schedules[type]);

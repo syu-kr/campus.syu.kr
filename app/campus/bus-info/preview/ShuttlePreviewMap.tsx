@@ -12,7 +12,7 @@ import type { Locale } from "@/lib/i18n";
 import type { Point } from "./preview-data";
 import { vehiclePinSvg } from "./preview-vehicles";
 import { serviceRoadPaths, serviceVisits } from "./service-visits";
-import { serviceOutboundRoute, serviceRoutes, serviceTimetable, type ShuttleServiceData } from "./service-data";
+import { isShuttleReferenceOnly, serviceOutboundRoute, serviceRoutes, serviceTimetable, type ShuttleServiceData } from "./service-data";
 import { koreaDateKey } from "./preview-timetable";
 import { demoStopArrival } from "./service-demo";
 import { useStopArrivals, type ShuttleEtaEndpoint } from "./use-stop-arrivals";
@@ -42,8 +42,8 @@ export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data
     if(route.oneWay) return serviceRoadPaths(direction===1?serviceOutboundRoute:route);
     return serviceRoadPaths(route);
   },[route,direction]);
-  const collectionOpen=!data||pilotRoutes(now,data.buses,data.specialPeriods,data.holidays).length>0;
-  const estimates=useStopArrivals(now,!demo&&!!vehicle&&!received.stale&&collectionOpen,vehicle?.id,collectionOpen,etaEndpoint);
+  const collectionOpen=!data||!isShuttleReferenceOnly(data)&&pilotRoutes(now,data.buses,data.specialPeriods,data.holidays).length>0;
+  const estimates=useStopArrivals(now,!demo&&!!vehicle&&!received.stale&&collectionOpen,vehicle?.id,collectionOpen,etaEndpoint,data?.version);
   const hasLocations=received.locations.length>0;
   const selectVehicle=useCallback((id:string)=>{setVehicleId(id);setStopId(null);},[]);
   const vehicleLabel=useCallback((bus:BusLocation,index:number)=>{
@@ -55,6 +55,7 @@ export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data
     if(!demo&&data&&route&&visit.id===serviceVisits[route.id][0].id) {
       const date=koreaDateKey(now),timetable=serviceTimetable({route,date,now,data});
       if(timetable.status==="closed")return live.dayClosed;
+      if(timetable.status!=="ready")return live.arrivalUnknown;
       const departure=timetable.scheduledTimes.find(time=>Date.parse(`${date}T${time}:00+09:00`)>now.getTime());
       return departure?`${departure} ${live.departureAt}`:timetable.scheduledTimes.length?live.lastDeparted:live.arrivalUnknown;
     }

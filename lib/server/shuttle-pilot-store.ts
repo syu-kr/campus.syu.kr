@@ -5,16 +5,17 @@ import { etaServiceDate } from "../shuttle-eta";
 import { advanceShuttleLearning, type LearningState } from "../shuttle-learning";
 import { publishShuttleState } from "./shuttle-eta-cache";
 import { recordShuttleMetric } from "./shuttle-metrics";
+import { activePublicDataReference } from "./public-data-storage";
 
 type Cursor = ReturnType<typeof advancePilotObservation>["state"];
 type StoredState = LearningState & { cursors?: Cursor[]; lastFrameEmpty?: boolean; revision?: number };
 type Field = PilotFieldEvent & { vehicleKey: string };
-type WriteBlock = () => "closed" | "delayed" | undefined;
+type WriteBlock = () => "closed" | "delayed" | "schedule-changed" | undefined;
 const SAVE_INTERVAL_MS = 60_000;
 let pending: Promise<string> | undefined;
 let nextReceiptAt = -Infinity;
 
-export async function savePilotSample(rows: PilotObservation[], receipt: number, writeBlock: WriteBlock, field?: Field): Promise<string> {
+export async function savePilotSample(rows: PilotObservation[], receipt: number, writeBlock: WriteBlock, field?: Field, expectedRevision?: number): Promise<string> {
   const blocked = writeBlock();
   if (blocked) return blocked;
   if (!field) {
@@ -23,15 +24,15 @@ export async function savePilotSample(rows: PilotObservation[], receipt: number,
       return "duplicate";
     }
     if (pending) return pending.then(result => writeBlock() ?? (result === "saved" || result === "duplicate" ?
-      receipt < nextReceiptAt ? "duplicate" : savePilotSample(rows, receipt, writeBlock) : result));
-    const operation = saveFrame(rows, receipt, writeBlock);
+      receipt < nextReceiptAt ? "duplicate" : savePilotSample(rows, receipt, writeBlock, undefined, expectedRevision) : result));
+    const operation = saveFrame(rows, receipt, writeBlock, undefined, expectedRevision);
     pending = operation;
     try { return await operation; } finally { if (pending === operation) pending = undefined; }
   }
-  return saveFrame(rows, receipt, writeBlock, field);
+  return saveFrame(rows, receipt, writeBlock, field, expectedRevision);
 }
 
-async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: WriteBlock, field?: Field) {
+async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: WriteBlock, field?: Field, expectedRevision?: number) {
   const db = getFirestore(), expires_at = admin.firestore.Timestamp.fromMillis(receipt + 30 * 86400_000);
   const receipts = db.collection("shuttle_pilot_receipts"), sample = receipts.doc(String(receipt));
   const latest = db.collection("shuttle_eta").doc("current");
@@ -39,7 +40,14 @@ async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: 
   let committed: StoredState | undefined, readback: StoredState | undefined, gate = -Infinity, writes = 0;
   const result = await db.runTransaction(async transaction => {
     committed = undefined; readback = undefined; gate = -Infinity; writes = 0;
-    recordShuttleMetric("collection.transaction", { attempts: 1, reads: 1 });
+    recordShuttleMetric("collection.transaction", { attempts: 1 });
+    if (expectedRevision !== undefined) {
+      recordShuttleMetric("collection.transaction", { reads: 1 });
+      // A publication racing this transaction forces Firestore to retry the read.
+      const active = await transaction.get(activePublicDataReference(db));
+      if (active.data()?.revision !== expectedRevision) return "schedule-changed";
+    }
+    recordShuttleMetric("collection.transaction", { reads: 1 });
     const current = await transaction.get(latest);
     const stored = current.data() as (StoredState & { schemaVersion?: number }) | undefined;
     if (stored?.receivedAt && Number.isSafeInteger(stored.receivedAt)) gate = stored.receivedAt + SAVE_INTERVAL_MS;
@@ -72,13 +80,14 @@ async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: 
       if (index < 0) return "delayed";
       const state = derived[index].state;
       if (state.routeId !== rows[index].routeId || state.status !== rows[index].status || state.pattern !== rows[index].pattern ||
-        field.observedAt < state.firstObservedAt - 5_000) return "delayed";
+        state.planKey !== rows[index].planKey || field.observedAt < state.firstObservedAt - 5_000) return "delayed";
       const key = createHash("sha256").update(`${state.runId}:${field.visitId}:${field.event}`).digest("hex");
       fieldRecord = receipts.doc(`field-${key}`);
       recordShuttleMetric("collection.transaction", { reads: 1 });
       if ((await transaction.get(fieldRecord)).exists) return "duplicate";
       fieldEvent = {
         vehicleKey: state.vehicleKey, runId: state.runId, routeId: state.routeId, status: state.status, pattern: state.pattern,
+        ...(state.planKey && { planKey: state.planKey }),
         visitId: field.visitId, event: field.event, observedAt: field.observedAt,
         windowStart: null, windowEnd: field.observedAt, method: "field-observer", validation: "reported",
         measuredAt: field.observedAt, measurementSource: "field-observer",

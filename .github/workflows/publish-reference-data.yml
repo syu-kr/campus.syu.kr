@@ -13,6 +13,7 @@ permissions:
 concurrency:
   group: public-data-firebase
   cancel-in-progress: false
+  queue: max
 
 jobs:
   publish:

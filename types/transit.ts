@@ -12,6 +12,20 @@ export interface ShuttleBusSchedule {
   };
   lastUpdated: string;
   additionalService?: ShuttleAdditionalService;
+  regularProfiles?: ShuttleRegularProfile[];
+}
+
+export interface ShuttleRegularProfile {
+  id: string;
+  draftId?: string;
+  name?: string;
+  routeId: "shuttle-0" | "shuttle-1" | "shuttle-2";
+  origin: "campus" | "hwarangdae" | "seokgye" | "byeollae";
+  season: "semester" | "vacation";
+  dayGroup: "mondayToThursday" | "friday";
+  startDate: string;
+  endDate: string;
+  times: string[];
 }
 
 export type ShuttleScheduleType =
@@ -31,6 +45,8 @@ export type ShuttleAdditionalService = {
 export interface ShuttleSpecialPeriod {
   id: string;
   name: string;
+  nameEn?: string;
+  noticeId?: string;
   startDate: string;
   endDate: string;
   description: string;

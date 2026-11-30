@@ -11,6 +11,7 @@ type Run = PilotObservation & { runId: string; leg: number; fraction: number; pa
 export type LearningState = { receivedAt: number; runs: Run[]; profiles: TimingProfiles; pending: PilotEvent[]; learned: { key: string; at: number }[] };
 export type LearningPoint = PilotObservation & { runId: string | null; advanced: boolean };
 export type DeparturePlans = Partial<Record<number, number[]>>;
+type RouteStopCounts = Partial<Record<number, number>>;
 const routes: Record<number, ShuttleRoute> = {1:"hwarangdae",2:"seokgye",3:"byeollae"};
 // Stored OSRM road references (2026-10-31), not bus observations or demonstration timings.
 const roadSeconds: Record<ShuttleRoute, number[]> = {hwarangdae:[410.9],seokgye:[389.3,56.5,69.4,83.1,454.1],byeollae:[332.3,497]};
@@ -55,12 +56,12 @@ function legTime(from: string, fallback: number, pattern: string, at: number, li
   const weight=n/(n+5);
   return {seconds:observed===null?prior:prior*(1-weight)+observed*weight,basis:n?"observed" as const:historical!==null?"history" as const:"route" as const};
 }
-export function scheduledShuttleTrips(live: TimingProfiles, history: TimingProfiles, plans: DeparturePlans, patterns: Partial<Record<number, string>>, now: number, validUntil = now): ScheduledShuttleTrip[] {
+export function scheduledShuttleTrips(live: TimingProfiles, history: TimingProfiles, plans: DeparturePlans, patterns: Partial<Record<number, string>>, now: number, validUntil = now, stopCounts: RouteStopCounts = {}): ScheduledShuttleTrip[] {
   const selected: ScheduledShuttleTrip[] = [];
   for (const [id, departures] of Object.entries(plans)) {
     const route = routes[Number(id)], pattern = patterns[Number(id)];
     if (!route || !pattern || !departures) continue;
-    const visits = serviceVisits[route];
+    const visits = serviceVisits[route].slice(0, stopCounts[Number(id)]);
     const trips: ScheduledShuttleTrip[] = [];
     for (const departureAt of [...new Set(departures)].sort((a,b)=>a-b)) {
       if (!Number.isSafeInteger(departureAt) || etaServiceDate(departureAt) !== etaServiceDate(now)) continue;
@@ -111,7 +112,7 @@ export function advanceShuttleLearning(value: LearningState | undefined, points:
   for(const arrival of events.filter(e=>e.event==="arrival")) {
     const route=routes[arrival.routeId],visits=route?serviceVisits[route]:[],index=visits.findIndex(v=>v.id===arrival.visitId);
     if(index<1)continue;
-    const departure=pending.find(e=>e.runId===arrival.runId&&e.status===arrival.status&&e.pattern===arrival.pattern&&e.visitId===visits[index-1].id&&e.event==="departure"&&e.method===arrival.method&&e.observedAt<arrival.observedAt);
+    const departure=pending.find(e=>e.runId===arrival.runId&&e.status===arrival.status&&e.pattern===arrival.pattern&&e.planKey===arrival.planKey&&e.visitId===visits[index-1].id&&e.event==="departure"&&e.method===arrival.method&&e.observedAt<arrival.observedAt);
     const key=`${arrival.runId}:${visits[index-1].id}`;
     if(departure&&!learned.some(e=>e.key===key)&&etaServiceDate(departure.observedAt)===etaServiceDate(arrival.observedAt)) {
       recordTravel(profiles,visits[index-1].id,(arrival.observedAt-departure.observedAt)/1000,departure.observedAt,arrival.pattern);
@@ -119,7 +120,7 @@ export function advanceShuttleLearning(value: LearningState | undefined, points:
     }
   }
   for(const departure of events.filter(e=>e.event==="departure")) {
-    const arrival=pending.find(e=>e.runId===departure.runId&&e.visitId===departure.visitId&&e.event==="arrival"&&e.method===departure.method&&e.observedAt<departure.observedAt);
+    const arrival=pending.find(e=>e.runId===departure.runId&&e.planKey===departure.planKey&&e.visitId===departure.visitId&&e.event==="arrival"&&e.method===departure.method&&e.observedAt<departure.observedAt);
     const key=`${departure.runId}:${departure.visitId}:dwell`;
     if(arrival&&!learned.some(e=>e.key===key)) {recordTravel(profiles,`${departure.visitId}:dwell`,(departure.observedAt-arrival.observedAt)/1000,arrival.observedAt,departure.pattern);learned.push({key,at:departure.observedAt});}
   }
@@ -146,7 +147,7 @@ export function advanceShuttleLearning(value: LearningState | undefined, points:
   }
   return {receivedAt:receipt,runs:runs.slice(0,10),profiles,pending:pending.slice(-128),learned:learned.slice(-128)};
 }
-export function learningArrivals(state: LearningState | undefined, history: TimingProfiles, plans: DeparturePlans, now: number, selectedVehicleKey?: string): StopEta[] {
+export function learningArrivals(state: LearningState | undefined, history: TimingProfiles, plans: DeparturePlans, now: number, selectedVehicleKey?: string, stopCounts: RouteStopCounts = {}): StopEta[] {
   if(!state||!Number.isSafeInteger(state.receivedAt)||state.receivedAt>now||now-state.receivedAt>=90_000||!Array.isArray(state.runs)||state.runs.length>10)return [];
   const results: StopEta[]=[];
   for(const [index,run] of state.runs.entries()) {
@@ -157,7 +158,7 @@ export function learningArrivals(state: LearningState | undefined, history: Timi
       now-run.measuredAt>=90_000||etaServiceDate(run.measuredAt)!==etaServiceDate(now)||
       !Number.isInteger(run.leg)||!finite(run.fraction)||run.fraction<0||run.fraction>1||
       state.runs.some((other,n)=>n!==index&&(other.vehicleKey===run.vehicleKey||other.runId===run.runId)))continue;
-    const route=routes[run.routeId],visits=serviceVisits[route];
+    const route=routes[run.routeId],visits=serviceVisits[route].slice(0, stopCounts[run.routeId]);
     if(run.leg<0||run.leg>=visits.length-1)continue;
     let arrival=run.measuredAt;
     // The published times are origin departures, never segment travel times or headways.

@@ -112,3 +112,21 @@ it("takes one final forecast at collection closure and stops repeating requests 
     expect(fetch).toHaveBeenCalledTimes(2);expect(result.current.scheduled.size).toBe(1);
   }finally{unmount();client.clear();}
 });
+
+
+it("drops an observed ETA when its confirmed schedule coverage expires first", async () => {
+  const t=Date.parse("2026-11-03T15:00:00+09:00"),visitId="seokgye-taereung-7";
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    status:"learning",arrivals:[{visitId,arrivalAt:t+600000,measuredAt:t,validUntil:t+90000}],
+    context:{serviceDate:"2026-11-03",version:"v1",generatedAt:t,validUntil:t+30000},
+  })));
+  const client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
+  const wrapper=({children}:{children:ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const {result,rerender,unmount}=renderHook(({at})=>useStopArrivals(new Date(at),true,undefined,false,undefined,"v1"),
+    {wrapper,initialProps:{at:t}});
+  try {
+    await waitFor(()=>expect(result.current.minutes.get(visitId)).toBe(10));
+    rerender({at:t+30000});
+    expect(result.current.minutes.size).toBe(0);
+  } finally {unmount();client.clear();}
+});

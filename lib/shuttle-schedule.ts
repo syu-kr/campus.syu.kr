@@ -7,9 +7,10 @@ import type {
   ShuttleSpecialPeriods,
 } from "@/types";
 import type { PublicHolidaySnapshot } from "@/types/public-holidays";
-import { getKoreaDateTimeParts } from "@/lib/korea-time";
-import { getPublicHoliday } from "@/lib/public-holidays";
-import { getDictionary, type Locale } from "@/lib/i18n";
+import { getKoreaDateTimeParts } from "./korea-time";
+import { getPublicHoliday } from "./public-holidays";
+import { getDictionary, type Locale } from "./i18n";
+import { projectLegacyShuttleBuses } from "./shuttle-regular";
 
 const SCHEDULE_TYPES: ShuttleScheduleType[] = [
   "mondayToThursday",
@@ -349,7 +350,8 @@ export function applyShuttleSpecialPeriods({
   dateString: string;
   specialPeriods?: ShuttleSpecialPeriods;
 }) {
-  const normalizedBuses = buses.map((bus) => ({
+  const datedBuses = specialPeriods ? projectLegacyShuttleBuses(buses, specialPeriods, dateString, true) : buses;
+  const normalizedBuses = datedBuses.map((bus) => ({
     ...bus,
     schedules: createScheduleCopy(bus.schedules),
   }));
