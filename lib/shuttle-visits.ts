@@ -1,7 +1,7 @@
 export type ShuttleRoute = "hwarangdae" | "seokgye" | "byeollae";
-export const shuttleScheduleIds: Record<ShuttleRoute, string> = {
+export const shuttleScheduleIds = {
   hwarangdae: "shuttle-0", seokgye: "shuttle-1", byeollae: "shuttle-2",
-};
+} as const satisfies Record<ShuttleRoute, string>;
 
 // Registered places, not field-calibrated boarding positions. Geofence events remain candidates.
 export const shuttlePlaces = {

@@ -78,3 +78,24 @@ it("clears the pending token timeout when the dashboard unmounts", () => {
   const { unmount } = render(<AdminDashboard user={account} counts={counts} roommates={null}>{null}</AdminDashboard>);
   unmount();expect(vi.getTimerCount()).toBe(0);
 });
+
+it("loads shuttle data only when its navigation opens and clears it after permissions change", async () => {
+  const denied = vi.fn();
+  const fetcher = vi.fn(async (url: string) => url === "/api/admin/content"
+    ? Response.json({ items: [], mediaAvailable: false })
+    : Response.json({ scheduleVersion: "private-time-table-version", drafts: [], activeDrafts: [], requests: [], history: [], publishingEnabled: true }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<AdminDashboard user={user("operator")} counts={counts} roommates={null} onAccessLost={denied}>{null}</AdminDashboard>);
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(fetcher.mock.calls[0][0]).toBe("/api/admin/content");
+  fireEvent.click(screen.getByRole("button", { name: "셔틀 시간표" }));
+  expect(await screen.findByRole("heading", { name: "셔틀 시간표 관리" })).toBeVisible();
+  await waitFor(() => expect(screen.getByTitle("private-time-table-version")).toBeVisible());
+  expect(fetcher.mock.calls[1][0]).toBe("/api/admin/shuttle-schedules");
+
+  fetcher.mockImplementation(async () => Response.json({ error: "관리자 권한이 없습니다" }, { status: 403 }));
+  fireEvent.click(screen.getByRole("button", { name: "목록 다시 불러오기" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("다시 로그인");
+  expect(denied).toHaveBeenCalledOnce();
+  expect(screen.queryByTitle("private-time-table-version")).not.toBeInTheDocument();
+});

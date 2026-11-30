@@ -80,4 +80,12 @@ npm run data:snapshot -- --rollback <retained-version> --expected-current <curre
 
 물리적인 오래된 객체 자동 삭제는 포함하지 않았다. 논리적 복구 목록은 최대 7개이며 발행 횟수에 따라 교체되므로 보존 기간을 보장하지 않는다. 과거 Storage 객체가 남아 있어도 현재 retained 목록 밖이면 공식 rollback 대상이 아니다. raw 파일·manifest를 검증한 로컬 current 아카이브는 보존 자료이며 실제 운영 rollback 실행 증거가 아니다. 활성/복구 버전과 사용 앱을 확인한 뒤 별도 정리한다. 최초 전환의 실제 대조와 롤백 증거가 확보되기 전에는 원본 public 파일을 삭제하지 않는다.
 
+## 관리자 셔틀 시간표 발행
+
+`/admin`의 셔틀 시간표 메뉴는 기존 관리자 인증을 사용한다. 발행을 활성화하려면 앱 서버 환경과 GitHub Actions 저장소 변수에서 각각 `PUBLIC_DATA_BACKEND=firebase`, `SHUTTLE_ADMIN_PUBLISH_ENABLED=1`을 설정한다. 발행 작업자는 기존 Storage 버킷과 서비스 계정을 사용한다. 적용 전 해당 계정에서 공개 snapshot 검증·저장과 Firestore 활성 포인터·요청·이력 트랜잭션의 권한을 스테이징에서 확인한다.
+
+**Publish Admin Shuttle Schedule**은 현재 main의 push CI 성공을 확인한 뒤 5분 주기로 대기 요청을 확인한다. 같은 워크플로를 `request_id`로 수동 실행할 수 있다. 활성 전환된 요청은 공개 `/api/shuttle-schedule`의 시간표 버전으로 확인하며, 관리 화면에 지연이 표시되면 같은 요청의 공개 확인을 다시 실행한다. 운영의 네트워크·캐시를 포함한 120초 반영 목표는 활성 전환 시점부터 측정한다.
+
+관리자 복원은 변경 전 셔틀 파일이 있는 불변 snapshot을 읽는다. 자동 복구의 최근 버전 목록과 별개로 관리자 발행 이력이 참조하는 snapshot은 보존 대상이다.
+
 검증에는 원본 22파일 dry-run, 불변 업로드 재개/충돌, 부분·손상 자료 활성 거부, revision 경쟁, 범위 밖 파일 보존, 수집기 식단 경로 회귀, 기존 졸업 계산·저장·번역·IndexNow 테스트를 사용한다. 실제 버킷/데이터 전환, 리전 간 성능, 최종 빌드 tracing과 운영 자동화 실행 증거는 릴리스 기록에 별도로 남긴다.

@@ -40,7 +40,7 @@ export function parseEtaResponse(value: unknown): EtaResponse {
       return !Object.hasOwn(serviceVisits, String(trip.route)) ||
       typeof trip.key !== "string" || !trip.key || trip.key.length > 256 || !timestamp(trip.departureAt) ||
       typeof trip.pattern !== "string" || trip.pattern.length > 256 || !Array.isArray(stops) ||
-      stops.length !== serviceVisits[trip.route as keyof typeof serviceVisits].length ||
+      stops.length !== serviceVisits[trip.route as keyof typeof serviceVisits].length && !(trip.route === "byeollae" && stops.length === 2) ||
       stops.some((row, i) => !scheduled(row) || row.visitId !== serviceVisits[trip.route as keyof typeof serviceVisits][i].id ||
         row.departureAt !== trip.departureAt || i > 0 && row.arrivalAt < stops[i - 1].arrivalAt);
     }))) {

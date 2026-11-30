@@ -47,18 +47,13 @@ it("preserves private selected-vehicle estimates on the public endpoint", async 
   expect(result.headers.get("cache-control")).toBe("private, no-store");
 });
 
-it.each([[1000, "public, max-age=0, s-maxage=1, must-revalidate"], [0, "no-store"]] as const)(
-  "never caches a general ETA beyond its receipt expiry",
-  async (remaining, expected) => {
-    vi.useFakeTimers({toFake:["Date"]});
-    vi.setSystemTime(new Date("2026-11-03T15:00:10+09:00"));
-    mocks.eta.mockResolvedValueOnce({status:"learning",arrivals:[{
-      visitId:"seokgye-4",arrivalAt:Date.now()+60000,measuredAt:Date.now()-89000,validUntil:Date.now()+remaining,
-    }]});
-    const response = await publicEta(new Request("https://example.invalid/api/bus/shuttle/eta"));
-    expect(response.headers.get("cache-control")).toBe(expected);
-  },
-);
+it("runs a fresh authoritative ETA check for every public request", async () => {
+  mocks.eta.mockResolvedValue({status:"learning",arrivals:[],scheduledArrivals:[]});
+  const request = new Request("https://example.invalid/api/bus/shuttle/eta");
+  expect((await publicEta(request)).headers.get("cache-control")).toBe("private, no-store");
+  expect((await publicEta(request)).headers.get("cache-control")).toBe("private, no-store");
+  expect(mocks.eta).toHaveBeenCalledTimes(2);
+});
 
 it("keeps the synthetic probe exclusive to preview without accessing observations", async () => {
   const denied = await publicEta(new Request("https://example.invalid/api/bus/shuttle/eta?check=1"));
@@ -70,12 +65,6 @@ it("keeps the synthetic probe exclusive to preview without accessing observation
   expect(mocks.eta).not.toHaveBeenCalled();
   expect(mocks.positions).not.toHaveBeenCalled();
 });
-it("never caches a scheduled response past its model validity",async()=>{
-  vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-11-03T15:00:10+09:00"));
-  mocks.eta.mockResolvedValueOnce({status:"learning",arrivals:[],context:{serviceDate:"2026-11-03",version:"test",generatedAt:Date.now()-299000,validUntil:Date.now()+1000}});
-  expect((await publicEta(new Request("https://example.invalid/api/bus/shuttle/eta"))).headers.get("cache-control")).toContain("s-maxage=1");
-});
-
 it("rejects conflicting selectors before a database read", async () => {
   const denied = await publicEta(new Request("https://example.invalid/api/bus/shuttle/eta?vehicleId=A&vehicleId=B"));
   expect(denied.status).toBe(400);

@@ -1,85 +1,92 @@
-import { applyShuttleSpecialPeriods, getShuttleDayStatus, getShuttleScheduleType, isDateInSpecialPeriod, timeToMinutes } from "../shuttle-schedule";
+import { PUBLIC_HOLIDAY_MAX_AGE_MS } from "../public-holidays";
+import { serviceVisits } from "../shuttle-visits";
 import { etaServiceDate, type EtaResponse } from "../shuttle-eta";
-import { shuttleScheduleIds, type ShuttleRoute } from "../shuttle-visits";
-import { loadShuttleServiceData } from "./shuttle-service-data";
 import { learningArrivals, scheduledShuttleTrips, nextScheduledShuttleArrivals, type TimingProfiles, type DeparturePlans } from "../shuttle-learning";
 import { getKoreaDateTimeParts } from "../korea-time";
 import { shuttleVehicleKey } from "./shuttle-vehicle";
-import { pilotRoutes, servicePattern, shuttleCollectionLeadMinutes } from "../shuttle-service-window";
+import { confirmShuttleData, shuttlePlans, type ConfirmedShuttleData } from "./shuttle-plan";
 import { readShuttleHistory, readShuttleModel, readShuttleState } from "./shuttle-eta-cache";
 export { servicePattern } from "../shuttle-service-window";
 
-const routeNames: ShuttleRoute[] = ["hwarangdae", "seokgye", "byeollae"];
 let scheduledProfiles: { version: string; live: TimingProfiles; history: TimingProfiles; validUntil: number } | undefined;
+const empty = (): EtaResponse => ({ status: "learning", arrivals: [] });
+
+function forecastExpiry(data: ConfirmedShuttleData, plans: ReturnType<typeof shuttlePlans>, now: number) {
+  const dayEnd = Date.parse(`${etaServiceDate(now)}T00:00:00+09:00`) + 86400_000;
+  const holidayExpiry = Date.parse(data.holidays.lastSuccessAt ?? "") + PUBLIC_HOLIDAY_MAX_AGE_MS;
+  if (!plans.length || !Number.isFinite(holidayExpiry)) return now;
+  const nextOpening = Math.min(...plans.filter(plan => plan.opensAt > now).map(plan => plan.opensAt));
+  // A prior model may cover a short receiver outage within the same plan.
+  const refreshAt = plans.some(plan => plan.collectionOpen) ? now + 5 * 60_000 : dayEnd;
+  return Math.min(dayEnd, holidayExpiry, nextOpening, refreshAt);
+}
 
 export async function readShuttleEta(vehicleId?: string): Promise<EtaResponse> {
+  if ([0, 6].includes(getKoreaDateTimeParts(new Date()).dayOfWeek)) return empty();
+  const data = await confirmShuttleData();
+  if (!data) return empty();
+
   const now = new Date(), day = etaServiceDate(+now);
-  if ([0, 6].includes(getKoreaDateTimeParts(now).dayOfWeek)) return { status: "learning", arrivals: [] };
-  const data = await loadShuttleServiceData();
-  if (data.source !== "firebase-storage") return { status: "learning", arrivals: [] };
-  const { buses, specialPeriods: periods, holidays } = data;
-  const plans: DeparturePlans = {}, patterns: Partial<Record<number, string>> = {};
-  for (const [index, route] of routeNames.entries()) {
-    const pattern = servicePattern(route, now, buses, periods, holidays);
-    if (!pattern) continue;
-    const id = shuttleScheduleIds[route], routeId = index + 1;
-    if (periods.specialPeriods.some(p => isDateInSpecialPeriod(p, day) && (p.routes.includes("all") || p.routes.includes(id)) && (p.daytimeIntervals || p.additionalServices?.length))) continue;
-    patterns[routeId] = pattern;
-    const type = getShuttleScheduleType(now, periods);
-    const status = getShuttleDayStatus({ dateString: day, specialPeriods: periods, holidays, now });
-    const times = status.operationStatus === "exception" ? status.serviceExceptions.filter(e => e.routeId === id).flatMap(e => e.times) :
-      type ? applyShuttleSpecialPeriods({ buses: buses.filter(b => b.id === id), dateString: day, specialPeriods: periods }).buses[0]?.schedules[type] ?? [] : [];
-    plans[routeId] = times.filter(t => timeToMinutes(t) !== null).map(t => Date.parse(`${day}T${t}:00+09:00`)).sort((a, b) => a - b);
-  }
-  const version = JSON.stringify([data.version, day, plans, patterns, holidays.lastSuccessAt]);
-  const allowed = pilotRoutes(now, buses, periods, holidays);
-  const dayEnd=Date.parse(`${day}T00:00:00+09:00`)+86400_000;
-  const holidayExpiry=Date.parse(holidays.lastSuccessAt??"")+3*86400_000;
-  const openings=Object.entries(plans).flatMap(([id,times])=>(times??[]).map(at=>at-shuttleCollectionLeadMinutes(patterns[Number(id)]!)*60000)).filter(at=>at>+now);
-  // shortcut: keep scheduled forecasts through a five-minute outage; tune only against observed disruption errors.
-  const validUntil=Math.min(dayEnd,holidayExpiry,allowed.length?+now+5*60000:Math.min(...openings,dayEnd));
-  const context={serviceDate:day,version:data.version,generatedAt:+now,validUntil:Number.isFinite(validUntil)?validUntil:+now};
-  if (!Object.keys(plans).length) return { status: "learning", arrivals: [], scheduledArrivals: [], trips: [], context };
-  const prior=scheduledProfiles?.version===version&&scheduledProfiles.validUntil>Date.now()?scheduledProfiles:undefined;
-  const scheduled=(live:TimingProfiles,history:TimingProfiles,at:number,until:number)=>{
-    const trips=scheduledShuttleTrips(live,history,plans,patterns,at,until);
-    return {trips,scheduledArrivals:nextScheduledShuttleArrivals(trips,at)};
-  };
-  if (!allowed.length) {
-    if (vehicleId !== undefined) return { status: "learning", arrivals: [], context };
-    if (!prior) {
-      const [history, live] = await Promise.all([readShuttleHistory(version), readShuttleModel()]);
-      scheduledProfiles = { version, history, live, validUntil };
+  const planned = shuttlePlans(data, now);
+  const version = JSON.stringify(planned.map(plan => plan.key));
+  const prior = scheduledProfiles?.version === version && scheduledProfiles.validUntil > +now ? scheduledProfiles : undefined;
+  const supportsLive = planned.some(plan => plan.collectionOpen);
+  let state: Awaited<ReturnType<typeof readShuttleState>> = undefined;
+  let profiles: TimingProfiles = {}, history: TimingProfiles = {};
+  let outageExpiry = Infinity, degraded = false;
+  if (supportsLive) {
+    const [stateResult, historyResult] = await Promise.allSettled([readShuttleState(), readShuttleHistory(version)]);
+    state = stateResult.status === "fulfilled" ? stateResult.value : undefined;
+    const historyProfiles = historyResult.status === "fulfilled" ? historyResult.value : prior?.history;
+    if (!historyProfiles) throw new Error("Shuttle history unavailable");
+    history = historyProfiles;
+    let model = state?.profiles;
+    let reused = historyResult.status === "rejected";
+    if (!model) {
+      try { model = await readShuttleModel(); }
+      catch { model = prior?.live; reused = true; }
     }
-    if (etaServiceDate(Date.now()) !== day) return { status: "learning", arrivals: [] };
-    const profiles=prior??scheduledProfiles!;
-    return { status: "learning", arrivals: [], ...scheduled(profiles.live,profiles.history,Date.now(),context.validUntil), context };
+    if (!model) throw new Error("Shuttle model unavailable");
+    profiles = model;
+    if (reused && prior) outageExpiry = prior.validUntil;
+    degraded = reused || stateResult.status === "rejected";
+  } else if (planned.length && vehicleId === undefined) {
+    if (prior) ({ live: profiles, history } = prior);
+    else [history, profiles] = await Promise.all([readShuttleHistory(version), readShuttleModel()]);
   }
-  const [stateResult,historyResult] = await Promise.allSettled([readShuttleState(), readShuttleHistory(version)]);
-  const live=stateResult.status==="fulfilled"?stateResult.value:undefined;
-  // A failed read is not evidence of an empty model. Only reuse an unexpired, same-plan snapshot.
-  const history=historyResult.status==="fulfilled"?historyResult.value:prior?.history;
-  if(!history) throw new Error("Shuttle history unavailable");
-  let profiles=live?.profiles;
-  let modelFailed=false;
-  if(!profiles) {
-    try {profiles=await readShuttleModel();}
-    catch {modelFailed=true;profiles=prior?.live;}
+
+  const current = await confirmShuttleData(data);
+  const readAt = Date.now();
+  if (!current || etaServiceDate(readAt) !== day) return empty();
+  const currentPlans = shuttlePlans(current, new Date(readAt));
+  const unchanged = currentPlans.filter(plan => planned.some(previous => previous.key === plan.key));
+  const unexpired = Math.min(outageExpiry, forecastExpiry(current, currentPlans, readAt));
+  const context = {
+    serviceDate: day, version: current.version, generatedAt: readAt,
+    validUntil: Math.max(readAt, unexpired), ...(degraded && { degraded: true }),
+  };
+  if (!unchanged.length || unexpired <= readAt) {
+    return { ...empty(), ...(vehicleId === undefined && { scheduledArrivals: [], trips: [] }), context };
   }
-  if(!profiles) throw new Error("Shuttle model unavailable");
-  const reused=historyResult.status==="rejected"||modelFailed;
-  const degraded=reused||stateResult.status==="rejected";
-  const readAt = Date.now(), stillAllowed = pilotRoutes(new Date(readAt), buses, periods, holidays);
-  if (etaServiceDate(readAt) !== day) return { status: "learning", arrivals: [] };
-  for (const id of Object.keys(plans)) if (patterns[Number(id)] !== servicePattern(routeNames[Number(id) - 1], new Date(readAt), buses, periods, holidays)) delete plans[Number(id)];
-  const forecastExpiry=reused?Math.min(validUntil,prior!.validUntil):validUntil;
-  scheduledProfiles = { version, live: profiles, history, validUntil:forecastExpiry };
-  const compatible = live ? { ...live, runs: live.runs.filter(r => r.pattern === servicePattern(routeNames[r.routeId - 1], new Date(readAt), buses, periods, holidays)) } : undefined;
-  const livePlans = Object.fromEntries(Object.entries(plans).filter(([id]) => stillAllowed.includes(Number(id))));
+  if ((supportsLive || vehicleId === undefined) && unchanged.length === planned.length) scheduledProfiles = { version, live: profiles, history, validUntil: unexpired };
+  const departures: DeparturePlans = Object.fromEntries(unchanged.map(plan => [plan.routeId, plan.departures]));
+  const patterns = Object.fromEntries(unchanged.map(plan => [plan.routeId, plan.pattern]));
+  const livePlans = Object.fromEntries(unchanged.filter(plan => plan.collectionOpen).map(plan => [plan.routeId, plan.departures]));
+  const compatible = state && {
+    ...state,
+    runs: state.runs.filter(run => unchanged.some(plan => plan.collectionOpen && plan.routeId === run.routeId && plan.key === run.planKey && plan.vehicleStatuses.includes(run.status))),
+  };
+  const stopCounts = Object.fromEntries(unchanged.filter(plan => plan.stopCount).map(plan => [plan.routeId, plan.stopCount]));
+  const arrivals = learningArrivals(compatible, history, livePlans, readAt, vehicleId === undefined ? undefined : shuttleVehicleKey(vehicleId, readAt), stopCounts)
+    .map(arrival => {
+      const route = unchanged.find(plan => plan.collectionOpen && serviceVisits[plan.route].some(visit => visit.id === arrival.visitId));
+      return { ...arrival, validUntil: Math.min(arrival.validUntil, route?.closesAt ?? unexpired, unexpired) };
+    });
+  const trips = vehicleId === undefined ? scheduledShuttleTrips(profiles, history, departures, patterns, readAt, unexpired, stopCounts) : [];
   return {
     status: "learning",
-    arrivals: learningArrivals(compatible, history, livePlans, readAt, vehicleId === undefined ? undefined : shuttleVehicleKey(vehicleId, readAt)),
-    ...(vehicleId === undefined ? scheduled(profiles,history,readAt,forecastExpiry) : {}),
-    context:{...context,generatedAt:readAt,validUntil:forecastExpiry,...degraded?{degraded:true}:{}},
+    arrivals,
+    ...(vehicleId === undefined && { trips, scheduledArrivals: nextScheduledShuttleArrivals(trips, readAt) }),
+    context,
   };
 }

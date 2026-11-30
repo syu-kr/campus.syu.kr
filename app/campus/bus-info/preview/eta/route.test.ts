@@ -1,29 +1,37 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
-import buses from "@/public/data/shuttle-bus-schedule.json";
+import {withOfficialShuttleOrigins} from "@/lib/shuttle-regular";
+import {parseEtaResponse} from "../eta-response";
+import canonicalBuses from "@/public/data/shuttle-bus-schedule.json";
 import calendar from "@/public/data/shuttle-special-periods.json";
-import type {PublicHolidaySnapshot,ShuttleSpecialPeriods} from "@/types";
+import type {PublicHolidaySnapshot,ShuttleBusSchedule,ShuttleSpecialPeriods} from "@/types";
 import type { EtaResponse } from "@/lib/shuttle-eta";
+import {shuttlePlans} from "@/lib/server/shuttle-plan";
 import {servicePattern} from "@/lib/server/shuttle-eta";
 import {advanceShuttleLearning} from "@/lib/shuttle-learning";
 import {pointAlongPath,serviceRoadPaths} from "../service-visits";
 import {shuttleVehicleKey} from "@/lib/server/shuttle-vehicle";
+const buses = canonicalBuses as ShuttleBusSchedule[];
+
 let GET: typeof import("./route").GET;
-const m=vi.hoisted(()=>({get:vi.fn(),buses:vi.fn(),holidays:vi.fn(),periods:vi.fn(),source:"firebase-storage"}));
-vi.mock("@/lib/server/shuttle-service-data",()=>({loadShuttleServiceData:async()=>({
-  buses:await m.buses(),specialPeriods:await m.periods(),holidays:await m.holidays(),source:m.source,version:"test",nowISO:new Date().toISOString(),
+const m=vi.hoisted(()=>({active:vi.fn(),get:vi.fn(),buses:vi.fn(),holidays:vi.fn(),periods:vi.fn(),source:"firebase-storage"}));
+vi.mock("@/lib/server/public-data-storage",()=>({firebasePublicDataStore:()=>({readActive:m.active})}));
+vi.mock("@/lib/server/shuttle-service-data",()=>({loadShuttleServiceData:async(_preview?:boolean,active?:{revision:number})=>({
+  buses:await m.buses(),specialPeriods:await m.periods(),holidays:await m.holidays(),source:m.source,activeRevision:active?.revision??1,version:active?.revision===2?"updated":"test",nowISO:new Date().toISOString(),
 })}));
 vi.mock("@/lib/server/firestore",()=>({getFirestore:()=>({collection:()=>({doc:(id:string)=>({get:()=>m.get(id)})})})}));
 const now=Date.parse("2026-11-03T15:00:00+09:00"),periods=calendar as ShuttleSpecialPeriods;
 const holidays:PublicHolidaySnapshot={schemaVersion:1,sourceUrl:"",years:[2026],lastSuccessAt:new Date(now-1000).toISOString(),holidays:[]};
-function current() {
+function current(specialPeriods = periods) {
+  const planKey = shuttlePlans({buses,specialPeriods,holidays,source:"firebase-storage",version:"test",nowISO:new Date(now).toISOString()},new Date(now))
+    .find(plan => plan.routeId === 2)?.key;
   return {schemaVersion:3,...advanceShuttleLearning(undefined,[.2,.6].map((fraction,i)=>{
     const p=pointAlongPath(serviceRoadPaths({id:"seokgye"})[3],fraction);
-    return {vehicleKey:shuttleVehicleKey(`test-bus-${i}`,now),runId:`private-run-${i}`,routeId:2 as const,status:2 as const,pattern:"mondayToThursday",observedAt:now,measuredAt:now,measurementSource:"receiver" as const,advanced:true,lat:p[0],lon:p[1]};
+    return {vehicleKey:shuttleVehicleKey(`test-bus-${i}`,now),runId:`private-run-${i}`,routeId:2 as const,status:2 as const,pattern:"mondayToThursday",planKey,observedAt:now,measuredAt:now,measurementSource:"receiver" as const,advanced:true,lat:p[0],lon:p[1]};
   }),[],now)};
 }
 beforeEach(async()=>{
   vi.resetModules();({GET}=await import("./route"));
-  m.source="firebase-storage";
+  m.source="firebase-storage";m.active.mockResolvedValue({revision:1});
   vi.stubEnv("RATE_LIMIT_SECRET","synthetic-test-secret");vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(now);
   m.buses.mockResolvedValue(buses);m.holidays.mockResolvedValue(holidays);m.periods.mockResolvedValue(periods);
   m.get.mockImplementation(async id=>({data:()=>id==="current"?current():{profiles:{"seokgye-4":{seconds:300,n:259,cells:{}}}}}));
@@ -36,7 +44,7 @@ it.each(["imported-snapshot","bundled-fallback","unavailable"])("withholds ETA a
 afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();vi.resetAllMocks();});
 it("starts learning estimates from actual inputs and a historical prior without a field-release gate",async()=>{
   const response=await GET(),body=await response.json();
-  expect(response.headers.get("cache-control")).toContain("s-maxage=5");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(body.status).toBe("learning");expect(body.arrivals.length).toBeGreaterThan(0);
   expect(body.arrivals[0]).toMatchObject({basis:"history",measurementSource:"receiver",validUntil:now+90000});
   expect(JSON.stringify(body)).not.toMatch(/private-run|vehicleKey|\blat\b|\blon\b/);
@@ -170,4 +178,62 @@ it.each([
   expect(nextTrips?.map(trip => [trip.route, trip.departureAt])).toEqual(
     expected.map(([route, departure]) => [route, Date.parse(`${clock.slice(0, 10)}T${departure}:00+09:00`)]),
   );
+});
+
+
+const replacement = (times: string[]) => ({
+  ...periods, specialPeriods: [{
+    id: "same-id-correction", name: "임시 운행", description: "임시 운행", type: "replace" as const,
+    startDate: "2026-11-03", endDate: "2026-11-03", applicableDates: ["2026-11-03"],
+    routes: ["shuttle-1"], replacementSchedules: {"shuttle-1": times},
+  }],
+});
+
+it.each([["correction",["14:30","15:04","15:19"]], ["closure",[]]] as const)(
+  "drops an in-flight ETA for a same-ID route %s while retaining other routes", async (_change,times) => {
+  const original = replacement(["14:30", "15:03", "15:20"]);
+  m.periods.mockResolvedValue(original);
+  m.get.mockImplementation(async id => {
+    if (id === "current") {
+      m.active.mockResolvedValue({revision:2});
+      m.periods.mockResolvedValue(replacement([...times]));
+      return {data: () => current(original)};
+    }
+    return {data: () => ({})};
+  });
+
+  const response: EtaResponse = await (await GET()).json();
+  expect(response.context?.version).toBe("updated");
+  expect(response.arrivals).toEqual([]);
+  expect(response.trips?.some(trip => trip.route === "seokgye")).toBe(false);
+  expect(response.trips?.some(trip => trip.route !== "seokgye")).toBe(true);
+});
+
+it.each(["holiday", "expiry"])("drops in-flight ETA when holiday coverage changes through %s", async change => {
+  if (change === "expiry") {
+    m.holidays.mockResolvedValue({...holidays,lastSuccessAt:new Date(now-3*86400_000+1000).toISOString()});
+  }
+  m.get.mockImplementation(async id => {
+    if (id === "current") {
+      if (change === "expiry") vi.setSystemTime(now+2000);
+      else {
+        m.active.mockResolvedValue({revision:2});
+        m.holidays.mockResolvedValue({...holidays,holidays:[{date:"2026-11-03",names:["휴일"]}]});
+      }
+      return {data: current};
+    }
+    return {data: () => ({})};
+  });
+
+  expect(await (await GET()).json()).toMatchObject({arrivals:[],scheduledArrivals:[],trips:[]});
+});
+
+
+it("limits Byeollae estimates to the mapped campus-origin leg when station departures are published", async () => {
+  m.buses.mockResolvedValue(withOfficialShuttleOrigins(buses));
+  const response = parseEtaResponse(await (await GET()).json());
+  const trips = response.trips?.filter(trip=>trip.route==="byeollae") ?? [];
+  expect(trips.length).toBeGreaterThan(0);
+  expect(trips.every(trip=>trip.stops.map(stop=>stop.visitId).join(",")==="byeollae-campus-departure,byeollae-2")).toBe(true);
+  expect(response.scheduledArrivals?.some(stop=>stop.visitId==="byeollae-campus-arrival")).toBe(false);
 });

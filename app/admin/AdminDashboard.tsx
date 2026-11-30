@@ -7,11 +7,12 @@ import type { SubmissionStatus } from "@/types/submissions";
 import { Button } from "@/app/components/Button";
 import { ManagedContentManager, publicationLabel } from "./ManagedContentManager";
 import { getAdminErrorMessage, readAdminApiResponse } from "./AdminSubmissionDetail";
+import { ShuttleScheduleManager } from "./ShuttleScheduleManager";
 import "@/app/styles/m3/admin-dashboard.css";
 
 const sections = [
   ["overview", "대시보드"], ["notices", "서비스 공지"], ["banners", "배너"],
-  ["submissions", "문의·제보"], ["roommates", "룸메이트"],
+  ["shuttle", "셔틀 시간표"], ["submissions", "문의·제보"], ["roommates", "룸메이트"],
 ] as const;
 type Section = typeof sections[number][0];
 
@@ -19,13 +20,20 @@ export function AdminDashboard({ user, counts, children, roommates, refreshKey =
   user: User; counts: Record<SubmissionStatus, number>; children: ReactNode; roommates: ReactNode; refreshKey?: number; countsReady?: boolean; submissionScope?: string; onAccessLost?: () => void;
 }) {
   const [section, setSection] = useState<Section>("overview");
+  const [shuttleUser, setShuttleUser] = useState<User | null>(null);
   const [data, setData] = useState<AdminContentResponse | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [accessLost, setAccessLost] = useState(false);
-  useEffect(() => { setData(null); setSection("overview"); setAccessLost(false); }, [user]);
+  const denyAccess = useCallback(() => {
+    setData(null);
+    setShuttleUser(null);
+    setAccessLost(true);
+    onAccessLost?.();
+  }, [onAccessLost]);
+  useEffect(() => { setData(null); setSection("overview"); setShuttleUser(null); setAccessLost(false); }, [user]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer); }, []);
   useEffect(() => {
     let disposed = false;
@@ -41,7 +49,7 @@ export function AdminDashboard({ user, counts, children, roommates, refreshKey =
         if (controller.signal.aborted) return;
         const response = await fetch("/api/admin/content", { cache: "no-store", signal: controller.signal, headers: { Authorization: `Bearer ${token}` } });
         if (controller.signal.aborted) return;
-        if (response.status === 401 || response.status === 403) { setData(null); setAccessLost(true); onAccessLost?.(); return; }
+        if (response.status === 401 || response.status === 403) { denyAccess(); return; }
         const result = await readAdminApiResponse<AdminContentResponse>(response);
         if (!Array.isArray(result.items) || typeof result.mediaAvailable !== "boolean") throw new Error("Invalid content response");
         if (!controller.signal.aborted) setData(result);
@@ -50,7 +58,7 @@ export function AdminDashboard({ user, counts, children, roommates, refreshKey =
       } finally { clearTimeout(timeout); if (!disposed && !controller.signal.aborted) setLoading(false); }
     })();
     return () => { disposed = true; clearTimeout(timeout); controller.abort(); };
-  }, [user, attempt, refreshKey, onAccessLost]);
+  }, [user, attempt, refreshKey, denyAccess]);
   const saveItem = useCallback((item: ManagedContentRecord) => setData(current => current ? { ...current, items: [item, ...current.items.filter(row => row.id !== item.id)] } : current), []);
   const notices = data?.items.filter(item => item.draft.kind === "notice");
   const banners = data?.items.filter(item => item.draft.kind === "banner");
@@ -59,7 +67,10 @@ export function AdminDashboard({ user, counts, children, roommates, refreshKey =
 
   return <div className="admin-dashboard">
     <nav className="admin-dashboard-nav" aria-label="관리자 메뉴">
-      {sections.map(([value, label]) => <button type="button" key={value} aria-current={section === value ? "page" : undefined} onClick={() => setSection(value)}>{label}</button>)}
+      {sections.map(([value, label]) => <button type="button" key={value} aria-current={section === value ? "page" : undefined} onClick={() => {
+        if (value === "shuttle") setShuttleUser(user);
+        setSection(value);
+      }}>{label}</button>)}
       <a href="/" target="_blank" rel="noopener noreferrer">사이트 보기 ↗</a>
     </nav>
     <div className="admin-dashboard-main">
@@ -82,9 +93,10 @@ export function AdminDashboard({ user, counts, children, roommates, refreshKey =
         {error && <div className="admin-content-error" role="alert"><p>{error}</p><Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>관리 콘텐츠 다시 불러오기</Button></div>}
       </>}
       {data && <>
-        <div hidden={section !== "notices"}><ManagedContentManager kind="notice" user={user} items={data.items} mediaAvailable={data.mediaAvailable} onSaved={saveItem} onReload={() => setAttempt(value => value + 1)} onAccessLost={() => { setData(null); setAccessLost(true); onAccessLost?.(); }} /></div>
-        <div hidden={section !== "banners"}><ManagedContentManager kind="banner" user={user} items={data.items} mediaAvailable={data.mediaAvailable} onSaved={saveItem} onReload={() => setAttempt(value => value + 1)} onAccessLost={() => { setData(null); setAccessLost(true); onAccessLost?.(); }} /></div>
+        <div hidden={section !== "notices"}><ManagedContentManager kind="notice" user={user} items={data.items} mediaAvailable={data.mediaAvailable} onSaved={saveItem} onReload={() => setAttempt(value => value + 1)} onAccessLost={denyAccess} /></div>
+        <div hidden={section !== "banners"}><ManagedContentManager kind="banner" user={user} items={data.items} mediaAvailable={data.mediaAvailable} onSaved={saveItem} onReload={() => setAttempt(value => value + 1)} onAccessLost={denyAccess} /></div>
       </>}
+      {shuttleUser === user && <div hidden={section !== "shuttle"}><ShuttleScheduleManager user={user} active={section === "shuttle"} onAccessLost={denyAccess} /></div>}
       <div hidden={section !== "submissions"}>{children}</div>
       {section === "roommates" && roommates}
     </div>

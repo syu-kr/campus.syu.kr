@@ -120,6 +120,44 @@ it("selects the finals timetable by default on an applicable date", () => {
   expect(screen.getByText("오늘 적용")).toBeVisible();
   expect(slot("18:40", "기말고사 연장 운행")).toHaveAttribute("data-next", "true");
 });
+it("keeps the finals reference selectable without showing operating departures after a holiday is confirmed", () => {
+  const date = "2026-12-08";
+  const now = new Date(`${date}T18:20:00+09:00`);
+  const data = currentData(now.toISOString());
+  const { rerender } = render(<ShuttleServiceSchedule route={seokgye} now={now} data={data} />);
+  expect(screen.getByRole("button", { name: "특별운행 현재" })).toBeVisible();
+
+  const holiday = { ...data, holidays: { ...data.holidays, holidays: [{ date, names: ["테스트 공휴일"] }] } };
+  rerender(<ShuttleServiceSchedule route={seokgye} now={now} data={holiday} />);
+  expect(screen.queryByRole("button", { name: "특별운행 현재" })).not.toBeInTheDocument();
+  expect(screen.getByText("오늘 운휴")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "특별운행" }));
+  expect(screen.getByRole("button", { name: "12/09(수)" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "12/08(화)" }));
+
+  expect(screen.getByText("선택한 날짜는 운휴일입니다.")).toBeVisible();
+  expect(screen.queryByText("18:40")).not.toBeInTheDocument();
+  expect(screen.queryByText("19:00")).not.toBeInTheDocument();
+  expect(screen.queryByText("오늘 적용")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "12/09(수)" }));
+  expect(slot("19:00", "기말고사 연장 운행")).toHaveAttribute("data-next", "false");
+});
+it("renders a managed notice's localized fallback and original public instructions", () => {
+  const now = new Date("2026-12-07T17:00:00+09:00");
+  const base = currentData(now.toISOString());
+  const period = base.specialPeriods.specialPeriods.find(item => item.id === "verified-final-fall-2026")!;
+  const sourceUrl = "https://www.syu.ac.kr/blog/exam-notice/";
+  const data = { ...base, specialPeriods: { ...base.specialPeriods, specialPeriods: [{
+    ...period, id: "managed-exam-row", noticeId: "managed-exam", description: "학교 출발 승차장을 확인하세요.", sourceUrl,
+  }] } };
+  render(<LocaleProvider locale="en"><ShuttleServiceSchedule route={seokgye} now={now} data={data} /></LocaleProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Special service" }));
+
+  expect(screen.getByRole("heading", { name: getShuttleServiceCopy("en").specialAdd })).toBeVisible();
+  expect(screen.getByRole("button", { name: "12/08(Tue)" })).toBeVisible();
+  expect(screen.getByText("학교 출발 승차장을 확인하세요.")).toHaveAttribute("lang", "ko");
+  expect(screen.getByRole("link", { name: "Special service notice" })).toHaveAttribute("href", sourceUrl);
+});
 it("keeps the current tag independent of manual category, weekday and date choices, including route changes",()=>{
   const data=currentData("2026-11-23T14:10:00+09:00"),now=new Date(data.nowISO);
   const view=render(<ShuttleServiceSchedule route={seokgye} now={now} data={data}/>);

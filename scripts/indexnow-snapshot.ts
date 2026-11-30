@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { PUBLIC_ROUTES } from "../lib/public-routes";
 import { getMatchingAnnouncementAiSummary } from "../lib/server/announcement-ai";
 import { getCompetitionMatch, toCompetitionCandidate } from "../lib/server/competitions";
-import type { Announcement, AnnouncementAiSummary, CompetitionSourceCategory, ShuttleSpecialPeriods } from "../types";
+import type { Announcement, AnnouncementAiSummary, CompetitionSourceCategory } from "../types";
 
 export type SnapshotFile = { hash: string; data?: unknown; stale?: boolean };
 export type IndexNowSnapshot = Record<string, string>;
@@ -103,7 +103,6 @@ export function buildIndexNowSnapshot(files: Record<string, SnapshotFile>): Inde
   contentByRoute["/academic/schedule"] = [data("schedules-major.json"), holidays];
   contentByRoute["/campus/phone"] = data("phone-numbers.json");
   contentByRoute["/campus/campus-tips"] = data("campus-tips.json");
-  contentByRoute["/campus/library"] = (data("shuttle-special-periods.json") as ShuttleSpecialPeriods | null)?.semesterPeriods ?? null;
   contentByRoute["/academic/graduation"] = GRADUATION_FILES.map(data);
   const publishedNotices = files["runtime/service-notices.json"]?.data as { ko: { slug: string }[]; en: { slug: string }[] } | undefined;
   if (publishedNotices) {

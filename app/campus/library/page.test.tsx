@@ -10,17 +10,17 @@ import { getPublicContentAlias } from "@/lib/public-content-aliases";
 vi.mock("@tanstack/react-query", () => ({ useQuery: vi.fn() }));
 
 it("hides unused rooms from both lists and preserves the eighth room's seat-modal destination", () => {
-  vi.mocked(useQuery).mockImplementation((options) => ({
-    data: options.queryKey[0] === "library-reading-rooms" ? {
+  vi.mocked(useQuery).mockReturnValue({
+    data: {
       success: true, source: "library-reading-room", sourceStatus: "fresh", stale: false,
       timestamp: "2026-10-26T00:00:00Z",
       data: ROOM_SEAT_MAP_URLS.map((_, index) => ({
         strRoomNm: index === 3 ? "채움실" : index === 7 ? "1층 집중실" : `열람실 ${index + 1}`,
         strTotalSeat: 100, strUseSeat: 10, strRemainSeat: 90,
       })),
-    } : { semesterPeriods: [] },
+    },
     isLoading: false, isFetching: false, isError: false, refetch: vi.fn(),
-  } as unknown as ReturnType<typeof useQuery>));
+  } as unknown as ReturnType<typeof useQuery>);
   render(<LibraryPage />);
   const text = getDictionary("ko").pages.library;
   expect(screen.queryByText("채움실")).not.toBeInTheDocument();
@@ -38,10 +38,10 @@ it("hides unused rooms from both lists and preserves the eighth room's seat-moda
 
 it("shows only English seat-room aliases and retains their original seat-map destinations", () => {
   const names = ["열람실", "제1자료실A", "제1자료실B", "채움실", "제2자료실A", "제2자료실B", "3층 집중실", "1층 집중실"];
-  vi.mocked(useQuery).mockImplementation(options => ({
-    data: options.queryKey[0] === "library-reading-rooms" ? { success: true, source: "library-reading-room", sourceStatus: "fresh", stale: false, timestamp: "2026-10-26T00:00:00Z", data: names.map(strRoomNm => ({ strRoomNm, strTotalSeat: 100, strUseSeat: 10, strRemainSeat: 90 })) } : { semesterPeriods: [] },
+  vi.mocked(useQuery).mockReturnValue({
+    data: { success: true, source: "library-reading-room", sourceStatus: "fresh", stale: false, timestamp: "2026-10-26T00:00:00Z", data: names.map(strRoomNm => ({ strRoomNm, strTotalSeat: 100, strUseSeat: 10, strRemainSeat: 90 })) },
     isLoading: false, isFetching: false, isError: false, refetch: vi.fn(),
-  } as unknown as ReturnType<typeof useQuery>));
+  } as unknown as ReturnType<typeof useQuery>);
   const text = getDictionary("en").pages.library;
   render(<LocaleProvider locale="en"><LibraryPage /></LocaleProvider>);
   const seats = screen.getByRole("heading", { name: text.readingRoomStatus }).closest(".rounded-card")!;
@@ -51,6 +51,25 @@ it("shows only English seat-room aliases and retains their original seat-map des
   const finalRoom = within(seats as HTMLElement).getByText("1F Focus Room").closest("div")!;
   fireEvent.click(within(finalRoom).getByRole("button", { name: text.viewSeats }));
   expect(screen.getByRole("dialog", { name: text.seatStatusTitle }).querySelector("iframe")).toHaveAttribute("src", ROOM_SEAT_MAP_URLS[7]);
+});
+
+it("uses the library calendar for the KST semester boundary and does not read the shuttle calendar", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-14T23:59:00+09:00"));
+  vi.mocked(useQuery).mockClear().mockReturnValue({
+    isLoading: false, isFetching: false, isError: false, refetch: vi.fn(),
+  } as unknown as ReturnType<typeof useQuery>);
+  try {
+    render(<LibraryPage />);
+    const text = getDictionary("ko").pages.library;
+    expect(screen.getByRole("button", { name: text.semester })).toHaveAttribute("aria-pressed", "true");
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByRole("button", { name: text.vacation })).toHaveAttribute("aria-pressed", "true");
+    expect(vi.mocked(useQuery).mock.calls.length).toBeGreaterThan(0);
+    expect(vi.mocked(useQuery).mock.calls.every(([options]) => options.queryKey[0] === "library-reading-rooms")).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe("finals library hours notice", () => {

@@ -58,7 +58,7 @@ interface HomePageClientProps {
   initialSchedules: AcademicSchedule[];
   initialPublicHolidays?: PublicHolidaySnapshot;
   initialNowIso: string;
-  initialOverviewData?: Omit<HomeOverviewData, "updatedAt" | "holidays">;
+  initialOverviewData?: Omit<HomeOverviewData, "updatedAt">;
 }
 
 export function HomePageClient({
@@ -202,7 +202,7 @@ export function HomePageClient({
     <Container className="m3-home-content space-y-6 pb-5 pt-6 sm:pb-8">
       <M3HomeOverview now={now} schedules={schedules ?? []}
         banner={<ManagedBanners initialBanners={initialBanners} placement="home" initialNow={Date.parse(initialNowIso)} />}
-        initial={{ ...initialOverviewData, holidays: initialPublicHolidays, updatedAt: Date.parse(initialNowIso) }}>
+        initial={{ ...initialOverviewData, updatedAt: Date.parse(initialNowIso) }}>
         <TodaySchedulesSection isLoading={schedulesLoading} isError={schedulesError}
           onRetry={() => { void refetchSchedules(); void refetchHolidays(); }} schedules={todaySchedules} />
       </M3HomeOverview>

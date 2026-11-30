@@ -6,15 +6,22 @@ import type { LiveDataResponse } from "@/types/live-data";
 import type { EtaResponse } from "@/lib/shuttle-eta";
 import ShuttleServicePreview from "./ShuttleServicePreview";
 import { testServiceData } from "./service-test-data";
+import type { ShuttleServiceData } from "./service-data";
 import { pointAlongPath,serviceRoadPaths,serviceVisits } from "./service-visits";
 const positions=vi.hoisted(()=>({data:undefined as LiveDataResponse<BusLocation[]>|undefined,isError:false,isPending:false,isFetching:false,refetch:vi.fn()}));
+const published=vi.hoisted(()=>({data:undefined as ShuttleServiceData|undefined,isError:false}));
 const predictions=vi.hoisted(()=>({data:{status:"active",arrivals:[]} as EtaResponse,isError:false,isPending:false}));
 const navigation=vi.hoisted(()=>({refresh:vi.fn()}));
 const refresh=navigation.refresh;
 vi.mock("next/navigation",()=>({useRouter:()=>navigation}));
-vi.mock("@tanstack/react-query",()=>({useQuery:vi.fn((options:{queryKey:string[]})=>options.queryKey[0]==="shuttle-stop-arrivals"?predictions:positions)}));
+vi.mock("@tanstack/react-query",()=>({useQuery:vi.fn((options:{queryKey:string[]})=>{
+  if(options.queryKey[0]==="shuttle-stop-arrivals")return predictions;
+  if(options.queryKey[0]==="public-shuttle-schedule")return published;
+  return positions;
+})}));
 vi.mock("./ShuttlePreviewMap",()=>({default:({received,onClose}:{received:{locations:BusLocation[];stale:boolean};onClose:()=>void})=><div data-testid="received-map" data-positions={JSON.stringify(received.locations)} data-stale={received.stale}><button onClick={onClose}>지도 닫기</button></div>}));
 beforeEach(()=>{
+  published.data=undefined;published.isError=false;
   predictions.data={status:"active",arrivals:[]};predictions.isError=false;refresh.mockReset();
   Object.assign(positions,{data:{success:true,data:[],timestamp:testServiceData.nowISO,source:"shuttle",sourceStatus:"fresh",stale:false},isError:false,isPending:false,isFetching:false});
   vi.spyOn(globalThis,"setInterval").mockReturnValue(0 as unknown as ReturnType<typeof setInterval>);
@@ -46,6 +53,69 @@ it("keeps a valid observation ETA when the separate position refresh fails",()=>
   positions.data!.data=[];rerender(<ShuttleServicePreview data={{...testServiceData,nowISO}} />);
   expect(eta("seokgye-taereung-7")).toHaveTextContent("4분 후");
 });
+it("withdraws observed ETA from the previous version after the schedule bundle refreshes",()=>{
+  const nowISO="2026-10-30T14:00:00+09:00",measuredAt=Date.parse(nowISO);
+  const initial={...testServiceData,nowISO};
+  predictions.data={
+    status:"learning",
+    arrivals:[{visitId:"seokgye-taereung-7",arrivalAt:measuredAt+240000,measuredAt,validUntil:measuredAt+90000}],
+    context:{serviceDate:"2026-10-30",version:initial.version,generatedAt:measuredAt,validUntil:measuredAt+90000},
+  };
+  positions.data!.timestamp=nowISO;
+  positions.data!.data=[{id:"actual",name:"actual",lat:"37.62",lon:"127.08",status:2,routeid:2}];
+  const {rerender}=render(<ShuttleServicePreview data={initial}/>);
+  expect(eta("seokgye-taereung-7")).toHaveTextContent("4분 후");
+  published.data={...initial,version:"new-schedule"};
+  rerender(<ShuttleServicePreview data={initial}/>);
+  expect(eta("seokgye-taereung-7")).not.toHaveTextContent("4분 후");
+});
+
+it.each(["bundled fallback", "failed refresh"] as const)("keeps old official departures as references only after a %s", mode => {
+  const date = "2026-11-03", nowISO = `${date}T13:20:00+09:00`;
+  const data: ShuttleServiceData = {
+    ...testServiceData, nowISO,
+    source: mode === "bundled fallback" ? "bundled-fallback" : "firebase-storage",
+    holidays: { ...testServiceData.holidays, lastSuccessAt: nowISO },
+    specialPeriods: { ...testServiceData.specialPeriods, serviceExceptions: [{
+      date, routeId: "shuttle-1", times: ["13:35"],
+      sourceUrl: "https://www.syu.ac.kr/school-life/school-bus/", verifiedAt: nowISO,
+    }] },
+  };
+  if (mode === "failed refresh") {
+    published.data = data;
+    published.isError = true;
+  }
+  const measuredAt = Date.parse(nowISO);
+  predictions.data.arrivals = [{ visitId: "seokgye-taereung-7", measuredAt, arrivalAt: measuredAt + 240_000, validUntil: measuredAt + 90_000 }];
+  positions.data!.timestamp = nowISO;
+  positions.data!.data = [{ id: "previous", name: "previous", lat: "37.62", lon: "127.08", status: 2, routeid: 2 }];
+
+  render(<ShuttleServicePreview data={data} />);
+  const route = screen.getByRole("button", { name: "석계역 순환" });
+  expect(document.getElementById(route.getAttribute("aria-describedby")!)).toHaveTextContent("확인 중");
+  expect(screen.getByText("오늘 운행 여부 확인 필요")).toBeVisible();
+  expect(eta("seokgye-campus-departure")).not.toHaveTextContent("13:35");
+  expect(eta("seokgye-taereung-7")).not.toHaveTextContent("4분 후");
+  expect(useQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["shuttle-preview-locations", "preview"], enabled: false }));
+  expect(useQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: expect.arrayContaining(["shuttle-stop-arrivals"]), enabled: false }));
+  fireEvent.click(screen.getByRole("button", { name: "특별운행" }));
+  fireEvent.click(screen.getByRole("button", { name: "11/03(화)" }));
+  expect(screen.getByRole("list", { name: "특별운행" })).toHaveTextContent("13:35");
+  expect(screen.queryByText("오늘 적용")).not.toBeInTheDocument();
+  map();
+  expect(screen.getByTestId("received-map")).toHaveAttribute("data-positions", "[]");
+});
+
+it("prefers a newer server snapshot over a cached older query result", () => {
+  const nowISO = "2026-12-07T13:20:00+09:00";
+  const data = { ...testServiceData, nowISO, activeRevision: 5, holidays: { ...testServiceData.holidays, lastSuccessAt: nowISO } };
+  published.data = { ...data, activeRevision: 4, specialPeriods: { ...data.specialPeriods, specialPeriods: [] } };
+
+  render(<ShuttleServicePreview data={data} />);
+  fireEvent.click(screen.getByRole("button", { name: "특별운행" }));
+  expect(screen.getByRole("button", { name: "12/08(화)" })).toBeVisible();
+});
+
 it("opens the fleet map only on demand and keeps every visit visible on closed days",()=>{
   render(<ShuttleServicePreview data={testServiceData} />);
   expect(screen.queryByTestId("received-map")).not.toBeInTheDocument();map();
@@ -142,12 +212,12 @@ it("opens Seokgye after noon and distinguishes stale empty results from fresh ze
   positions.data!.stale=true;render(<ShuttleServicePreview data={{...testServiceData,nowISO:"2026-10-31T12:00:00+09:00"}} />);
   expect(screen.getByRole("button",{name:"석계역 순환"})).toHaveAttribute("aria-pressed","true");expect(screen.queryByText(/현재 수신된 차량이 없습니다/)).not.toBeInTheDocument();
 });
-it("passes every route's vehicles to the map without a separate fleet status row",()=>{
-  const nowISO="2026-10-30T14:00:00+09:00";positions.data!.timestamp=nowISO;
-  positions.data!.data=[1,2,3].map((id)=>({id:String(id),name:"internal-"+id,lat:"37.62",lon:"127.08",routeid:id===3?1:2,status:1}));
+it("passes eligible vehicles from every route to the map without a separate fleet status row",()=>{
+  const nowISO="2026-10-30T12:15:00+09:00";positions.data!.timestamp=nowISO;
+  positions.data!.data=([1,2,3,4] as const).map(id=>({id:String(id),name:"internal-"+id,lat:"37.62",lon:"127.08",routeid:id===4?3:id,status:id===1||id===4?2:1}));
   render(<ShuttleServicePreview data={{...testServiceData,nowISO}} />);seokgye();
   expect(screen.queryByText(/수신 차량 3대|현재 표시할 차량 위치 없음/)).not.toBeInTheDocument();map();
-  expect(JSON.parse(screen.getByTestId("received-map").getAttribute("data-positions")!)).toHaveLength(3);
+  expect(JSON.parse(screen.getByTestId("received-map").getAttribute("data-positions")!).map((bus:BusLocation)=>bus.id)).toEqual(["1","2","3"]);
   expect(screen.queryByText(/internal-/)).not.toBeInTheDocument();
 });
 it("disables receiver polling and hides cached vehicles on a KST weekend",()=>{
@@ -156,6 +226,25 @@ it("disables receiver polling and hides cached vehicles on a KST weekend",()=>{
   map();
   expect(useQuery).toHaveBeenCalledWith(expect.objectContaining({queryKey:["shuttle-preview-locations","preview"],enabled:false,refetchInterval:false}));
   expect(screen.getByTestId("received-map")).toHaveAttribute("data-positions","[]");
+});
+it("shows an official weekend departure plan while keeping live ETA and location polling disabled", () => {
+  const date = "2026-10-31", nowISO = `${date}T09:00:00+09:00`;
+  const data = {
+    ...testServiceData, nowISO,
+    holidays: { ...testServiceData.holidays, lastSuccessAt: nowISO },
+    specialPeriods: { ...testServiceData.specialPeriods, serviceExceptions: [{
+      date, routeId: "shuttle-0", times: ["09:10", "09:30"],
+      sourceUrl: "https://www.syu.ac.kr/school-life/school-bus/", verifiedAt: nowISO,
+    }] },
+  };
+  render(<ShuttleServicePreview data={data} />);
+
+  const route = screen.getByRole("button", { name: "화랑대역 학교행" });
+  expect(document.getElementById(route.getAttribute("aria-describedby")!)).toHaveTextContent("운행 전");
+  expect(screen.getByRole("button", { name: "특별운행 현재" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("list", { name: "특별운행" })).toHaveTextContent("09:10");
+  expect(useQuery).toHaveBeenCalledWith(expect.objectContaining({queryKey:["shuttle-preview-locations","preview"],enabled:false,refetchInterval:false}));
+  expect(useQuery).toHaveBeenCalledWith(expect.objectContaining({queryKey:expect.arrayContaining(["shuttle-stop-arrivals"]),enabled:false,refetchInterval:false}));
 });
 it("stops locations and high-frequency ETA polling after the final collection window while keeping timetable guidance",()=>{
   const nowISO="2026-11-02T20:00:00+09:00";
@@ -365,12 +454,23 @@ it("preserves the selected exam date across routes and resets it on each Korea m
 });
 it.each([
   ["12:59:59","운행 전"],["13:00:00","운행 중"],["14:00:00","운행 중"],["15:00:00","운행 중"],["15:00:01","운행 종료"],
-])("computes badges immediately from timetable boundaries at %s despite stale calendar or positions",(time,label)=>{
+])("computes badges immediately from confirmed timetable boundaries at %s despite stale positions",(time,label)=>{
   const nowISO=`2026-11-03T${time}+09:00`;
   positions.isError=true;positions.data!.timestamp=nowISO;positions.data!.data=[{id:"cached",name:"cached",routeid:2,status:1,lat:"37.62",lon:"127.08"}];
   const buses=testServiceData.buses.map(bus=>({...bus,schedules:{...bus.schedules,mondayToThursday:["13:00","15:00"]}}));
-  render(<ShuttleServicePreview data={{...testServiceData,buses,nowISO,holidays:{...testServiceData.holidays,stale:true},specialPeriods:{...testServiceData.specialPeriods,specialPeriods:[]}}}/>);
+  render(<ShuttleServicePreview data={{...testServiceData,buses,nowISO,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO},specialPeriods:{...testServiceData.specialPeriods,specialPeriods:[]}}}/>);
   const button=screen.getByRole("button",{name:"석계역 순환"});
   expect(document.getElementById(button.getAttribute("aria-describedby")!)).toHaveTextContent(label);
   expect(screen.queryByText("확인 중")).not.toBeInTheDocument();
+});
+
+it("shows unconfirmed service without today's departure estimates after holiday source validity expires", () => {
+  const nowISO = "2026-11-03T13:10:00+09:00";
+  render(<ShuttleServicePreview data={{ ...testServiceData, nowISO,
+    holidays: { ...testServiceData.holidays, lastSuccessAt: "2026-10-01T10:00:00+09:00" },
+  }}/>);
+  const button = screen.getByRole("button", { name: "석계역 순환" });
+  expect(document.getElementById(button.getAttribute("aria-describedby")!)).toHaveTextContent("확인 중");
+  expect(screen.getByText("오늘 운행 여부 확인 필요")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "전체 정류장 도착예상" })).not.toHaveTextContent("출발 예정");
 });

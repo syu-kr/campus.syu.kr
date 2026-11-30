@@ -55,7 +55,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           ROLLBACK_VERSION: ${{ inputs.version }}
           EXPECTED_CURRENT: ${{ inputs.expected_current }}
-        run: npm run data:snapshot -- --rollback "$ROLLBACK_VERSION" --expected-current "$EXPECTED_CURRENT"
+        run: npm run data:snapshot -- --rollback "$ROLLBACK_VERSION" --scope daily --expected-current "$EXPECTED_CURRENT"
 
       - name: Prepare rollback artifact
         if: env.PUBLIC_DATA_BACKEND != 'firebase'

@@ -34,6 +34,26 @@ describe("published shuttle data",()=>{
     for(const date of ["2026-10-31","2026-11-01"]) expect(query(date)).toMatchObject({status:"closed",times:[]});
     expect(query("2026-11-02",byeollae,"special").status).toBe("no-special");
   });
+  it("applies the authoritative closure and permits only the published routes of an official reopening", () => {
+    const date = "2026-12-08";
+    const nowISO = `${date}T18:30:00+09:00`;
+    const data = {
+      ...testServiceData, nowISO,
+      holidays: { ...testServiceData.holidays, lastSuccessAt: nowISO, holidays: [{ date, names: ["테스트 공휴일"] }] },
+    };
+    expect(query(date, seokgye, "special", data)).toMatchObject({
+      activeType: "regular", status: "closed", suspended: false, times: [], scheduledTimes: [],
+    });
+    const reopening = {
+      ...data,
+      specialPeriods: { ...data.specialPeriods, serviceExceptions: [{
+        date, routeId: hwarangdae.scheduleId, times: ["18:25"],
+        sourceUrl: "https://www.syu.ac.kr/school-life/school-bus/", verifiedAt: nowISO,
+      }] },
+    };
+    expect(query(date, hwarangdae, "auto", reopening)).toMatchObject({ activeType: "special", status: "ready", times: ["18:25"], period: null });
+    expect(query(date, seokgye, "auto", reopening)).toMatchObject({ status: "closed", times: [], scheduledTimes: [], period: null });
+  });
   it("does not turn missing vacation/holiday data into regular service",()=>{
     expect(query("2026-06-19").times).toEqual([]);
     expect(query("2027-01-04").times).toEqual([]);

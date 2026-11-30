@@ -7,9 +7,9 @@ import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { fetchShuttleBuses, fetchShuttleSpecialPeriods } from "@/lib/api";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { PUBLIC_HOLIDAY_SOURCE_URL } from "@/lib/public-holidays";
-import buses from "@/public/data/shuttle-bus-schedule.json";
+import busFixture from "@/public/data/shuttle-bus-schedule.json";
 import periods from "@/public/data/shuttle-special-periods.json";
-import type { ShuttleSpecialPeriods } from "@/types";
+import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
 import ShuttleSection, { type ShuttleInitialData } from "./ShuttleSection";
 
 vi.mock("@/lib/api", () => ({
@@ -23,6 +23,7 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/app/features/shuttle/ShuttleMap", () => ({ ShuttleMap: () => null }));
 
 afterEach(() => vi.useRealTimers());
+const buses = busFixture as ShuttleBusSchedule[];
 
 function initialData(nowISO = "2026-10-07T11:55:00+09:00"): ShuttleInitialData {
   return {

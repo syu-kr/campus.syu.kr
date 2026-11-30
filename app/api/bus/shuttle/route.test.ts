@@ -80,6 +80,27 @@ describe("GET /api/bus/shuttle", () => {
     expect((await (await GET()).json()).data[0].measuredAt).toBe(measuredAt);
     expect(sent).toHaveLength(2);
   });
+
+  it("keeps cached receiver observations specific to the effective plan", async () => {
+    configureEndpoint("https://upstream.example.com");
+    const sent = mockUpstream(https, ["raw", "before", "after"].flatMap(id => [
+      { status: 200, body: challengeHtml },
+      { status: 200, body: JSON.stringify({ returnCode: "200", data: [
+        { id, name: id, lat: 37.64, lon: 127.1, status: 2, routeid: 1 },
+      ] }) },
+    ]));
+    const { GET } = await import("./route");
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+    expect((await (await GET()).json()).data[0].id).toBe("raw");
+    const results = await Promise.all([
+      getShuttleReceiverLocations("old-plan"),
+      getShuttleReceiverLocations("old-plan"),
+    ]);
+    for (const response of results) expect((await response.json()).data[0].id).toBe("before");
+    expect((await (await getShuttleReceiverLocations("corrected-plan")).json()).data[0].id).toBe("after");
+    expect(sent).toHaveLength(6);
+  });
+
   beforeEach(() => {
     vi.resetModules();
     vi.spyOn(console, "error").mockImplementation(() => {});

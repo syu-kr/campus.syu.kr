@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ClientLocaleProvider } from "@/app/components/LocaleContext";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { toCafeteriaMenus } from "@/lib/cafeteria";
-import shuttles from "@/public/data/shuttle-bus-schedule.json";
+import rawShuttles from "@/public/data/shuttle-bus-schedule.json";
 import schedules from "@/public/data/schedules-major.json";
-import type { AcademicSchedule } from "@/types";
+import type { AcademicSchedule, ShuttleBusSchedule } from "@/types";
 import { M3HomeOverview, type HomeOverviewData } from "./M3HomeOverview";
 
 const weatherApi = vi.hoisted(() => ({ fetchWeather: vi.fn() }));
@@ -19,17 +19,24 @@ const cachedWeather = {
 };
 
 const api = vi.hoisted(() => ({
-  fetchCafeteriaSnapshot: vi.fn(), fetchShuttleBuses: vi.fn(),
-  fetchShuttleSpecialPeriods: vi.fn(), fetchPublicHolidays: vi.fn(),
+  fetchCafeteriaSnapshot: vi.fn(),
 }));
 const fetchTransit = vi.hoisted(() => vi.fn());
+const fetchShuttleSchedule = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/fetch-json", () => ({ fetchJson: fetchTransit }));
+vi.mock("@/app/campus/bus-info/preview/public-schedule-query", async importOriginal => ({
+  publicShuttleScheduleQuery: { ...(await importOriginal<typeof import("@/app/campus/bus-info/preview/public-schedule-query")>()).publicShuttleScheduleQuery, queryFn: fetchShuttleSchedule },
+}));
+const shuttles = rawShuttles as ShuttleBusSchedule[];
 const now = new Date("2026-10-19T00:00:00.000Z");
 const initial: HomeOverviewData = {
-  cafeteria: { menus: [], checkedAt: null, stale: true }, shuttles: [],
-  specialPeriods: { specialPeriods: [], semesterPeriods: [], vacationPeriods: [] },
-  holidays: { schemaVersion: 1, sourceUrl: "", lastSuccessAt: "", years: [2026], holidays: [] },
+  cafeteria: { menus: [], checkedAt: null, stale: true },
+  shuttleSchedule: {
+    buses: [], specialPeriods: { specialPeriods: [], semesterPeriods: [], vacationPeriods: [] },
+    holidays: { schemaVersion: 1, sourceUrl: "", lastSuccessAt: "", years: [2026], holidays: [] },
+    source: "firebase-storage", version: "test", nowISO: now.toISOString(),
+  },
   updatedAt: now.getTime(),
 };
 let client: QueryClient;
@@ -42,6 +49,7 @@ beforeEach(() => {
   weatherApi.fetchWeather.mockReset().mockResolvedValue(cachedWeather);
   client.setQueryData(["weather"], cachedWeather);
   Object.values(api).forEach((reader) => reader.mockReset());
+  fetchShuttleSchedule.mockReset().mockResolvedValue(initial.shuttleSchedule);
   fetchTransit.mockReset().mockResolvedValue({
     success: true, source: "public-transit-arrivals", data: [], timestamp: now.toISOString(), stale: false, sourceStatus: "fresh",
   });
@@ -126,15 +134,18 @@ it.each(["ko", "en"] as const)("uses the shared stop popup and preserves choices
 });
 
 
-function operatingData(at: Date): HomeOverviewData {
+function operatingData(at: Date): HomeOverviewData & { shuttleSchedule: NonNullable<HomeOverviewData["shuttleSchedule"]> } {
   return {
     ...initial,
-    shuttles: shuttles,
-    specialPeriods: {
-      specialPeriods: [], vacationPeriods: [],
-      semesterPeriods: [{ id: "fall", name: "Fall", startDate: "2026-09-01", endDate: "2026-12-31", scheduleType: "semester" }],
+    shuttleSchedule: {
+      buses: shuttles,
+      specialPeriods: {
+        specialPeriods: [], vacationPeriods: [],
+        semesterPeriods: [{ id: "fall", name: "Fall", startDate: "2026-09-01", endDate: "2026-12-31", scheduleType: "semester" }],
+      },
+      holidays: { schemaVersion: 1, sourceUrl: "https://www.data.go.kr/data/15012690/openapi.do", lastSuccessAt: at.toISOString(), years: [2026], holidays: [] },
+      source: "firebase-storage", version: "test", nowISO: at.toISOString(),
     },
-    holidays: { schemaVersion: 1, sourceUrl: "https://www.data.go.kr/data/15012690/openapi.do", lastSuccessAt: at.toISOString(), years: [2026], holidays: [] },
   };
 }
 
@@ -161,6 +172,25 @@ it("shows each regular route's next departure instead of one global first depart
   expect(screen.getByRole("heading", { name: text.busTitle }).closest("section")!.querySelector(".m3-home-status")).toBeNull();
 });
 
+it("renders home SSR departures only for a confirmed shuttle snapshot", () => {
+  const at = new Date("2026-10-26T08:00:00+09:00");
+  const data = operatingData(at);
+  expect(renderToString(view("ko", data, at))).toContain("08:10 예정 출발");
+
+  client.clear();
+  data.shuttleSchedule.source = "bundled-fallback";
+  data.shuttleSchedule.specialPeriods.serviceExceptions = [{
+    date: "2026-10-26", routeId: shuttles[0].id, times: ["08:20"],
+    sourceUrl: "https://www.syu.ac.kr/notice/", verifiedAt: "2026-10-25T00:00:00Z",
+  }];
+  const fallbackHtml = renderToString(view("ko", data, at));
+  expect(fallbackHtml).toContain(text.serviceUnconfirmed);
+  expect(fallbackHtml).not.toContain(text.shuttleDepartures);
+  expect(fallbackHtml).not.toContain("08:20");
+  const saturday = new Date("2026-10-31T08:00:00+09:00");
+  expect(renderToString(view("ko", data, saturday))).toContain(text.serviceUnconfirmed);
+});
+
 it("retains each route after its last departure without claiming service is closed", () => {
   const at = new Date("2026-10-26T20:00:00+09:00");
   render(view("ko", operatingData(at), at));
@@ -173,7 +203,7 @@ it("retains each route after its last departure without claiming service is clos
 it("preserves the holiday and unconfirmed-operation decisions instead of showing regular route predictions", () => {
   const at = new Date("2026-10-26T08:00:00+09:00");
   const data = operatingData(at);
-  data.holidays!.holidays = [{ date: "2026-10-26", names: ["Test holiday"] }];
+  data.shuttleSchedule.holidays.holidays = [{ date: "2026-10-26", names: ["Test holiday"] }];
   const { unmount } = render(view("ko", data, at));
   expect(screen.getByText(text.serviceClosed)).toBeInTheDocument();
   expect(screen.queryByRole("list", { name: text.shuttleDepartures })).not.toBeInTheDocument();
@@ -181,7 +211,7 @@ it("preserves the holiday and unconfirmed-operation decisions instead of showing
   client.clear();
   client.setQueryData(["weather"], cachedWeather);
   const unknown = operatingData(at);
-  unknown.holidays!.stale = true;
+  unknown.shuttleSchedule.holidays.stale = true;
   render(view("ko", unknown, at));
   expect(screen.getByText(text.serviceUnconfirmed)).toBeInTheDocument();
   expect(screen.queryByRole("list", { name: text.shuttleDepartures })).not.toBeInTheDocument();
@@ -190,7 +220,7 @@ it("preserves the holiday and unconfirmed-operation decisions instead of showing
 it("keeps a special interval notice separate from regular next-departure rows", () => {
   const at = new Date("2026-10-26T08:00:00+09:00");
   const data = operatingData(at);
-  data.specialPeriods!.specialPeriods = [{
+  data.shuttleSchedule.specialPeriods.specialPeriods = [{
     id: "special-window", name: "Special service", startDate: "2026-10-26", endDate: "2026-10-26",
     description: "Verified special interval", applicableDates: ["2026-10-26"], routes: [],
     daytimeIntervals: { changeTime: "13:00", beforeMinutes: 15, afterMinutes: 30 },
@@ -203,7 +233,7 @@ it("keeps a special interval notice separate from regular next-departure rows", 
 it("preserves verified exception service instead of implying all regular routes operate", () => {
   const at = new Date("2026-10-26T08:00:00+09:00");
   const data = operatingData(at);
-  data.specialPeriods!.serviceExceptions = [{
+  data.shuttleSchedule.specialPeriods.serviceExceptions = [{
     date: "2026-10-26", routeId: shuttles[0].id, times: ["08:20"],
     sourceUrl: "https://www.syu.ac.kr/notice/", verifiedAt: "2026-10-25T00:00:00Z",
   }];
@@ -240,20 +270,41 @@ it("retains meal error recovery without adding a regular refresh action", async 
 });
 
 it("retains a failed static-shuttle lookup retry but no regular refresh", async () => {
-  api.fetchShuttleBuses.mockRejectedValueOnce(new Error("offline"));
+  fetchShuttleSchedule.mockRejectedValueOnce(new Error("offline"));
   render(view());
-  await act(async () => { await client.invalidateQueries({ queryKey: ["shuttle-buses"] }); });
+  await act(async () => { await client.invalidateQueries({ queryKey: ["public-shuttle-schedule"] }); });
   const bus = within(screen.getByRole("heading", { name: text.busTitle }).closest("section")!);
   const retry = await bus.findByRole("button", { name: getDictionary("ko").home.dashboard.retry });
   expect(bus.queryByRole("button", { name: text.refresh })).not.toBeInTheDocument();
-  api.fetchShuttleBuses.mockResolvedValue(initial.shuttles);
-  api.fetchShuttleSpecialPeriods.mockResolvedValue(initial.specialPeriods);
-  api.fetchPublicHolidays.mockResolvedValue(initial.holidays);
   fireEvent.click(retry);
   await waitFor(() => expect(bus.queryByRole("button", { name: getDictionary("ko").home.dashboard.retry })).not.toBeInTheDocument());
-  expect(api.fetchShuttleBuses).toHaveBeenCalledTimes(2);
-  expect(api.fetchShuttleSpecialPeriods).toHaveBeenCalledOnce();
-  expect(api.fetchPublicHolidays).toHaveBeenCalledOnce();
+  expect(fetchShuttleSchedule).toHaveBeenCalledTimes(2);
+});
+
+it("refreshes the complete timetable in a foreground tab and when focus returns", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  const at = new Date("2026-10-26T08:00:00+09:00");
+  const data = operatingData(at);
+  const updatedBuses = [{ ...shuttles[0], schedules: { ...shuttles[0].schedules, mondayToThursday: ["08:25"] } }];
+  fetchShuttleSchedule.mockResolvedValue({ ...data.shuttleSchedule, buses: updatedBuses });
+  focusManager.setFocused(true);
+  try {
+    render(view("ko", data, at));
+    expect(screen.queryByText("08:25 예정 출발")).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(45_100); });
+    expect(screen.getByText("08:25 예정 출발")).toBeInTheDocument();
+    const afterFocus = [{ ...updatedBuses[0], schedules: { ...updatedBuses[0].schedules, mondayToThursday: ["08:35"] } }];
+    fetchShuttleSchedule.mockResolvedValue({ ...data.shuttleSchedule, buses: afterFocus });
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(screen.getByText("08:35 예정 출발")).toBeInTheDocument();
+  } finally {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
 });
 
 it("keeps manual refresh for actual transit arrivals and leaves static queries alone", async () => {
@@ -368,8 +419,8 @@ it.each([
 ] as const)("limits shuttle previews to one hour (exception: %s, departure: %s)", (exception, time, visible) => {
   const at = new Date("2026-10-26T08:00:00+09:00");
   const data = operatingData(at);
-  data.shuttles = [{ ...shuttles[0], schedules: { ...shuttles[0].schedules, mondayToThursday: [time] } }];
-  if (exception) data.specialPeriods!.serviceExceptions = [{
+  data.shuttleSchedule.buses = [{ ...shuttles[0], schedules: { ...shuttles[0].schedules, mondayToThursday: [time] } }];
+  if (exception) data.shuttleSchedule.specialPeriods.serviceExceptions = [{
     date: "2026-10-26", routeId: shuttles[0].id, times: [time],
     sourceUrl: "https://www.syu.ac.kr/notice/", verifiedAt: "2026-10-25T00:00:00Z",
   }];

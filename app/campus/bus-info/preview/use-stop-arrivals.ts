@@ -28,7 +28,7 @@ export function useStopArrivals(now: Date, enabled: boolean, vehicleId?: string,
   }, [enabled, polling, refetch]);
   const context = query.data?.context;
   const versionMismatch = !!context && expectedVersion !== undefined && context.version !== expectedVersion;
-  const compatible = enabled && !versionMismatch && (!context || context.serviceDate === etaServiceDate(now.getTime()) && context.generatedAt <= now.getTime() + 5000);
+  const compatible = enabled && !versionMismatch && (!context || context.serviceDate === etaServiceDate(now.getTime()) && context.generatedAt <= now.getTime() + 5000 && now.getTime() < context.validUntil);
   const rows = compatible ? (query.data?.arrivals ?? []).filter(row =>
     etaServiceDate(row.measuredAt) === etaServiceDate(now.getTime()) && etaServiceDate(row.arrivalAt) === etaServiceDate(now.getTime())) : [];
   const minutes = nextStopEtas(rows, now.getTime());
@@ -36,7 +36,7 @@ export function useStopArrivals(now: Date, enabled: boolean, vehicleId?: string,
     .sort((a, b) => b.arrivalAt - a.arrivalAt).map(row => [row.visitId, row]));
   const status = query.isError ? "error" : query.isPending ? "loading" : query.data?.status === "collecting" ? "collecting" : query.data?.status === "learning" ? "learning" : "waiting";
   // Legacy responses have no outage expiry; only preserve their independently expiring observed ETAs.
-  const scheduledValid = compatible && (context ? now.getTime() < context.validUntil : !query.isError);
+  const scheduledValid = compatible && (context !== undefined || !query.isError);
   const scheduled = new Map((scheduledValid ? query.data?.scheduledArrivals ?? [] : [])
     .filter(item => Number.isFinite(item.arrivalAt) && etaServiceDate(item.departureAt) === etaServiceDate(now.getTime()) && etaServiceDate(item.arrivalAt) === etaServiceDate(now.getTime()))
     .map(item => [item.visitId, item]));

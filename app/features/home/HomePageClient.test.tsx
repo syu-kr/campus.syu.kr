@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientLocaleProvider } from "@/app/components/LocaleContext";
+import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import type { PublicHolidaySnapshot } from "@/types";
 import { HomePageClient } from "./HomePageClient";
@@ -29,6 +30,10 @@ const navigation = vi.hoisted(() => ({
   push: vi.fn(), pathname: "/", params: new URLSearchParams(),
 }));
 const fetchServiceNotices = vi.hoisted(() => vi.fn());
+const fetchShuttleSchedule = vi.hoisted(() => vi.fn());
+vi.mock("@/app/campus/bus-info/preview/public-schedule-query", async importOriginal => ({
+  publicShuttleScheduleQuery: { ...(await importOriginal<typeof import("@/app/campus/bus-info/preview/public-schedule-query")>()).publicShuttleScheduleQuery, queryFn: fetchShuttleSchedule },
+}));
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/fetch-json", () => ({ fetchJson: fetchServiceNotices }));
 vi.mock("next/navigation", () => ({
@@ -46,6 +51,10 @@ const holidays: PublicHolidaySnapshot = {
   lastSuccessAt: "2026-10-19T00:00:00.000Z", years: [2026],
   holidays: [{ date: "2026-10-19", names: ["검증 공휴일"] }],
 };
+const shuttleSchedule: ShuttleServiceData = {
+  buses: [], specialPeriods: { specialPeriods: [], semesterPeriods: [], vacationPeriods: [] }, holidays,
+  source: "firebase-storage", version: "test", nowISO: "2026-10-19T00:00:00.000Z",
+};
 let client: QueryClient;
 
 beforeEach(() => {
@@ -60,6 +69,7 @@ beforeEach(() => {
   api.fetchShuttleSpecialPeriods.mockResolvedValue({ specialPeriods: [], semesterPeriods: [], vacationPeriods: [] });
   api.searchAll.mockResolvedValue({ items: [], failedSources: [] });
   fetchServiceNotices.mockReset().mockResolvedValue([]);
+  fetchShuttleSchedule.mockReset().mockResolvedValue(shuttleSchedule);
   navigation.push.mockReset();
   navigation.params = new URLSearchParams();
 });
@@ -77,7 +87,7 @@ function renderHome(locale: Locale) {
         <HomePageClient initialAnnouncements={[]} initialServiceNotices={[]}
           initialSchedules={[]} initialPublicHolidays={holidays}
           initialNowIso="2026-10-19T00:00:00.000Z"
-          initialOverviewData={{ cafeteria: { menus: [], checkedAt: null, stale: true }, shuttles: [], specialPeriods: { specialPeriods: [], semesterPeriods: [], vacationPeriods: [] } }} />
+          initialOverviewData={{ cafeteria: { menus: [], checkedAt: null, stale: true }, shuttleSchedule }} />
       </QueryClientProvider>
     </ClientLocaleProvider>,
   );
@@ -100,7 +110,7 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
     screen.getAllByRole("link", { name: dictionary.home.menu.bus }).forEach((link) => expect(link).toHaveAttribute("href", `${prefix}/campus/bus-info`));
     expect(screen.getByRole("heading", { name: "검증 공휴일" })).toBeInTheDocument();
     expect(client.getQueryCache().findAll({ type: "active" }).map((query) => query.queryKey[0]).sort()).toEqual([
-      "announcements", "cafeteria-weekly-snapshot", "public-holidays", "schedules", "serviceNotices", "shuttle-buses", "shuttle-special-periods", "weather",
+      "announcements", "cafeteria-weekly-snapshot", "public-holidays", "public-shuttle-schedule", "schedules", "serviceNotices", "weather",
     ]);
 
     expect(screen.queryByRole("button", { name: dictionary.home.overview.refresh })).not.toBeInTheDocument();
@@ -112,8 +122,7 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
     expect(api.fetchAcademicSchedules).toHaveBeenCalledOnce();
     expect(api.fetchPublicHolidays).toHaveBeenCalledOnce();
     expect(api.fetchCafeteriaSnapshot).toHaveBeenCalledOnce();
-    expect(api.fetchShuttleBuses).toHaveBeenCalledOnce();
-    expect(api.fetchShuttleSpecialPeriods).toHaveBeenCalledOnce();
+    expect(fetchShuttleSchedule).toHaveBeenCalledOnce();
     expect(api.searchAll).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: dictionary.home.notices.academic }));

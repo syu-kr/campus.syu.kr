@@ -1,4 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import bundledCalendar from "@/public/data/shuttle-special-periods.json";
+import bundledBuses from "@/public/data/shuttle-bus-schedule.json";
 const read = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/public-data", () => ({ readPublicDataBundle: read }));
 import { GET } from "./route";
@@ -21,4 +23,46 @@ it("uses a user-facing failure without exposing provider diagnostics", async () 
   const response = await GET(new Request("https://campus.syu.kr/api/public-data/phone-numbers.json"), params("phone-numbers.json"));
   expect(response.status).toBe(503); expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.text()).not.toContain("private provider diagnostic");
+});
+
+it("projects the same four legacy arrays at KST midnight and changes the ETag without changing the snapshot", async () => {
+  const file = "shuttle-bus-schedule.json";
+  const calendar = "shuttle-special-periods.json";
+  const buses = bundledBuses.map(bus => bus.id === "shuttle-0" ? {
+    ...bus, regularProfiles: bus.regularProfiles?.map(profile => profile.origin === "hwarangdae" && profile.dayGroup === "mondayToThursday"
+      ? { ...profile, times: ["08:31", "16:31"] } : profile),
+  } : bus.id === "shuttle-1" ? {
+    ...bus, regularProfiles: [{ id: "next-friday", routeId: bus.id, origin: "campus", season: "vacation",
+      dayGroup: "friday", startDate: "2026-12-18", endDate: "2027-01-12", times: ["09:00"] }],
+  } : bus);
+  read.mockResolvedValue({ data: { [file]: buses, [calendar]: bundledCalendar }, source: "firebase-storage", version: "fixed-snapshot" });
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-12-14T23:59:59.900+09:00"));
+    const previous = await GET(new Request("https://campus.syu.kr/data/" + file), params(file));
+    const previousBuses = await previous.json();
+    expect(previous.headers.get("cache-control")).toContain("s-maxage=0");
+    expect(previousBuses[0].schedules.mondayToThursdayVacation).not.toContain("16:31");
+
+    vi.setSystemTime(new Date("2026-12-15T00:00:00+09:00"));
+    const updated = await GET(new Request("https://campus.syu.kr/api/public-data/" + file, { headers: { "if-none-match": previous.headers.get("etag")! } }), params(file));
+    const updatedBuses = await updated.json();
+    expect(updated.status).toBe(200);
+    expect(updated.headers.get("etag")).not.toBe(previous.headers.get("etag"));
+    expect(updated.headers.get("x-public-data-version")).toBe("fixed-snapshot");
+    expect(updatedBuses[0].schedules.mondayToThursdayVacation).toContain("16:31");
+    expect(updatedBuses[0].schedules.mondayToThursdayVacation).not.toContain("17:10");
+    expect(updatedBuses[0]).not.toHaveProperty("regularProfiles");
+    expect(Object.keys(updatedBuses[0].schedules).sort()).toEqual(["friday", "fridayVacation", "mondayToThursday", "mondayToThursdayVacation"]);
+    expect(read).toHaveBeenCalledWith([file, calendar]);
+
+    const legacy = await GET(new Request("https://campus.syu.kr/data/" + file), params(file));
+    expect(await legacy.json()).toEqual(updatedBuses);
+    expect(updatedBuses[1].schedules.fridayVacation).toEqual([]);
+
+    vi.setSystemTime(new Date("2026-12-18T00:00:00+09:00"));
+    const friday = await GET(new Request("https://campus.syu.kr/data/" + file, { headers: { "if-none-match": updated.headers.get("etag")! } }), params(file));
+    expect(friday.status).toBe(200);
+    expect((await friday.json())[1].schedules.fridayVacation).toEqual(["09:00"]);
+  } finally { vi.useRealTimers(); }
 });

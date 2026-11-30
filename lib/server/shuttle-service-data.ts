@@ -1,7 +1,10 @@
 import { readPublicDataBundle } from "@/lib/server/public-data";
+import { getActivePublicData, publicDataFirebaseEnabled, type ActivePublicData } from "@/lib/server/public-data-storage";
+import { shuttleContentVersion, shuttlePublicFiles } from "@/lib/server/shuttle-snapshot-version";
 import { getHomePublicHolidays } from "@/lib/server/home-data";
 import { unstable_rethrow } from "next/navigation";
 import { parsePublicHolidaySnapshot } from "@/lib/public-holidays";
+import { shuttleCalendarForBuses, withOfficialShuttleOrigins } from "@/lib/shuttle-regular";
 import bundledBuses from "@/public/data/shuttle-bus-schedule.json";
 import bundledCalendar from "@/public/data/shuttle-special-periods.json";
 import importedBuses from "@/app/campus/bus-info/preview/data/shuttle-bus-schedule.json";
@@ -9,28 +12,62 @@ import importedCalendar from "@/app/campus/bus-info/preview/data/shuttle-special
 import importedHolidayData from "@/app/campus/bus-info/preview/data/public-holidays.json";
 import provenance from "@/app/campus/bus-info/preview/data/provenance.json";
 import { applyConfirmedGuideCorrections } from "@/app/campus/bus-info/preview/service-guide-corrections";
-import { withPublishedWinter } from "@/app/campus/bus-info/preview/published-vacation";
-import type { PublicHolidaySnapshot, ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
+import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
 import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
 
-function importedData(nowISO:string,holidays:PublicHolidaySnapshot=parsePublicHolidaySnapshot(importedHolidayData)):ShuttleServiceData {
-  return applyConfirmedGuideCorrections({buses:importedBuses,specialPeriods:withPublishedWinter(importedCalendar as ShuttleSpecialPeriods),holidays,source:"imported-snapshot",version:provenance.scheduleVersion,retrievedAt:provenance.retrievedAt,nowISO});
+function scheduled(data: ShuttleServiceData): ShuttleServiceData {
+  const corrected = applyConfirmedGuideCorrections(data);
+  const buses = withOfficialShuttleOrigins(corrected.buses);
+  return { ...corrected, buses, specialPeriods: shuttleCalendarForBuses(buses, corrected.specialPeriods) };
 }
 
-export async function loadShuttleServiceData(operatingPreview=false):Promise<ShuttleServiceData> {
-  // Replay within the real holiday snapshot's validity; never refresh its collection time.
-  if(operatingPreview) return importedData("2026-10-30T11:50:00+09:00");
-  const [result,holidayResult]=await Promise.allSettled([readPublicDataBundle(["shuttle-bus-schedule.json","shuttle-special-periods.json"] as const),getHomePublicHolidays()]);
-  for(const item of [result,holidayResult]) if(item.status==="rejected") unstable_rethrow(item.reason);
-  const importedHolidays=parsePublicHolidaySnapshot(importedHolidayData);
-  const currentHolidays=holidayResult.status==="fulfilled"?holidayResult.value:null;
-  const holidays=currentHolidays&&Date.parse(currentHolidays.lastSuccessAt??"")>=Date.parse(importedHolidays.lastSuccessAt??"")?currentHolidays:importedHolidays;
-  if(result.status==="fulfilled") {
-    const snapshot=result.value;
-    return applyConfirmedGuideCorrections({buses:snapshot.data["shuttle-bus-schedule.json"] as ShuttleBusSchedule[],specialPeriods:withPublishedWinter(snapshot.data["shuttle-special-periods.json"] as ShuttleSpecialPeriods),
-      holidays,source:snapshot.source,version:snapshot.version,nowISO:new Date().toISOString()});
-  } else {
-    return {buses:bundledBuses,specialPeriods:withPublishedWinter(bundledCalendar as ShuttleSpecialPeriods),holidays,
-      source:"bundled-fallback",version:"bundled",nowISO:new Date().toISOString()};
+function bundledSchedule(holidays: ShuttleServiceData["holidays"], nowISO = new Date().toISOString()): ShuttleServiceData {
+  return scheduled({
+    buses: bundledBuses as ShuttleBusSchedule[], specialPeriods: bundledCalendar as ShuttleSpecialPeriods,
+    holidays: { ...holidays, stale: true }, source: "bundled-fallback", version: "bundled", nowISO,
+  });
+}
+
+export async function loadShuttleServiceData(operatingPreview = false, pinned?: ActivePublicData): Promise<ShuttleServiceData> {
+  const importedHolidays = parsePublicHolidaySnapshot(importedHolidayData);
+  if (operatingPreview) return scheduled({
+    buses: importedBuses, specialPeriods: importedCalendar as ShuttleSpecialPeriods, holidays: importedHolidays,
+    source: "imported-snapshot", version: provenance.scheduleVersion, retrievedAt: provenance.retrievedAt,
+    nowISO: "2026-10-30T11:50:00+09:00",
+  });
+
+  let active = pinned;
+  if (!active && publicDataFirebaseEnabled()) {
+    try { active = await getActivePublicData(); }
+    catch (error) {
+      unstable_rethrow(error);
+      return bundledSchedule(importedHolidays);
+    }
   }
+  const [result, health] = await Promise.allSettled([
+    active ? readPublicDataBundle(shuttlePublicFiles, active) : readPublicDataBundle(shuttlePublicFiles),
+    getHomePublicHolidays(active),
+  ]);
+  for (const entry of [result, health]) if (entry.status === "rejected") unstable_rethrow(entry.reason);
+  if (pinned && result.status === "rejected") throw result.reason;
+  if (pinned && health.status === "rejected") throw health.reason;
+  const currentHolidays = health.status === "fulfilled" ? health.value : null;
+  const holidays = active ? currentHolidays ?? { ...importedHolidays, stale: true }
+    : currentHolidays && Date.parse(currentHolidays.lastSuccessAt ?? "") >= Date.parse(importedHolidays.lastSuccessAt ?? "")
+      ? currentHolidays : importedHolidays;
+  const nowISO = new Date().toISOString();
+  if (result.status === "rejected") return bundledSchedule(holidays, nowISO);
+  const snapshot = result.value;
+  const resultData = scheduled({
+    buses: snapshot.data["shuttle-bus-schedule.json"] as ShuttleBusSchedule[],
+    specialPeriods: snapshot.data["shuttle-special-periods.json"] as ShuttleSpecialPeriods,
+    holidays: snapshot.source === "bundled-fallback" ? { ...holidays, stale: true } : holidays,
+    source: snapshot.source, version: snapshot.version, nowISO,
+  });
+  if (!active || snapshot.source !== "firebase-storage") return resultData;
+  const scheduleVersion = shuttleContentVersion(active);
+  const holidayFile = active.manifest.files["public-holidays.json"]?.sha256 ?? "";
+  const holidayHealth = active.manifest.sourceHealth["public-holidays.json"];
+  const version = [scheduleVersion, holidayFile, holidayHealth?.status ?? "", holidayHealth?.lastSuccessAt ?? ""].join(":");
+  return { ...resultData, version, scheduleVersion, activeRevision: active.revision };
 }

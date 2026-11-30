@@ -1,0 +1,75 @@
+name: Publish Admin Shuttle Schedule
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Shuttle publication request ID. Leave empty to process the queue.
+        type: string
+        required: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'syu-kr/campus.syu.kr' &&
+      github.ref == 'refs/heads/main' &&
+      vars.PUBLIC_DATA_BACKEND == 'firebase' &&
+      vars.SHUTTLE_ADMIN_PUBLISH_ENABLED == '1'
+    concurrency:
+      group: public-data-firebase
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+
+    steps:
+      - name: Checkout triggering main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify successful push CI on current main
+        id: trusted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          verified="$(gh run list --workflow ci.yml --branch main --commit "$SOURCE_SHA" --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""')"
+          if [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" && "$latest" == "$SOURCE_SHA" && "$verified" == "$SOURCE_SHA" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Current main has not passed push CI. The durable queue will be checked again."
+          fi
+
+      - name: Setup Node.js
+        if: steps.trusted.outputs.publish == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24.22.1'
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.trusted.outputs.publish == 'true'
+        run: |
+          npm install -g npm@10.9.4
+          npm ci --ignore-scripts --no-audit
+
+      - name: Process durable shuttle publication requests
+        if: steps.trusted.outputs.publish == 'true'
+        env:
+          SHUTTLE_REQUEST_ID: ${{ inputs.request_id }}
+          SHUTTLE_ADMIN_PUBLISH_ENABLED: '1'
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PUBLIC_DATA_BACKEND: firebase
+          PUBLIC_DATA_STORAGE_BUCKET: ${{ vars.PUBLIC_DATA_STORAGE_BUCKET }}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+        run: npm exec --no -- ts-node --files --project tsconfig.json scripts/process-shuttle-publications.ts

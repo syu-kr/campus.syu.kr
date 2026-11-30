@@ -1,8 +1,11 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import bundledBuses from "@/public/data/shuttle-bus-schedule.json";
+import bundledCalendar from "@/public/data/shuttle-special-periods.json";
 import type { ActivePublicData } from "./public-data-storage";
+import { shuttleContentVersion } from "./shuttle-snapshot-version";
 
-const mocks = vi.hoisted(() => ({ enabled: vi.fn(), active: vi.fn(), announcements: vi.fn(), schedules: vi.fn(), holidays: vi.fn(), cafeteria: vi.fn(), shuttles: vi.fn(), special: vi.fn(), cache: new Map<string, { value: string; expiresAt: number }>() }));
+const mocks = vi.hoisted(() => ({ enabled: vi.fn(), active: vi.fn(), announcements: vi.fn(), schedules: vi.fn(), holidays: vi.fn(), cafeteria: vi.fn(), files: vi.fn(), cache: new Map<string, { value: string; expiresAt: number }>() }));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>, keys: string[], options: { revalidate: number | false }) => async (...args: unknown[]) => {
   const key = JSON.stringify([keys, args]);
   const cached = mocks.cache.get(key);
@@ -13,18 +16,30 @@ vi.mock("next/cache", () => ({ unstable_cache: (fn: (...args: unknown[]) => Prom
   }
   return write(await fn(...args));
 } }));
-vi.mock("./public-data-storage", () => ({ publicDataFirebaseEnabled: mocks.enabled, publicDataBucketName: () => "test-bucket", firebasePublicDataStore: () => ({ readActive: mocks.active }) }));
+vi.mock("./public-data-storage", () => ({ publicDataFirebaseEnabled: mocks.enabled, publicDataBucketName: () => "test-bucket", firebasePublicDataStore: () => ({ readActive: mocks.active }), getActivePublicData: mocks.active, readFirebasePublicData: mocks.files }));
 vi.mock("./announcements", () => ({ getAnnouncementSummary: mocks.announcements }));
-vi.mock("./home-data", () => ({ getHomeAcademicSchedules: mocks.schedules, getHomePublicHolidays: mocks.holidays, getHomeCafeteriaSnapshot: mocks.cafeteria, getHomeShuttleBuses: mocks.shuttles, getHomeShuttleSpecialPeriods: mocks.special }));
-const active = { revision: 1, manifest: { version: "v1", sourceHealth: {} } } as ActivePublicData;
+vi.mock("./home-data", () => ({ getHomeAcademicSchedules: mocks.schedules, getHomePublicHolidays: mocks.holidays, getHomeCafeteriaSnapshot: mocks.cafeteria }));
+const healthAt = "1970-01-01T00:00:00.000Z";
+const holidayHash = "c".repeat(64);
+const active = { revision: 1, manifest: { version: "v1", files: {
+  "shuttle-bus-schedule.json": { sha256: "a".repeat(64) },
+  "shuttle-special-periods.json": { sha256: "b".repeat(64) },
+  "public-holidays.json": { sha256: holidayHash },
+}, sourceHealth: { "public-holidays.json": { status: "fresh", lastSuccessAt: healthAt } } } } as ActivePublicData;
+const publishedFiles = {
+  "shuttle-bus-schedule.json": [{ ...bundledBuses[0], id: "published-route" }],
+  "shuttle-special-periods.json": { ...bundledCalendar, semesterPeriods: [{ ...bundledCalendar.semesterPeriods[0], id: "published-period" }] },
+};
+const holidays = { schemaVersion: 1, sourceUrl: "", lastSuccessAt: healthAt, years: [1970], holidays: [], stale: false };
+const readPublishedFile = async (file: keyof typeof publishedFiles) => ({ data: publishedFiles[file] });
 beforeEach(() => {
   vi.resetModules(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(0); mocks.cache.clear();
   vi.spyOn(console, "info").mockImplementation(() => {});
   mocks.enabled.mockReset().mockReturnValue(true); mocks.active.mockReset().mockResolvedValue(active);
   mocks.announcements.mockReset().mockImplementation(async (_limit, snapshot) => [{ id: snapshot?.manifest.version ?? "fallback" }]);
-  mocks.schedules.mockReset().mockResolvedValue([]); mocks.holidays.mockReset().mockResolvedValue({ holidays: [], stale: false });
+  mocks.schedules.mockReset().mockResolvedValue([]); mocks.holidays.mockReset().mockResolvedValue(holidays);
   mocks.cafeteria.mockReset().mockResolvedValue({ menus: [], checkedAt: null, stale: false });
-  mocks.shuttles.mockReset().mockResolvedValue([]); mocks.special.mockReset().mockResolvedValue({ specialPeriods: [], semesterPeriods: [], vacationPeriods: [] });
+  mocks.files.mockReset().mockImplementation(readPublishedFile);
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -35,7 +50,35 @@ it("shares the manifest and complete home snapshot across process/module instanc
   expect(await reader.getHomePublicData()).toEqual(first);
   expect(mocks.active).toHaveBeenCalledTimes(1);
   expect(mocks.announcements).toHaveBeenCalledExactlyOnceWith(12, active);
-  for (const fn of [mocks.schedules, mocks.holidays, mocks.cafeteria, mocks.shuttles, mocks.special]) expect(fn).toHaveBeenCalledExactlyOnceWith(active);
+  for (const fn of [mocks.schedules, mocks.cafeteria]) expect(fn).toHaveBeenCalledExactlyOnceWith(active);
+  expect(mocks.holidays.mock.calls).toEqual([[active], [active]]);
+  expect(mocks.files.mock.calls).toEqual(Object.keys(publishedFiles).map(file => [file, active]));
+  const scheduleVersion = shuttleContentVersion(active);
+  expect(first.initialOverviewData.shuttleSchedule).toMatchObject({
+    source: "firebase-storage", activeRevision: active.revision, scheduleVersion,
+    version: `${scheduleVersion}:${holidayHash}:fresh:${healthAt}`, holidays,
+    buses: [{ id: "published-route" }], specialPeriods: { semesterPeriods: [{ id: "published-period" }] },
+  });
+});
+
+it.each(Object.keys(publishedFiles) as (keyof typeof publishedFiles)[])("uses both bundled shuttle files when only %s is corrupt", async (corruptFile) => {
+  mocks.files.mockImplementation(async (file: keyof typeof publishedFiles) => {
+    if (file === corruptFile) throw new Error("Public data digest mismatch");
+    return readPublishedFile(file);
+  });
+  const reader = await import("./home-public-data");
+  const result = await reader.getHomePublicData();
+  expect(result).toMatchObject({ initialAnnouncements: [{ id: "fallback" }], initialPublicHolidays: holidays, initialOverviewData: {
+    cafeteria: { menus: [], stale: false }, shuttleSchedule: { source: "bundled-fallback", version: "bundled", holidays: { ...holidays, stale: true } },
+  } });
+  const { buses, specialPeriods } = result.initialOverviewData.shuttleSchedule;
+  expect(buses.map(bus => bus.id)).toEqual(bundledBuses.map(bus => bus.id));
+  expect(specialPeriods.semesterPeriods).toEqual(bundledCalendar.semesterPeriods);
+  expect(mocks.cache.size).toBe(1);
+
+  mocks.files.mockImplementation(readPublishedFile);
+  expect((await reader.getHomePublicData()).initialOverviewData.shuttleSchedule.source).toBe("firebase-storage");
+  expect(mocks.cache.size).toBe(2);
 });
 
 it("serves valid cached data while a fifteen-second revalidation is pending", async () => {

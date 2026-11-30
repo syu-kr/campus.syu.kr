@@ -9,18 +9,20 @@ import { M3Select } from "@/app/components/M3Select";
 import { localizePath } from "@/lib/i18n";
 import { getSemesterEndCountdown, getTodayInfo } from "@/lib/home";
 import { getCafeteriaWeekMenus, isCafeteriaMenuDataStale, isCafeteriaClosedDay, isClosedMealItems, type CafeteriaSnapshot } from "@/lib/cafeteria";
-import { getCurrentShuttleSummary } from "@/lib/shuttle-schedule";
-import { fetchCafeteriaSnapshot, fetchShuttleBuses, fetchShuttleSpecialPeriods, fetchPublicHolidays } from "@/lib/api";
+import { getCurrentShuttleSummary, isDateInSpecialPeriod } from "@/lib/shuttle-schedule";
+import { fetchCafeteriaSnapshot } from "@/lib/api";
+import { publicShuttleScheduleQuery } from "@/app/campus/bus-info/preview/public-schedule-query";
+import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
+import { shuttleKoreaDate } from "@/lib/shuttle-regular";
 import { fetchJson } from "@/lib/fetch-json";
 import { readSessionValue, writeSessionValue } from "@/lib/browser-storage";
 import { useStudentRestaurantMenu } from "@/app/features/cafeteria/useStudentRestaurantMenu";
-import type { AcademicSchedule, BusArrivalsAtStop, PublicHolidaySnapshot, ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
+import type { AcademicSchedule, BusArrivalsAtStop } from "@/types";
 import type { LiveDataResponse } from "@/types/live-data";
 import { HomeWeatherLine } from "./HomeWeatherLine";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 import { getPublicContentAlias } from "@/lib/public-content-aliases";
 
-const FIVE_MINUTES = 5 * 60 * 1000;
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const BUS_PREVIEW_MINUTES = 60;
 const RESTAURANTS = ["su-lounge", "manna"] as const;
@@ -37,9 +39,7 @@ type StopId = (typeof STOPS)[number][0];
 export interface HomeOverviewData {
   firebaseDataEnabled?: boolean;
   cafeteria?: CafeteriaSnapshot;
-  shuttles?: ShuttleBusSchedule[];
-  specialPeriods?: ShuttleSpecialPeriods;
-  holidays?: PublicHolidaySnapshot;
+  shuttleSchedule?: ShuttleServiceData;
   updatedAt: number;
 }
 
@@ -139,45 +139,39 @@ function MannaMeal({ today, isWeekend, firebaseDataEnabled }: { today: string; i
 function ShuttleSummary({ now, initial }: { now: Date | null; initial: HomeOverviewData }) {
   const text = useDictionary().home.overview;
   const locale = useLocale();
-  const buses = useQuery({
-    queryKey: ["shuttle-buses"], queryFn: fetchShuttleBuses,
-    initialData: initial.shuttles, initialDataUpdatedAt: initial.updatedAt,
-    staleTime: FIVE_MINUTES, gcTime: THIRTY_MINUTES, retry: false,
-  });
-  const special = useQuery({
-    queryKey: ["shuttle-special-periods"], queryFn: fetchShuttleSpecialPeriods,
-    initialData: initial.specialPeriods, initialDataUpdatedAt: initial.updatedAt,
-    staleTime: FIVE_MINUTES, gcTime: THIRTY_MINUTES, retry: false,
-  });
-  const holidays = useQuery({
-    queryKey: ["public-holidays"], queryFn: fetchPublicHolidays,
-    initialData: initial.holidays, initialDataUpdatedAt: initial.updatedAt,
-    staleTime: FIVE_MINUTES, refetchInterval: FIVE_MINUTES, retry: false,
-  });
-  const error = buses.isError || special.isError || holidays.isError;
-  const loading = buses.isPending || special.isPending || holidays.isPending;
-  const busy = buses.isFetching || special.isFetching || holidays.isFetching;
+  const query = useQuery({ ...publicShuttleScheduleQuery, initialData: initial.shuttleSchedule, initialDataUpdatedAt: initial.updatedAt });
+  const error = query.isError;
+  const loading = query.isPending;
+  const busy = query.isFetching;
+  const confirmed = !error && query.data?.source === "firebase-storage" ? query.data : undefined;
+  const { buses = [], specialPeriods: special, holidays } = confirmed ?? {};
   const summary = getCurrentShuttleSummary({
-    buses: buses.data ?? [], specialPeriods: special.data,
-    holidays: holidays.data && { ...holidays.data, stale: holidays.data.stale || holidays.isError },
-    now, limit: buses.data?.length || 2,
+    buses, specialPeriods: special,
+    holidays,
+    now: confirmed ? now : null, limit: Number.POSITIVE_INFINITY,
   });
   const departures = summary.departures.filter(item => item.minutesUntil <= BUS_PREVIEW_MINUTES);
   const departure = departures[0];
+  const date = now ? shuttleKoreaDate(now) : undefined;
+  const appliedPeriods = date ? special?.specialPeriods.filter(period => isDateInSpecialPeriod(period, date)) ?? [] : [];
   const showRouteList = summary.operationStatus === "regular" && summary.isOperatingPeriod &&
-    summary.additionalServicePeriods.length === 0 && Boolean(buses.data?.length);
+    summary.additionalServicePeriods.length === 0 && Boolean(buses.length);
   return <>
     {loading ? <p className="m3-home-empty">{text.status.loading}</p> :
       error ? <p className="m3-home-empty">{text.serviceError}</p> :
         showRouteList ? <ul className="m3-home-shuttle-list" aria-label={text.shuttleDepartures}>
-          {buses.data?.map((bus) => {
+          {buses.map((bus) => {
             const next = departures.find((item) => item.routeName === bus.routeName);
+            const suspended = appliedPeriods.some(period => {
+              const times = period.replacementSchedules?.[bus.id];
+              return Array.isArray(times) && times.length === 0;
+            });
             return <li key={bus.id} className="m3-home-shuttle-row">
               <div>
                 <PublicContentTranslation source={{ kind: "shuttle", id: bus.id }} content={getPublicContentAlias(bus.routeName, locale) === bus.routeName ? { routeName: bus.routeName } : {}}>{translation => <strong lang={getPublicContentAlias(bus.routeName, locale) === bus.routeName ? translation.lang : locale} title={bus.routeName} className="m3-home-shuttle-name">{translation.text("routeName", getPublicContentAlias(bus.routeName, locale))}</strong>}</PublicContentTranslation>
                 <p className="m3-home-shuttle-support">{next
                   ? text.shuttleDepartureAt.replace("{time}", next.time)
-                  : text.shuttleNextNone}</p>
+                  : suspended ? text.serviceClosed : text.shuttleNextNone}</p>
               </div>
               {next && <span className="m3-home-shuttle-time"><strong>{next.minutesUntil}</strong><span>{text.shuttleMinutes}</span></span>}
             </li>;
@@ -191,7 +185,7 @@ function ShuttleSummary({ now, initial }: { now: Date | null; initial: HomeOverv
             summary.operationStatus === "closed" ? text.serviceClosed : text.noMoreDepartures}</p>}
     {summary.isSpecialSchedule && !error && !loading && <p className="m3-home-sides">{text.specialTimetable}</p>}
     <Status state={loading || busy ? "loading" : error ? "error" : summary.operationStatus === "unconfirmed" ? "stale" : "fresh"}
-      busy={busy} onRetry={[buses, special, holidays].some(hasRetryableFailure) ? () => { void buses.refetch(); void special.refetch(); void holidays.refetch(); } : undefined} />
+      busy={busy} onRetry={hasRetryableFailure(query) ? () => { void query.refetch(); } : undefined} />
   </>;
 }
 
