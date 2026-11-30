@@ -236,12 +236,12 @@
   },
   {
     "id": "shuttle-2",
-    "routeName": "학교 ↔ 별내역(3번 출구)",
+    "routeName": "학교 ↔ 별내역(2번 출구)",
     "startLocation": "학교",
     "endLocation": "학교",
     "stops": [
       "학교",
-      "별내역(3번 출구)",
+      "별내역(2번 출구)",
       "학교"
     ],
     "schedules": {
