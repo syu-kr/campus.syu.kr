@@ -10,7 +10,7 @@ it.each(["eslint", "eslint-plugin-react", "eslint-plugin-import", "eslint-plugin
   "preserves callable matching for %s using patched upstream", consumer => {
     const scopedRequire = createRequire(require.resolve(consumer));
     const match = scopedRequire("minimatch");
-    const patched = require("minimatch-v11");
+    const patched = createRequire(scopedRequire.resolve("minimatch"))("minimatch-v11");
     expect(match).toBe(patched.minimatch);
     expect(match("app/page.tsx", "**/*.{ts,tsx}")).toBe(true);
     expect(match("app/page.js", "**/*.tsx")).toBe(false);
