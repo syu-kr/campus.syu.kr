@@ -31,10 +31,35 @@ export function shuttleDateRange(startDate: string, endDate: string): string[] {
   return dates;
 }
 
+export function matchesRegularWeekday(dayGroup: ShuttleRegularProfile["dayGroup"], date: string): boolean {
+  const day = new Date(date + "T00:00:00Z").getUTCDay();
+  return dayGroup === "friday" ? day === 5 : day >= 1 && day <= 4;
+}
+
+export function findRegularWeekday(
+  { dayGroup, startDate, endDate }: Pick<ShuttleRegularProfile, "dayGroup" | "startDate" | "endDate">,
+  from: "start" | "end" = "start",
+): string | undefined {
+  if (!shuttleDate(startDate) || !shuttleDate(endDate) || startDate > endDate) return;
+  const start = Date.parse((from === "start" ? startDate : endDate) + "T00:00:00Z");
+  const step = from === "start" ? 86_400_000 : -86_400_000;
+  for (let index = 0; index < 7; index++) {
+    const date = new Date(start + index * step).toISOString().slice(0, 10);
+    if (date < startDate || date > endDate) return;
+    if (matchesRegularWeekday(dayGroup, date)) return date;
+  }
+}
+
 export function shuttleRegularOriginAllowed(profile: Pick<ShuttleRegularProfile, "routeId" | "origin" | "season">): boolean {
   return profile.origin === legacyShuttleOrigins[profile.routeId]
     || profile.routeId === "shuttle-0" && profile.origin === "campus" && profile.season === "vacation"
     || profile.routeId === "shuttle-2" && profile.origin === "byeollae" && profile.season === "semester";
+}
+
+export function confirmedShuttleRegularPeriods(calendar: ShuttleSpecialPeriods, season: ShuttleRegularProfile["season"]) {
+  const periods = season === "semester" ? calendar.semesterPeriods : calendar.vacationPeriods;
+  return periods.filter(period => period.scheduleType === season && !period.id.startsWith("regular-")
+    && shuttleDate(period.startDate) && shuttleDate(period.endDate) && period.startDate <= period.endDate);
 }
 
 export function withOfficialShuttleOrigins(buses: ShuttleBusSchedule[]): ShuttleBusSchedule[] {
@@ -72,17 +97,27 @@ function shuttleSeasonOn(calendar: ShuttleSpecialPeriods, date: string): Shuttle
   return null;
 }
 
-export function regularShuttleTimes(bus: ShuttleBusSchedule, origin: ShuttleRegularProfile["origin"], key: ShuttleScheduleType, date: string, reference = false, allowLegacy = true): string[] {
+export function regularShuttleTimes(
+  bus: ShuttleBusSchedule, origin: ShuttleRegularProfile["origin"], key: ShuttleScheduleType, date: string,
+  { calendar, reference = false, allowLegacy = true }: { calendar?: ShuttleSpecialPeriods; reference?: boolean; allowLegacy?: boolean } = {},
+): string[] {
   const season = key.endsWith("Vacation") ? "vacation" : "semester";
   const dayGroup = key.startsWith("friday") ? "friday" : "mondayToThursday";
+  // A profile from an earlier term must not supply this term's reference timetable.
+  const termStart = calendar ? confirmedShuttleRegularPeriods(calendar, season)
+    .filter(period => period.startDate <= date && date <= period.endDate)
+    .map(period => period.startDate).sort().at(-1) : undefined;
   const profiles = (bus.regularProfiles ?? [])
-    .filter(profile => profile.origin === origin && profile.season === season && profile.dayGroup === dayGroup)
+    .filter(profile => profile.origin === origin && profile.season === season && profile.dayGroup === dayGroup
+      && (!termStart || profile.endDate >= termStart) && findRegularWeekday(profile))
     .sort((left, right) => right.startDate.localeCompare(left.startDate));
   const started = profiles.filter(profile => profile.startDate <= date);
-  const profile = started.find(item => date <= item.endDate) ?? (reference ? started[0] : undefined);
+  const profile = started.find(item => date <= item.endDate);
   if (profile) return profile.times;
   const defaultOrigin = legacyShuttleOrigins[bus.id as keyof typeof legacyShuttleOrigins];
-  return allowLegacy && origin === defaultOrigin && started.length === 0 ? bus.schedules[key] : [];
+  // A confirmed calendar can extend after approval of a bounded profile.
+  if (allowLegacy && origin === defaultOrigin && (termStart || !started.length)) return bus.schedules[key];
+  return reference ? started[0]?.times ?? [] : [];
 }
 
 export function projectLegacyShuttleBuses(buses: ShuttleBusSchedule[], calendar: ShuttleSpecialPeriods, date: string, keepProfiles = false, compatibility = false): ShuttleBusSchedule[] {
@@ -97,7 +132,7 @@ export function projectLegacyShuttleBuses(buses: ShuttleBusSchedule[], calendar:
         const periods = season === "vacation" ? calendar.vacationPeriods : calendar.semesterPeriods;
         const allowLegacy = (!compatibility && currentSeason !== season) || periods.some(period =>
           !period.id.startsWith("regular-") && period.startDate <= date && (season !== currentSeason || date <= period.endDate));
-        schedules[key] = regularShuttleTimes(bus, origin, key, date, season !== currentSeason, allowLegacy);
+        schedules[key] = regularShuttleTimes(bus, origin, key, date, { calendar, reference: season !== currentSeason, allowLegacy });
       }
     }
     return { ...legacy, schedules, ...(keepProfiles && regularProfiles ? { regularProfiles } : {}) };

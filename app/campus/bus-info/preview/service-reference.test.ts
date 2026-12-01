@@ -1,8 +1,11 @@
 import { expect, it } from "vitest";
 import { referenceTables, referenceTimes } from "./service-reference";
-import type { ShuttleSpecialPeriod } from "@/types";
-import { serviceRoutes } from "./service-data";
+import type { ShuttleRegularProfile, ShuttleSpecialPeriod } from "@/types";
+import { serviceRoutes, serviceTimetable, type ShuttleServiceData } from "./service-data";
 import { testServiceData } from "./service-test-data";
+import { buildShuttleAdminChange } from "@/lib/shuttle-admin";
+import { projectLegacyShuttleBuses, regularShuttleTimes } from "@/lib/shuttle-regular";
+import { preserveOwnedShuttlePayload } from "@/lib/server/shuttle-ownership";
 const [hwarangdae,seokgye,byeollae]=serviceRoutes;
 const now=new Date(testServiceData.nowISO);
 it("keeps upcoming applicable references on closed days without marking them current or duplicating unchanged routes",()=>{
@@ -141,4 +144,72 @@ it("offers separate future extensions even when they share the school guide", ()
   expect(context.specialDates).toEqual([...finals.applicableDates, "2026-12-11"].sort());
   expect(context.defaultSpecialDate).toBe("2026-12-08");
   expect(referenceTimes(seokgye, now, data, "exception", false, "2026-12-11").at(-1)).toBe("17:30");
+});
+
+it("offers reference dates only on the first matching weekday of each published regular profile", () => {
+  const clock = new Date("2026-12-08T14:00:00+09:00");
+  const regularProfiles: ShuttleRegularProfile[] = [
+    { id: "edited-friday", routeId: "shuttle-0", origin: "hwarangdae", season: "semester", dayGroup: "friday",
+      startDate: "2026-12-11", endDate: "2026-12-11", times: ["08:10"] },
+    { id: "unused-preserved-friday", routeId: "shuttle-0", origin: "hwarangdae", season: "semester", dayGroup: "friday",
+      startDate: "2026-12-12", endDate: "2026-12-14", times: ["09:10"] },
+    { id: "edited-weekdays", routeId: "shuttle-0", origin: "hwarangdae", season: "semester", dayGroup: "mondayToThursday",
+      startDate: "2026-12-12", endDate: "2026-12-14", times: ["10:10"] },
+  ];
+  const buses = testServiceData.buses.map(bus => bus.id === hwarangdae.scheduleId ? { ...bus, regularProfiles } : bus);
+  const data: ShuttleServiceData = { ...testServiceData, buses };
+  expect(referenceTables(hwarangdae, clock, data).regularDates("semester")).toEqual(["2026-12-11", "2026-12-14"]);
+  expect(referenceTimes(hwarangdae, clock, data, "semester", true, "2026-12-11")).toEqual(["08:10"]);
+  expect(referenceTimes(hwarangdae, clock, data, "semester", false, "2026-12-11")).toEqual(buses[0].schedules.mondayToThursday);
+  expect(referenceTimes(hwarangdae, clock, data, "semester", false, "2026-12-14")).toEqual(["10:10"]);
+  expect(referenceTimes(hwarangdae, clock, data, "semester", true, "2026-12-12")).toEqual([]);
+  expect(referenceTimes(hwarangdae, new Date("2026-12-14T10:00:00+09:00"), data, "semester", true, "2026-12-11")).toEqual([]);
+  expect(referenceTimes(hwarangdae, clock, data, "vacation", true, "2026-12-15")).toEqual(buses[0].schedules.fridayVacation);
+});
+
+it.each(["2027-03-03", "2027-03-11"])("keeps the default timetable when the official semester is extended after a profile ends on %s", endDate => {
+  const term = {
+    id: "spring-2027-test", name: "가상 학기", scheduleType: "semester" as const,
+    startDate: "2027-03-02", endDate: "2027-03-11",
+  };
+  const originalCalendar = { ...testServiceData.specialPeriods, semesterPeriods: [...testServiceData.specialPeriods.semesterPeriods, term] };
+  const clock = new Date("2027-03-02T10:00:00+09:00");
+  const holidays = { ...testServiceData.holidays, years: [2026, 2027], lastSuccessAt: clock.toISOString() };
+  const edit: ShuttleRegularProfile = {
+    id: "spring-edit", routeId: "shuttle-0", origin: "hwarangdae", season: "semester", dayGroup: "mondayToThursday",
+    startDate: term.startDate, endDate, times: ["08:11"],
+  };
+  const published = buildShuttleAdminChange({ buses: testServiceData.buses, calendar: originalCalendar, holidays }, {
+    kind: "regular", id: "spring-change", name: "가상 셔틀 변경", profiles: [edit],
+  }, clock);
+  expect(published.issues).toEqual([]);
+
+  const extendedCalendar = {
+    ...originalCalendar, semesterPeriods: [...testServiceData.specialPeriods.semesterPeriods, { ...term, endDate: "2027-03-18" }],
+  };
+  const ownership = { revision: 1, regularRouteIds: [edit.routeId], specialIds: [] };
+  const buses = JSON.parse(preserveOwnedShuttlePayload("shuttle-bus-schedule.json",
+    Buffer.from(JSON.stringify(testServiceData.buses)), Buffer.from(JSON.stringify(published.candidate.buses)), ownership).toString("utf8")) as ShuttleServiceData["buses"];
+  const calendar = JSON.parse(preserveOwnedShuttlePayload("shuttle-special-periods.json",
+    Buffer.from(JSON.stringify(extendedCalendar)), Buffer.from(JSON.stringify(originalCalendar)), ownership).toString("utf8")) as ShuttleServiceData["specialPeriods"];
+  const bus = buses.find(item => item.id === edit.routeId)!;
+  const legacyTimes = testServiceData.buses.find(item => item.id === edit.routeId)!.schedules.mondayToThursday;
+  const date = "2027-03-15";
+  const revisedClock = new Date(date + "T10:00:00+09:00");
+  const data = {
+    ...testServiceData, buses, specialPeriods: calendar, nowISO: revisedClock.toISOString(),
+    holidays: { ...holidays, lastSuccessAt: revisedClock.toISOString() },
+  };
+  expect(legacyTimes).toHaveLength(29);
+  expect(projectLegacyShuttleBuses([bus], calendar, date, false, true)[0].schedules.mondayToThursday).toEqual(legacyTimes);
+  expect(serviceTimetable({ route: hwarangdae, date, now: revisedClock, data })).toMatchObject({ status: "ready", times: legacyTimes });
+  expect(referenceTimes(hwarangdae, revisedClock, data, "semester", false)).toEqual(legacyTimes);
+  expect(regularShuttleTimes(bus, edit.origin, "mondayToThursday", term.startDate, { calendar })).toEqual(edit.times);
+  expect(regularShuttleTimes(bus, "campus", "mondayToThursday", date, { calendar })).toEqual([]);
+  expect(regularShuttleTimes(bus, edit.origin, "mondayToThursday", date, { calendar: originalCalendar })).toEqual([]);
+
+  const explicitEmpty = { ...bus, regularProfiles: [...bus.regularProfiles ?? [], {
+    ...edit, id: "published-empty", startDate: date, endDate: date, times: [],
+  }] };
+  expect(regularShuttleTimes(explicitEmpty, edit.origin, "mondayToThursday", date, { calendar })).toEqual([]);
 });

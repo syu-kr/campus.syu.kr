@@ -2,7 +2,7 @@ import type { ShuttleSpecialPeriod } from "@/types";
 import { applyShuttleSpecialPeriods, getShuttleDayStatus, getShuttleScheduleType, isDateInSpecialPeriod, isReplacementSpecialPeriod } from "@/lib/shuttle-schedule";
 import { koreaDateKey, shiftPreviewDate, sortedDepartures, validPreviewDate } from "./preview-timetable";
 import { serviceTimetable, type ServiceRoute, type ShuttleServiceData } from "./service-data";
-import { legacyShuttleOrigins, regularShuttleTimes, withOfficialShuttleOrigins } from "@/lib/shuttle-regular";
+import { findRegularWeekday, legacyShuttleOrigins, regularShuttleTimes, withOfficialShuttleOrigins } from "@/lib/shuttle-regular";
 import type { ShuttleRegularProfile } from "@/types";
 
 function periodDates(period:ShuttleSpecialPeriod) {
@@ -37,7 +37,13 @@ export function referenceTables(route:ServiceRoute,now:Date,data:ShuttleServiceD
   const specialDates=[...new Set([...specialPeriods.flatMap(p=>periodDates(p).filter(day=>!p.noticeId||day>=date)),...officialDates])].sort();
   const bus=withOfficialShuttleOrigins(data.buses).find(item=>item.id===route.scheduleId);
   const hasVacation=route.id==="hwarangdae"||!!bus?.regularProfiles?.some(p=>p.season==="vacation");
-  const regularDates=(season: ShuttleRegularProfile["season"])=>[...new Set(bus?.regularProfiles?.filter(p=>p.season===season&&p.startDate>date).map(p=>p.startDate))].sort();
+  const regularDates = (season: ShuttleRegularProfile["season"]) => {
+    const dates = (bus?.regularProfiles ?? []).flatMap(profile => {
+      const firstDate = profile.season === season ? findRegularWeekday(profile) : undefined;
+      return firstDate && firstDate > date ? [firstDate] : [];
+    });
+    return [...new Set(dates)].sort();
+  };
   const currentKey=confirmed?(exception?"exception":activeOnline?"online":vacation&&hasVacation?"vacation":vacation?null:"semester"):null;
   const defaultSpecialDate=exception?date:specialDates.find(day=>day>date)??specialDates.find(day=>day===date);
   return {date,vacation,period,affects,current,currentKey,hasVacation,regularDates,defaultKey:currentKey??"semester",defaultFriday:new Date(`${date}T12:00:00Z`).getUTCDay()===5,exception,
@@ -52,8 +58,13 @@ export function referenceTimes(route:ServiceRoute,now:Date,data:ShuttleServiceDa
   }
   const type=key==="vacation"?(friday?"fridayVacation":"mondayToThursdayVacation"):(friday?"friday":"mondayToThursday");
   if(key!=="online") {
+    if (selectedDate && (key === "semester" || key === "vacation") && !context.regularDates(key).includes(selectedDate)
+      && !(key === "vacation" && data.specialPeriods.vacationPeriods.some(period => period.startDate === selectedDate))) return [];
     const departureOrigin=origin??legacyShuttleOrigins[bus.id as keyof typeof legacyShuttleOrigins];
-    return departureOrigin?sortedDepartures(regularShuttleTimes(bus,departureOrigin,type,selectedDate??context.date,!selectedDate&&context.currentKey!==key)):sortedDepartures(bus.schedules[type]);
+    const times = departureOrigin ? regularShuttleTimes(bus, departureOrigin, type, selectedDate ?? context.date, {
+      calendar: data.specialPeriods, reference: !selectedDate && context.currentKey !== key,
+    }) : bus.schedules[type];
+    return sortedDepartures(times);
   }
   const period=context.period;
   if(!period) return [];

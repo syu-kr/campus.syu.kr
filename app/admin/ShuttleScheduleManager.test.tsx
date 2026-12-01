@@ -2,7 +2,7 @@ import { webcrypto } from "node:crypto";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { User } from "firebase/auth";
 import { afterEach, expect, it, vi } from "vitest";
-import type { ShuttleAdminDraft, ShuttleAdminPreview, ShuttleAdminRequestSummary, ShuttleAdminResponse, StoredShuttleDraft } from "@/types/shuttle-admin";
+import type { ShuttleAdminDraft, ShuttleAdminHistory, ShuttleAdminPreview, ShuttleAdminRecordPage, ShuttleAdminRequestSummary, ShuttleAdminResponse, StoredShuttleDraft } from "@/types/shuttle-admin";
 import { ShuttleScheduleManager } from "./ShuttleScheduleManager";
 
 const endpoint = "/api/admin/shuttle-schedules";
@@ -25,14 +25,30 @@ const catalogue: ShuttleAdminResponse = {
   drafts: [{ id: special.id, draft: special, revision: 1, updatedAt: created }],
 };
 
-function mockApi(data: ShuttleAdminResponse, handle: (payload: Record<string, unknown>) => Response, readDraft?: (id: string) => StoredShuttleDraft | null) {
+function mockApi(data: ShuttleAdminResponse, handle: (payload: Record<string, unknown>) => Response, readDraft?: (id: string) => StoredShuttleDraft | Response | null,
+  readRecords?: { page?: (params: URLSearchParams) => ShuttleAdminRecordPage | undefined; tracked?: (ids: string[]) => ShuttleAdminRequestSummary[];
+    historySummaries?: (ids: string[]) => ShuttleAdminHistory[] }) {
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     expect(init?.headers).toMatchObject({ Authorization: "Bearer admin-token" });
-    const draftId = new URL(url, "https://campus.test").searchParams.get("draftId");
-    if (draftId && readDraft) return Response.json({ item: readDraft(draftId) });
-    if (url.startsWith(`${endpoint}?`)) return Response.json({ request: null });
-    expect(url).toBe(endpoint);
-    if (init?.method === "GET") return Response.json(data);
+    const path = new URL(url, "https://campus.test");
+    expect(path.pathname).toBe(endpoint);
+    if (init?.method === "GET") {
+      const draftId = path.searchParams.get("draftId");
+      if (draftId) {
+        const item = readDraft ? readDraft(draftId) : data.drafts.find(draft => draft.id === draftId) ?? null;
+        return item instanceof Response ? item : Response.json({ item });
+      }
+      if (path.searchParams.has("idempotencyKey")) return Response.json({ request: null });
+      if (path.searchParams.get("view") === "tracked") return Response.json({ requests: readRecords?.tracked?.(path.searchParams.getAll("requestId")) ?? data.requests });
+      if (path.searchParams.get("view") === "history-summaries") {
+        return Response.json({ history: readRecords?.historySummaries?.(path.searchParams.getAll("requestId")) ?? [] });
+      }
+      const section = path.searchParams.get("section");
+      if (section === "drafts" || section === "history" || section === "requests") {
+        return Response.json(readRecords?.page?.(path.searchParams) ?? { section, items: data[section], nextCursor: null });
+      }
+      return Response.json({ ...data, drafts: [], history: [], requests: [] });
+    }
     return handle(JSON.parse(String(init?.body)));
   });
   vi.stubGlobal("fetch", fetcher);
@@ -199,6 +215,228 @@ it("retains typed regular hours and restricts origin choices to those supported 
   });
 });
 
+it("opens a legacy departure list as an unsaved regular draft with empty effective dates", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const data: ShuttleAdminResponse = { ...catalogue, legacyRegular: [
+    { id: "seokgye-legacy", routeId: "shuttle-1", origin: "campus", season: "semester", dayGroup: "mondayToThursday", times: ["12:00", "18:15"] },
+  ] };
+  mockApi(data, () => { throw new Error("Opening a local draft must not submit a write"); });
+  renderManager();
+  fireEvent.click(await screen.findByText("정규 기준표", { selector: "summary", exact: false }));
+  fireEvent.click(screen.getByText("석계역", { selector: "summary", exact: false }));
+  fireEvent.click(screen.getByRole("button", { name: "편성 초안으로 복사" }));
+  expect(screen.getByLabelText("출발 시각")).toHaveValue("12:00\n18:15");
+  expect(screen.getByLabelText("출발지")).toHaveValue("campus");
+  expect(screen.getByLabelText("적용 시작일 (KST)")).toHaveValue("");
+  expect(screen.getByLabelText("적용 종료일 (KST)")).toHaveValue("");
+});
+
+it("uses the actual revision of a draft outside the visible page when a published timetable is selected", async () => {
+  const source = { ...special, name: "현재 게시 시간표" };
+  const data: ShuttleAdminResponse = { ...catalogue, drafts: [], activeDrafts: [source], activeStatuses: { [source.id]: "scheduled" } };
+  const outsidePage = { ...catalogue.drafts[0], revision: 41 };
+  const readDraft = vi.fn(() => outsidePage);
+  const writes: Record<string, unknown>[] = [];
+  mockApi(data, payload => {
+    writes.push(payload);
+    return Response.json({ item: { ...outsidePage, revision: 42, draft: payload.draft } });
+  }, readDraft);
+  renderManager();
+  fireEvent.click(await screen.findByRole("button", { name: /현재 게시 시간표/ }));
+  await waitFor(() => expect(screen.getByLabelText("한국어 제목")).toHaveValue(source.name));
+  expect(readDraft).toHaveBeenCalledWith(source.id);
+  fireEvent.click(screen.getByRole("button", { name: "초안 저장" }));
+  await waitFor(() => expect(writes[0]).toMatchObject({ action: "save-draft", expectedRevision: 41 }));
+});
+
+it("shows a published draft lookup failure beside its list button and retains the current draft", async () => {
+  const source = { ...special, name: "현재 게시 시간표" };
+  const data = { ...catalogue, activeDrafts: [source], activeStatuses: { [source.id]: "scheduled" } } satisfies ShuttleAdminResponse;
+  const readDraft = vi.fn<(id: string) => Response | null>()
+    .mockReturnValueOnce(Response.json({ error: "게시 시간표 초안을 불러오지 못했습니다." }, { status: 500 }))
+    .mockReturnValue(null);
+  mockApi(data, () => { throw new Error("Expected only GET"); }, readDraft);
+  renderManager();
+  fireEvent.click(await screen.findByRole("button", { name: "새 정규 시간표" }));
+  fireEvent.change(screen.getByLabelText("한국어 제목"), { target: { value: "저장되지 않은 규칙" } });
+  fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
+  const button = screen.getByRole("button", { name: /현재 게시 시간표/ });
+  fireEvent.click(button);
+  const list = screen.getByRole("complementary", { name: "셔틀 시간표 목록" });
+  const error = await within(list).findByRole("alert");
+  expect(error).toHaveTextContent("게시 시간표 초안을 불러오지 못했습니다.");
+  expect(button).toHaveAccessibleDescription("게시 시간표 초안을 불러오지 못했습니다.");
+  expect(screen.getByLabelText("한국어 제목")).toHaveValue("저장되지 않은 규칙");
+
+  fireEvent.click(button);
+  const dialog = await screen.findByRole("dialog", { name: "저장하지 않은 변경 사항" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "계속 편집" }));
+  expect(screen.getByLabelText("한국어 제목")).toHaveValue("저장되지 않은 규칙");
+  expect(within(list).queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("refreshes the open filtered history after a tracked request settles without dropping archive rows or its cursor", async () => {
+  const request = { ...summary, state: "verifying", scheduleVersion: catalogue.scheduleVersion } satisfies ShuttleAdminRequestSummary;
+  const data = { ...catalogue, requests: [request] } satisfies ShuttleAdminResponse;
+  const recent: ShuttleAdminHistory = {
+    ...summary, id: "new-history", requestId: summary.id, reason: "새 발행 이력", verificationState: "published",
+    previousScheduleVersion: "old", scheduleVersion: request.scheduleVersion, snapshotVersion: "snapshot",
+  };
+  const archived = { ...recent, id: "archived", requestId: "previous", reason: "기존 보관 이력" };
+  const older = { ...recent, id: "older", requestId: "older", reason: "가장 오래된 이력" };
+  let published = false;
+  mockApi(data, () => { throw new Error("Expected only GET"); }, undefined, {
+    tracked: () => [published ? { ...request, state: "published" } : request],
+    page: params => {
+      if (params.get("section") !== "history") return;
+      const cursor = params.get("cursor");
+      if (cursor === "first") return { section: "history", items: [archived], nextCursor: "older" };
+      if (cursor === "older") return { section: "history", items: [older], nextCursor: null };
+      return { section: "history", items: published ? [recent] : [], nextCursor: "first" };
+    },
+  });
+  renderManager();
+  fireEvent.click(await screen.findByRole("tab", { name: "발행 이력" }));
+  fireEvent.change(screen.getByLabelText("발행 상태 필터"), { target: { value: "published" } });
+  const loadArchive = await screen.findByRole("button", { name: "더 보기" });
+  await act(async () => { fireEvent.click(loadArchive); });
+  expect(screen.getByText(archived.reason)).toBeVisible();
+
+  published = true;
+  await act(async () => { fireEvent(window, new Event("focus")); });
+  expect(screen.getByText(recent.reason)).toBeVisible();
+  expect(screen.getByText(archived.reason)).toBeVisible();
+  const loadOlder = screen.getByRole("button", { name: "더 보기" });
+  await act(async () => { fireEvent.click(loadOlder); });
+  expect(screen.getByText(older.reason)).toBeVisible();
+  expect(screen.getByText(recent.reason)).toBeVisible();
+});
+
+it("polls active IDs read from request pages even when discovery does not return them", async () => {
+  const tracked = vi.fn<(ids: string[]) => ShuttleAdminRequestSummary[]>()
+    .mockImplementation(ids => ids.includes(summary.id) ? [{ ...summary, state: "published" }] : []);
+  mockApi({ ...catalogue, requests: [summary] }, () => { throw new Error("Expected only GET"); }, undefined, { tracked });
+  renderManager();
+  fireEvent.click(await screen.findByRole("tab", { name: "발행 요청" }));
+  const completed = await screen.findByRole("list", { name: "완료된 요청 목록" });
+  expect(within(completed).getByText(summary.reason)).toBeVisible();
+  expect(within(completed).getByText("발행 · 발행 완료")).toBeVisible();
+  expect(tracked).toHaveBeenCalledWith([summary.id]);
+});
+
+it.each(["all", "failed"])("reconciles an external retry that completes between polls under the %s filter", async filter => {
+  const failed = { ...summary, state: "failed", error: "이전 발행 실패" } satisfies ShuttleAdminRequestSummary;
+  const published = { ...summary, state: "published", scheduleVersion: "retried-version" } satisfies ShuttleAdminRequestSummary;
+  let settled = false;
+  const tracked = vi.fn((ids: string[]) => {
+    if (!settled) return [failed];
+    if (!ids.includes(failed.id)) return [];
+    return [filter === "failed" ? published : failed];
+  });
+  mockApi(catalogue, () => { throw new Error("Expected only GET"); }, undefined, {
+    tracked,
+    page: params => {
+      if (params.get("section") !== "requests") return;
+      const items = !settled ? [failed] : params.get("publicationStatus") === "failed" ? [] : [published];
+      return { section: "requests", items, nextCursor: null };
+    },
+  });
+  renderManager();
+  fireEvent.click(await screen.findByRole("tab", { name: "발행 요청" }));
+  if (filter === "failed") fireEvent.change(screen.getByLabelText("발행 상태 필터"), { target: { value: "failed" } });
+  expect(await screen.findByRole("button", { name: "같은 요청 재시도" })).toBeVisible();
+  settled = true;
+  fireEvent.click(screen.getByRole("button", { name: "목록 다시 불러오기" }));
+  if (filter === "failed") expect(await screen.findByText("조건에 맞는 발행 요청이 없습니다.")).toBeVisible();
+  else expect(await screen.findByText("발행 · 발행 완료")).toBeVisible();
+  expect(tracked).toHaveBeenCalledWith([failed.id]);
+  expect(screen.queryByRole("button", { name: "같은 요청 재시도" })).not.toBeInTheDocument();
+});
+
+it("inserts an older history row that becomes eligible behind the loaded tail without rescanning pages", async () => {
+  const delayed = { ...summary, state: "delayed", scheduleVersion: catalogue.scheduleVersion } satisfies ShuttleAdminRequestSummary;
+  const settled = { ...delayed, state: "superseded" } satisfies ShuttleAdminRequestSummary;
+  const row: ShuttleAdminHistory = {
+    ...summary, id: "old-recently-settled", requestId: summary.id, reason: "새로 대체 처리된 이전 이력", verificationState: "superseded",
+    previousScheduleVersion: "older", scheduleVersion: catalogue.scheduleVersion, snapshotVersion: "snapshot",
+  };
+  const archive = { ...row, id: "archive", requestId: "archive-request", reason: "기존에 읽은 이전 이력", createdAt: "2026-11-29T00:00:00.000Z" };
+  const head = { ...row, id: "head", requestId: "head-request", reason: "이력 첫 페이지", createdAt: "2026-12-01T00:00:00.000Z" };
+  let complete = false;
+  const historySummaries = vi.fn((ids: string[]) => complete && ids.includes(row.requestId) ? [row] : []);
+  const page = vi.fn((params: URLSearchParams): ShuttleAdminRecordPage | undefined => {
+    if (params.get("section") !== "history" || params.get("publicationStatus") !== "superseded") return;
+    if (params.get("cursor") === "tail") return { section: "history", items: [archive], nextCursor: null };
+    return { section: "history", items: [head], nextCursor: "tail" };
+  });
+  mockApi(catalogue, () => { throw new Error("Expected only GET"); }, undefined, {
+    tracked: ids => complete ? (ids.includes(summary.id) ? [settled] : []) : [delayed],
+    page, historySummaries,
+  });
+  renderManager();
+  fireEvent.click(await screen.findByRole("tab", { name: "발행 이력" }));
+  fireEvent.change(screen.getByLabelText("발행 상태 필터"), { target: { value: "superseded" } });
+  fireEvent.click(await screen.findByRole("button", { name: "더 보기" }));
+  expect(await screen.findByText(archive.reason)).toBeVisible();
+  expect(screen.queryByText(row.reason)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+
+  complete = true;
+  fireEvent(window, new Event("focus"));
+  const inserted = await screen.findByText(row.reason);
+  expect(historySummaries).toHaveBeenCalledWith([row.requestId]);
+  expect(screen.getByText(head.reason).compareDocumentPosition(inserted)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(inserted.compareDocumentPosition(screen.getByText(archive.reason))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(page.mock.calls.filter(([params]) => params.has("cursor"))).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+});
+
+it("watches active IDs from history pages and drops rows that no longer match the verification filter", async () => {
+  const entry: ShuttleAdminHistory = {
+    ...summary, id: "history-verification", requestId: summary.id, reason: "공개 확인 이력",
+    previousScheduleVersion: "old", scheduleVersion: catalogue.scheduleVersion, snapshotVersion: "snapshot",
+    verificationState: "verifying",
+  };
+  const server: { state: "verifying" | "delayed" } = { state: "verifying" };
+  const tracked = vi.fn<(ids: string[]) => ShuttleAdminRequestSummary[]>()
+    .mockImplementation(ids => ids.includes(summary.id) ? [{ ...summary, state: server.state, scheduleVersion: entry.scheduleVersion }] : []);
+  mockApi(catalogue, () => { throw new Error("Expected only GET"); }, undefined, {
+    tracked,
+    page: params => {
+      if (params.get("section") !== "history") return;
+      const filter = params.get("publicationStatus");
+      const items = filter === null || filter === server.state ? [{ ...entry, verificationState: server.state }] : [];
+      return { section: "history", items, nextCursor: null };
+    },
+  });
+  renderManager();
+  fireEvent.click(await screen.findByRole("tab", { name: "발행 이력" }));
+  const filter = screen.getByLabelText("발행 상태 필터");
+  fireEvent.change(filter, { target: { value: "verifying" } });
+  expect(await screen.findByText(entry.reason)).toBeVisible();
+  await waitFor(() => expect(tracked).toHaveBeenCalledWith([summary.id]));
+
+  server.state = "delayed";
+  fireEvent(window, new Event("focus"));
+  expect(await screen.findByText("조건에 맞는 발행 이력이 없습니다.")).toBeVisible();
+  expect(screen.queryByText(entry.reason)).not.toBeInTheDocument();
+  fireEvent.change(filter, { target: { value: "delayed" } });
+  const row = (await screen.findByText(entry.reason)).closest("li")!;
+  expect(within(row).getByText("공개 확인 지연")).toBeVisible();
+});
+
+it("displays the latest shuttle publication instead of the global snapshot time", async () => {
+  const data: ShuttleAdminResponse = { ...catalogue, activePublishedAt: "2026-12-02T06:30:00.000Z" };
+  mockApi(data, () => { throw new Error("Expected only GET"); });
+  renderManager();
+  await screen.findByText(catalogue.scheduleVersion);
+  expect(screen.queryByText(/최근 셔틀 발행/)).not.toBeInTheDocument();
+  data.latestShuttlePublishedAt = created;
+  fireEvent(window, new Event("focus"));
+  const timestamp = await screen.findByText(/최근 셔틀 발행/);
+  expect(timestamp.querySelector("time")).toHaveAttribute("datetime", created);
+});
+
 it("keeps draft input and links an invalid time response back to its row", async () => {
   mockApi(catalogue, () => Response.json({ code: "INVALID_INPUT", rowId: "finals-row", field: "times", error: "출발 시각을 확인해 주세요." }, { status: 400 }));
   renderManager();
@@ -227,8 +465,8 @@ it("requires saving before publishing the preview of a published timetable with 
   renderManager();
   const published = await screen.findByRole("button", { name: /현재 게시 시간표/ });
   fireEvent.click(published);
-  expect(published).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("button", { name: /기말고사 증편/ })).toHaveAttribute("aria-pressed", "false");
+  await waitFor(() => expect(published).toHaveAttribute("aria-pressed", "true"));
+  expect(await screen.findByRole("button", { name: /기말고사 증편/ })).toHaveAttribute("aria-pressed", "false");
   expect(screen.queryByRole("button", { name: "초안 삭제" })).not.toBeInTheDocument();
   expect(screen.getByLabelText("한국어 제목")).toHaveValue("현재 게시 시간표");
   const trigger = screen.getByRole("button", { name: "비교 미리보기" });
@@ -246,6 +484,7 @@ it("requires saving before publishing the preview of a published timetable with 
   expect(draft).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "초안 삭제" })).toBeEnabled();
   fireEvent.click(published);
+  await waitFor(() => expect(published).toHaveAttribute("aria-pressed", "true"));
   fireEvent.change(screen.getByLabelText("한국어 제목"), { target: { value: "아직 저장하지 않은 제목" } });
   fireEvent.click(draft);
   expect(screen.getByRole("dialog", { name: "저장하지 않은 변경 사항" })).toBeVisible();
@@ -301,6 +540,7 @@ it("requires confirmation before withdrawing a queued request and shows the new 
     return Response.json({ request });
   });
   renderManager();
+  fireEvent.click(await screen.findByText("발행 요청", { exact: true }));
   fireEvent.click(await screen.findByRole("button", { name: "발행 요청 철회" }));
   expect(submitted).toEqual([]);
   const dialog = screen.getByRole("dialog", { name: "대기 중인 발행 요청 철회" });

@@ -99,6 +99,66 @@
   margin: 0;
 }
 
+.admin-shuttle-records > h3,
+.admin-shuttle-catalogue h4 {
+  font-weight: 650;
+}
+
+.admin-shuttle-record-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.admin-shuttle-record-tabs > button {
+  min-height: var(--target-min);
+  padding: 4px;
+  border: 1px solid var(--sys-outline-variant);
+  border-radius: var(--shape-control);
+  font-size: 13px;
+  color: var(--sys-on-surface-variant);
+  background: var(--sys-surface-lowest);
+}
+
+.admin-shuttle-record-tabs > [aria-selected="true"] {
+  color: var(--sys-on-secondary-container);
+  background: var(--sys-secondary-container);
+}
+
+.admin-shuttle-records [role="tabpanel"] > .admin-shuttle-filters {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-shuttle-catalogue {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.admin-shuttle-catalogue summary {
+  min-height: var(--target-min);
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.admin-shuttle-archive summary > span {
+  display: block;
+}
+
+.admin-shuttle-legacy {
+  padding-inline: 8px;
+}
+
+.admin-shuttle-legacy li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sys-outline-variant);
+}
+
+.admin-shuttle-legacy li > p {
+  margin: 4px 0;
+}
+
 .admin-shuttle-editor h3 {
   scroll-margin-top: calc(var(--header-height, 76px) + 12px);
 }
@@ -238,6 +298,15 @@
     grid-column: 1 / -1;
   }
 
+  .admin-shuttle-records [role="tabpanel"] > .admin-shuttle-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-shuttle-records [role="tabpanel"] > .admin-shuttle-filters > label {
+    grid-column: auto;
+    min-width: 0;
+  }
+
   .admin-shuttle-record-entries {
     max-block-size: 14rem;
   }
@@ -250,5 +319,20 @@
 
   .admin-shuttle-editor-actions .ui-button-ghost {
     margin-inline-start: 0;
+  }
+}
+
+.admin-shuttle .admin-shuttle-mobile-only {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .admin-shuttle .admin-shuttle-mobile-only {
+    display: inline-flex;
+  }
+
+  .admin-shuttle-workspace--editing > .admin-shuttle-list-pane,
+  .admin-shuttle-workspace:not(.admin-shuttle-workspace--editing) > .admin-shuttle-editor-pane {
+    display: none;
   }
 }
