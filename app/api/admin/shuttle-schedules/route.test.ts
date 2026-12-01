@@ -3,11 +3,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AdminAuthError } from "@/lib/server/admin-auth";
 import { ShuttleAdminStoreError } from "@/lib/server/shuttle-admin-store";
 import { testServiceData } from "@/app/campus/bus-info/preview/service-test-data";
+import buses from "@/public/data/shuttle-bus-schedule.json";
+import calendar from "@/public/data/shuttle-special-periods.json";
 import { GET, POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), rate: vi.fn(), lookup: vi.fn(), lookupWithFingerprint: vi.fn(),
-  active: vi.fn(), draft: vi.fn(), enqueue: vi.fn(), change: vi.fn(), withdraw: vi.fn(), resolveUnreceived: vi.fn(), list: vi.fn(),
+  active: vi.fn(), draft: vi.fn(), enqueue: vi.fn(), change: vi.fn(), withdraw: vi.fn(), resolveUnreceived: vi.fn(), list: vi.fn(), page: vi.fn(), tracked: vi.fn(), latestPublication: vi.fn(), trackedHistory: vi.fn(),
 }));
 vi.mock("@/lib/server/admin-auth", async original => ({ ...await original<typeof import("@/lib/server/admin-auth")>(), requireAdmin: mocks.auth }));
 vi.mock("@/lib/server/http", async original => ({ ...await original<typeof import("@/lib/server/http")>(), enforceRateLimit: mocks.rate }));
@@ -18,6 +20,10 @@ vi.mock("@/lib/server/shuttle-admin-store", async original => ({
   withdrawShuttleRequest: mocks.withdraw,
   resolveUnreceivedShuttleRequest: mocks.resolveUnreceived,
   listShuttleAdmin: mocks.list,
+  listShuttleAdminPage: mocks.page,
+  listShuttleAdminTrackedRequests: mocks.tracked,
+  listShuttleAdminHistoryForRequests: mocks.trackedHistory,
+  getLatestShuttlePublicationTime: mocks.latestPublication,
 }));
 vi.mock("@/lib/shuttle-admin", async original => ({ ...await original<typeof import("@/lib/shuttle-admin")>(), buildShuttleAdminChange: mocks.change }));
 
@@ -49,11 +55,84 @@ it.each([401, 403])("protects receipt and draft lookups and submission with HTTP
   expect(get.status).toBe(status);
   expect(get.headers.get("Cache-Control")).toBe("private, no-store");
   expect((await GET(new Request(`${path}?draftId=${draft.id}`))).status).toBe(status);
+  expect((await GET(new Request(`${path}?section=history`))).status).toBe(status);
+  expect((await GET(new Request(`${path}?view=tracked`))).status).toBe(status);
+  expect((await GET(new Request(`${path}?view=history-summaries&requestId=${receipt.id}`))).status).toBe(status);
+  expect((await GET(new Request(`${path}?view=workbench`))).status).toBe(status);
   expect((await post(body)).status).toBe(status);
   expect(mocks.lookup).not.toHaveBeenCalled();
   expect(mocks.lookupWithFingerprint).not.toHaveBeenCalled();
   expect(mocks.draft).not.toHaveBeenCalled();
   expect(mocks.enqueue).not.toHaveBeenCalled();
+  expect(mocks.page).not.toHaveBeenCalled();
+  expect(mocks.tracked).not.toHaveBeenCalled();
+  expect(mocks.trackedHistory).not.toHaveBeenCalled();
+  expect(mocks.latestPublication).not.toHaveBeenCalled();
+});
+
+it("lists the current raw base schedules and omitted historical specials without loading private archive pages", async () => {
+  const latestShuttlePublishedAt = "2026-11-29T00:00:00.000Z";
+  mocks.latestPublication.mockResolvedValueOnce(latestShuttlePublishedAt);
+  mocks.active.mockResolvedValue({
+    buses, calendar, holidays: testServiceData.holidays,
+    active: { manifest: { publishedAt: "2026-11-30T00:00:00.000Z" }, shuttleOwnership: { regularRouteIds: ["shuttle-2"] } },
+    scheduleVersion: "version",
+  });
+  const response = await GET(new Request(`${path}?view=workbench`));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  const catalogue = await response.json();
+  expect(catalogue.legacyRegular).toHaveLength(12);
+  expect(catalogue.legacyRegular.find((item: { id: string }) => item.id === "shuttle-1-mondayToThursday").times).toEqual(buses[1].schedules.mondayToThursday);
+  expect(catalogue.legacyRegular).toContainEqual(expect.objectContaining({ id: "shuttle-1-fridayVacation", times: [] }));
+  expect(catalogue.archivedSpecials).toHaveLength(5);
+  expect(catalogue.managedRegularRouteIds).toEqual(["shuttle-2"]);
+  expect(catalogue.history).toEqual([]);
+  expect(catalogue.latestShuttlePublishedAt).toBe(latestShuttlePublishedAt);
+  expect(mocks.list).not.toHaveBeenCalled();
+  expect(mocks.tracked).not.toHaveBeenCalled();
+  expect(mocks.latestPublication).toHaveBeenCalledOnce();
+  const withoutShuttleHistory = await GET(new Request(`${path}?view=workbench`));
+  const initial = await withoutShuttleHistory.json();
+  expect(initial.activePublishedAt).toBe("2026-11-30T00:00:00.000Z");
+  expect(initial).not.toHaveProperty("latestShuttlePublishedAt");
+});
+
+it("validates paged filters and tracks explicit request IDs separately from the catalogue", async () => {
+  mocks.page.mockResolvedValue({ section: "history", items: [], nextCursor: "scan-more" });
+  mocks.tracked.mockResolvedValue([receipt]);
+  const page = await GET(new Request(`${path}?section=history&date=2026-12-08&routeId=shuttle-1&publicationStatus=published&cursor=page-2`));
+  expect(page.status).toBe(200);
+  expect(await page.json()).toEqual({ section: "history", items: [], nextCursor: "scan-more" });
+  expect(mocks.page).toHaveBeenCalledWith({ section: "history", date: "2026-12-08", routeId: "shuttle-1", publicationStatus: "published", cursor: "page-2" });
+  expect((await GET(new Request(`${path}?section=history&date=2026-02-30`))).status).toBe(400);
+  expect((await GET(new Request(`${path}?section=history&routeId=all`))).status).toBe(400);
+  const tracked = await GET(new Request(`${path}?view=tracked&requestId=${receipt.id}&requestId=${receipt.id}`));
+  expect(await tracked.json()).toEqual({ requests: [receipt] });
+  expect(mocks.tracked).toHaveBeenCalledWith([receipt.id]);
+  expect(mocks.active).not.toHaveBeenCalled();
+});
+
+it("returns the changed audit rows by distinct authorized request IDs without loading a cursor page", async () => {
+  const audit = { id: "legacy-audit-id", requestId: receipt.id, verificationState: "superseded" };
+  mocks.trackedHistory.mockResolvedValue([audit]);
+  const byRequest = `${path}?view=history-summaries`;
+  const response = await GET(new Request(`${byRequest}&requestId=${receipt.id}&requestId=${receipt.id}`));
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(await response.json()).toEqual({ history: [audit] });
+  expect(mocks.trackedHistory).toHaveBeenCalledWith([receipt.id]);
+  expect((await GET(new Request(`${byRequest}&requestId=invalid%2Fid`))).status).toBe(400);
+  const excess = Array.from({ length: 51 }, (_, index) => `&requestId=request-${index}`).join("");
+  expect((await GET(new Request(byRequest + excess))).status).toBe(400);
+  expect(mocks.trackedHistory).toHaveBeenCalledOnce();
+  expect(mocks.page).not.toHaveBeenCalled();
+});
+
+it("shows ownership transfer only for a route with its first regular publication", async () => {
+  mocks.active.mockResolvedValue({ ownershipRevision: 1, scheduleVersion: "base", active: { shuttleOwnership: { regularRouteIds: ["shuttle-2"] } } });
+  mocks.change.mockReturnValue({ changes: [], issues: [], candidate: { regularRouteIds: ["shuttle-1", "shuttle-2"] } });
+  const response = await post({ action: "preview", draft });
+  expect((await response.json()).preview.firstRegularOwnershipRoutes).toEqual(["shuttle-1"]);
 });
 
 it("uses the authorized UID for a receipt lookup after a reload", async () => {
@@ -178,6 +257,33 @@ it("rechecks the holiday on every list read and applies official openings only t
     expect(await state()).toBe("closed");
     mocks.active.mockResolvedValue({ ...basis, calendar: { ...basis.calendar, serviceExceptions: [{ ...schoolOpening, routeId: "shuttle-1" }] }, holidays: holiday });
     expect(await state()).toBe("exception");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("ends a regular workbench entry after its last actual weekday", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const id = "weekday-profile";
+    const weekdayBuses = testServiceData.buses.map(bus => bus.id === "shuttle-1" ? {
+      ...bus, regularProfiles: [{ id, routeId: "shuttle-1", origin: "campus", season: "semester", dayGroup: "mondayToThursday",
+        startDate: "2026-12-07", endDate: "2026-12-13", times: ["18:15"] }],
+    } : bus);
+    const state = async (date: string) => {
+      vi.setSystemTime(new Date(date + "T10:00:00+09:00"));
+      const refreshedAt = new Date().toISOString();
+      mocks.active.mockResolvedValue({
+        ...body, active: { manifest: { publishedAt: refreshedAt } },
+        buses: weekdayBuses, calendar: testServiceData.specialPeriods,
+        holidays: { ...testServiceData.holidays, lastSuccessAt: refreshedAt },
+      });
+      const response = await GET(new Request(`${path}?view=workbench`));
+      expect(response.status).toBe(200);
+      return (await response.json()).activeStatuses[id];
+    };
+    expect(await state("2026-12-10")).toBe("active");
+    expect(await state("2026-12-11")).toBe("ended");
   } finally {
     vi.useRealTimers();
   }
