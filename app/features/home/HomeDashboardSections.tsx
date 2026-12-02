@@ -2,6 +2,7 @@
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 
 import Link from "next/link";
+import { AnnouncementSources } from "@/app/components/AnnouncementSources";
 import { Badge } from "@/app/components/Badge";
 import { Icon } from "@/app/components/Icon";
 import {
@@ -15,6 +16,7 @@ import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { localizePath, type Dictionary } from "@/lib/i18n";
 import type {
   AcademicSchedule,
+  AnnouncementSourceStatus,
   HomeNoticeCategory,
   ServiceNotice,
 } from "@/types";
@@ -54,6 +56,7 @@ export function HomeNoticesSection({
   hasError,
   onRetry,
   homeNotices,
+  announcementSources,
 }: {
   selectedCategory?: HomeNoticeCategory;
   onCategoryChange: (category?: HomeNoticeCategory) => void;
@@ -63,6 +66,7 @@ export function HomeNoticesSection({
   hasError: boolean;
   onRetry: () => void;
   homeNotices: HomeNotice[];
+  announcementSources?: AnnouncementSourceStatus[];
 }) {
   const locale = useLocale();
   const dictionary = useDictionary();
@@ -103,6 +107,8 @@ export function HomeNoticesSection({
           </button>
         ))}
       </div>
+
+      {selectedCategory !== "service" && announcementSources && <AnnouncementSources sources={announcementSources} />}
 
       <div className="space-y-3">
         {hasError && <DashboardLoadError onRetry={onRetry} />}

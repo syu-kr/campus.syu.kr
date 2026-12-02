@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AnnouncementCard } from "@/app/components/AnnouncementCard";
+import { AnnouncementSources } from "@/app/components/AnnouncementSources";
 import { Button } from "@/app/components/Button";
 import { Container } from "@/app/components/Container";
 import { Icon } from "@/app/components/Icon";
@@ -140,6 +141,8 @@ export function AnnouncementListPage({
         onClear={() => changeSearch("")}
         searchOnChange
       />
+
+      {data && !showLoading && <AnnouncementSources sources={data.sources} />}
 
       {(!showLoading || keepingPageHeight) && !isError && (
         <div className="mb-4 text-sm text-neutral-600">

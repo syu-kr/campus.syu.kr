@@ -804,6 +804,18 @@ export const koDictionary = {
           "SW중심대학 공지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
         uispError: "대학혁신지원사업단 공지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
         listSearchPlaceholder: "제목 또는 작성자로 검색...",
+        collection: {
+          title: "공지 출처와 수집 상태",
+          needsReview: "수집 상태 확인 필요",
+          lastSuccessAt: "마지막 수집 성공 (한국 시간)",
+          unknownTime: "기록 없음",
+          statuses: {
+            fresh: "수집 성공",
+            stale: "수집 지연 · 이전에 수집한 공지",
+            bundled: "서버에 저장된 공지로 대체",
+            unknown: "수집 상태를 알 수 없음",
+          },
+        },
         foundItems: "개 항목 찾음",
         searchQuery: "검색어",
         empty: "검색 결과가 없습니다.",

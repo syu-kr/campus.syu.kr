@@ -816,6 +816,18 @@ export const enDictionary = {
           "Could not load SW-centered university notices. Please try again shortly.",
         uispError: "Could not load university innovation notices. Please try again shortly.",
         listSearchPlaceholder: "Search by title or author...",
+        collection: {
+          title: "Notice sources and collection status",
+          needsReview: "Collection status needs attention",
+          lastSuccessAt: "Last successful collection (KST)",
+          unknownTime: "Unavailable",
+          statuses: {
+            fresh: "Collected successfully",
+            stale: "Collection delayed · showing previously collected notices",
+            bundled: "Showing the copy bundled with the site",
+            unknown: "Collection status unavailable",
+          },
+        },
         foundItems: "items found",
         searchQuery: "query",
         empty: "No results found.",

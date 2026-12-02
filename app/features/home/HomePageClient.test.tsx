@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientLocaleProvider } from "@/app/components/LocaleContext";
 import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import type { PublicHolidaySnapshot } from "@/types";
+import type { AnnouncementSourceStatus, PublicHolidaySnapshot } from "@/types";
 import { HomePageClient } from "./HomePageClient";
 import { HomeSearchBar } from "./HomeSearchBar";
 
@@ -64,6 +64,8 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(["weather"], cachedWeather);
   Object.values(api).forEach((reader) => reader.mockReset().mockResolvedValue([]));
+  api.fetchAnnouncements.mockResolvedValue({ items: [], sources: [] });
+  api.fetchAnnouncementSummary.mockResolvedValue({ items: [], sources: [] });
   api.fetchPublicHolidays.mockResolvedValue(holidays);
   api.fetchCafeteriaSnapshot.mockResolvedValue({ menus: [], checkedAt: null, stale: true });
   api.fetchShuttleSpecialPeriods.mockResolvedValue({ specialPeriods: [], semesterPeriods: [], vacationPeriods: [] });
@@ -78,13 +80,13 @@ afterEach(() => {
   client.clear();
 });
 
-function renderHome(locale: Locale) {
+function renderHome(locale: Locale, sources?: AnnouncementSourceStatus[]) {
   navigation.pathname = locale === "en" ? "/en" : "/";
   render(
     <ClientLocaleProvider locale={locale} dictionary={getDictionary(locale)}>
       <QueryClientProvider client={client}>
         <HomeSearchBar />
-        <HomePageClient initialAnnouncements={[]} initialServiceNotices={[]}
+        <HomePageClient initialAnnouncements={[]} initialAnnouncementSources={sources} initialServiceNotices={[]}
           initialSchedules={[]} initialPublicHolidays={holidays}
           initialNowIso="2026-10-19T00:00:00.000Z"
           initialOverviewData={{ cafeteria: { menus: [], checkedAt: null, stale: true }, shuttleSchedule }} />
@@ -133,7 +135,7 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
     expect(api.searchAll).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: dictionary.home.notices.academic }));
-    await waitFor(() => expect(api.fetchAnnouncements).toHaveBeenCalledWith("academic"));
+    await waitFor(() => expect(api.fetchAnnouncements).toHaveBeenCalledWith("academic", expect.any(AbortSignal)));
     fireEvent.click(screen.getByRole("button", { name: dictionary.home.notices.service }));
     expect(screen.getByRole("button", { name: dictionary.home.notices.service })).toHaveAttribute("aria-pressed", "true");
   });
@@ -182,4 +184,19 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: dictionary.search.label })).toHaveValue("unmatched-query");
   });
+});
+
+it("updates announced source status with the matching home result and does not show it for service notices", async () => {
+  const dictionary = getDictionary("en");
+  const text = dictionary.pages.announcements.collection;
+  renderHome("en", [{ category: "uisp", status: "stale", lastSuccessAt: "2026-10-18T23:00:00Z" }]);
+  expect(screen.getByText(text.statuses.stale, { exact: false })).toBeInTheDocument();
+
+  api.fetchAnnouncementSummary.mockResolvedValue({ items: [], sources: [{ category: "uisp", status: "fresh" }] });
+  await act(async () => { await client.invalidateQueries({ queryKey: ["announcements"] }); });
+  expect(await screen.findByText(text.statuses.fresh, { exact: false })).toBeInTheDocument();
+  expect(screen.queryByText(text.statuses.stale, { exact: false })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: dictionary.home.notices.service }));
+  expect(screen.queryByText(text.title)).not.toBeInTheDocument();
 });
