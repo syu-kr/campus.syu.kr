@@ -1878,6 +1878,7 @@ export const enDictionary = {
         messagePlaceholder:
           "Tell us what happened or what improvement you would like to see.",
         pageUrlLabel: "Related page URL",
+        pageUrlHelp: "Only public pages on this site can be included. Query parameters and fragments are removed.",
         contactLabel: "Contact",
         optional: "Optional",
         contactPlaceholder:
@@ -1888,7 +1889,7 @@ export const enDictionary = {
         submit: "Submit inquiry",
         titleRequired: "Please enter a title",
         messageRequired: "Please enter your inquiry message",
-        invalidPageUrl: "Enter the full address starting with http:// or https://",
+        invalidPageUrl: "Enter a public page address on this site",
       },
     },
   } as const;

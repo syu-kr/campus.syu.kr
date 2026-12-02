@@ -5,6 +5,8 @@ import type {
 } from "@/types/submissions";
 import { SubmissionValidationError as ValidationError } from "@/types/submissions";
 import type { CampusTipCategory } from "@/types/campus-tips";
+import { stripLocalePrefix } from "./i18n/routing";
+import { PUBLIC_ROUTES } from "./public-routes";
 
 const CAMPUS_TIP_CATEGORIES: CampusTipCategory[] = [
   "school",
@@ -109,7 +111,25 @@ export function normalizeCampusTipSuggestion(
   };
 }
 
-export function normalizeSiteInquiry(input: unknown): SiteInquiryInput {
+export function normalizeInquiryPageUrl(value: string, origin: string): string {
+  const text = value.trim();
+  if (!text || text.length > 500 || !/^(?:https?:\/\/|\/(?!\/))/i.test(text)) return "";
+
+  try {
+    const url = new URL(text, origin);
+    if (url.origin !== origin || url.username || url.password) return "";
+
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    const route = stripLocalePrefix(pathname);
+    if (!PUBLIC_ROUTES.some((known) => known.route === route)) return "";
+
+    return url.origin + pathname;
+  } catch {
+    return "";
+  }
+}
+
+export function normalizeSiteInquiry(input: unknown, origin: string): SiteInquiryInput {
   const body = asRecord(input);
   assertEmptyHoneypot(body);
 
@@ -128,12 +148,9 @@ export function normalizeSiteInquiry(input: unknown): SiteInquiryInput {
     "문의 내용은 2000자 이하로 입력해주세요",
     "MESSAGE_TOO_LONG",
   );
-  const pageUrl = readLimitedString(
-    body.pageUrl || body.page_url,
-    500,
-    "pageUrl",
-    "관련 페이지 URL은 500자 이하로 입력해주세요",
-    "PAGE_URL_TOO_LONG",
+  const pageUrl = normalizeInquiryPageUrl(
+    readString(body.pageUrl ?? body.page_url),
+    origin,
   );
   const contact = readLimitedString(
     body.contact,
@@ -160,14 +177,6 @@ export function normalizeSiteInquiry(input: unknown): SiteInquiryInput {
       "message",
       "문의 내용을 입력해주세요",
       "MESSAGE_REQUIRED",
-    );
-  }
-
-  if (pageUrl && !isValidHttpUrl(pageUrl)) {
-    throw new ValidationError(
-      "pageUrl",
-      "관련 페이지 URL 형식이 올바르지 않습니다",
-      "INVALID_PAGE_URL",
     );
   }
 

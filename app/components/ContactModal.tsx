@@ -3,6 +3,7 @@
 import { ContactForm } from "@/app/components/ContactForm";
 import { useDictionary } from "@/app/components/LocaleProvider";
 import { Modal } from "@/app/components/Modal";
+import { normalizeInquiryPageUrl } from "@/lib/submissions";
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -11,8 +12,10 @@ interface ContactModalProps {
 
 export function ContactModal({ isOpen, onClose }: ContactModalProps) {
   const dictionary = useDictionary();
-  const currentUrl =
-    typeof window === "undefined" ? "" : window.location.href;
+  const currentUrl = typeof window === "undefined" ? "" : normalizeInquiryPageUrl(
+    window.location.pathname,
+    window.location.origin,
+  );
 
   return (
     <Modal

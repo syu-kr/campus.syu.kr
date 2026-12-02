@@ -1834,6 +1834,7 @@ export const koDictionary = {
         messagePlaceholder:
           "어떤 문제가 있었는지, 어떤 개선이 필요하다고 느꼈는지 적어주세요.",
         pageUrlLabel: "관련 페이지 URL",
+        pageUrlHelp: "이 사이트의 공개 페이지 주소만 첨부됩니다. 주소의 검색 조건과 페이지 내 위치는 제외됩니다.",
         contactLabel: "연락처",
         optional: "선택",
         contactPlaceholder: "확인이 필요한 경우 참고할 이메일 또는 연락처",
@@ -1842,7 +1843,7 @@ export const koDictionary = {
         submit: "문의 등록하기",
         titleRequired: "제목을 입력해주세요",
         messageRequired: "문의 내용을 입력해주세요",
-        invalidPageUrl: "http:// 또는 https://로 시작하는 전체 주소를 입력해주세요",
+        invalidPageUrl: "이 사이트의 공개 페이지 주소를 입력해주세요",
       },
     },
   } as const;
