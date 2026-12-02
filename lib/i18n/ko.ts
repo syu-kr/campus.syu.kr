@@ -180,7 +180,7 @@ export const koDictionary = {
           stale: "이전 날씨 정보: {temperature}°C, {description}. 최신 상태는 확인이 필요해요.",
         },
         hint: "오늘 필요한 캠퍼스 정보를 확인하세요",
-        semesterEndCountdown: "종강까지 D-{days}일",
+        semesterEndCountdown: "종강까지 D-{days}",
         mealTitle: "오늘의 학식",
         busTitle: "버스 빠르게 보기",
         shuttleDepartures: "노선별 다음 셔틀",

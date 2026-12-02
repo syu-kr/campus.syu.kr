@@ -173,10 +173,12 @@ export function TodaySchedulesSection({
 
   return (
     <div>
-      <SectionTitle
-        title={dictionary.home.dashboard.todaySchedules}
-        href="/academic/schedule"
-      />
+      <header>
+        <Link className="m3-home-section-link" href={localizePath("/academic/schedule", locale)}>
+          <h2><Icon name="calendar" />{dictionary.home.dashboard.todaySchedules}</h2>
+          <span className="m3-home-section-action">{dictionary.search.viewAll} <span aria-hidden="true">→</span></span>
+        </Link>
+      </header>
       <div className="m3-home-schedule-list">
         {isLoading && <Skeleton count={2} />}
         {isError && <DashboardLoadError onRetry={onRetry} />}
@@ -204,25 +206,6 @@ export function TodaySchedulesSection({
             ))
           ) : null)}
       </div>
-    </div>
-  );
-}
-
-function SectionTitle({ title, href }: { title: string; href?: string }) {
-  const locale = useLocale();
-  const dictionary = useDictionary();
-
-  return (
-    <div className="mb-3 flex items-center justify-between">
-      <h2 className="text-lg font-semibold text-neutral-900"><Icon name="calendar" />{title}</h2>
-      {href && (
-        <Link
-          href={localizePath(href, locale)}
-          className="text-xs text-primary-600 hover:text-primary-700"
-        >
-          {dictionary.search.viewAll} →
-        </Link>
-      )}
     </div>
   );
 }

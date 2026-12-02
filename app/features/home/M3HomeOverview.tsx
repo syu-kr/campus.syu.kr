@@ -255,8 +255,11 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
     {banner}
     <div className="m3-home-essentials">
       <section className="m3-home-meal">
-        <header><h2><Icon name="utensils" />{text.mealTitle}</h2>
-          <Link href={link("/campus/cafeteria") + (restaurant === "manna" ? "?restaurant=manna" : "")}>{text.fullMenu} <span aria-hidden="true">→</span></Link>
+        <header>
+          <Link className="m3-home-section-link" href={link("/campus/cafeteria") + (restaurant === "manna" ? "?restaurant=manna" : "")}>
+            <h2><Icon name="utensils" />{text.mealTitle}</h2>
+            <span className="m3-home-section-action">{text.fullMenu} <span aria-hidden="true">→</span></span>
+          </Link>
         </header>
         <div className="m3-home-picker m3-segmented" data-selected-index={restaurant === "manna" ? 1 : 0} role="group" aria-label={text.restaurant}>
           {RESTAURANTS.map((value) => <button type="button" key={value} aria-pressed={restaurant === value} onClick={() => setRestaurant(value)}>
@@ -267,8 +270,11 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
       </section>
       <section className="m3-home-schedules">{children}</section>
       <section className="m3-home-bus">
-        <header><h2><Icon name="bus" />{text.busTitle}</h2>
-          <Link href={link("/campus/bus-info") + (busMode === "transit" ? "?tab=public-transit&stop=" + encodeURIComponent(stop) : "")}>{text.busInfo} <span aria-hidden="true">→</span></Link>
+        <header>
+          <Link className="m3-home-section-link" href={link("/campus/bus-info") + (busMode === "transit" ? "?tab=public-transit&stop=" + encodeURIComponent(stop) : "")}>
+            <h2><Icon name="bus" />{text.busTitle}</h2>
+            <span className="m3-home-section-action">{text.busInfo} <span aria-hidden="true">→</span></span>
+          </Link>
         </header>
         <div className="m3-home-picker m3-segmented" data-selected-index={busMode === "transit" ? 1 : 0} role="group" aria-label={text.transport}>
           {TRANSPORTS.map((value) => <button type="button" key={value} aria-pressed={busMode === value} onClick={() => setBusMode(value)}>

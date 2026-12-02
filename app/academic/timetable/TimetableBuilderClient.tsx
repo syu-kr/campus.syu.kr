@@ -1177,7 +1177,6 @@ export function TimetableBuilderClient() {
                 <TimetableOverviewCard
                   selectedCourses={selectedCourses}
                   conflictCourseIds={conflictSummary.courseIds}
-                  matchDesktopSidebar
                 />
               )}
             </div>
@@ -1363,22 +1362,16 @@ function SummaryMetric({
 function TimetableOverviewCard({
   selectedCourses,
   conflictCourseIds,
-  matchDesktopSidebar = false,
 }: {
   selectedCourses: LectureTimetableCourse[];
   conflictCourseIds: Set<string>;
-  matchDesktopSidebar?: boolean;
 }) {
   const text = useDictionary().pages.timetable;
 
   return (
     <Card
       hover={false}
-      className={clsx(
-        "min-w-0 overflow-hidden border border-neutral-200",
-        matchDesktopSidebar &&
-          "xl:flex xl:h-[calc(100vh-7rem)] xl:flex-col",
-      )}
+      className="min-w-0 overflow-hidden border border-neutral-200"
     >
       <div className="mb-4">
         <h2 className="text-lg font-bold text-neutral-900">
@@ -1400,7 +1393,6 @@ function TimetableOverviewCard({
             ariaLabel={text.weeklyTimetable}
             selectedCourses={selectedCourses}
             conflictCourseIds={conflictCourseIds}
-            fillAvailableHeight={matchDesktopSidebar}
             onOpenCourse={onOpenCourse}
           />
         )}
@@ -2170,7 +2162,6 @@ function TimetableGrid({
   conflictCourseIds,
   compact = false,
   exportMode = false,
-  fillAvailableHeight = false,
   referenceCourses,
   onOpenCourse,
   onScroll,
@@ -2181,7 +2172,6 @@ function TimetableGrid({
   conflictCourseIds: Set<string>;
   compact?: boolean;
   exportMode?: boolean;
-  fillAvailableHeight?: boolean;
   referenceCourses?: LectureTimetableCourse[];
   onOpenCourse?: (course: LectureTimetableCourse) => void;
   onScroll?: (scrollTop: number) => void;
@@ -2207,11 +2197,7 @@ function TimetableGrid({
           ? "overflow-visible"
           : "overflow-x-auto overflow-y-auto",
         !exportMode &&
-          (fillAvailableHeight
-            ? "xl:min-h-0 xl:flex-1 xl:max-h-none"
-            : compact
-              ? "max-h-[560px]"
-              : "max-h-[72vh] lg:max-h-[760px]"),
+          (compact ? "max-h-[560px]" : "xl:max-h-[760px]"),
       )}
     >
       <div

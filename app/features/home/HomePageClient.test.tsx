@@ -106,6 +106,13 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
       dictionary.home.relatedLinksTitle,
     ]);
     const prefix = locale === "en" ? "/en" : "";
+    for (const [title, path] of [
+      [dictionary.home.overview.mealTitle, "/campus/cafeteria"],
+      [dictionary.home.dashboard.todaySchedules, "/academic/schedule"],
+      [dictionary.home.overview.busTitle, "/campus/bus-info"],
+    ]) {
+      expect(screen.getByRole("heading", { name: title }).closest("a")).toHaveAttribute("href", prefix + path);
+    }
     expect(screen.getByRole("link", { name: dictionary.home.menu.cafeteria })).toHaveAttribute("href", `${prefix}/campus/cafeteria`);
     screen.getAllByRole("link", { name: dictionary.home.menu.bus }).forEach((link) => expect(link).toHaveAttribute("href", `${prefix}/campus/bus-info`));
     expect(screen.getByRole("heading", { name: "검증 공휴일" })).toBeInTheDocument();

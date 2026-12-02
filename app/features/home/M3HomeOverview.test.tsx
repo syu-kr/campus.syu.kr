@@ -399,8 +399,7 @@ it("keeps the weather introduction and useful cafeteria weekend notice on weeken
 it.each(["ko", "en"] as const)("shows only the semester countdown linked to the %s academic calendar", locale => {
   const at = new Date("2026-10-31T00:00:00Z");
   render(view(locale, initial, at, schedules as AcademicSchedule[]));
-  const label = getDictionary(locale).home.overview;
-  const expected = label.semesterEndCountdown.replace("{days}", "45");
+  const expected = locale === "ko" ? "종강까지 D-45" : "45 days until the semester ends";
   const link = screen.getByRole("link", { name: expected });
   expect(link).toHaveAttribute("href", `${locale === "en" ? "/en" : ""}/academic/schedule`);
   expect(link.textContent).toBe(expected);
