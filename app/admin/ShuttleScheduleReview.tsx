@@ -43,6 +43,10 @@ export function ShuttleScheduleReview({ preview, kind, sourceUrl, targetVersion,
       <p className="text-sm">기준 시간표 <code title={preview.scheduleVersion}>{shortScheduleVersion(preview.scheduleVersion)}</code></p>
       {targetVersion && <p className="text-sm">복원 대상 <code title={targetVersion}>{shortScheduleVersion(targetVersion)}</code></p>}
       {kind === "restore" && <p>{includeRegular ? "복원 범위에 특별운행과 정규 편성을 포함합니다." : "특별운행을 복원합니다."}</p>}
+      {Boolean(preview.firstRegularOwnershipRoutes?.length) && <div className="admin-content-preview-surface">
+        <h3>노선 관리 범위</h3>
+        <p>{preview.firstRegularOwnershipRoutes?.map(shuttleRouteName).join(" · ")}의 첫 정규 발행부터 해당 노선의 전체 출발지와 요일에 관리자 시간표가 우선합니다. 시간표를 복원한 뒤에도 노선 관리권은 유지됩니다.</p>
+      </div>}
       {sourceUrl && isHttpsSource(sourceUrl) && <a className="admin-content-preview-link underline" href={sourceUrl} target="_blank" rel="noopener noreferrer">공지 원문 보기</a>}
       {preview.historicalDates && preview.historicalDates.length > 0 && <div className="admin-content-preview-surface">
         <h3>종료된 적용일 이력</h3>
@@ -74,7 +78,7 @@ export function ShuttleScheduleReview({ preview, kind, sourceUrl, targetVersion,
               <dt>변경 후 출발편</dt><dd>{departuresLabel(change.after)}</dd>
               {change.after.length > 0
                 ? <dd className="admin-shuttle-meta">변경 후 첫차 {change.after[0]} · 막차 {change.after.at(-1)}</dd>
-                : <dd>{needsConfirmation ? "공식 운행 상태 확인 필요" : "변경 후 운휴"}</dd>}
+                : <dd>{needsConfirmation ? "공식 운행 상태 확인 필요" : change.closed ? "변경 후 운휴" : "편성 자료 없음"}</dd>}
             </div>
           </dl>
           {change.elapsed && change.elapsed.length > 0 && <p>이미 지난 출발편 {change.elapsed.join(" · ")}</p>}

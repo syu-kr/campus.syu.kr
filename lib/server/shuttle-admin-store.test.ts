@@ -5,9 +5,9 @@ import type { ShuttleAdminDraft } from "../../types/shuttle-admin";
 import { publicDataPath } from "../public-data-snapshot";
 import { buildShuttleAdminChange, restoreShuttleAdminChange, shuttleActiveDrafts } from "../shuttle-admin";
 import { buildPublicDataSnapshotFromActive, type ActivePublicData, type PublicDataStore, uploadPublicSnapshot } from "./public-data-storage";
-import { deleteShuttleDraft, enqueueShuttleRequest, getShuttleAdminActive, getShuttleDraft, getShuttleHistory, getShuttleRequestByKey, processShuttlePublication, resolveUnreceivedShuttleRequest, retryShuttleRequest, saveShuttleDraft, shuttleScheduleVersion, withdrawShuttleRequest } from "./shuttle-admin-store";
+import { deleteShuttleDraft, enqueueShuttleRequest, getLatestShuttlePublicationTime, getShuttleAdminActive, getShuttleDraft, getShuttleHistory, getShuttleRequestByKey, listShuttleAdminHistoryForRequests, listShuttleAdminPage, listShuttleAdminTrackedRequests, processShuttlePublication, resolveUnreceivedShuttleRequest, retryShuttleRequest, saveShuttleDraft, shuttleScheduleVersion, withdrawShuttleRequest } from "./shuttle-admin-store";
 
-vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => database }));
+vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => database, FieldPath: { documentId: () => "__name__" } }));
 vi.mock("../firebaseAdmin", () => ({ initializeFirebaseAdmin: vi.fn() }));
 vi.mock("./public-data-storage", async importOriginal => ({ ...await importOriginal<typeof import("./public-data-storage")>(), firebasePublicDataStore: () => store }));
 
@@ -17,12 +17,61 @@ const objects = new Map<string, Buffer>();
 const pointer = "site_public_data/current";
 const requestPath = (id: string) => `shuttle_admin_requests/${id}`;
 const historyPath = (id: string) => `shuttle_admin_history/${id}`;
+
+function snapshotOf(path: string) {
+  const payload = structuredClone(documents.get(path));
+  return { id: path.split("/").at(-1)!, exists: !!payload, data: () => payload, get: (field: string) => payload?.[field] };
+}
+
+type QueryOptions = {
+  order?: { field: string; direction: "asc" | "desc" }[];
+  filter?: { field: string; accepts: (value: unknown) => boolean };
+  count?: number;
+  start?: string[];
+};
+type MockQuery = {
+  doc: (id: string) => { path: string; get: () => Promise<ReturnType<typeof snapshotOf>> };
+  select: (...fields: string[]) => MockQuery;
+  orderBy: (field: string, direction: "asc" | "desc") => MockQuery;
+  where: (field: string, op: "==" | "in", value: string | string[]) => MockQuery;
+  startAfter: (...keys: string[]) => MockQuery;
+  limit: (count: number) => MockQuery;
+  get: () => Promise<{ docs: ReturnType<typeof snapshotOf>[] }>;
+};
+
+function mockQuery(collection: string, options: QueryOptions = {}): MockQuery {
+  const order = options.order ?? [];
+  const value = (document: ReturnType<typeof snapshotOf>, field: string) => field === "__name__" ? document.id : document.get(field);
+  const tuple = (document: ReturnType<typeof snapshotOf>) => order.map(entry => String(value(document, entry.field)));
+  const compare = (a: string[], b: string[]) => order.reduce((result, entry, index) =>
+    result || a[index].localeCompare(b[index]) * (entry.direction === "desc" ? -1 : 1), 0);
+  return {
+    doc(id) {
+      const path = `${collection}/${id}`;
+      return { path, async get() { return snapshotOf(path); } };
+    },
+    select: () => mockQuery(collection, options),
+    orderBy: (field, direction) => mockQuery(collection, { ...options, order: [...order, { field, direction }] }),
+    where: (field, op, entry) => mockQuery(collection, { ...options, filter: {
+      field, accepts: value => op === "in" ? (entry as string[]).some(candidate => candidate === value) : entry === value,
+    } }),
+    startAfter: (...keys) => mockQuery(collection, { ...options, start: keys }),
+    limit: count => mockQuery(collection, { ...options, count }),
+    async get() {
+      const docs = [...documents.keys()].filter(path => path.startsWith(`${collection}/`)).map(snapshotOf)
+        .filter(document => order.every(entry => value(document, entry.field) !== undefined))
+        .filter(document => !options.filter || options.filter.accepts(document.get(options.filter.field)))
+        .filter(document => !options.start || compare(tuple(document), options.start) > 0)
+        .sort((a, b) => compare(tuple(a), tuple(b)) || a.id.localeCompare(b.id));
+      return { docs: docs.slice(0, options.count) };
+    },
+  };
+}
+
 const database = {
-  collection(name: string) {
-    return { doc(id: string) {
-      const path = `${name}/${id}`;
-      return { path, async get() { return { data: () => structuredClone(documents.get(path)) }; } };
-    } };
+  collection: mockQuery,
+  async getAll(...refs: ({ path: string } | { fieldMask: string[] })[]) {
+    return refs.flatMap(ref => "path" in ref ? [snapshotOf(ref.path)] : []);
   },
   async runTransaction<T>(fn: (tx: {
     get: (ref: { get: () => Promise<{ data: () => Document | undefined }> }) => Promise<{ data: () => Document | undefined }>;
@@ -232,6 +281,80 @@ describe("admin shuttle publication persistence", () => {
     expect(documents.has(historyPath(receipt.id))).toBe(false);
   });
 
+  it("blocks a queued legacy profile whose public effect exceeds its reviewed interval", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T20:00:00+09:00"));
+    const base = await getShuttleAdminActive();
+    const scope = { routeId: "shuttle-1", origin: "campus", season: "semester", dayGroup: "mondayToThursday",
+      startDate: "2026-12-07", endDate: "2026-12-09" } as const;
+    const buses = base.buses.map(bus => bus.id === scope.routeId ? {
+      ...bus, regularProfiles: [{ ...scope, id: "old-adoption", endDate: "2026-12-10", times: ["09:05"] }],
+    } : bus);
+    const receipt = await enqueueShuttleRequest({ ...await publication(), candidate: {
+      buses, calendar: base.calendar, specialIds: [], dates: [], regularDates: [scope.startDate],
+      regularRouteIds: [scope.routeId], affectedRoutes: [scope.routeId], regularScopes: [scope],
+    } });
+    expect(await processShuttlePublication(receipt.id)).toMatchObject({ state: "conflict" });
+    expect((await store.readActive())?.revision).toBe(1);
+    expect(documents.has(historyPath(receipt.id))).toBe(false);
+    expect(objects.size).toBeGreaterThan(0);
+    expect([...objects.keys()].every(path => path.includes(`/${snapshot.manifest.version}/`))).toBe(true);
+  });
+
+  it("rejects a queued restore whose remaining calendar days contain no matching weekday", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-08T11:00:00+09:00"));
+    const base = await getShuttleAdminActive();
+    const draft: ShuttleAdminDraft = { kind: "regular", id: "weekday-restore", name: "종료된 정규표",
+      profiles: [{ id: "weekday-restore-profile", routeId: "shuttle-1", origin: "campus",
+        season: "semester", dayGroup: "mondayToThursday", startDate: "2026-12-08", endDate: "2026-12-13", times: ["08:11"] }] };
+    const amended = buildShuttleAdminChange(base, draft, new Date());
+    expect(amended.issues).toEqual([]);
+    const published = await enqueueShuttleRequest({ ...await publication(), candidate: amended.candidate });
+    const readVersion = async () => shuttleScheduleVersion((await store.readActive())!);
+    expect(await processShuttlePublication(published.id, readVersion)).toMatchObject({ state: "published" });
+    const active = await getShuttleAdminActive();
+    const history = await getShuttleHistory(published.id, true);
+    if (!history) throw new Error("Missing publication history");
+
+    vi.setSystemTime(new Date("2026-12-11T10:00:00+09:00"));
+    const preview = restoreShuttleAdminChange(active, history, new Date(), true);
+    expect(preview.issues).toContainEqual(expect.objectContaining({ code: "NO_MUTABLE_DATES" }));
+    const staleScope = { ...history.regularScopes![0], startDate: "2026-12-11" };
+    const staleBuses = active.buses.map(bus => bus.id === "shuttle-1" ? { ...bus, regularProfiles: bus.regularProfiles?.map(profile =>
+      profile.id === "weekday-restore-profile" ? { ...profile, endDate: "2026-12-10" } : profile) } : bus);
+    const queued = await enqueueShuttleRequest({ ...await publication(), kind: "restore", idempotencyKey: "weekday-restore",
+      candidate: { ...preview.candidate, buses: staleBuses, regularScopes: [staleScope], regularDates: [staleScope.startDate],
+        regularRouteIds: [staleScope.routeId], affectedRoutes: [staleScope.routeId] } });
+    expect(await processShuttlePublication(queued.id, readVersion)).toMatchObject({ state: "conflict" });
+    expect((await store.readActive())?.revision).toBe(active.active.revision);
+    expect(documents.has(historyPath(queued.id))).toBe(false);
+  });
+
+  it("revalidates the reviewed regular date inside activation if KST midnight passes during upload", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date("2026-12-08T23:59:59+09:00");
+    vi.setSystemTime(now);
+    const base = await getShuttleAdminActive();
+    const draft = shuttleActiveDrafts(base.buses, base.calendar, now).find(item => item.id === "official-fall-2026-byeollae")!;
+    if (draft.kind !== "regular") throw new Error("Missing regular timetable");
+    const change = buildShuttleAdminChange(base, { ...draft, profiles: draft.profiles.map(profile =>
+      profile.origin === "byeollae" && profile.dayGroup === "mondayToThursday"
+        ? { ...profile, startDate: "2026-12-08", times: ["09:02"] } : profile),
+    }, now);
+    expect(change.issues).toEqual([]);
+    const receipt = await enqueueShuttleRequest({ ...await publication(), candidate: change.candidate });
+    const writer = store.createObject;
+    const uploads = vi.spyOn(store, "createObject").mockImplementation(async (key, bytes) => {
+      vi.setSystemTime(new Date("2026-12-09T00:00:00+09:00"));
+      await writer(key, bytes);
+    });
+    expect(await processShuttlePublication(receipt.id)).toMatchObject({ state: "elapsed", error: expect.stringContaining("2026-12-08") });
+    expect(uploads).toHaveBeenCalled();
+    expect((await store.readActive())?.revision).toBe(1);
+    expect(documents.has(historyPath(receipt.id))).toBe(false);
+  });
+
   it("persists the exact regular scope and recovers older scopes only when both immutable schedules exist", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-08T15:01:00Z"));
@@ -255,9 +378,142 @@ describe("admin shuttle publication persistence", () => {
     expect((await getShuttleHistory(receipt.id))?.regularScopes).toBeUndefined();
     expect((await getShuttleHistory(receipt.id, true))?.regularScopes).toEqual(scope);
     objects.delete(publicDataPath(stored.snapshotVersion as string, "shuttle-bus-schedule.json"));
-    const unavailable = (await getShuttleHistory(receipt.id, true))!;
-    expect(restoreShuttleAdminChange(base, unavailable, now, true).issues).toContainEqual(expect.objectContaining({ code: "RESTORE_SCOPE_UNAVAILABLE" }));
+    await expect(getShuttleHistory(receipt.id, true)).rejects.toMatchObject({ code: "RESTORE_SOURCE_UNAVAILABLE", status: 409 });
+    expect((await getShuttleHistory(receipt.id))?.previousCalendar).toEqual(base.calendar);
     objects.delete(publicDataPath(stored.previousSnapshotVersion as string, "manifest.json"));
-    await expect(getShuttleHistory(receipt.id, true)).rejects.toMatchObject({ code: "RESTORE_SCOPE_UNAVAILABLE", status: 409 });
+    await expect(getShuttleHistory(receipt.id)).rejects.toMatchObject({ code: "RESTORE_SOURCE_UNAVAILABLE", status: 409 });
+  });
+
+  it("reports typed unavailability for a corrupt prior calendar without changing the active version", async () => {
+    const receipt = await enqueueShuttleRequest(await publication());
+    await processShuttlePublication(receipt.id, async () => undefined);
+    const version = (await store.readActive())!.manifest.version;
+    objects.set(publicDataPath(snapshot.manifest.version, "shuttle-special-periods.json"), Buffer.from("{}"));
+    await expect(getShuttleHistory(receipt.id)).rejects.toMatchObject({ code: "RESTORE_SOURCE_UNAVAILABLE", status: 409 });
+    expect((await store.readActive())!.manifest.version).toBe(version);
+  });
+});
+
+const createdAt = "2026-12-01T03:00:00.000Z";
+const specialScope = { dates: ["2026-12-08", "2026-12-09"], routeIds: ["shuttle-0", "shuttle-1"] };
+const paired = [{ routeId: "shuttle-0", date: "2026-12-08" }, { routeId: "shuttle-1", date: "2026-12-09" }];
+
+function placeRequest(id: string, state = "published", fields: Document = {}) {
+  documents.set(requestPath(id), { id, state, kind: "publish", reason: "시험", actorUid: "admin", createdAt, ...specialScope, ...fields });
+}
+
+function placeHistory(id: string, requestId: string, fields: Document = {}) {
+  documents.set(historyPath(id), { id, requestId, kind: "publish", reason: "시험", actorUid: "admin", createdAt, ...specialScope,
+    previousScheduleVersion: "old", scheduleVersion: "current", snapshotVersion: "test", ...fields });
+}
+
+describe("paginated shuttle admin records", () => {
+  it("looks up history by tracked request IDs across batches, including earlier document IDs", async () => {
+    const ids = Array.from({ length: 29 }, (_, index) => `tracked-history-${index}`);
+    for (const id of ids) {
+      placeRequest(id, "superseded");
+      placeHistory(`legacy-${id}`, id);
+    }
+    placeHistory("unrelated", "unrequested", { verificationState: "published" });
+    const records = await listShuttleAdminHistoryForRequests([...ids, ids[0], "absent"]);
+    expect(records).toHaveLength(ids.length);
+    expect(records.map(record => record.requestId).sort()).toEqual([...ids].sort());
+    expect(records.every(record => record.id === `legacy-${record.requestId}` && record.verificationState === "superseded")).toBe(true);
+    await expect(listShuttleAdminHistoryForRequests([])).resolves.toEqual([]);
+  });
+
+  it("reads the latest activation time from shuttle audit history, independently of requests and snapshots", async () => {
+    placeRequest("still-queued", "queued", { createdAt: "2026-12-04T03:00:00.000Z" });
+    expect(await getLatestShuttlePublicationTime()).toBeUndefined();
+    placeHistory("older", "old-request", { verificationState: "published" });
+    placeHistory("recent", "new-request", { createdAt: "2026-12-03T03:00:00.000Z", verificationState: "verifying" });
+    expect(await getLatestShuttlePublicationTime()).toBe("2026-12-03T03:00:00.000Z");
+  });
+
+  it("uses both sort keys and resumes after the last consumed matching row", async () => {
+    const ids = Array.from({ length: 28 }, (_, index) => `draft-${index.toString().padStart(2, "0")}`);
+    const descending = [...ids].reverse();
+    for (const id of ids) documents.set(`shuttle_admin_drafts/${id}`, { id, revision: 1, updatedAt: createdAt, draft: { id, kind: "special", rows: [] } });
+    documents.set("shuttle_admin_drafts/zz-deleted", { id: "zz-deleted", revision: 2, updatedAt: createdAt, deleted: true });
+    const first = await listShuttleAdminPage({ section: "drafts" });
+    expect(first.items.map(item => item.id)).toEqual(descending.slice(0, 25));
+    expect(first.nextCursor).toBeTruthy();
+    const next = await listShuttleAdminPage({ section: "drafts", cursor: first.nextCursor! });
+    expect(next.items.map(item => item.id)).toEqual(descending.slice(25));
+    expect(next.nextCursor).toBeNull();
+    await expect(listShuttleAdminPage({ section: "drafts", routeId: "shuttle-0", cursor: first.nextCursor! })).rejects.toMatchObject({ status: 400, code: "INVALID_CURSOR" });
+    await expect(listShuttleAdminPage({ section: "requests", cursor: first.nextCursor! })).rejects.toMatchObject({ status: 400, code: "INVALID_CURSOR" });
+    await expect(listShuttleAdminPage({ section: "drafts", cursor: "%%%" })).rejects.toMatchObject({ status: 400, code: "INVALID_CURSOR" });
+  });
+
+  it("continues sparse pages and preserves precise pairs as well as legacy matching", async () => {
+    for (let index = 0; index < 100; index++) placeRequest(`skip-${index.toString().padStart(3, "0")}`, "published", { routeDates: paired });
+    placeRequest("bottom-legacy");
+    placeRequest("bottom-exact", "published", { routeDates: [{ routeId: "shuttle-0", date: "2026-12-09" }] });
+    placeRequest("bottom-regular", "published", { routeDates: [], regularScopes: [{ routeId: "shuttle-0", origin: "campus",
+      season: "semester", dayGroup: "mondayToThursday", startDate: "2026-12-07", endDate: "2026-12-10" }] });
+    const query = { section: "requests", routeId: "shuttle-0", date: "2026-12-09", publicationStatus: "published" } as const;
+    const first = await listShuttleAdminPage(query);
+    expect(first.items).toEqual([]);
+    expect(first.nextCursor).toBeTruthy();
+    const next = await listShuttleAdminPage({ ...query, cursor: first.nextCursor! });
+    expect(next.items.map(item => item.id)).toEqual(["bottom-regular", "bottom-legacy", "bottom-exact"]);
+    expect(next.nextCursor).toBeNull();
+    await expect(listShuttleAdminPage({ ...query, date: "2026-12-08", cursor: first.nextCursor! })).rejects.toMatchObject({ code: "INVALID_CURSOR" });
+  });
+
+  it("uses the stored history state or the linked legacy request independently of any page", async () => {
+    placeRequest("older-linked", "published", { createdAt: "2026-10-30T00:00:00.000Z" });
+    placeRequest("another-linked", "published");
+    placeHistory("legacy-history", "older-linked");
+    placeHistory("verified-history", "another-linked", { verificationState: "delayed" });
+    placeHistory("unresolved-history", "no-longer-present");
+    const published = await listShuttleAdminPage({ section: "history", publicationStatus: "published" });
+    expect(published.items).toMatchObject([{ id: "legacy-history", verificationState: "published" }]);
+    const delayed = await listShuttleAdminPage({ section: "history", publicationStatus: "delayed" });
+    expect(delayed.items).toMatchObject([{ id: "verified-history", verificationState: "delayed" }]);
+    const all = await listShuttleAdminPage({ section: "history" });
+    expect(all.items).toContainEqual(expect.objectContaining({ id: "unresolved-history" }));
+    expect(all.items.find(item => item.id === "unresolved-history")).not.toHaveProperty("verificationState");
+  });
+
+  it("matches a Friday regular scope only on Friday across drafts, requests and history", async () => {
+    const scope = { routeId: "shuttle-1", origin: "campus", season: "semester", dayGroup: "friday",
+      startDate: "2026-12-07", endDate: "2026-12-11" } as const;
+    const fields = { routeIds: [scope.routeId], dates: [scope.startDate], regularScopes: [scope] };
+    const id = "friday-plan";
+    documents.set(`shuttle_admin_drafts/${id}`, { id, revision: 1, updatedAt: createdAt,
+      draft: { id, kind: "regular", profiles: [{ ...scope, id: "friday-row", times: ["09:00"] }] } });
+    placeRequest(id, "published", { ...fields, routeDates: [] });
+    placeHistory(id, id, fields);
+
+    for (const section of ["drafts", "requests", "history"] as const) {
+      const query = { section, routeId: scope.routeId };
+      expect((await listShuttleAdminPage({ ...query, date: scope.startDate })).items).toEqual([]);
+      expect((await listShuttleAdminPage({ ...query, date: scope.endDate })).items.map(item => item.id)).toEqual([id]);
+      expect((await listShuttleAdminPage({ ...query, date: "2026-12-18" })).items).toEqual([]);
+    }
+  });
+
+  it("tracks older unfinished requests, a bounded recent failure, and explicitly watched terminal IDs", async () => {
+    const old = { createdAt: "2026-10-30T00:00:00.000Z" };
+    for (let index = 0; index < 27; index++) placeRequest(`recent-${index.toString().padStart(2, "0")}`);
+    for (const state of ["queued", "processing", "verifying", "delayed"]) placeRequest(`old-${state}`, state, old);
+    placeRequest("z-recent-failed", "failed");
+    placeRequest("old-failure", "failed", old);
+    placeRequest("old-terminal", "superseded", old);
+    const tracked = await listShuttleAdminTrackedRequests(["old-terminal", "old-queued", "old-terminal", "missing"]);
+    expect(tracked.map(item => item.id)).toEqual(["z-recent-failed", "old-verifying", "old-terminal", "old-queued", "old-processing", "old-delayed"]);
+    expect((await listShuttleAdminTrackedRequests(["old-failure"])).some(item => item.id === "old-failure")).toBe(true);
+  });
+
+  it("returns all 50 explicitly watched IDs independently of bounded active lookups", async () => {
+    const watched = Array.from({ length: 51 }, (_, index) => `watched-${index.toString().padStart(2, "0")}`);
+    for (const id of watched) placeRequest(id, "published");
+    for (let index = 0; index < 12; index++) placeRequest(`queued-${index}`, "queued");
+
+    const tracked = await listShuttleAdminTrackedRequests(watched);
+    expect(tracked.filter(item => item.state === "queued")).toHaveLength(10);
+    expect(tracked.filter(item => item.state === "published").map(item => item.id).sort()).toEqual(watched.slice(0, 50));
   });
 });

@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { PublicHolidaySnapshot } from "../types/public-holidays";
 import type { ShuttleBusSchedule, ShuttleRegularProfile, ShuttleSpecialPeriod, ShuttleSpecialPeriods } from "../types/transit";
-import { shuttleAdminRouteIds, type ShuttleAdminCandidate, type ShuttleAdminDraft, type ShuttleAdminIssue, type ShuttleAdminPreview, type ShuttleAdminRouteDate, type ShuttleAdminRouteId, type ShuttleRegularRestoreScope, type ShuttleSpecialDraftRow } from "../types/shuttle-admin";
+import { shuttleAdminRouteIds, type ShuttleAdminCandidate, type ShuttleAdminDraft, type ShuttleAdminIssue, type ShuttleAdminPreview, type ShuttleAdminRequestKind, type ShuttleAdminRouteDate, type ShuttleAdminRouteId, type ShuttleRegularRestoreScope, type ShuttleSpecialDraftRow } from "../types/shuttle-admin";
 import { applyShuttleSpecialPeriods, getShuttleDayStatus, getShuttleExceptionBuses, getShuttleScheduleType, isDateInSpecialPeriod, isReplacementSpecialPeriod } from "./shuttle-schedule";
-import { legacyShuttleOrigins, regularScheduleKeys, regularShuttleTimes, shuttleAdminWinter, shuttleCalendarForBuses, shuttleDate, shuttleDateRange, shuttleKoreaDate, shuttleRegularOriginAllowed, withOfficialShuttleOrigins } from "./shuttle-regular";
+import { confirmedShuttleRegularPeriods, findRegularWeekday, legacyShuttleOrigins, matchesRegularWeekday, regularScheduleKeys, regularShuttleTimes, shuttleAdminWinter, shuttleCalendarForBuses, shuttleDate, shuttleDateRange, shuttleKoreaDate, shuttleRegularOriginAllowed, withOfficialShuttleOrigins } from "./shuttle-regular";
 import { getKoreaDateTimeParts } from "./korea-time";
 
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/;
@@ -137,21 +138,34 @@ function coversRoute(period: ShuttleSpecialPeriod, route: string, date: string) 
 function deltas(before: ShuttleAdminBase, after: ShuttleAdminCandidate, targets: { routeId: string; date: string; origin: ShuttleRegularProfile["origin"] }[], now: Date) {
   const today = shuttleKoreaDate(now);
   const minute = getKoreaDateTimeParts(now);
-  const calculate = (buses: ShuttleBusSchedule[], calendar: ShuttleSpecialPeriods, target: typeof targets[number]): { times: string[]; unconfirmed?: boolean } => {
+  const calculate = (buses: ShuttleBusSchedule[], calendar: ShuttleSpecialPeriods, target: typeof targets[number]): { times: string[]; unconfirmed?: true; closed?: true } => {
     const prepared = withOfficialShuttleOrigins(buses);
-    const cal = shuttleCalendarForBuses(prepared, {
-      ...calendar, serviceExceptions: calendar.serviceExceptions?.filter(item => item.routeId === target.routeId),
-    });
+    const cal = shuttleCalendarForBuses(prepared, calendar);
     const state = getShuttleDayStatus({ dateString: target.date, specialPeriods: cal, holidays: before.holidays, now });
-    if (state.operationStatus === "closed" || state.operationStatus === "unconfirmed") return { times: [], unconfirmed: state.operationStatus === "unconfirmed" };
+    if (state.operationStatus === "unconfirmed") return { times: [], unconfirmed: true };
+    if (state.operationStatus === "closed") return { times: [], closed: true };
+    if (state.operationStatus === "exception") {
+      const matching = state.serviceExceptions.filter(item => item.routeId === target.routeId);
+      if (!matching.length) return { times: [], closed: true };
+      const bus = prepared.find(item => item.id === target.routeId);
+      return { times: bus && target.origin === legacyShuttleOrigins[target.routeId as ShuttleAdminRouteId]
+        ? getShuttleExceptionBuses([bus], matching)[0].schedules.mondayToThursday : [] };
+    }
     const key = getShuttleScheduleType(localNoon(target.date), cal);
     if (!key) return { times: [] };
     const bus = prepared.find(item => item.id === target.routeId);
     if (!bus) return { times: [] };
-    const regular = regularShuttleTimes(bus, target.origin, key, target.date);
+    const regular = regularShuttleTimes(bus, target.origin, key, target.date, { calendar: cal });
     if (target.origin !== legacyShuttleOrigins[target.routeId as ShuttleAdminRouteId]) return { times: state.operationStatus === "regular" ? regular : [] };
-    if (state.serviceExceptions.length) return { times: getShuttleExceptionBuses([bus], state.serviceExceptions)[0].schedules[key] };
-    return { times: applyShuttleSpecialPeriods({ buses: [bus], specialPeriods: cal, dateString: target.date }).buses[0].schedules[key] };
+    const times = applyShuttleSpecialPeriods({ buses: [bus], specialPeriods: cal, dateString: target.date }).buses[0].schedules[key];
+    const suspended = !times.length && cal.specialPeriods.some(period => {
+      if (!period.routes.includes(target.routeId) && !period.routes.includes("all")) return false;
+      if (!isDateInSpecialPeriod(period, target.date) || !isReplacementSpecialPeriod(period)) return false;
+      const replacement = period.replacementSchedules?.[target.routeId];
+      const departures = Array.isArray(replacement) ? replacement : replacement?.[key];
+      return departures?.length === 0;
+    });
+    return { times, ...(suspended ? { closed: true as const } : {}) };
   };
   return [...new Map(targets.map(target => [[target.date, target.routeId, target.origin].join("/"), target])).values()]
     .sort((a, b) => a.date.localeCompare(b.date) || a.routeId.localeCompare(b.routeId))
@@ -159,6 +173,7 @@ function deltas(before: ShuttleAdminBase, after: ShuttleAdminCandidate, targets:
       const next = calculate(after.buses, after.calendar, target);
       return { ...target, before: calculate(before.buses, before.calendar, target).times, after: next.times,
         ...(next.unconfirmed ? { unconfirmed: true } : {}),
+        ...(next.closed ? { closed: true } : {}),
         ...(target.date === today ? { elapsed: next.times.filter(time => {
           const [hour, min] = time.split(":").map(Number);
           return hour * 60 + min < minute.hour * 60 + minute.minute;
@@ -166,12 +181,16 @@ function deltas(before: ShuttleAdminBase, after: ShuttleAdminCandidate, targets:
     });
 }
 
+function elapsedDateIssue(date: string): ShuttleAdminIssue {
+  return { code: "DATE_ELAPSED", date, message: date + " 적용일이 지났습니다. 다시 검토해 주세요." };
+}
+
 export function validateCandidateDates(candidate: ShuttleAdminCandidate, holidays: PublicHolidaySnapshot, now: Date): ShuttleAdminIssue[] {
   const today = shuttleKoreaDate(now);
   const calendar = shuttleCalendarForBuses(candidate.buses, candidate.calendar);
   const issues: ShuttleAdminIssue[] = [];
   for (const date of distinct([...candidate.dates, ...(candidate.regularDates ?? [])])) {
-    if (!shuttleDate(date) || date < today) issues.push({ code: "DATE_ELAPSED", date, message: date + " 적용일이 지났습니다. 다시 검토해 주세요." });
+    if (!shuttleDate(date) || date < today) issues.push(elapsedDateIssue(date));
   }
   for (const date of candidate.dates) {
     if (!shuttleDate(date) || date < today) continue;
@@ -281,16 +300,72 @@ const calendarTime = (date: string) => Date.parse(date + "T00:00:00Z");
 const calendarDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 const offsetDate = (date: string, days: number) => calendarDate(calendarTime(date) + days * dayMs);
 
-function regularProfileSegment(profile: ShuttleRegularProfile, startDate: string, endDate: string) {
+function coversRange(outer: {startDate:string;endDate:string}, inner: {startDate:string;endDate:string}) {
+  return outer.startDate <= inner.startDate && inner.endDate <= outer.endDate;
+}
+
+function regularRangeValid(scope: ShuttleRegularRestoreScope) {
+  return shuttleDate(scope.startDate) && shuttleDate(scope.endDate) && scope.startDate <= scope.endDate
+    && calendarTime(scope.endDate) - calendarTime(scope.startDate) < 366 * dayMs;
+}
+
+function confirmedRegularPeriod(calendar: ShuttleSpecialPeriods, scope: ShuttleRegularRestoreScope) {
+  return confirmedShuttleRegularPeriods(calendar, scope.season).find(period => coversRange(period, scope));
+}
+
+function regularKey(scope: ShuttleRegularRestoreScope) {
+  if (scope.season === "semester") return scope.dayGroup;
+  return scope.dayGroup === "friday" ? "fridayVacation" : "mondayToThursdayVacation";
+}
+
+function regularProfileSegment(profile: ShuttleRegularProfile, startDate: string, endDate: string): ShuttleRegularProfile[] {
+  if (!findRegularWeekday({ dayGroup: profile.dayGroup, startDate, endDate })) return [];
+  if (profile.startDate === startDate && profile.endDate === endDate) return [profile];
   const suffix = createHash("sha256").update(JSON.stringify([profile.id, startDate, endDate])).digest("hex").slice(0, 12);
-  return { ...profile, id: profile.id.slice(0, 64) + "-segment-" + suffix, draftId: profile.draftId ?? profile.id, startDate, endDate };
+  return [{ ...profile, id: profile.id.slice(0, 64) + "-segment-" + suffix, draftId: profile.draftId ?? profile.id, startDate, endDate }];
+}
+
+function legacySegment(bus: ShuttleBusSchedule, scope: ShuttleRegularRestoreScope, termStart: string) {
+  if (scope.origin !== legacyShuttleOrigins[scope.routeId]) return [];
+  const times = bus.schedules[regularKey(scope)];
+  if (!times.length) return [];
+  const first = (bus.regularProfiles ?? []).filter(profile => regularAxis(profile) === regularAxis(scope)
+    && profile.endDate >= termStart && findRegularWeekday(profile))
+    .map(profile => profile.startDate).sort()[0];
+  if (first && first <= scope.startDate) return [];
+  const endDate = first && first <= scope.endDate ? offsetDate(first, -1) : scope.endDate;
+  if (!findRegularWeekday({ ...scope, endDate })) return [];
+  const id = "legacy-" + createHash("sha256").update(JSON.stringify([regularAxis(scope), scope.startDate, endDate])).digest("hex").slice(0, 20);
+  return [{ ...scope, endDate, id, name: "기존 정규 시간표", times }];
+}
+
+function isLegacyPreservationProfile(bus: ShuttleBusSchedule, profile: ShuttleRegularProfile) {
+  return profile.origin === legacyShuttleOrigins[profile.routeId]
+    && profile.name === "기존 정규 시간표" && /^legacy-[a-f0-9]{20}$/.test(profile.draftId ?? profile.id)
+    && profile.times.join(",") === bus.schedules[regularKey(profile)].join(",");
+}
+
+function preserveLegacyOutsideEdit(bus: ShuttleBusSchedule, profiles: ShuttleRegularProfile[], scopes: ShuttleRegularRestoreScope[], calendar: ShuttleSpecialPeriods) {
+  // Materialize the unedited legacy departures after the first override within this term.
+  for (const scope of scopes) {
+    const period = confirmedRegularPeriod(calendar, scope);
+    if (!period) continue;
+    const first = profiles.filter(profile => regularAxis(profile) === regularAxis(scope) && overlap(profile, period) && findRegularWeekday(profile))
+      .map(profile => profile.startDate).sort()[0];
+    if (!first || first > period.endDate) continue;
+    const startDate = first < period.startDate ? period.startDate : first;
+    const legacy = legacySegment(bus, { ...scope, startDate, endDate: period.endDate }, period.startDate);
+    const gaps = restoreRegularProfiles(legacy, [], [...profiles, ...scopes]).outside;
+    profiles = [...profiles, ...gaps];
+  }
+  return profiles;
 }
 
 function changedRegularScopes(before: ShuttleRegularProfile[], after: ShuttleRegularProfile[], today: string) {
   const lanes = new Map<string, { before: ShuttleRegularProfile[]; after: ShuttleRegularProfile[] }>();
   for (const [side, profiles] of [["before", before], ["after", after]] as const) {
     for (const profile of profiles) {
-      if (!shuttleDate(profile.startDate) || !shuttleDate(profile.endDate) || profile.endDate < today || profile.endDate < profile.startDate) continue;
+        if (!findRegularWeekday(profile) || profile.endDate < today) continue;
       const axis = regularAxis(profile);
       const lane = lanes.get(axis) ?? { before: [], after: [] };
       lane[side].push(profile);
@@ -308,7 +383,7 @@ function changedRegularScopes(before: ShuttleRegularProfile[], after: ShuttleReg
       const startDate = calendarDate(boundaries[index]), endDate = calendarDate(boundaries[index + 1] - dayMs);
       const timesAt = (entries: ShuttleRegularProfile[]) => entries
         .find(entry => entry.startDate <= startDate && startDate <= entry.endDate)?.times.join(",");
-      if (timesAt(lane.before) === timesAt(lane.after)) continue;
+      if (timesAt(lane.before) === timesAt(lane.after) || !findRegularWeekday({ dayGroup, startDate, endDate })) continue;
       const last = scopes.at(-1);
       if (last && regularAxis(last) === regularAxis(profiles[0]) && calendarTime(last.endDate) + dayMs === boundaries[index]) last.endDate = endDate;
       else scopes.push({ routeId, origin, season, dayGroup, startDate, endDate });
@@ -329,14 +404,19 @@ export function recoverRegularRestoreScopes(beforeBuses: ShuttleBusSchedule[], a
   return changedRegularScopes(before.flatMap(bus => bus.regularProfiles ?? []), after.flatMap(bus => bus.regularProfiles ?? []), shuttleKoreaDate(published));
 }
 
-function regularPreviewTargets(scopes: ShuttleRegularRestoreScope[], publishedSpecials?: ShuttleSpecialPeriod[]) {
+function regularPreviewTargets(scopes: ShuttleRegularRestoreScope[], publishedSpecials: ShuttleSpecialPeriod[]) {
   return scopes.flatMap(scope => {
-    const dates = shuttleDateRange(scope.startDate, scope.endDate).filter(date => {
-      const day = localNoon(date).getUTCDay();
-      const matchesGroup = scope.dayGroup === "friday" ? day === 5 : day >= 1 && day <= 4;
-      return matchesGroup || publishedSpecials && (date === scope.startDate || publishedSpecials.some(period => coversRoute(period, scope.routeId, date)));
-    });
-    if (publishedSpecials) dates.push(...[offsetDate(scope.startDate, -1), offsetDate(scope.startDate, 1)].filter(shuttleDate));
+    const dates = shuttleDateRange(scope.startDate, scope.endDate)
+      .filter(date => matchesRegularWeekday(scope.dayGroup, date) || publishedSpecials.some(period => coversRoute(period, scope.routeId, date)));
+    dates.push(...[scope.startDate, scope.endDate, offsetDate(scope.startDate, -1), offsetDate(scope.startDate, 1), offsetDate(scope.endDate, 1)].filter(shuttleDate));
+    for (const [anchor, direction] of [[scope.startDate, -1], [scope.endDate, 1]] as const) {
+      for (let day = 1; day <= 7; day++) {
+        const date = offsetDate(anchor, direction * day);
+        if (!shuttleDate(date) || !matchesRegularWeekday(scope.dayGroup, date)) continue;
+        dates.push(date);
+        break;
+      }
+    }
     return dates.map(date => ({ routeId: scope.routeId, origin: scope.origin, date }));
   });
 }
@@ -345,17 +425,109 @@ function restoreRegularProfiles(current: ShuttleRegularProfile[], previous: Shut
   const outside = current.flatMap(profile => scopes.reduce<ShuttleRegularProfile[]>((pieces, scope) => pieces.flatMap(piece => {
     if (regularAxis(piece) !== regularAxis(scope) || !overlap(piece, scope)) return [piece];
     return [
-      ...(piece.startDate < scope.startDate ? [regularProfileSegment(piece, piece.startDate, offsetDate(scope.startDate, -1))] : []),
-      ...(piece.endDate > scope.endDate ? [regularProfileSegment(piece, offsetDate(scope.endDate, 1), piece.endDate)] : []),
+      ...(piece.startDate < scope.startDate ? regularProfileSegment(piece, piece.startDate, offsetDate(scope.startDate, -1)) : []),
+      ...(piece.endDate > scope.endDate ? regularProfileSegment(piece, offsetDate(scope.endDate, 1), piece.endDate) : []),
     ];
   }), [profile]));
   const restored = previous.flatMap(profile => scopes.flatMap(scope => {
     if (regularAxis(profile) !== regularAxis(scope) || !overlap(profile, scope)) return [];
     const start = profile.startDate < scope.startDate ? scope.startDate : profile.startDate;
     const end = profile.endDate > scope.endDate ? scope.endDate : profile.endDate;
-    return [regularProfileSegment(profile, start, end)];
+    return regularProfileSegment(profile, start, end);
   }));
   return { outside, restored };
+}
+
+export function validateRegularPublication(base: ShuttleAdminBase, candidate: ShuttleAdminCandidate, now: Date, kind: ShuttleAdminRequestKind = "publish"): ShuttleAdminIssue[] {
+  const today = shuttleKoreaDate(now);
+  const scopes = candidate.regularScopes ?? [];
+  const before = withOfficialShuttleOrigins(base.buses);
+  const after = withOfficialShuttleOrigins(candidate.buses);
+  const issues: ShuttleAdminIssue[] = [];
+  const invalidScope = { code: "REGULAR_SCOPE_CHANGED", message: "정규 편성의 적용 범위가 변경되었습니다. 다시 검토해 주세요." };
+  const invalidPeriod = { code: "UNCONFIRMED_REGULAR_PERIOD", message: "공식 운행 달력에서 확인된 해당 시즌 안의 기간을 선택해 주세요." };
+  const unchangedPayload = (bus: ShuttleBusSchedule) => ({ ...bus, regularProfiles: undefined });
+  const unchangedCalendar = (calendar: ShuttleSpecialPeriods) => ({ ...calendar, specialPeriods: [] });
+  if (!isDeepStrictEqual(base.buses.map(unchangedPayload), candidate.buses.map(unchangedPayload))
+    || !isDeepStrictEqual(unchangedCalendar(base.calendar), unchangedCalendar(candidate.calendar))) return [invalidScope];
+  if (scopes.some(scope => !regularRangeValid(scope) || !shuttleRegularOriginAllowed(scope)
+    || !candidate.regularRouteIds.includes(scope.routeId))
+    || candidate.regularRouteIds.some(route => !scopes.some(scope => scope.routeId === route))) return [invalidScope];
+  for (const scope of scopes) {
+    const firstDate = findRegularWeekday(scope);
+    if (firstDate && firstDate < today) issues.push(elapsedDateIssue(firstDate));
+    if (!confirmedRegularPeriod(base.calendar, scope)) issues.push({ ...invalidPeriod, date: scope.startDate });
+    if (!firstDate) {
+      issues.push({ code: "NO_REGULAR_WEEKDAY", date: scope.startDate, message: "적용 기간에 선택한 요일이 한 번 이상 있어야 합니다." });
+    }
+  }
+  if (issues.length) return issues;
+
+  const afterProfiles = after.flatMap(bus => bus.regularProfiles ?? []);
+  for (const prior of before) {
+    const next = after.find(bus => bus.id === prior.id)!;
+    const priorProfiles = prior.regularProfiles ?? [];
+    const nextProfiles = next.regularProfiles ?? [];
+    const same = (profile: ShuttleRegularProfile, entries: ShuttleRegularProfile[]) =>
+      entries.some(entry => entry.id === profile.id && entry.draftId === profile.draftId && entry.name === profile.name && sameProfile(entry, profile));
+    const added = nextProfiles.filter(profile => !same(profile, priorProfiles));
+    const removed = priorProfiles.filter(profile => !same(profile, nextProfiles));
+    for (const profile of added) {
+      if (profile.routeId !== prior.id || !shuttleRegularOriginAllowed(profile) || !regularRangeValid(profile)
+        || new Set(profile.times).size !== profile.times.length
+        || !profile.times.every(time => timePattern.test(time))) {
+        issues.push({ code: "INVALID_PROFILE", rowId: profile.id, message: "정규 출발지, 적용 기간 및 시각을 확인해 주세요." });
+        continue;
+      }
+      const priorSegment = priorProfiles.some(old => regularAxis(old) === regularAxis(profile) && coversRange(old, profile)
+        && old.times.join(",") === profile.times.join(","));
+      if (!priorSegment && !confirmedRegularPeriod(base.calendar, profile)) issues.push({ ...invalidPeriod, rowId: profile.id, date: profile.startDate });
+      if (kind === "publish" && !profile.times.length && !priorSegment) {
+        issues.push({ code: "EMPTY_REGULAR_TIMES", rowId: profile.id, field: "times", message: "정규 출발 시각을 한 개 이상 입력해 주세요. 운행 중단은 특별운행에서 등록해 주세요." });
+      }
+      const otherProfiles = afterProfiles.filter(other => other !== profile);
+      if (otherProfiles.some(other => other.id === profile.id || regularAxis(other) === regularAxis(profile) && overlap(other, profile))
+        || !priorSegment && conflictingRegularSeason(profile, base.calendar, otherProfiles)) {
+        issues.push({ code: "OVERLAPPING_REGULAR", rowId: profile.id, message: "적용 기간이 기존 요일별 편성 또는 다른 운행 시즌과 겹칩니다." });
+      }
+    }
+    const lanes = new Map([...removed, ...added].map(profile => [regularAxis(profile), profile]));
+    for (const [axis, profile] of lanes) {
+      const intervals = scopes.filter(scope => regularAxis(scope) === axis);
+      if (!intervals.length) {
+        issues.push(invalidScope);
+        continue;
+      }
+      const key = regularKey(profile);
+      for (const period of confirmedShuttleRegularPeriods(base.calendar, profile.season)) {
+        const dates = shuttleDateRange(period.startDate, period.endDate);
+        const difference = dates.find(date => {
+          if (!matchesRegularWeekday(profile.dayGroup, date)) return false;
+          const old = regularShuttleTimes(prior, profile.origin, key, date, { calendar: base.calendar });
+          const revised = regularShuttleTimes(next, profile.origin, key, date, { calendar: base.calendar });
+          if (!intervals.some(interval => interval.startDate <= date && date <= interval.endDate)) {
+            return old.join(",") !== revised.join(",");
+          }
+          if (kind !== "publish" || !old.length) return false;
+          if (!revised.length) return true;
+          // A queued publish cannot replace explicit departures with a legacy fallback.
+          const explicit = { calendar: base.calendar, allowLegacy: false };
+          return !!regularShuttleTimes(prior, profile.origin, key, date, explicit).length
+            && !regularShuttleTimes(next, profile.origin, key, date, explicit).length;
+        });
+        if (difference) issues.push({ ...invalidScope, date: difference });
+      }
+    }
+    const existingOutside = restoreRegularProfiles(removed, [], scopes).outside;
+    for (const outside of existingOutside) {
+      const key = regularKey(outside);
+      const difference = shuttleDateRange(outside.startDate, outside.endDate).find(date => matchesRegularWeekday(outside.dayGroup, date)
+        && regularShuttleTimes(prior, outside.origin, key, date, { allowLegacy: false }).join(",")
+          !== regularShuttleTimes(next, outside.origin, key, date, { allowLegacy: false }).join(","));
+      if (difference) issues.push({ ...invalidScope, date: difference });
+    }
+  }
+  return issues;
 }
 
 function regularDraft(base: ShuttleAdminBase, draft: Extract<ShuttleAdminDraft, {kind:"regular"}>, now: Date): ShuttleAdminChange {
@@ -363,44 +535,70 @@ function regularDraft(base: ShuttleAdminBase, draft: Extract<ShuttleAdminDraft, 
   const seeded = withOfficialShuttleOrigins(base.buses);
   const profiles = seeded.flatMap(bus => bus.regularProfiles ?? []);
   const previous = profiles.filter(profile => (profile.draftId ?? profile.id) === draft.id);
-  const other = profiles.filter(profile => (profile.draftId ?? profile.id) !== draft.id);
   const incoming = draft.profiles.map(profile => {
     const old = previous.find(item => item.id === profile.id);
     return old && sameProfile(old, profile) ? old : { ...profile, draftId: draft.id, name: draft.name };
   });
-  const requestedDates: string[] = [];
   const issues: ShuttleAdminIssue[] = [];
-  const retained: ShuttleRegularProfile[] = [];
-  for (const old of previous) {
+  const validIncoming = incoming.filter(profile => regularRangeValid(profile) && findRegularWeekday(profile));
+  const retained = profiles.flatMap(old => {
     const edited = incoming.find(profile => profile.id === old.id);
-    if (edited && sameProfile(edited, old)) continue;
-    const effective = edited && edited.startDate > today ? edited.startDate : today;
-    if (old.startDate >= effective) continue;
-    const endDate = old.endDate < effective ? old.endDate : offsetDate(effective, -1);
-    retained.push(!edited && endDate === old.endDate ? old : regularProfileSegment(old, old.startDate, endDate));
-  }
+    if (!edited || !previous.includes(old)) {
+      const bus = seeded.find(item => item.id === old.routeId);
+      return !edited && bus && isLegacyPreservationProfile(bus, old)
+        ? restoreRegularProfiles([old], [], validIncoming).outside
+        : [old];
+    }
+    if (sameProfile(edited, old)) return [];
+    if (regularAxis(edited) !== regularAxis(old)) {
+      issues.push({ code: "REGULAR_SCOPE_CHANGED", rowId: edited.id, message: "기존 편성의 노선, 출발지, 시즌, 요일을 바꿀 수 없습니다. 별도의 편성을 추가해 주세요." });
+      return [old];
+    }
+    if (!shuttleDate(edited.startDate) || !shuttleDate(edited.endDate) || edited.startDate > edited.endDate) return [old];
+    return restoreRegularProfiles([old], [], [edited]).outside;
+  });
   for (const profile of incoming) {
     const prior = previous.find(item => item.id === profile.id);
     const changed = !prior || !sameProfile(profile, prior);
-    if (changed) requestedDates.push(profile.startDate);
-    const dayCount = (Date.parse(profile.endDate) - Date.parse(profile.startDate)) / 86_400_000;
-    const compared = [...other, ...incoming.filter(item => item !== profile), ...retained];
+    const compared = [...incoming.filter(item => item !== profile), ...retained];
     const conflicts = compared.some(item => item.id === profile.id || regularAxis(item) === regularAxis(profile) && overlap(item, profile));
     if (conflicts || conflictingRegularSeason(profile, base.calendar, compared)) issues.push({ code: "OVERLAPPING_REGULAR", rowId: profile.id, message: "적용 기간이 기존 요일별 편성 또는 다른 운행 시즌과 겹칩니다." });
-    if (!shuttleRegularOriginAllowed(profile) || dayCount < 0 || dayCount >= 366 || new Set(profile.times).size !== profile.times.length) {
+    if (!shuttleRegularOriginAllowed(profile) || !regularRangeValid(profile) || new Set(profile.times).size !== profile.times.length) {
       issues.push({ code: "INVALID_PROFILE", rowId: profile.id, message: "출발지, 1년 이내 적용 기간, 중복 시각을 확인해 주세요." });
+    }
+    if (!changed) continue;
+    if (profile.startDate < today && regularRangeValid(profile)) {
+      const past = { ...profile, endDate: profile.endDate < today ? profile.endDate : offsetDate(today, -1) };
+      const startDate = findRegularWeekday(past);
+      const endDate = findRegularWeekday(past, "end");
+      if (startDate && endDate && (!prior || regularAxis(profile) !== regularAxis(prior)
+        || !coversRange(prior, { startDate, endDate }) || !isDeepStrictEqual(prior.times, profile.times))) {
+        issues.push({ ...elapsedDateIssue(startDate), rowId: profile.id, field: "startDate" });
+      }
+    }
+    if (!confirmedRegularPeriod(base.calendar, profile)) issues.push({
+      code: "UNCONFIRMED_REGULAR_PERIOD", rowId: profile.id, field: "startDate", message: "공식 운행 달력에서 확인된 해당 시즌 안의 기간을 선택해 주세요.",
+    });
+    if (!profile.times.length) issues.push({ code: "EMPTY_REGULAR_TIMES", rowId: profile.id, field: "times", message: "정규 출발 시각을 한 개 이상 입력해 주세요. 운행 중단은 특별운행에서 등록해 주세요." });
+    if (regularRangeValid(profile) && !findRegularWeekday(profile)) {
+      issues.push({ code: "NO_REGULAR_WEEKDAY", rowId: profile.id, field: "startDate", message: "적용 기간에 선택한 요일이 한 번 이상 있어야 합니다." });
     }
   }
   if (!draft.profiles.length) issues.push({ code: "EMPTY_PROFILES", message: "정규 편성을 한 건 이상 입력해 주세요." });
-  const regularScopes = changedRegularScopes(previous, [...retained, ...incoming], today);
+  const regularScopes = changedRegularScopes(profiles, [...retained, ...incoming], today);
   const affectedRoutes = distinct(regularScopes.map(scope => scope.routeId));
-  const buses = base.buses.map(bus => affectedRoutes.some(id => id === bus.id) ? { ...bus,
-    regularProfiles: [...other, ...retained, ...incoming].filter(profile => profile.routeId === bus.id),
-  } : bus);
-  const regularDates = distinct([...requestedDates, ...regularScopes.map(scope => scope.startDate)]);
+  const buses = base.buses.map(bus => {
+    if (!affectedRoutes.some(id => id === bus.id)) return bus;
+    const regularProfiles = [...retained, ...incoming].filter(profile => profile.routeId === bus.id);
+    return { ...bus, regularProfiles: preserveLegacyOutsideEdit(seeded.find(item => item.id === bus.id)!, regularProfiles, regularScopes.filter(scope => scope.routeId === bus.id), base.calendar) };
+  });
+  const regularDates = distinct(regularScopes.map(scope => findRegularWeekday(scope)).filter(date => date !== undefined));
   const candidate: ShuttleAdminCandidate = { buses, calendar: base.calendar, specialIds: [], regularRouteIds: affectedRoutes, dates: [], affectedRoutes, regularDates, routeDates: [], regularScopes };
   const targets = issues.some(issue => issue.code === "INVALID_PROFILE") ? [] : regularPreviewTargets(regularScopes, base.calendar.specialPeriods);
-  return { candidate, changes: deltas(base, candidate, targets, now), issues: [...issues, ...validateCandidateDates(candidate, base.holidays, now)] };
+  return { candidate, changes: deltas(base, candidate, targets, now), issues: [
+    ...issues, ...validateCandidateDates(candidate, base.holidays, now),
+    ...(issues.length ? [] : validateRegularPublication(base, candidate, now)),
+  ] };
 }
 
 export function buildShuttleAdminChange(base: ShuttleAdminBase, draft: ShuttleAdminDraft, now: Date, cancel = false): ShuttleAdminChange {
@@ -443,9 +641,10 @@ export function restoreShuttleAdminChange(base: ShuttleAdminBase, previous: {
   const today = shuttleKoreaDate(now);
   const scope = new Set(previous.specialIds);
   const recordedScopes = includeRegular ? previous.regularScopes ?? [] : [];
-  const regularScopes = recordedScopes.filter(scope => scope.endDate >= today).map(scope => ({
+  const invalidRecordedScope = recordedScopes.some(scope => !regularRangeValid(scope));
+  const regularScopes = (invalidRecordedScope ? [] : recordedScopes).filter(scope => scope.endDate >= today).map(scope => ({
     ...scope, startDate: scope.startDate < today ? today : scope.startDate,
-  }));
+  })).filter(scope => findRegularWeekday(scope));
   const regularRouteIds = distinct(regularScopes.map(scope => scope.routeId));
   const currentPeriods = base.calendar.specialPeriods.filter(period => scope.has(period.id));
   const past = currentPeriods.flatMap(period => {
@@ -469,22 +668,28 @@ export function restoreShuttleAdminChange(base: ShuttleAdminBase, previous: {
   const buses = base.buses.map(bus => {
     const scopes = regularScopes.filter(scope => scope.routeId === bus.id);
     if (!scopes.length) return bus;
-    const current = prepared.find(item => item.id === bus.id)?.regularProfiles ?? [];
-    const prior = priorBuses.find(item => item.id === bus.id)?.regularProfiles ?? [];
-    const { outside, restored } = restoreRegularProfiles(current, prior, scopes);
+    const current = prepared.find(item => item.id === bus.id)!;
+    const prior = priorBuses.find(item => item.id === bus.id);
+    const { outside, restored } = restoreRegularProfiles(current.regularProfiles ?? [], prior?.regularProfiles ?? [], scopes);
+    const legacy = prior ? scopes.flatMap(scope => confirmedShuttleRegularPeriods(previous.previousCalendar, scope.season)
+      .filter(period => overlap(period, scope))
+      .flatMap(period => legacySegment(prior, {
+        ...scope, startDate: period.startDate > scope.startDate ? period.startDate : scope.startDate,
+        endDate: period.endDate < scope.endDate ? period.endDate : scope.endDate,
+      }, period.startDate))) : [];
     restoredProfiles.push(...restored);
-    return { ...bus, regularProfiles: [...outside, ...restored] };
+    return { ...bus, regularProfiles: preserveLegacyOutsideEdit(current, [...outside, ...restored, ...legacy], scopes, base.calendar) };
   });
   const routeDates = specialRouteDates(targets);
-  targets.push(...regularPreviewTargets(regularScopes));
+  targets.push(...regularPreviewTargets(regularScopes, base.calendar.specialPeriods));
   const candidate: ShuttleAdminCandidate = {
     buses, calendar: { ...base.calendar, specialPeriods: [...unmodified, ...past, ...restored] },
     specialIds: distinct([...scope, ...past.map(period => period.id)]), regularRouteIds, dates,
     affectedRoutes: distinct([...targets.map(target => target.routeId), ...regularRouteIds]),
-    regularDates: distinct(regularScopes.map(scope => scope.startDate)), routeDates, regularScopes,
+    regularDates: distinct(regularScopes.map(scope => findRegularWeekday(scope)).filter(date => date !== undefined)), routeDates, regularScopes,
   };
   const issues = validateCandidateDates(candidate, base.holidays, now);
-  if (includeRegular && previous.regularRouteIds.length && !recordedScopes.length) {
+  if (includeRegular && previous.regularRouteIds.length && (!recordedScopes.length || invalidRecordedScope)) {
     issues.push({ code: "RESTORE_SCOPE_UNAVAILABLE", message: "이 이력에 정규 편성의 출발지·요일·적용 범위가 없어 정규표를 복원할 수 없습니다." });
   }
   const profiles = withOfficialShuttleOrigins(buses).flatMap(bus => bus.regularProfiles ?? []);
@@ -497,6 +702,7 @@ export function restoreShuttleAdminChange(base: ShuttleAdminBase, previous: {
     if (unmodified.some(other => coversRoute(other, route, date))) issues.push({ code: "OVERLAPPING_SPECIAL", date, message: date + "의 기존 특별운행과 복원 대상이 겹칩니다." });
   }
   if (!dates.length && !regularRouteIds.length) issues.push({ code: "NO_MUTABLE_DATES", message: "현재나 미래의 복원 대상이 없습니다." });
+  issues.push(...validateRegularPublication(base, candidate, now, "restore"));
   return { candidate, changes: deltas(base, candidate, targets, now), issues,
     historicalDates: distinct(past.flatMap(period => period.applicableDates)).sort() };
 }

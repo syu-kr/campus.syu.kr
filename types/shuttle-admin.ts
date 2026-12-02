@@ -1,7 +1,12 @@
-import type { ShuttleBusSchedule, ShuttleRegularProfile, ShuttleSpecialPeriods } from "./transit";
+import type { PublicHolidaySnapshot } from "./public-holidays";
+import type { ShuttleBusSchedule, ShuttleRegularProfile, ShuttleSpecialPeriod, ShuttleSpecialPeriods } from "./transit";
 
 export const shuttleAdminRouteIds = ["shuttle-0", "shuttle-1", "shuttle-2"] as const;
 export type ShuttleAdminRouteId = (typeof shuttleAdminRouteIds)[number];
+
+export type ShuttleAdminLegacyRegular = Pick<ShuttleRegularProfile, "id" | "origin" | "season" | "dayGroup" | "times"> & {
+  routeId: ShuttleAdminRouteId;
+};
 
 export type ShuttleSpecialDraftRow = {
   id: string;
@@ -46,7 +51,8 @@ export type ShuttleAdminCandidate = {
 };
 
 export type ShuttleAdminRequestKind = "publish" | "cancel" | "restore";
-export type ShuttleAdminRequestState = "queued" | "processing" | "verifying" | "published" | "superseded" | "conflict" | "elapsed" | "failed" | "delayed" | "withdrawn";
+export const shuttleAdminRequestStates = ["queued", "processing", "verifying", "published", "superseded", "conflict", "elapsed", "failed", "delayed", "withdrawn"] as const;
+export type ShuttleAdminRequestState = (typeof shuttleAdminRequestStates)[number];
 
 export type ShuttleAdminRequestSummary = ShuttleAdminRecordScope & {
   id: string;
@@ -74,6 +80,22 @@ export type ShuttleAdminHistory = ShuttleAdminRecordScope & {
   snapshotVersion: string;
 };
 
+export const shuttleAdminRecordSections = ["drafts", "requests", "history"] as const;
+type ShuttleAdminRecordSection = (typeof shuttleAdminRecordSections)[number];
+export type ShuttleAdminRecordQuery = {
+  section: ShuttleAdminRecordSection;
+  routeId?: ShuttleAdminRouteId;
+  date?: string;
+  publicationStatus?: ShuttleAdminRequestState;
+  cursor?: string;
+};
+
+export type ShuttleAdminRecordPage = { nextCursor: string | null } & (
+  | { section: "drafts"; items: StoredShuttleDraft[] }
+  | { section: "requests"; items: ShuttleAdminRequestSummary[] }
+  | { section: "history"; items: ShuttleAdminHistory[] }
+);
+
 export type ShuttleAdminTarget =
   | { kind: "cancel"; id: string }
   | { kind: "restore"; historyId: string; includeRegular?: boolean };
@@ -90,18 +112,25 @@ export type ShuttleAdminPreview = {
   scheduleVersion: string;
   ownershipRevision: number;
   reviewFingerprint: string;
-  changes: { routeId: string; origin: ShuttleRegularProfile["origin"]; date: string; before: string[]; after: string[]; elapsed?: string[]; unconfirmed?: boolean }[];
+  changes: { routeId: string; origin: ShuttleRegularProfile["origin"]; date: string; before: string[]; after: string[]; elapsed?: string[]; unconfirmed?: boolean; closed?: boolean }[];
   issues: ShuttleAdminIssue[];
   historicalDates?: string[];
+  firstRegularOwnershipRoutes?: ShuttleAdminRouteId[];
+  previousScheduleVersion?: string;
 };
 
 export type ShuttleAdminResponse = {
   scheduleVersion: string;
   activePublishedAt?: string;
+  latestShuttlePublishedAt?: string;
   drafts: StoredShuttleDraft[];
   requests: ShuttleAdminRequestSummary[];
   history: ShuttleAdminHistory[];
   activeDrafts: ShuttleAdminDraft[];
   activeStatuses?: Record<string, "scheduled" | "active" | "ended" | "unconfirmed" | "closed" | "exception">;
+  legacyRegular?: ShuttleAdminLegacyRegular[];
+  archivedSpecials?: ShuttleSpecialPeriod[];
+  cataloguePolicy?: { calendar: ShuttleSpecialPeriods; holidays: PublicHolidaySnapshot; nowIso: string };
+  managedRegularRouteIds?: ShuttleAdminRouteId[];
   publishingEnabled: boolean;
 };
