@@ -25,6 +25,7 @@ export interface CompetitionAnnouncement
   category: AnnouncementCategory;
   sourceCategory: CompetitionSourceCategory;
   competitionStatus: CompetitionStatus;
+  deadlineUnconfirmed?: true;
   competitionKind: CompetitionKind;
   matchedKeywords: string[];
   sourceName?: string;
@@ -39,4 +40,5 @@ export interface CompetitionPageResponse {
   page: number;
   limit: number;
   totalPages: number;
+  nextStatusChangeAt?: number;
 }

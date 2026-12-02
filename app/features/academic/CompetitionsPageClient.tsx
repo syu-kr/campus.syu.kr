@@ -86,7 +86,7 @@ export function CompetitionsPageClient({ initialPage, initialQuery = getCompetit
   const hasServerPage = initialPage?.page === currentPage && initialQuery.query === searchQuery &&
     initialQuery.source === selectedSource && initialQuery.status === selectedStatus && inputQuery === searchQuery;
 
-  const { data: browserData, isLoading: browserLoading, isError: browserError, isPlaceholderData = false } = useQuery({
+  const { data: browserData, isLoading: browserLoading, isError: browserError, isPlaceholderData = false, refetch } = useQuery({
     queryKey: [
       "competition-page",
       selectedSource,
@@ -109,11 +109,28 @@ export function CompetitionsPageClient({ initialPage, initialQuery = getCompetit
       previousQuery.queryKey[1] === selectedSource && previousQuery.queryKey[2] === selectedStatus &&
       previousQuery.queryKey[3] === searchQuery && previousQuery.queryKey[4] !== currentPage ? previous : undefined,
     enabled: !hasServerPage && !isNavigating && isUrlCurrent && inputQuery === searchQuery,
-    staleTime: searchQuery ? 0 : ONE_MINUTE,
+    staleTime: query => {
+      if (searchQuery) return 0;
+      const deadline = query.state.data?.nextStatusChangeAt;
+      return deadline === undefined ? ONE_MINUTE : Math.max(0, Math.min(ONE_MINUTE, deadline - query.state.dataUpdatedAt));
+    },
     gcTime: FIVE_MINUTES,
   });
 
   const data = hasServerPage ? initialPage : browserData;
+  const nextStatusChangeAt = data?.nextStatusChangeAt;
+  useEffect(() => {
+    if (nextStatusChangeAt === undefined || (!hasServerPage && !isUrlCurrent)) return;
+    let timer: number;
+    const refreshAtDeadline = () => {
+      const remaining = nextStatusChangeAt - Date.now();
+      if (remaining > 0) timer = window.setTimeout(refreshAtDeadline, Math.min(remaining, 2_147_483_647));
+      else if (hasServerPage) router.refresh();
+      else void refetch();
+    };
+    refreshAtDeadline();
+    return () => window.clearTimeout(timer);
+  }, [hasServerPage, isUrlCurrent, nextStatusChangeAt, refetch, router]);
   const isLoading = !hasServerPage && browserLoading;
   const isError = !hasServerPage && browserError;
   const competitions = data?.items || [];
@@ -281,6 +298,7 @@ function CompetitionCard({
   competition: CompetitionAnnouncement;
   text: CompetitionsDictionary;
 }) {
+  const deadlineUnconfirmed = useDictionary().labels.aiSummaryDetails.caution;
   const href = competition.url;
   const firstPart = splitPublicContentText(competition.content)[0];
   const translation = useContentTranslation({ kind: "competition", id: competition.id, category: competition.sourceCategory }, { ...announcementTranslationFields(competition), ...(firstPart ? { "contentParts.0": firstPart } : {}) });
@@ -318,7 +336,7 @@ function CompetitionCard({
             {getSourceFilterLabel(competition.sourceCategory, text)}
           </Badge>
           <Badge color={getStatusColor(competition.competitionStatus)} size="sm">
-            {getStatusLabel(competition.competitionStatus, text)}
+            {competition.deadlineUnconfirmed ? deadlineUnconfirmed : getStatusLabel(competition.competitionStatus, text)}
           </Badge>
           <Badge color={getKindColor(competition.competitionKind)} size="sm">
             {getKindLabel(competition.competitionKind, text)}

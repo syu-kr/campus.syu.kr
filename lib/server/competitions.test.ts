@@ -39,12 +39,11 @@ it.each(["UTC", "Asia/Seoul", "America/Los_Angeles"])("closes a Korean deadline 
   mocks.read.mockResolvedValue([{ id: "deadline", title: "테스트 공모전", date: "2026.10.05", category: "campus" }]);
   mocks.attach.mockImplementation(async (items: unknown[]) => items.map((item) => ({ ...item as object, aiSummary: { deadline: "2026.10.05" } })));
   vi.setSystemTime(new Date("2026-10-05T23:59:59.999+09:00"));
-  let { getCompetitionPage } = await import("./competitions");
+  const { getCompetitionPage } = await import("./competitions");
   expect((await getCompetitionPage({ source: "department", status: "all" })).items[0].competitionStatus).toBe("open");
-  vi.resetModules();
   vi.setSystemTime(new Date("2026-10-06T00:00:00+09:00"));
-  ({ getCompetitionPage } = await import("./competitions"));
   expect((await getCompetitionPage({ source: "department", status: "all" })).items[0].competitionStatus).toBe("closed");
+  expect(mocks.read).toHaveBeenCalledTimes(1);
 });
 
 it("uses the Korean year for yearless deadlines at the New Year boundary and rejects invalid calendar dates", async () => {
@@ -73,4 +72,56 @@ it("matches competition content independently of the current time and excludes u
   expect(getCompetitionMatch(toCompetitionCandidate({ title: "학과 일반 안내" }, "department", 0)!)).toEqual([]);
   expect(mocks.read).not.toHaveBeenCalled();
   expect(mocks.attach).not.toHaveBeenCalled();
+});
+
+it("separates actual results from plans and passes precise closures through cached pages", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-01T17:59:59.999+09:00"));
+  mocks.read.mockResolvedValue([
+    { id: "range", title: "공모전 접수 안내", content: "결과 발표 일정은 추후 안내합니다." },
+    { id: "hour", title: "공모전 공고", content: "접수 마감: 2026년 12월 1일(화) 오후 6시" },
+    { id: "results", title: "공모전 수상작 발표" },
+    { id: "future-results", title: "공모전 수상자 발표 일정" },
+    { id: "planned-results", title: "공모전 결과 발표 12월 12일 예정" },
+    { id: "cancelled", title: "[취소] 공모전 접수 안내" },
+    { id: "unknown", title: "공모전 안내", content: "마감일은 추후 공지합니다." },
+  ].map(item => ({ ...item, date: "2026.11.25", category: "campus" })));
+  mocks.attach.mockImplementation(async items => (items as { id: string }[]).map(item => ({ ...item,
+    aiSummary: { deadline: item.id === "hour" ? "2026.12.01" : ["range", "cancelled"].includes(item.id) ? "2026.11.25 ~ 2026.12.05" : "미정" },
+  })));
+
+  const { getCompetitionPage } = await import("./competitions");
+  const before = await getCompetitionPage({ source: "department", status: "open", limit: 1 });
+  expect(before).toMatchObject({ total: 5, totalPages: 5, nextStatusChangeAt: Date.parse("2026-12-01T18:00:00+09:00") });
+  vi.setSystemTime(new Date("2026-12-01T18:00:00+09:00"));
+  const after = await getCompetitionPage({ source: "department", status: "open" });
+  expect(after.items.map(item => item.id).sort()).toEqual(["future-results", "planned-results", "range", "unknown"]);
+  expect(after.items.find(item => item.id === "unknown")).toMatchObject({ deadlineUnconfirmed: true });
+  expect(after.nextStatusChangeAt).toBe(Date.parse("2026-12-06T00:00:00+09:00"));
+  expect((await getCompetitionPage({ source: "department", status: "result" })).items.map(item => item.id)).toEqual(["results"]);
+  expect((await getCompetitionPage({ source: "department", status: "closed" })).items.map(item => item.id).sort()).toEqual(["cancelled", "hour"]);
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["1차: 11.22 ~ 11.24 / 2차: 12.01 ~ 12.05 17:30, 결과 발표: 12.12", "2026-12-05T17:30:00+09:00"],
+  ["12월 1일~5일 오후 5시 30분", "2026-12-05T17:30:00+09:00"],
+  ["접수: 12.20 ~ 1.5(화) 오전 12시 / 서류 제출: 1.9", "2027-01-05T00:00:00+09:00"],
+  ["12월 1일 24:00까지", "2026-12-02T00:00:00+09:00"],
+  ["2026.12.01 12:00부터", null],
+  ["2026.12.01 12:00 ~ 미정", null],
+  ["2026.12.01 25:15", null],
+])("reads the application deadline %s", async (deadline, expected) => {
+  const { getCompetitionDeadline } = await import("./competition-deadline");
+  expect(getCompetitionDeadline({ title: "공모전", date: "2026.11.21", aiSummary: { deadline } }, Date.parse("2026-12-01T00:00:00+09:00")))
+    .toBe(expected === null ? null : Date.parse(expected));
+});
+
+it.each([
+  "접수: 11.25~12.05 18:00 서류 제출: 12.07, 행사 일정: 12.12",
+  "지원 기간:\n11.25~12.05 18:00\n서류 제출: 12.07\n행사 일정: 12.12",
+])("uses the source application period ahead of other deadlines or a date-only summary", async content => {
+  const { getCompetitionDeadline } = await import("./competition-deadline");
+  expect(getCompetitionDeadline({ title: "공모전 모집 안내", date: "2026.11.25", content, aiSummary: { deadline: "2026.12.05" } }, Date.parse("2026-12-01T00:00:00+09:00")))
+    .toBe(Date.parse("2026-12-05T18:00:00+09:00"));
 });

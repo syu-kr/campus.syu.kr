@@ -1,16 +1,14 @@
 import { attachAnnouncementAiSummaries } from "./announcement-ai";
+import { getCompetitionDeadline } from "./competition-deadline";
 import { readDailyCrawlDataJson } from "./crawl-data";
-import { getKoreaDateTimeParts } from "../korea-time";
 import type { DailyCrawlDataFile } from "@/lib/crawl-data-contract";
 import type {
   AnnouncementCategory,
-  AnnouncementAiSummary,
   CompetitionAnnouncement,
   CompetitionKind,
   CompetitionPageResponse,
   CompetitionSourceCategory,
   CompetitionSourceFilter,
-  CompetitionStatus,
   CompetitionStatusFilter,
 } from "@/types";
 
@@ -61,11 +59,12 @@ const SOURCE_ORDER: CompetitionSourceCategory[] = [
 ];
 
 const COMPETITION_CACHE_TTL_MS = 60 * 1000;
+type AnalyzedCompetition = { announcement: CompetitionAnnouncement; deadline: number | null };
 const competitionCache = new Map<
   CompetitionSourceCategory,
   {
     expiresAt: number;
-    promise: Promise<CompetitionAnnouncement[]>;
+    promise: Promise<AnalyzedCompetition[]>;
   }
 >();
 
@@ -218,25 +217,9 @@ const KEYWORD_RULES: Array<{
   },
 ];
 
-const RESULT_TERMS = [
-  "결과 발표",
-  "결과발표",
-  "결과 안내",
-  "결과안내",
-  "심사결과",
-  "심사 결과",
-  "수상자",
-  "수상 후보",
-  "입상자",
-  "당선",
-  "본선 진출",
-  "최종 심사",
-  "선발 결과",
-];
-
-const CLOSED_TERMS = ["마감", "취소", "종료"];
-
-const UNKNOWN_AI_VALUES = new Set(["", "unknown", "미정", "없음", "해당 없음"]);
+const resultTitle = /결과\s*(?:발표|안내|공고|공개)|(?:심사|선정|선발)\s*결과|(?:수상|수상자|수상작|입상자|당선자|본선\s*진출팀)\s*(?:발표|명단|안내|공개)|(?:수상자|입상자|당선작)\s*$/;
+const futureResult = /(?:발표|안내|공고|공개|선정|심사|시상)(?:는|은|이|가)?[\d\s월일년.:/()-]*(?:예정|일정|일자|계획|추후)|(?:수상|입상|당선)\s*(?:후보|추천)/;
+const closedTitle = /\[(?:마감|종료|취소)\]|(?:접수|응모|신청|모집|행사|대회)\s*(?:마감|취소|종료)(?:됐습니다|되었습니다|\s*(?:완료|안내|공고|$))/;
 
 export async function getCompetitionPage({
   source = "all",
@@ -254,8 +237,16 @@ export async function getCompetitionPage({
     sources.map((sourceCategory) => readCompetitionAnnouncements(sourceCategory)),
   );
 
+  const now = Date.now();
+  let nextStatusChangeAt = Infinity;
   const filtered = sourceItems
     .flat()
+    .map(({ announcement, deadline }): CompetitionAnnouncement => {
+      if (deadline === null) return announcement;
+      if (deadline <= now) return { ...announcement, competitionStatus: "closed" };
+      if (status !== "result") nextStatusChangeAt = Math.min(nextStatusChangeAt, deadline);
+      return announcement;
+    })
     .filter((announcement) =>
       status === "all" ? true : announcement.competitionStatus === status,
     )
@@ -273,12 +264,13 @@ export async function getCompetitionPage({
     page: normalizedPage,
     limit: normalizedLimit,
     totalPages: Math.max(1, Math.ceil(filtered.length / normalizedLimit)),
+    ...(Number.isFinite(nextStatusChangeAt) ? { nextStatusChangeAt } : {}),
   };
 }
 
 async function readCompetitionAnnouncements(
   sourceCategory: CompetitionSourceCategory,
-): Promise<CompetitionAnnouncement[]> {
+): Promise<AnalyzedCompetition[]> {
   const now = Date.now();
   const cached = competitionCache.get(sourceCategory);
 
@@ -303,7 +295,7 @@ async function readCompetitionAnnouncements(
 
 async function readCompetitionAnnouncementsFromSource(
   sourceCategory: CompetitionSourceCategory,
-): Promise<CompetitionAnnouncement[]> {
+): Promise<AnalyzedCompetition[]> {
   const fileName = SOURCE_BY_CATEGORY[sourceCategory];
   const items = await readDailyCrawlDataJson<RawAnnouncement[]>(fileName);
 
@@ -314,9 +306,10 @@ async function readCompetitionAnnouncementsFromSource(
     candidates,
   )) as CompetitionAnnouncement[];
 
+  const now = Date.now();
   return withAiSummaries
-    .map(applyCompetitionAnalysis)
-    .filter((item): item is CompetitionAnnouncement => item !== null);
+    .map(announcement => applyCompetitionAnalysis(announcement, now))
+    .filter(item => item !== null);
 }
 
 export function toCompetitionCandidate(
@@ -359,20 +352,25 @@ export function toCompetitionCandidate(
 
 function applyCompetitionAnalysis(
   announcement: CompetitionAnnouncement,
-): CompetitionAnnouncement | null {
+  now: number,
+): AnalyzedCompetition | null {
   const matchedKeywords = getCompetitionMatch(announcement);
 
   if (matchedKeywords.length === 0) return null;
   const searchableText = getCompetitionAnalysisText(announcement);
+  const title = normalizeText(announcement.title);
+  const competitionStatus = resultTitle.test(title) && !futureResult.test(title) ? "result" : closedTitle.test(title) ? "closed" : "open";
+  const deadline = competitionStatus === "open" ? getCompetitionDeadline(announcement, now) : null;
 
   return {
-    ...announcement,
-    competitionStatus: getCompetitionStatus(
-      searchableText,
-      announcement.aiSummary,
-    ),
-    competitionKind: getCompetitionKind(searchableText),
-    matchedKeywords,
+    deadline,
+    announcement: {
+      ...announcement,
+      competitionStatus,
+      competitionKind: getCompetitionKind(searchableText),
+      matchedKeywords,
+      ...(competitionStatus === "open" && deadline === null ? { deadlineUnconfirmed: true } : {}),
+    },
   };
 }
 
@@ -420,30 +418,6 @@ function isExcludedCompetition(searchableText: string): boolean {
   }
 
   return false;
-}
-
-function getCompetitionStatus(
-  searchableText: string,
-  aiSummary: AnnouncementAiSummary | undefined,
-): CompetitionStatus {
-  if (RESULT_TERMS.some((term) => searchableText.includes(term))) {
-    return "result";
-  }
-
-  const deadlineStatus = getAiDeadlineStatus(aiSummary?.deadline);
-  if (deadlineStatus === "future") {
-    return "open";
-  }
-
-  if (deadlineStatus === "past") {
-    return "closed";
-  }
-
-  if (CLOSED_TERMS.some((term) => searchableText.includes(term))) {
-    return "closed";
-  }
-
-  return "open";
 }
 
 function getCompetitionKind(searchableText: string): CompetitionKind {
@@ -494,63 +468,6 @@ function getCompetitionAnalysisText(
       ...(announcement.aiSummary?.keywords || []),
     ].join(" "),
   );
-}
-
-function getAiDeadlineStatus(
-  deadline: string | undefined,
-): "future" | "past" | "unknown" {
-  const normalizedDeadline = normalizeText(deadline || "");
-  if (UNKNOWN_AI_VALUES.has(normalizedDeadline)) return "unknown";
-  if (normalizedDeadline.includes("상시")) return "unknown";
-
-  const parsed = parseDeadlineDate(deadline || "");
-  if (!parsed) return "unknown";
-
-  const endOfDeadline = new Date(`${parsed.toISOString().slice(0, 10)}T23:59:59.999+09:00`);
-
-  return Date.now() > endOfDeadline.getTime() ? "past" : "future";
-}
-
-function parseDeadlineDate(value: string): Date | null {
-  const explicitYearMatch = value.match(
-    /(20\d{2})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})/,
-  );
-  if (explicitYearMatch) {
-    return buildDate(
-      Number(explicitYearMatch[1]),
-      Number(explicitYearMatch[2]),
-      Number(explicitYearMatch[3]),
-    );
-  }
-
-  const monthDayMatch = value.match(
-    /(?:^|[^0-9])(\d{1,2})\s*[월.\-/]\s*(\d{1,2})\s*일?/,
-  );
-  if (!monthDayMatch) return null;
-
-  return buildDate(
-    getKoreaDateTimeParts(new Date()).year,
-    Number(monthDayMatch[1]),
-    Number(monthDayMatch[2]),
-  );
-}
-
-function buildDate(year: number, month: number, day: number): Date | null {
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    return null;
-  }
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return null;
-  }
-
-  return date;
 }
 
 function toAnnouncementCategory(
