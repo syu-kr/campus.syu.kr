@@ -1364,7 +1364,7 @@ export const koDictionary = {
         description: "삼육대학교 캠퍼스의 건물과 시설을 확인하세요",
         metaDescription: "삼육대학교 캠퍼스 지도와 건물별 시설 정보를 확인하세요.",
         search: "검색",
-        searchPlaceholder: "건물명 또는 시설 검색 (예: 도서관, 음악관, 카페...)",
+        searchPlaceholder: "건물·시설 검색 (예: 도서관)",
         clearSearch: "검색어 삭제",
         noResults: "검색 결과가 없습니다.",
         enterQuery: "검색어를 입력하세요.",
