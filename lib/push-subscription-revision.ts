@@ -4,3 +4,9 @@ export function readPushSubscriptionRevision(value: unknown) {
     ? value
     : undefined;
 }
+
+export function nextPushSubscriptionRevision(previous: string | null) {
+  const lastTime = Number(readPushSubscriptionRevision(previous)?.slice(0, 13) ?? 0);
+  const time = Math.max(lastTime + 1, Date.now()).toString().padStart(13, "0");
+  return `${time}:${crypto.randomUUID()}`;
+}

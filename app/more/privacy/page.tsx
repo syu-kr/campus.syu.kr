@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { Card } from "@/app/components/Card";
@@ -15,6 +15,9 @@ import {
   PushSubscriptionError,
   disablePushNotifications,
   enablePushNotifications,
+  getNotificationPreference,
+  getPendingPushUnsubscription,
+  retryPushUnsubscription,
   type PushNotificationStatus,
 } from "@/lib/push-notifications";
 import { getPushErrorMessage } from "@/lib/push-notification-messages";
@@ -31,9 +34,11 @@ export default function NotificationPrivacyPage() {
   const [isReady, setIsReady] = useState(false);
   const [permission, setPermission] = useState<PermissionState>("unsupported");
   const [hasToken, setHasToken] = useState(false);
+  const [pendingCleanup, setPendingCleanup] = useState<ReturnType<typeof getPendingPushUnsubscription>>();
   const [isProcessing, setIsProcessing] = useState(false);
   const [message, setMessage] = useState("");
   const [retryAt, setRetryAt] = useState<number | null>(null);
+  const cleanupRetryAt = pendingCleanup?.retryAt;
 
   useEffect(() => {
     if (retryAt === null) return;
@@ -44,19 +49,28 @@ export default function NotificationPrivacyPage() {
     return () => window.clearTimeout(timeout);
   }, [retryAt]);
 
-  const refreshStatus = () => {
+  const refreshStatus = useCallback(() => {
     setPermission(
       "Notification" in window
         ? (Notification.permission as PermissionState)
         : "unsupported",
     );
-    setHasToken(Boolean(localStorage.getItem(FCM_TOKEN_KEY)));
-  };
+    setHasToken(getNotificationPreference() !== "disabled" && Boolean(localStorage.getItem(FCM_TOKEN_KEY)));
+    setPendingCleanup(getPendingPushUnsubscription());
+  }, []);
 
   useEffect(() => {
     refreshStatus();
     setIsReady(true);
-  }, []);
+    window.addEventListener("storage", refreshStatus);
+    return () => window.removeEventListener("storage", refreshStatus);
+  }, [refreshStatus]);
+
+  useEffect(() => {
+    if (cleanupRetryAt === undefined) return;
+    const timeout = window.setTimeout(refreshStatus, Math.max(0, cleanupRetryAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [cleanupRetryAt, refreshStatus]);
 
   const handleEnable = async () => {
     setIsProcessing(true);
@@ -78,15 +92,24 @@ export default function NotificationPrivacyPage() {
     }
   };
 
-  const handleDisable = async () => {
+  const handleDisable = async (retry = false) => {
     setIsProcessing(true);
     setMessage("");
 
     try {
-      await disablePushNotifications();
-      setMessage(text.disableSuccess);
+      if (retry) {
+        await retryPushUnsubscription();
+        if (!getPendingPushUnsubscription()) setMessage(text.cleanupSuccess);
+      } else {
+        const disabling = disablePushNotifications();
+        refreshStatus();
+        await disabling;
+        setMessage(text.disableSuccess);
+      }
     } catch (error) {
-      setMessage(getPushErrorMessage(error, text, text.disableError, locale));
+      if (!(error instanceof PushSubscriptionError && error.status === 429)) {
+        setMessage(getPushErrorMessage(error, text, text.disableError, locale));
+      }
     } finally {
       setRetryAt(null);
       refreshStatus();
@@ -143,6 +166,14 @@ export default function NotificationPrivacyPage() {
                   {message}
                 </p>
               )}
+              {pendingCleanup && (
+                <p className="mt-3 text-sm leading-6 text-amber-800" aria-live="polite">
+                  {pendingCleanup.browserDeferred ? text.cleanupBrowserDeferred : text.cleanupPending}
+                  {cleanupRetryAt !== undefined && (
+                    <span className="block">{getPushErrorMessage(new PushSubscriptionError(429, cleanupRetryAt), text, text.disableError, locale)}</span>
+                  )}
+                </p>
+              )}
 
               {isReady && (
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -161,13 +192,23 @@ export default function NotificationPrivacyPage() {
                   {hasToken && (
                     <button
                       type="button"
-                      onClick={handleDisable}
+                      onClick={() => handleDisable()}
                       disabled={isProcessing}
                       className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isProcessing
                         ? text.disableProcessing
                         : text.disableAction}
+                    </button>
+                  )}
+                  {pendingCleanup?.canRetry && (
+                    <button
+                      type="button"
+                      onClick={() => handleDisable(true)}
+                      disabled={isProcessing || cleanupRetryAt !== undefined}
+                      className="ui-button rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-900 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {text.retryCleanup}
                     </button>
                   )}
                 </div>
