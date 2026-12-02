@@ -40,7 +40,8 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
   const router=useRouter(),refreshAt=useRef(0);
   const locale=useLocale(),copy=getShuttlePreviewCopy(locale),live=getShuttleServiceCopy(locale);
   const [clock,setClock]=useState(()=>new Date(data.nowISO));
-  const [routeId,setRouteId]=useState(()=>defaultServiceRoute(new Date(data.nowISO))),[selected,setSelected]=useState<number|null>(null);
+  const [chosenRouteId,setChosenRouteId]=useState<string|null>(null),[selected,setSelected]=useState<number|null>(null);
+  const routeId=chosenRouteId??defaultServiceRoute(clock);
   const [elapsed,setElapsed]=useState(0),[nextAvailable,setNextAvailable]=useState(true),[delayedAt,setDelayedAt]=useState<number|null>(null),[playing,setPlaying]=useState(false);
   const delayed=delayedAt!==null;
   const [mapOpen,setMapOpen]=useState(false);
@@ -85,7 +86,14 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
     return now.getTime()<=departure(timetable.scheduledTimes.at(-1)!)?live.running:live.noSchedule;
   }
   const timeLabel=(date:Date)=>new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
-  useEffect(()=>{if(operatingPreview) return;const timer=setInterval(()=>setClock(new Date()),1000);return()=>clearInterval(timer);},[operatingPreview]);
+  useEffect(()=>{
+    if(operatingPreview) return;
+    const updateClock=()=>setClock(new Date());
+    // A prefetched page can still carry the clock from the previous visit.
+    if(surface==="production") updateClock();
+    const timer=setInterval(updateClock,1000);
+    return()=>clearInterval(timer);
+  },[operatingPreview,surface]);
   useEffect(()=>{
     if(operatingPreview)return;
     const refresh=()=>{if(Date.now()-refreshAt.current<60_000)return;refreshAt.current=Date.now();router.refresh();};
@@ -104,7 +112,14 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
   },[operatingPreview,router]);
   useEffect(()=>{if(!operatingPreview||!playing||delayed) return;const timer=setInterval(()=>setElapsed(value=>value+5),1000);return()=>clearInterval(timer);},[operatingPreview,playing,delayed]);
   function reset() {setElapsed(0);setNextAvailable(true);setDelayedAt(null);setPlaying(false);}
-  function selectRoute(id:string) {if(id===routeId) return;setRouteId(id);setSelected(null);}
+  function selectRoute(id:string) {
+    setChosenRouteId(id);
+    if(id!==routeId) setSelected(null);
+  }
+  function selectStop(index:number) {
+    setChosenRouteId(routeId);
+    setSelected(index);
+  }
   return <Container data-shuttle-surface={surface} className="shuttle-preview shuttle-service-compact space-y-3 py-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-bold">{live.pageTitle}</h1>{surface==="preview"&&<Link href={localizePath(`/campus/bus-info/preview${operatingPreview?"":"?scenario=operating"}`,locale)} className={buttonStyles("ghost")}>{operatingPreview?live.returnCurrent:live.viewOperating}</Link>}</div>
     {operatingPreview&&<p className="text-xs text-neutral-600" role="note"><strong>{live.demoBadge}</strong> · <time dateTime={now.toISOString()}>{koreaDateKey(now)} {timeLabel(now)}</time><br />{live.demoShort}</p>}
@@ -113,7 +128,7 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
     </div>
     <div className="shuttle-service-columns">
     <section aria-label={copy.routeDetails} className="shuttle-service-route space-y-3">
-      <ShuttleStopTimeline route={route} locale={locale} labels={labels} selected={selected} onSelect={setSelected} delayedAt={delayedAt} sample={operatingPreview} closed={closed} arrivals={arrivals} progress={progress} expected={expected} onMapOpen={()=>setMapOpen(true)} />
+      <ShuttleStopTimeline route={route} locale={locale} labels={labels} selected={selected} onSelect={selectStop} delayedAt={delayedAt} sample={operatingPreview} closed={closed} arrivals={arrivals} progress={progress} expected={expected} onMapOpen={()=>setMapOpen(true)} />
       {today.status==="unknown"&&<p className="px-3 text-sm text-neutral-600">{live.dateUnknown}</p>}
     </section>
     <ShuttleServiceSchedule key={koreaDateKey(now)} route={route} now={now} data={data} />

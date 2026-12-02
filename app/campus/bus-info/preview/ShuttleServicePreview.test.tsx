@@ -31,6 +31,35 @@ function open(name:string) {const element=screen.getByText(name,{exact:true}).cl
 function seokgye() {fireEvent.click(screen.getByRole("button",{name:"석계역 순환"}));}
 function eta(id="seokgye-4") {return screen.getByTestId(`stop-eta-${id}`);}
 function map() {fireEvent.click(screen.getByRole("button",{name:"셔틀 위치 보기"}));}
+it.each([
+  ["14:00:00", "11:59:59", "화랑대역 학교행"],
+  ["09:00:00", "12:00:00", "석계역 순환"],
+])("replaces the saved %s schedule clock with the browser's %s Korea time", (serverTime, browserTime, route) => {
+  const nowISO=`2026-11-02T${serverTime}+09:00`;
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime(new Date(`2026-11-02T${browserTime}+09:00`));
+    render(<ShuttleServicePreview surface="production" data={{...testServiceData,nowISO}} />);
+    expect(screen.getByRole("button",{name:route})).toHaveAttribute("aria-pressed","true");
+  } finally {vi.useRealTimers();}
+});
+it("follows Korea noon until a route is chosen", () => {
+  const nowISO="2026-11-02T11:59:59+09:00";
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime(new Date(nowISO));
+    render(<ShuttleServicePreview surface="production" data={{...testServiceData,nowISO}} />);
+    const tick=vi.mocked(setInterval).mock.calls.find(call=>call[1]===1000)![0] as ()=>void;
+    const hwarangdae=screen.getByRole("button",{name:"화랑대역 학교행"});
+    const seokgye=screen.getByRole("button",{name:"석계역 순환"});
+    expect(hwarangdae).toHaveAttribute("aria-pressed","true");
+    act(()=>{vi.setSystemTime(new Date("2026-11-02T12:00:00+09:00"));tick();});
+    expect(seokgye).toHaveAttribute("aria-pressed","true");
+    fireEvent.click(hwarangdae);
+    act(()=>{vi.setSystemTime(new Date("2026-11-02T12:01:00+09:00"));tick();});
+    expect(hwarangdae).toHaveAttribute("aria-pressed","true");
+  } finally {vi.useRealTimers();}
+});
 it("uses a verified ETA at its matching real visit only",()=>{
   const nowISO="2026-10-30T14:00:00+09:00",measuredAt=Date.parse(nowISO);
   predictions.data.arrivals=[{visitId:"seokgye-taereung-7",arrivalAt:measuredAt+240000,measuredAt,validUntil:measuredAt+90000}];
