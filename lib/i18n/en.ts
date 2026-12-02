@@ -444,6 +444,7 @@ export const enDictionary = {
       info: "Info",
       close: "Close",
       closeModal: "Close modal",
+      skipToContent: "Skip to main content",
       notificationIconAltSuffix: "notification icon",
       sahmyookUniversity: "Sahmyook University",
     },
@@ -816,6 +817,18 @@ export const enDictionary = {
           "Could not load SW-centered university notices. Please try again shortly.",
         uispError: "Could not load university innovation notices. Please try again shortly.",
         listSearchPlaceholder: "Search by title or author...",
+        collection: {
+          title: "Notice sources and collection status",
+          needsReview: "Collection status needs attention",
+          lastSuccessAt: "Last successful collection (KST)",
+          unknownTime: "Unavailable",
+          statuses: {
+            fresh: "Collected successfully",
+            stale: "Collection delayed · showing previously collected notices",
+            bundled: "Showing the copy bundled with the site",
+            unknown: "Collection status unavailable",
+          },
+        },
         foundItems: "items found",
         searchQuery: "query",
         empty: "No results found.",
@@ -1185,6 +1198,9 @@ export const enDictionary = {
           "Could not check arrival information. Please try again shortly.",
         transitPartialUnavailableMessage:
           "Some real-time providers are delayed, so the selected stop may be missing arrival information. Please try again shortly.",
+        transitStopUnavailable: "Could not load arrivals for the selected stop.",
+        transitStopStale: "Showing earlier arrivals for the selected stop.",
+        transitStopUnknown: "Arrival information status is unavailable for the selected stop.",
         retry: "Retry",
         noTransitInfo: "No transit information is available to display.",
         noActiveBus: "No arrival estimates are currently available.",
@@ -1878,6 +1894,7 @@ export const enDictionary = {
         messagePlaceholder:
           "Tell us what happened or what improvement you would like to see.",
         pageUrlLabel: "Related page URL",
+        pageUrlHelp: "Only public pages on this site can be included. Query parameters and fragments are removed.",
         contactLabel: "Contact",
         optional: "Optional",
         contactPlaceholder:
@@ -1888,7 +1905,7 @@ export const enDictionary = {
         submit: "Submit inquiry",
         titleRequired: "Please enter a title",
         messageRequired: "Please enter your inquiry message",
-        invalidPageUrl: "Enter the full address starting with http:// or https://",
+        invalidPageUrl: "Enter a public page address on this site",
       },
     },
   } as const;

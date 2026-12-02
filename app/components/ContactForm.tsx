@@ -2,15 +2,17 @@
 
 import { focusFormError, FormFieldCounter } from "@/app/components/FormFieldFeedback";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
+import Link from "next/link";
 import {
   SubmissionResultModal,
   type SubmissionSummaryItem,
 } from "@/app/components/SubmissionResultModal";
-import { useDictionary } from "@/app/components/LocaleProvider";
+import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Button } from "./Button";
 import { M3Select } from "./M3Select";
-import type { Dictionary } from "@/lib/i18n";
+import { localizePath, type Dictionary } from "@/lib/i18n";
+import { normalizeInquiryPageUrl } from "@/lib/submissions";
 import type { SiteInquiryType } from "@/types/submissions";
 
 type ContactFormDictionary = Dictionary["pages"]["contactForm"];
@@ -21,16 +23,18 @@ interface ContactFormProps {
 }
 
 export function ContactForm({
-  defaultPageUrl,
+  defaultPageUrl = "",
   onSuccessConfirm,
 }: ContactFormProps) {
   const dictionary = useDictionary();
+  const locale = useLocale();
   const text = dictionary.pages.contactForm;
   const inquiryTypes = getInquiryTypes(text);
   const [type, setType] = useState<SiteInquiryType>("suggestion");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [pageUrl, setPageUrl] = useState(defaultPageUrl || "");
+  const [pageInput, setPageInput] = useState({ context: defaultPageUrl, value: defaultPageUrl });
+  const pageUrl = pageInput.context === defaultPageUrl ? pageInput.value : defaultPageUrl;
   const [contact, setContact] = useState("");
   const [website, setWebsite] = useState("");
   const [resultModal, setResultModal] = useState<{
@@ -42,6 +46,10 @@ export function ContactForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  if (pageInput.context !== defaultPageUrl) {
+    setPageInput({ context: defaultPageUrl, value: defaultPageUrl });
+  }
+
   const closeResultModal = () => {
     const shouldCloseParent = resultModal?.type === "success";
     setResultModal(null);
@@ -51,18 +59,15 @@ export function ContactForm({
     }
   };
 
-  useEffect(() => {
-    if (defaultPageUrl || pageUrl) return;
-    setPageUrl(window.location.href);
-  }, [defaultPageUrl, pageUrl]);
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const submittedForm=event.currentTarget;
+    const submittedForm = event.currentTarget;
     setResultModal(null);
     setFieldErrors({});
 
-    const clientErrors = validateSiteInquiry({ title, message, pageUrl }, text);
+    const submittedPageUrl = normalizeInquiryPageUrl(pageUrl, window.location.origin);
+    const clientErrors = validateSiteInquiry({ title, message }, text);
+    if (pageUrl.trim() && !submittedPageUrl) clientErrors.pageUrl = text.invalidPageUrl;
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
       focusFormError(event.currentTarget);
@@ -75,7 +80,6 @@ export function ContactForm({
       const submittedType =
         inquiryTypes.find((item) => item.value === type)?.label || type;
       const submittedTitle = title.trim();
-      const submittedPageUrl = pageUrl.trim();
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: {
@@ -85,7 +89,7 @@ export function ContactForm({
           type,
           title,
           message,
-          pageUrl,
+          pageUrl: submittedPageUrl,
           contact,
           website,
         }),
@@ -231,22 +235,24 @@ export function ContactForm({
             htmlFor="page-url"
             className="block text-sm font-semibold text-neutral-900 mb-2"
           >
-            {text.pageUrlLabel}
+            {text.pageUrlLabel}{" "}
+            <span className="ml-1 text-xs font-normal text-neutral-500">{text.optional}</span>
           </label>
           <input
             id="page-url"
             type="url"
             value={pageUrl}
-            onChange={(event) => setPageUrl(event.target.value)}
+            onChange={(event) => setPageInput({ context: defaultPageUrl, value: event.target.value })}
             maxLength={500}
             placeholder="https://campus.syu.kr/..."
             aria-invalid={Boolean(fieldErrors.pageUrl)}
-            aria-describedby={fieldErrors.pageUrl ? "page-url-error" : undefined}
+            aria-describedby={fieldErrors.pageUrl ? "page-url-help page-url-error" : "page-url-help"}
             className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 ${
               fieldErrors.pageUrl ? "border-red-300" : "border-neutral-300"
             }`}
           />
           <FormFieldCounter id="page-url-count" value={pageUrl} max={500}/>
+          <p id="page-url-help" className="mt-1 text-xs text-neutral-600">{text.pageUrlHelp}</p>
           {fieldErrors.pageUrl && (
             <p id="page-url-error" className="mt-1 text-xs text-red-600">
               {fieldErrors.pageUrl}
@@ -280,6 +286,14 @@ export function ContactForm({
           </p>
         </div>
 
+        <Link
+          href={localizePath("/privacy", locale)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center text-sm text-primary-700 underline underline-offset-4"
+        >
+          {dictionary.footer.privacy}
+        </Link>
         <Button
           type="submit"
           disabled={isSubmitting}
@@ -301,15 +315,12 @@ export function ContactForm({
     </>
   );
 }
-
 function validateSiteInquiry({
   title,
   message,
-  pageUrl,
 }: {
   title: string;
   message: string;
-  pageUrl: string;
 }, text: ContactFormDictionary): Record<string, string> {
   const errors: Record<string, string> = {};
 
@@ -319,10 +330,6 @@ function validateSiteInquiry({
 
   if (!message.trim()) {
     errors.message = text.messageRequired;
-  }
-
-  if (pageUrl.trim() && !isValidHttpUrl(pageUrl.trim())) {
-    errors.pageUrl = text.invalidPageUrl;
   }
 
   return errors;
@@ -351,13 +358,4 @@ function getServerFieldError(
 
   if (code === "RATE_LIMITED") return text.rateLimited;
   return text.submitRetry;
-}
-
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
 }

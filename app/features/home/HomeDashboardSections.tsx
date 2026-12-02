@@ -2,6 +2,7 @@
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 
 import Link from "next/link";
+import { AnnouncementSources } from "@/app/components/AnnouncementSources";
 import { Badge } from "@/app/components/Badge";
 import { Icon } from "@/app/components/Icon";
 import {
@@ -15,6 +16,7 @@ import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { localizePath, type Dictionary } from "@/lib/i18n";
 import type {
   AcademicSchedule,
+  AnnouncementSourceStatus,
   HomeNoticeCategory,
   ServiceNotice,
 } from "@/types";
@@ -54,6 +56,7 @@ export function HomeNoticesSection({
   hasError,
   onRetry,
   homeNotices,
+  announcementSources,
 }: {
   selectedCategory?: HomeNoticeCategory;
   onCategoryChange: (category?: HomeNoticeCategory) => void;
@@ -63,6 +66,7 @@ export function HomeNoticesSection({
   hasError: boolean;
   onRetry: () => void;
   homeNotices: HomeNotice[];
+  announcementSources?: AnnouncementSourceStatus[];
 }) {
   const locale = useLocale();
   const dictionary = useDictionary();
@@ -103,6 +107,8 @@ export function HomeNoticesSection({
           </button>
         ))}
       </div>
+
+      {selectedCategory !== "service" && announcementSources && <AnnouncementSources sources={announcementSources} />}
 
       <div className="space-y-3">
         {hasError && <DashboardLoadError onRetry={onRetry} />}
@@ -173,10 +179,12 @@ export function TodaySchedulesSection({
 
   return (
     <div>
-      <SectionTitle
-        title={dictionary.home.dashboard.todaySchedules}
-        href="/academic/schedule"
-      />
+      <header>
+        <Link className="m3-home-section-link" href={localizePath("/academic/schedule", locale)}>
+          <h2><Icon name="calendar" />{dictionary.home.dashboard.todaySchedules}</h2>
+          <span className="m3-home-section-action">{dictionary.search.viewAll} <span aria-hidden="true">→</span></span>
+        </Link>
+      </header>
       <div className="m3-home-schedule-list">
         {isLoading && <Skeleton count={2} />}
         {isError && <DashboardLoadError onRetry={onRetry} />}
@@ -204,25 +212,6 @@ export function TodaySchedulesSection({
             ))
           ) : null)}
       </div>
-    </div>
-  );
-}
-
-function SectionTitle({ title, href }: { title: string; href?: string }) {
-  const locale = useLocale();
-  const dictionary = useDictionary();
-
-  return (
-    <div className="mb-3 flex items-center justify-between">
-      <h2 className="text-lg font-semibold text-neutral-900"><Icon name="calendar" />{title}</h2>
-      {href && (
-        <Link
-          href={localizePath(href, locale)}
-          className="text-xs text-primary-600 hover:text-primary-700"
-        >
-          {dictionary.search.viewAll} →
-        </Link>
-      )}
     </div>
   );
 }

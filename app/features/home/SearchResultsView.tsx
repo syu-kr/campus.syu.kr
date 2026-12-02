@@ -41,7 +41,7 @@ export function SearchResultsView({
   const hasServices = hasServiceMatches(searchQuery, useRoommatesEnabled());
 
   return (
-    <Container className="min-h-svh py-6 sm:py-8">
+    <Container className="min-h-svh py-6 sm:py-8" data-search-return-results={isLoading ? "loading" : "ready"}>
       <div className="mb-6 space-y-3">
         <SearchBar
           onSearch={onSearch}

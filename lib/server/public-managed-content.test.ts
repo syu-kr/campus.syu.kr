@@ -3,7 +3,7 @@ import type { ManagedContentRecord } from "@/types/managed-content";
 const db = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
 vi.mock("./managed-content", () => ({ readPublishedManagedContentRecords: db.read, readPublishedManagedContentRecord: async (id: string) => (await db.read()).find((item: ManagedContentRecord) => item.id === id) ?? null }));
-import { getPublicBanners, readPublicBanners, getPublicManagedContentRecords, isVisiblePublication } from "./public-managed-content";
+import { getPublicBanners, readPublicBanners, readPublicBannerPlacements, getPublicManagedContentRecords, isVisiblePublication } from "./public-managed-content";
 const now = Date.parse("2026-10-26T09:00:00Z");
 function banner(id: string, priority = 0): ManagedContentRecord {
   const draft = { kind: "banner" as const, category: "event" as const, placement: "home" as const, title: id, description: "Public", imageDesktop: "", imageMobile: "", imageAlt: "", link: "/more", priority, dismissible: true, startsAt: null, endsAt: null };
@@ -41,6 +41,16 @@ it("keeps popup publications separate from inline placements and excludes future
   db.read.mockResolvedValue([banner("inline"), popup, future]);
   expect((await getPublicBanners("popup", now)).map(row => row.id)).toEqual(["popup"]);
   expect((await getPublicBanners("home", now)).map(row => row.id)).toEqual(["inline"]);
+});
+it("reads several groups from one snapshot and caps each placement independently", async () => {
+  const popup = banner("popup", 9);
+  if (popup.published?.kind === "banner") popup.published.placement = "popup";
+  const hidden = banner("draft", 99);
+  hidden.published = null;
+  db.read.mockResolvedValue([banner("a", 1), banner("b", 3), banner("c", 2), banner("d"), popup, hidden]);
+  const rows = await readPublicBannerPlacements(["home", "popup"], now);
+  expect(db.read).toHaveBeenCalledOnce();
+  expect(rows.map(row => row.id)).toEqual(["b", "c", "a", "popup"]);
 });
 it("does not reset a banner dismissal revision when only its draft changes", async () => {
   const row = banner("stable");row.publishedRevision = 1;

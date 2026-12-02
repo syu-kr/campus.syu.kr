@@ -25,6 +25,7 @@ import {
 import type {
   AcademicSchedule,
   Announcement,
+  AnnouncementSourceStatus,
   HomeNoticeCategory,
   ServiceNotice,
   PublicHolidaySnapshot,
@@ -52,6 +53,7 @@ const ONE_HOUR = 60 * ONE_MINUTE;
 
 interface HomePageClientProps {
   initialAnnouncements: Announcement[];
+  initialAnnouncementSources?: AnnouncementSourceStatus[];
   initialServiceNotices: ServiceNotice[];
   initialServiceNoticesFailed?: boolean;
   initialBanners?: PublicBanner[];
@@ -63,6 +65,7 @@ interface HomePageClientProps {
 
 export function HomePageClient({
   initialAnnouncements,
+  initialAnnouncementSources,
   initialServiceNotices,
   initialServiceNoticesFailed = false,
   initialBanners = [],
@@ -90,21 +93,22 @@ export function HomePageClient({
   }, []);
 
   const {
-    data: announcements,
+    data: announcementFeed,
     isLoading: announcementsLoading,
     isError: announcementsError,
     refetch: refetchAnnouncements,
   } = useQuery({
     queryKey: ["announcements", selectedCategory],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       selectedCategory && selectedCategory !== "service"
-        ? fetchAnnouncements(selectedCategory)
-        : fetchAnnouncementSummary(),
-    initialData: selectedCategory ? undefined : initialAnnouncements,
+        ? fetchAnnouncements(selectedCategory, signal)
+        : fetchAnnouncementSummary(signal),
+    initialData: selectedCategory ? undefined : { items: initialAnnouncements, sources: initialAnnouncementSources },
     enabled: selectedCategory !== "service",
     staleTime: ONE_MINUTE,
     gcTime: FIVE_MINUTES,
   });
+  const announcements = announcementFeed?.items;
 
   const {
     data: serviceNotices,
@@ -244,6 +248,7 @@ export function HomePageClient({
           void refetchServiceNotices();
         }}
         homeNotices={homeNotices}
+        announcementSources={announcementFeed ? announcementFeed.sources ?? [] : undefined}
       />
 
       <RelatedLinksSection />

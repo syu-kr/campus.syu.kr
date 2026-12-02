@@ -15,10 +15,10 @@ import { publicShuttleScheduleQuery } from "@/app/campus/bus-info/preview/public
 import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
 import { shuttleKoreaDate } from "@/lib/shuttle-regular";
 import { fetchJson } from "@/lib/fetch-json";
+import { readPublicTransitStopStatus } from "@/lib/public-transit-status";
 import { readSessionValue, writeSessionValue } from "@/lib/browser-storage";
 import { useStudentRestaurantMenu } from "@/app/features/cafeteria/useStudentRestaurantMenu";
-import type { AcademicSchedule, BusArrivalsAtStop } from "@/types";
-import type { LiveDataResponse } from "@/types/live-data";
+import type { AcademicSchedule, BusArrivalsAtStop, PublicTransitResponse } from "@/types";
 import { HomeWeatherLine } from "./HomeWeatherLine";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 import { getPublicContentAlias } from "@/lib/public-content-aliases";
@@ -195,7 +195,7 @@ function TransitSummary({ stop, onStop }: { stop: StopId; onStop: (value: StopId
   const query = useQuery({
     queryKey: ["public-transit-arrivals", locale],
     queryFn: async ({ signal }) => {
-      const json = await fetchJson<LiveDataResponse<SerializedStop[]>>("/api/bus/public-transit", {
+      const json = await fetchJson<PublicTransitResponse<SerializedStop[]>>("/api/bus/public-transit", {
         fallback: { success: false, source: "public-transit-arrivals", data: [], timestamp: "", stale: false, sourceStatus: "error" },
         throwOnError: true, signal,
       });
@@ -209,7 +209,12 @@ function TransitSummary({ stop, onStop }: { stop: StopId; onStop: (value: StopId
   const arrivals = (selected?.arrivals ?? []).filter((item) => typeof item.predictTime1 === "number" &&
     item.predictTime1 > 0 && item.predictTime1 <= BUS_PREVIEW_MINUTES)
     .sort((a, b) => (a.predictTime1 ?? Infinity) - (b.predictTime1 ?? Infinity));
-  const stale = query.data?.stale || query.data?.sourceStatus === "error";
+  const selectedStatus = readPublicTransitStopStatus(query.data, stop)?.status;
+  const stopIssue = selectedStatus === "error" ? text.transitStopUnavailable
+    : selectedStatus === "stale" ? text.transitStopStale
+    : selectedStatus === "partial" ? text.transitPartialUnavailableMessage : undefined;
+  const emptyMessage = stopIssue ?? (selectedStatus === "fresh" ? overview.noArrivals : text.transitStopUnknown);
+  const displayStatus = selectedStatus ?? (query.data?.stale ? "stale" : query.data?.sourceStatus);
   return <>
     <div className="m3-home-stop">
       <label id="home-transit-stop-label" htmlFor="home-transit-stop">{overview.busStop}</label>
@@ -222,9 +227,10 @@ function TransitSummary({ stop, onStop }: { stop: StopId; onStop: (value: StopId
     </div>
     {query.isPending ? <p className="m3-home-empty">{overview.status.loading}</p> :
       query.isError ? <p className="m3-home-empty">{text.transitLoadFailed}</p> :
-        arrivals[0] ? <><strong translate="no" className="m3-home-food">{arrivals[0].routeName}</strong><p className="m3-home-sides">{locale === "ko" ? arrivals[0].arrivalMsg1 : `${Math.ceil(arrivals[0].predictTime1 ?? 0)} ${text.minutesAfter}`}</p></> :
-          <p className="m3-home-empty">{overview.noArrivals}</p>}
-    <Status state={query.isPending || query.isFetching ? "loading" : query.isError ? "error" : stale ? "stale" : "fresh"}
+        arrivals[0] ? <><strong translate="no" className="m3-home-food">{arrivals[0].routeName}</strong><p className="m3-home-sides">{locale === "ko" ? arrivals[0].arrivalMsg1 : `${Math.ceil(arrivals[0].predictTime1 ?? 0)} ${text.minutesAfter}`}</p>
+          {stopIssue && <p className="m3-home-sides" role="status">{stopIssue}</p>}</> :
+          <p className="m3-home-empty" role="status">{emptyMessage}</p>}
+    <Status state={query.isPending || query.isFetching ? "loading" : query.isError || displayStatus === "error" ? "error" : displayStatus === "partial" || displayStatus === "stale" ? "stale" : "fresh"}
       busy={query.isFetching} onRefresh={() => void query.refetch()} onRetry={hasRetryableFailure(query) ? () => void query.refetch() : undefined} />
   </>;
 }
@@ -255,8 +261,11 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
     {banner}
     <div className="m3-home-essentials">
       <section className="m3-home-meal">
-        <header><h2><Icon name="utensils" />{text.mealTitle}</h2>
-          <Link href={link("/campus/cafeteria") + (restaurant === "manna" ? "?restaurant=manna" : "")}>{text.fullMenu} <span aria-hidden="true">→</span></Link>
+        <header>
+          <Link className="m3-home-section-link" href={link("/campus/cafeteria") + (restaurant === "manna" ? "?restaurant=manna" : "")}>
+            <h2><Icon name="utensils" />{text.mealTitle}</h2>
+            <span className="m3-home-section-action">{text.fullMenu} <span aria-hidden="true">→</span></span>
+          </Link>
         </header>
         <div className="m3-home-picker m3-segmented" data-selected-index={restaurant === "manna" ? 1 : 0} role="group" aria-label={text.restaurant}>
           {RESTAURANTS.map((value) => <button type="button" key={value} aria-pressed={restaurant === value} onClick={() => setRestaurant(value)}>
@@ -267,8 +276,11 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
       </section>
       <section className="m3-home-schedules">{children}</section>
       <section className="m3-home-bus">
-        <header><h2><Icon name="bus" />{text.busTitle}</h2>
-          <Link href={link("/campus/bus-info") + (busMode === "transit" ? "?tab=public-transit&stop=" + encodeURIComponent(stop) : "")}>{text.busInfo} <span aria-hidden="true">→</span></Link>
+        <header>
+          <Link className="m3-home-section-link" href={link("/campus/bus-info") + (busMode === "transit" ? "?tab=public-transit&stop=" + encodeURIComponent(stop) : "")}>
+            <h2><Icon name="bus" />{text.busTitle}</h2>
+            <span className="m3-home-section-action">{text.busInfo} <span aria-hidden="true">→</span></span>
+          </Link>
         </header>
         <div className="m3-home-picker m3-segmented" data-selected-index={busMode === "transit" ? 1 : 0} role="group" aria-label={text.transport}>
           {TRANSPORTS.map((value) => <button type="button" key={value} aria-pressed={busMode === value} onClick={() => setBusMode(value)}>

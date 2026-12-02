@@ -36,6 +36,7 @@ function ScheduleSearchResultCard({ item, query }: { item: AcademicSchedule; que
   const translation = useContentTranslation({ kind: "schedule", id: item.id }, { title: item.title, ...(item.description ? { description: item.description } : {}) });
   return (
       <Link
+        data-search-result-id={`schedule:${item.id}`}
         href={{
           pathname: localizePath("/academic/schedule", locale),
           query: query ? { search: query } : undefined,
@@ -82,6 +83,7 @@ function AnnouncementSearchResultCard({ announcement, query }: { announcement: A
     <Card key={announcement.id} clickable={Boolean(href)} className="relative">
       {href && (
         <Link
+          data-search-result-id={isUisp ? `announcement:${announcement.category}:${announcement.id}` : undefined}
           href={href}
           prefetch={false}
           target={isUisp ? undefined : "_blank"}

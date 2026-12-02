@@ -1,11 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { getDictionary } from "@/lib/i18n";
 import { CompetitionsPageClient } from "./CompetitionsPageClient";
 
 const requests = vi.hoisted(() => [] as unknown[][]);
 const state = vi.hoisted(() => ({ pending: false, error: false }));
-const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => navigation,
   usePathname: () => "/academic/competitions",
@@ -24,6 +24,22 @@ beforeEach(() => {
   const navigate = (href: string) => window.history.replaceState(null, "", href);
   navigation.push.mockReset().mockImplementation(navigate);
   navigation.replace.mockReset().mockImplementation(navigate);
+  navigation.refresh.mockReset();
+});
+
+it("refreshes on the deadline when the displayed data came from the server page", () => {
+  vi.useFakeTimers();
+  try {
+    const deadline = Date.parse("2026-12-01T18:00:00+09:00");
+    vi.setSystemTime(deadline - 1_000);
+    render(<CompetitionsPageClient initialPage={{ items: [], total: 0, page: 1, limit: 10, totalPages: 1, nextStatusChangeAt: deadline }} />);
+    act(() => vi.advanceTimersByTime(999));
+    expect(navigation.refresh).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("preserves source/status options, query values and page reset alongside moving selection markers", () => {

@@ -13,7 +13,7 @@ describe.each(["ko", "en"] as const)("Submission recovery in %s", (locale) => {
       const dictionary = getDictionary(locale);
       const text = kind === "contact" ? dictionary.pages.contactForm : dictionary.pages.campusTipsSuggest;
       const { container } = render(<LocaleProvider locale={locale}>
-        {kind === "contact" ? <ContactForm defaultPageUrl="https://campus.syu.kr/" /> : <CampusTipSuggestionForm />}
+        {kind === "contact" ? <ContactForm defaultPageUrl={window.location.origin + "/"} /> : <CampusTipSuggestionForm />}
       </LocaleProvider>);
       const title = container.querySelector<HTMLInputElement>(kind === "contact" ? "#inquiry-title" : "#tip-title")!;
       const body = container.querySelector<HTMLTextAreaElement>(kind === "contact" ? "#inquiry-message" : "#tip-description")!;

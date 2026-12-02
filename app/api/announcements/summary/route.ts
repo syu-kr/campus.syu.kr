@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getAnnouncementSummary } from "@/lib/server/announcements";
+import { getAnnouncementSummary, getAnnouncementSummaryWithSources } from "@/lib/server/announcements";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const includeSources = new URL(request.url).searchParams.get("includeSources") === "1";
   try {
-    const data = await getAnnouncementSummary(12);
+    const data = await (includeSources ? getAnnouncementSummaryWithSources(12) : getAnnouncementSummary(12));
 
     return NextResponse.json(data, {
       headers: {
@@ -13,6 +14,12 @@ export async function GET() {
       },
     });
   } catch {
+    if (includeSources) {
+      return NextResponse.json({ items: [], sources: [] }, {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     return NextResponse.json([], {
       headers: {
         "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",

@@ -9,7 +9,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe.each(["contact", "campus-tip"])("%s field recovery", (kind) => {
   function renderForm() {
-    return render(kind === "contact" ? <ContactForm defaultPageUrl="https://campus.syu.kr/campus" /> : <CampusTipSuggestionForm />);
+    return render(kind === "contact" ? <ContactForm defaultPageUrl={window.location.origin + "/campus"} /> : <CampusTipSuggestionForm />);
   }
   const titleId = kind === "contact" ? "inquiry-title" : "tip-title";
   const messageId = kind === "contact" ? "inquiry-message" : "tip-description";
@@ -38,6 +38,11 @@ describe.each(["contact", "campus-tip"])("%s field recovery", (kind) => {
     const title = container.querySelector<HTMLInputElement>(`#${titleId}`)!;
     fireEvent.change(title, { target: { value: "입력한 제목" } });
     fireEvent.change(container.querySelector(`#${messageId}`)!, { target: { value: "입력한 제안 내용" } });
+    if (kind === "contact") {
+      fireEvent.change(container.querySelector("#page-url")!, {
+        target: { value: window.location.origin + "/campus?hidden=sample#section" },
+      });
+    }
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() => expect(title).toHaveAttribute("aria-invalid", "true"));
     await waitFor(() => expect(title).toHaveFocus());
@@ -47,7 +52,7 @@ describe.each(["contact", "campus-tip"])("%s field recovery", (kind) => {
     expect(url).toBe(kind === "contact" ? "/api/contact" : "/api/campus-tips/suggestions");
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual(kind === "contact" ? {
-      type: "suggestion", title: "입력한 제목", message: "입력한 제안 내용", pageUrl: "https://campus.syu.kr/campus", contact: "", website: "",
+      type: "suggestion", title: "입력한 제목", message: "입력한 제안 내용", pageUrl: window.location.origin + "/campus", contact: "", website: "",
     } : {
       title: "입력한 제목", category: "campus-life", description: "입력한 제안 내용", url: "", tags: "", note: "", contact: "", website: "",
     });
@@ -62,7 +67,7 @@ describe.each(["ko", "en"] as const)("contact server failures in %s", (locale) =
   ])("keeps the draft and exposes only the appropriate $code message", async (failure) => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(failure, { status: failure.status })));
     const { container } = render(<LocaleProvider locale={locale}>
-      <ContactForm defaultPageUrl="https://campus.syu.kr/campus" />
+      <ContactForm defaultPageUrl={window.location.origin + "/campus"} />
     </LocaleProvider>);
     const text = getDictionary(locale).pages.contactForm;
     fireEvent.change(container.querySelector("#inquiry-title")!, { target: { value: "문의 제목" } });

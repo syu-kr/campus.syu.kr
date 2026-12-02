@@ -7,6 +7,17 @@ export type AnnouncementCategory =
 
 export type HomeNoticeCategory = AnnouncementCategory | "service";
 
+export interface AnnouncementSourceStatus {
+  category: AnnouncementCategory;
+  status: "fresh" | "stale" | "bundled" | "unknown";
+  lastSuccessAt?: string;
+}
+
+export interface AnnouncementFeed {
+  items: Announcement[];
+  sources?: AnnouncementSourceStatus[];
+}
+
 export interface AnnouncementAiSummary {
   summary: string;
   target: string;

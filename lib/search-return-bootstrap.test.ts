@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { SEARCH_RETURN_BOOTSTRAP } from "./search-return-bootstrap";
+import { SEARCH_RETURN_BOOTSTRAP, SEARCH_RETURN_STORAGE_KEY } from "./search-return-bootstrap";
 
 let capture: EventListener;
 beforeEach(() => {
   sessionStorage.clear();
-  document.body.innerHTML = '<main><a href="/academic/timetable#week"><span>시간표</span></a></main>';
+  document.body.innerHTML = '<main><a data-search-result-id="service:/academic/timetable" href="/academic/timetable#week"><span>시간표</span></a></main>';
   window.history.replaceState(null, "", "/?search=%EC%8B%9C%EA%B0%84%ED%91%9C&page=2");
   const add = vi.spyOn(document, "addEventListener");
   new Function("window", "document", SEARCH_RETURN_BOOTSTRAP)(window, document);
@@ -24,8 +24,21 @@ function click(options: MouseEventInit = {}) {
 }
 it("captures an ordinary visible search link before any React component mounts", () => {
   click();
-  expect(JSON.parse(sessionStorage.getItem("syu-campus-search-return")!)).toEqual({
+  expect(JSON.parse(sessionStorage.getItem(SEARCH_RETURN_STORAGE_KEY)!)).toEqual({
     url: "/?search=%EC%8B%9C%EA%B0%84%ED%91%9C&page=2", scrollY: 0, result: "/academic/timetable#week",
+    resultId: "service:/academic/timetable",
+  });
+});
+
+it("records the selected SSR link even when two results share the same destination", () => {
+  document.body.innerHTML = `<main>
+    <a data-search-result-id="category:academicSchedule" href="/academic/schedule?search=time">전체보기</a>
+    <a data-search-result-id="schedule:registration" href="/academic/schedule?search=time"><span>예비수강신청</span></a>
+  </main>`;
+  click();
+  expect(JSON.parse(sessionStorage.getItem(SEARCH_RETURN_STORAGE_KEY)!)).toMatchObject({
+    result: "/academic/schedule?search=time",
+    resultId: "schedule:registration",
   });
 });
 it("tracks the current locale and search after client navigation without registering again", () => {
@@ -40,6 +53,8 @@ it("leaves modified, external, downloaded, new-tab and non-search navigation alo
   anchor.href = "https://example.org/"; click();
   anchor.href = "/academic/timetable"; anchor.target = "_blank"; click(); anchor.target = "";
   anchor.setAttribute("download", ""); click(); anchor.removeAttribute("download");
+  anchor.removeAttribute("data-search-result-id"); click();
+  anchor.setAttribute("data-search-result-id", "service:/academic/timetable");
   window.history.replaceState(null, "", "/?search= "); click();
   window.history.replaceState(null, "", "/campus/map?search=a"); click();
   expect(sessionStorage.getItem("syu-campus-search-return")).toBeNull();
@@ -59,6 +74,7 @@ it("preserves keyboard-triggered native navigation and the English destination q
   expect(event.defaultPrevented).toBe(false);
   expect(JSON.parse(sessionStorage.getItem("syu-campus-search-return")!)).toEqual({
     url: "/en/?search=bus&page=3", scrollY: 0, result: "/en/campus/bus-info?route=station#times",
+    resultId: "service:/academic/timetable",
   });
 });
 
@@ -68,10 +84,10 @@ it("ignores cancelled clicks, links outside main and same-path search updates", 
   event.preventDefault();
   capture(event);
   expect(sessionStorage.getItem("syu-campus-search-return")).toBeNull();
-  document.body.innerHTML = '<aside><a href="/academic/timetable"><span>시간표</span></a></aside>';
+  document.body.innerHTML = '<aside><a data-search-result-id="service:/academic/timetable" href="/academic/timetable"><span>시간표</span></a></aside>';
   click();
   expect(sessionStorage.getItem("syu-campus-search-return")).toBeNull();
-  document.body.innerHTML = '<main><a href="/?search=other&page=2"><span>검색 변경</span></a></main>';
+  document.body.innerHTML = '<main><a data-search-result-id="sample" href="/?search=other&page=2"><span>검색 변경</span></a></main>';
   click();
   expect(sessionStorage.getItem("syu-campus-search-return")).toBeNull();
 });

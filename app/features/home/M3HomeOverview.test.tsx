@@ -399,8 +399,7 @@ it("keeps the weather introduction and useful cafeteria weekend notice on weeken
 it.each(["ko", "en"] as const)("shows only the semester countdown linked to the %s academic calendar", locale => {
   const at = new Date("2026-10-31T00:00:00Z");
   render(view(locale, initial, at, schedules as AcademicSchedule[]));
-  const label = getDictionary(locale).home.overview;
-  const expected = label.semesterEndCountdown.replace("{days}", "45");
+  const expected = locale === "ko" ? "종강까지 D-45" : "45 days until the semester ends";
   const link = screen.getByRole("link", { name: expected });
   expect(link).toHaveAttribute("href", `${locale === "en" ? "/en" : ""}/academic/schedule`);
   expect(link.textContent).toBe(expected);
@@ -434,6 +433,7 @@ it.each([
 it.each([60, 61])("limits transit previews to one hour (%s minutes)", async minutes => {
   fetchTransit.mockResolvedValue({
     success: true, source: "public-transit-arrivals", timestamp: now.toISOString(), stale: false, sourceStatus: "fresh",
+    stopStatuses: { "jungmun-up": { status: "fresh" } },
     data: [{ stop: { id: "jungmun-up", direction: "up" }, lastUpdated: now.toISOString(),
       arrivals: [{ routeName: "Test transit", predictTime1: minutes, arrivalMsg1: `${minutes}분 후` }] }],
   });
@@ -444,6 +444,38 @@ it.each([60, 61])("limits transit previews to one hour (%s minutes)", async minu
     expect(await screen.findByText(text.noArrivals)).toBeInTheDocument();
     expect(screen.queryByText("Test transit")).not.toBeInTheDocument();
   }
+});
+
+it.each([
+  ["error", false, "transitStopUnavailable"],
+  ["partial", true, "transitPartialUnavailableMessage"],
+  ["stale", true, "transitStopStale"],
+  [undefined, false, "transitStopUnknown"],
+] as const)("uses selected transit status %s and keeps any available arrival", async (status, hasArrival, label) => {
+  const busText = getDictionary("ko").pages.busInfo;
+  fetchTransit.mockResolvedValue({
+    success: true, source: "public-transit-arrivals", timestamp: now.toISOString(), stale: false, sourceStatus: "partial",
+    stopStatuses: status ? { "jungmun-up": { status } } : undefined,
+    data: hasArrival ? [{ stop: { id: "jungmun-up", direction: "up" }, lastUpdated: now.toISOString(),
+      arrivals: [{ routeName: "200", predictTime1: 5, arrivalMsg1: "5분 후" }] }] : [],
+  });
+  render(view());
+  fireEvent.click(screen.getByRole("button", { name: text.publicTransit }));
+  expect(await screen.findByText(busText[label])).toBeInTheDocument();
+  expect(screen.queryByText(text.noArrivals)).not.toBeInTheDocument();
+  if (hasArrival) expect(screen.getByText("5분 후")).toBeInTheDocument();
+});
+
+it("does not report a successful empty stop as unavailable because another stop failed", async () => {
+  fetchTransit.mockResolvedValue({
+    success: true, source: "public-transit-arrivals", timestamp: now.toISOString(), stale: false, sourceStatus: "partial",
+    stopStatuses: { "jungmun-up": { status: "fresh" }, "humun-down": { status: "error" } },
+    data: [],
+  });
+  render(view());
+  fireEvent.click(screen.getByRole("button", { name: text.publicTransit }));
+  expect(await screen.findByText(text.noArrivals)).toBeInTheDocument();
+  expect(screen.queryByText(getDictionary("ko").pages.busInfo.transitPartialUnavailableMessage)).not.toBeInTheDocument();
 });
 
 it.each(["2026-10-17", "2026-10-18"])("uses the same weekend notice for both restaurants on %s", date => {

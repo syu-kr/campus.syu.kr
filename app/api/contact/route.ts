@@ -20,7 +20,8 @@ export async function POST(req: NextRequest) {
   try {
     enforceSameOrigin(req);
     await enforceRateLimit(req, "site_inquiries", RATE_LIMIT);
-    const input = normalizeSiteInquiry(await readJsonBody(req, 8 * 1024));
+    const origin = req.headers.get("origin") ?? req.nextUrl.origin;
+    const input = normalizeSiteInquiry(await readJsonBody(req, 8 * 1024), origin);
 
     const db = getFirestore();
     const now = nowTimestamp();

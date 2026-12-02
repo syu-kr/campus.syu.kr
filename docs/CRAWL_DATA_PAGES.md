@@ -87,6 +87,8 @@ Pages 활성화와 배포에는 별도 Secret/Variable이 필요하지 않습니
 
 `.cache/crawl-data-health.json`과 manifest의 `sourceHealth`는 파일별 `status` (`fresh`/`stale`), `lastAttemptAt`, optional `lastSuccessAt`·`errorCode`를 보존합니다. 오류 코드는 `CRAWLER_FAILED`, `INVALID_DATA`, `INCOMPLETE_SOURCE`입니다. 게시 시각으로 과거 정상 수집 시각을 추정하지 않습니다. 기존 manifest에 상태가 없으면 이전 성공 시각은 알 수 없습니다.
 
+공지 목록과 홈은 표시 중인 자료와 함께 받은 출처별 수집 상태를 보여 줍니다. 마지막 수집 성공 시각은 같은 스냅샷의 기록을 한국 시간으로 표시합니다. 번들 대체, 크롤러 지연으로 이전 자료를 계속 표시하는 경우, 상태 기록이 없는 경우를 각각 안내합니다. `/api/announcements` 응답에는 `sources`를 포함합니다. `/api/announcements/summary`의 기본 응답은 공지 배열이며, `?includeSources=1`을 붙이면 `{ items, sources }`를 반환합니다.
+
 `/api/crawl-data/status`에서 상태를 조회합니다. 정상 응답은 60초 캐시이며 조회 실패는 503·no-store입니다. 공지·공모전·학식 화면은 관련 출처의 지연 또는 상태 조회 실패를 안내합니다. 자료 API의 기존 JSON 구조는 유지합니다.
 
 식단 전용 실행은 공휴일을 포함한 다른 출처 상태를, AI 비활성화는 기존 AI 자료와 상태를 유지합니다. 재시도 뒤 복구되어도 알려진 학과 경고가 있으면 보수적으로 이전본을 유지할 수 있습니다. 경고 문구가 변경되면 실행기의 불완전 수집 판정을 함께 점검합니다.

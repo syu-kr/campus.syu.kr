@@ -45,11 +45,13 @@ export async function GET(req: NextRequest) {
     limit,
   });
 
+  const ttl = result.nextStatusChangeAt === undefined ? 300 :
+    Math.min(300, Math.floor((result.nextStatusChangeAt - Date.now()) / 1000));
   return NextResponse.json(result, {
     headers: {
-      "Cache-Control": query
+      "Cache-Control": query || ttl < 1
         ? "no-store"
-        : "public, s-maxage=300, stale-while-revalidate=600",
+        : `public, max-age=0, s-maxage=${ttl}, must-revalidate`,
     },
   });
 }

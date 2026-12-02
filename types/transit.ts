@@ -1,3 +1,5 @@
+import type { LiveDataResponse, LiveDataSourceStatus } from "./live-data";
+
 export interface ShuttleBusSchedule {
   id: string;
   routeName: string;
@@ -149,3 +151,17 @@ export interface BusArrivalsAtStop {
   arrivals: BusArrival[];
   lastUpdated: Date;
 }
+export type PublicTransitStopId = `${"jungmun" | "humun"}-${BusStop["direction"]}`;
+export type PublicTransitProviderStatus = Exclude<LiveDataSourceStatus, "stale">;
+export type PublicTransitProviders = Partial<Record<BusStop["region"], PublicTransitProviderStatus>>;
+
+interface PublicTransitStopStatus {
+  status: LiveDataSourceStatus;
+  timestamp?: string;
+  providers?: PublicTransitProviders;
+}
+
+export type PublicTransitStopStatuses = Partial<Record<PublicTransitStopId, PublicTransitStopStatus>>;
+export type PublicTransitResponse<T = BusArrivalsAtStop[]> = LiveDataResponse<T> & {
+  stopStatuses?: PublicTransitStopStatuses;
+};

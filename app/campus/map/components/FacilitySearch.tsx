@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState, useMemo } from "react";
-import { searchFacilities, categoryColors } from "../lib/mapData";
+import { useId, useState, useMemo, useRef } from "react";
+import { searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { Icon } from "@/app/components/Icon";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
@@ -16,7 +16,7 @@ import {
 } from "../lib/mapI18n";
 
 interface FacilitySearchProps {
-  onSelect?: (buildingId: string) => void;
+  onSelect?: (selection: FacilitySearchSelection) => void;
 }
 
 export function FacilitySearch({ onSelect }: FacilitySearchProps) {
@@ -26,6 +26,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
@@ -33,7 +34,13 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
   }, [query]);
 
   return (
-    <div className="relative">
+    <div className="relative" onKeyDown={(event) => {
+      if (event.key !== "Escape" || !isOpen) return;
+      event.preventDefault();
+      event.stopPropagation();
+      inputRef.current?.focus();
+      setIsOpen(false);
+    }}>
       <div className={`relative mb-3 ${isOpen && results.length > 0 ? "z-50" : ""}`}>
         <div className="flex h-14 items-center gap-2 bg-white border border-neutral-300 rounded-lg px-3 py-1 focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent">
           <Icon
@@ -46,6 +53,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
           </label>
           <input
             id={inputId}
+            ref={inputRef}
             type="text"
             placeholder={text.searchPlaceholder}
             value={query}
@@ -54,15 +62,13 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
               setIsOpen(true);
             }}
             onFocus={() => setIsOpen(true)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setIsOpen(false);
-            }}
             className="min-w-0 flex-1 outline-none text-sm text-neutral-900 placeholder-neutral-500"
           />
           {query && (
             <button
               type="button"
               onClick={() => {
+                inputRef.current?.focus();
                 setQuery("");
                 setIsOpen(false);
               }}
@@ -86,18 +92,21 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
             </div>
           ) : (
             <div className="divide-y">
-              {results.map((result, idx) => {
+              {results.map((result) => {
                 const floorIndex = result.building.floors.findIndex(floor => floor === result.floor);
                 const facilityIndex = result.floor?.facilities.findIndex(facility => facility === result.facility) ?? -1;
                 const prefix = `floors.${floorIndex}.facilities.${facilityIndex}`;
-                return <PublicContentTranslation key={`${result.building.id}-${result.facility?.id || "building"}-${idx}`} source={{ kind: "map", id: result.building.id }} content={{
+                return <PublicContentTranslation key={`${result.building.id}-${floorIndex}-${facilityIndex}`} source={{ kind: "map", id: result.building.id }} content={{
                   name: result.building.name,
                   ...(result.facility?.name ? { [`${prefix}.name`]: result.facility.name } : {}),
                   ...(result.facility?.description ? { [`${prefix}.description`]: result.facility.description } : {}),
                 }}>{translation => <button
                   type="button"
                   onClick={() => {
-                    onSelect?.(result.building.id);
+                    onSelect?.({
+                      buildingId: result.building.id,
+                      facility: result.facility ? { floorIndex, facilityIndex } : undefined,
+                    });
                     setQuery("");
                     setIsOpen(false);
                   }}

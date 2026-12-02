@@ -1,6 +1,7 @@
 import {
   Announcement,
   AnnouncementCategory,
+  AnnouncementFeed,
   CafeteriaMenu,
   AcademicSchedule,
   ShuttleBusSchedule,
@@ -23,8 +24,7 @@ import type {
   LiveDataSourceStatus,
 } from "@/types/live-data";
 
-export interface AnnouncementPageResponse {
-  items: Announcement[];
+export interface AnnouncementPageResponse extends AnnouncementFeed {
   total: number;
   page: number;
   limit: number;
@@ -35,26 +35,18 @@ export interface AnnouncementPageResponse {
 // 공지사항 API - 크롤링된 실제 데이터 사용
 export async function fetchAnnouncements(
   category?: AnnouncementCategory,
-): Promise<Announcement[]> {
+  signal?: AbortSignal,
+): Promise<AnnouncementFeed> {
   const params = new URLSearchParams({
     category: category || "all",
     page: "1",
     limit: "100",
   });
-  const response = await fetchJson<AnnouncementPageResponse>(
-    `/api/announcements?${params}`,
-    {
-      fallback: {
-        items: [],
-        total: 0,
-        page: 1,
-        limit: 100,
-        totalPages: 1,
-      },
-      throwOnError: true,
-    },
-  );
-  return response.items;
+  return fetchJson<AnnouncementFeed>(`/api/announcements?${params}`, {
+    fallback: { items: [] },
+    throwOnError: true,
+    signal,
+  });
 }
 
 export async function fetchAnnouncementPage({
@@ -91,12 +83,14 @@ export async function fetchAnnouncementPage({
   });
 }
 
-export async function fetchAnnouncementSummary(): Promise<Announcement[]> {
-  return fetchJson<Announcement[]>("/api/announcements/summary", {
-    fallback: [],
+export async function fetchAnnouncementSummary(signal?: AbortSignal): Promise<AnnouncementFeed> {
+  const response = await fetchJson<AnnouncementFeed | Announcement[]>("/api/announcements/summary?includeSources=1", {
+    fallback: { items: [] },
     noStore: false,
     throwOnError: true,
+    signal,
   });
+  return Array.isArray(response) ? { items: response } : response;
 }
 
 export async function fetchCompetitionPage({

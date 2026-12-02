@@ -71,7 +71,7 @@ it("does not let metadata failure become a successful immutable home cache resul
 
 it("uses bundled UISP notices with an older pinned snapshot while keeping existing sources pinned", async () => {
   const active = { manifest: { version: "before-uisp", files: Object.fromEntries(DAILY_CRAWL_DATA_FILES.filter(file => file !== "announcements-uisp.json").map(file => [file, { path: file, sha256: "a".repeat(64), size: 1 }])) }, revision: 1 } as ActivePublicData;
-  const uisp: Announcement = { ...announcement, id: "uisp-744", category: "uisp", title: "대학혁신지원사업단 안내" };
+  const uisp: Announcement = { ...announcement, id: "uisp-744", category: "uisp", title: "대학혁신지원사업단 안내", url: undefined };
   mocks.firebase.mockImplementation(async (file: string) => ({ data: file === "announcement-ai-metadata.json" ? metadata : file === "announcements-academic.json" ? [announcement] : [], manifest: active.manifest }));
   mocks.snapshot.mockImplementation(async (file: string) => {
     expect(file).toBe("announcements-uisp.json");
@@ -102,7 +102,10 @@ it("starts summary metadata on the first nonempty source before slower sources a
   expect(mocks.metadata).toHaveBeenCalledWith("announcement-ai-metadata.json");
   expect(settled).toBe(false);
   pendingMetadata.resolve(metadata);
-  campus.resolve(snapshot([{ ...announcement, id: "campus", category: "campus", date: "2026.10.19" }]));
+  campus.resolve(snapshot([{
+    ...announcement, id: "campus", category: "campus", date: "2026.10.19",
+    url: "https://www.syu.ac.kr/notice/2",
+  }]));
 
   const items = await pending;
   expect(items.map((item) => item.id)).toEqual(["notice-1", "campus"]);

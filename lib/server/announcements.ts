@@ -1,4 +1,4 @@
-import type { Announcement, AnnouncementCategory } from "@/types";
+import type { Announcement, AnnouncementCategory, AnnouncementSourceStatus } from "@/types";
 import type { DailyCrawlDataFile } from "@/lib/crawl-data-contract";
 import {
   attachAnnouncementAiSummaries,
@@ -21,14 +21,17 @@ export interface AnnouncementPage {
   limit: number;
   totalPages: number;
   fallbackSources: { category: AnnouncementCategory; latestDate: string }[];
+  sources: AnnouncementSourceStatus[];
 }
 
 interface AnnouncementSource {
   items: Announcement[];
   categorySortedItems: Announcement[];
-  fallback: boolean;
+  health: AnnouncementSourceStatus;
   latestDate: string;
 }
+
+type AnnouncementGroup = { representative: Announcement; aliases: Announcement[] };
 
 const SOURCE_BY_CATEGORY: Record<
   AnnouncementCategory,
@@ -50,7 +53,7 @@ const CATEGORY_ORDER: AnnouncementCategory[] = [
 ];
 const ANNOUNCEMENT_CACHE_TTL_MS = 60 * 1000;
 const announcementDates = new WeakMap<Announcement, number>();
-let mergedAnnouncements: { sources: AnnouncementSource[]; items: Announcement[] } | undefined;
+let mergedAnnouncements: { sources: AnnouncementSource[]; groups: AnnouncementGroup[] } | undefined;
 const announcementCache = new Map<
   AnnouncementCategory,
   {
@@ -75,18 +78,16 @@ export async function getAnnouncementPage({
     categories.map((sourceCategory) => readAnnouncements(sourceCategory)),
   );
 
-  const ordered = orderedAnnouncements(sourceItems, category === "all");
+  const ordered = category === "all" ? groupedAnnouncements(sourceItems) : sourceItems[0].categorySortedItems;
   const filtered = normalizedQuery
-    ? ordered.filter((announcement) => (
-        announcement.title.toLowerCase().includes(normalizedQuery) ||
-        announcement.author.toLowerCase().includes(normalizedQuery) ||
-        announcement.content?.toLowerCase().includes(normalizedQuery)
-      ))
+    ? ordered.filter((item) => "representative" in item
+      ? matchesQuery(item.representative, normalizedQuery) || item.aliases.some((alias) => matchesQuery(alias, normalizedQuery))
+      : matchesQuery(item, normalizedQuery))
     : ordered;
 
   const start = (normalizedPage - 1) * normalizedLimit;
   const items = await attachAnnouncementAiSummaries(
-    filtered.slice(start, start + normalizedLimit),
+    filtered.slice(start, start + normalizedLimit).map((item) => "representative" in item ? item.representative : item),
   );
 
   return {
@@ -95,15 +96,20 @@ export async function getAnnouncementPage({
     page: normalizedPage,
     limit: normalizedLimit,
     totalPages: Math.max(1, Math.ceil(filtered.length / normalizedLimit)),
-    fallbackSources: sourceItems.flatMap((source, index) =>
-      source.fallback
-        ? [{ category: categories[index], latestDate: source.latestDate }]
+    fallbackSources: sourceItems.flatMap(({ health, latestDate }) =>
+      health.status === "bundled"
+        ? [{ category: health.category, latestDate }]
         : [],
     ),
+    sources: sourceItems.map(({ health }) => health),
   };
 }
 
 export async function getAnnouncementSummary(limit = 12, active?: ActivePublicData) {
+  return (await getAnnouncementSummaryWithSources(limit, active)).items;
+}
+
+export async function getAnnouncementSummaryWithSources(limit = 12, active?: ActivePublicData) {
   const sourceItems = await Promise.all(
     CATEGORY_ORDER.map(async (sourceCategory) => {
       const source = active ? await readAnnouncementsFromSource(sourceCategory, active) : await readAnnouncements(sourceCategory);
@@ -116,14 +122,17 @@ export async function getAnnouncementSummary(limit = 12, active?: ActivePublicDa
   );
 
   const items = await attachAnnouncementAiSummaries(
-    orderedAnnouncements(sourceItems, true).slice(0, limit),
+    groupedAnnouncements(sourceItems).slice(0, limit).map(({ representative }) => representative),
     active,
   );
 
-  return items.map((item) => ({
-    ...item,
-    content: item.content ? item.content.slice(0, 240) : "",
-  }));
+  return {
+    items: items.map((item) => ({
+      ...item,
+      content: item.content ? item.content.slice(0, 240) : "",
+    })),
+    sources: sourceItems.map(({ health }) => health),
+  };
 }
 
 export async function getAnnouncementById(
@@ -184,8 +193,14 @@ async function readAnnouncementsFromSource(
 ): Promise<AnnouncementSource> {
   const fileName = SOURCE_BY_CATEGORY[category];
   const snapshot = active?.manifest.files[fileName]
-    ? { ...(await readFirebasePublicData<Announcement[]>(fileName, active)), source: "firebase-storage" }
+    ? {
+        data: (await readFirebasePublicData<Announcement[]>(fileName, active)).data,
+        source: "firebase-storage" as const,
+        sourceHealth: active.manifest.sourceHealth?.[fileName],
+      }
     : await readDailyCrawlDataSnapshot<Announcement[]>(fileName);
+  const bundled = snapshot.source === "bundled-fallback";
+  const sourceHealth = bundled ? undefined : snapshot.sourceHealth;
   const items = snapshot.data.map((item) => {
     const announcement = { ...item, category: item.category || category };
     announcementDates.set(announcement, parseAnnouncementDate(announcement.date));
@@ -194,7 +209,11 @@ async function readAnnouncementsFromSource(
   return {
     items,
     categorySortedItems: [...items].sort(sortAnnouncements),
-    fallback: snapshot.source === "bundled-fallback",
+    health: {
+      category,
+      status: bundled ? "bundled" : sourceHealth?.status ?? "unknown",
+      ...(sourceHealth?.lastSuccessAt ? { lastSuccessAt: sourceHealth.lastSuccessAt } : {}),
+    },
     latestDate: snapshot.data.reduce(
       (latest, item) => (item.date > latest ? item.date : latest),
       "",
@@ -202,13 +221,43 @@ async function readAnnouncementsFromSource(
   };
 }
 
-function orderedAnnouncements(sources: AnnouncementSource[], all: boolean) {
-  if (!all) return sources[0].categorySortedItems;
+function groupedAnnouncements(sources: AnnouncementSource[]) {
   const previousSources = mergedAnnouncements?.sources;
   if (!previousSources || sources.some((source, index) => source !== previousSources[index])) {
-    mergedAnnouncements = { sources, items: sources.flatMap((source) => source.items).sort(sortAnnouncementsByDate) };
+    const groups: AnnouncementGroup[] = [];
+    const byUrl = new Map<string, AnnouncementGroup>();
+    const ordered = sources.flatMap((source) => source.items).sort(sortAnnouncementsByDate);
+    for (const announcement of ordered) {
+      const key = announcementUrlKey(announcement.url);
+      const existing = key ? byUrl.get(key) : undefined;
+      if (existing) {
+        existing.aliases.push(announcement);
+      } else {
+        const group = { representative: announcement, aliases: [] };
+        groups.push(group);
+        if (key) byUrl.set(key, group);
+      }
+    }
+    mergedAnnouncements = { sources, groups };
   }
-  return mergedAnnouncements!.items;
+  return mergedAnnouncements!.groups;
+}
+
+function matchesQuery(announcement: Announcement, query: string) {
+  return announcement.title.toLowerCase().includes(query) ||
+    announcement.author.toLowerCase().includes(query) ||
+    Boolean(announcement.content?.toLowerCase().includes(query));
+}
+
+function announcementUrlKey(value: string | undefined) {
+  const url = value ? URL.parse(value) : null;
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+  url.hash = "";
+  for (const key of [...url.searchParams.keys()]) {
+    if (/^(utm_.+|fbclid|gclid|msclkid)$/i.test(key)) url.searchParams.delete(key);
+  }
+  url.searchParams.sort();
+  return url.href;
 }
 
 function sortAnnouncements(a: Announcement, b: Announcement) {

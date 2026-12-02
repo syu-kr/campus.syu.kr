@@ -247,17 +247,19 @@ function buildAdminSubmissionClassifierInput(
 export function sanitizeAdminSubmissionAiInput(
   input: AdminSubmissionAiInput,
 ): AdminSubmissionAiInput {
+  const redact = (value: string | undefined, limit: number) =>
+    compactAiText(redactPersonalInfo(value ?? ""), limit);
   return {
     kind: input.kind,
-    title: redactPersonalInfo(compactAiText(input.title, 200)),
-    type: redactPersonalInfo(compactAiText(input.type, 80)),
-    message: redactPersonalInfo(compactAiText(input.message, 2000)),
+    title: redact(input.title, 200),
+    type: redact(input.type, 80),
+    message: redact(input.message, 2000),
     pageUrl: sanitizeUrlForAi(input.pageUrl),
-    category: redactPersonalInfo(compactAiText(input.category, 80)),
-    description: redactPersonalInfo(compactAiText(input.description, 2000)),
+    category: redact(input.category, 80),
+    description: redact(input.description, 2000),
     url: sanitizeUrlForAi(input.url),
-    tags: normalizeTags(input.tags).map((tag) => redactPersonalInfo(tag)),
-    note: redactPersonalInfo(compactAiText(input.note, 1000)),
+    tags: normalizeTags(input.tags?.map((tag) => redactPersonalInfo(tag))),
+    note: redact(input.note, 1000),
   };
 }
 
@@ -315,8 +317,27 @@ function readRequiredEnum<T extends string>(
   return value as T;
 }
 
+const PRIVATE_ROUTE = "(?:en/)?(?:more/meet|campus/roommates|api/(?:lecture/timetable/shares|meet/rooms|roommates)|__/auth/action)";
+const PRIVATE_LINK_ROUTE = new RegExp(`^(/${PRIVATE_ROUTE})(?:/|$)`, "i");
+const WEB_LINK = /https?:\/\/|https?%3a(?:%2f){2}/.source;
+const DOMAIN_LINK = /(?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?=\/)/.source;
+const RELATIVE_LINK = `/(?=${PRIVATE_ROUTE}|(?:en/)?academic/timetable)`;
+const LINK_TOKEN = /[^\s<>"'“”‘’()[\]{}]+/.source;
+const AI_LINK = new RegExp(
+  String.raw`(?:${WEB_LINK}|(?<![\w.@/-])(?:${DOMAIN_LINK}|${RELATIVE_LINK}))${LINK_TOKEN}`,
+  "gi",
+);
+
 export function redactPersonalInfo(value: string) {
+  return redactPersonalDetails(value.replace(AI_LINK, (link) => cleanLinkForAi(link) || "[링크 생략]"));
+}
+
+function redactPersonalDetails(value: string) {
   return value
+    .replace(
+      /\b(oobCode|idToken|ownerToken|editToken|access_token|refresh_token|shareId|roomId)\b["']?\s*[:=]\s*["']?[^\s,;"'<>]+/gi,
+      "$1=[인증정보 생략]",
+    )
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[연락처 생략]")
     .replace(/\b0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}\b/g, "[연락처 생략]")
     .replace(/\b\d{6}[-.\s]?[1-4]\d{6}\b/g, "[식별번호 생략]")
@@ -340,15 +361,26 @@ export function redactPersonalInfo(value: string) {
 }
 
 export function sanitizeUrlForAi(value: string | undefined) {
-  const text = compactAiText(value, 300);
+  return compactAiText(redactPersonalDetails(cleanLinkForAi(value?.trim() ?? "")), 300);
+}
+
+function cleanLinkForAi(text: string) {
   if (!text) return "";
 
   try {
-    const url = new URL(text);
+    const link = /^https?%3a/i.test(text) ? decodeURIComponent(text) : text;
+    const relative = link.startsWith("/") && !link.startsWith("//");
+    const absolute = /^https?:\/\//i.test(link) ? link : `https://${link.replace(/^\/\//, "")}`;
+    const url = new URL(relative ? link : absolute, "https://campus.syu.kr");
+    const pathname = decodeURIComponent(url.pathname).replace(/\/{2,}/g, "/");
+    const privateRoute = pathname.match(PRIVATE_LINK_ROUTE)?.[1];
+    if (privateRoute) url.pathname = privateRoute;
+    url.username = "";
+    url.password = "";
     url.search = "";
     url.hash = "";
-    return redactPersonalInfo(url.toString());
+    return relative ? url.pathname : url.toString();
   } catch {
-    return redactPersonalInfo(text.split(/[?#]/, 1)[0] || "");
+    return "";
   }
 }

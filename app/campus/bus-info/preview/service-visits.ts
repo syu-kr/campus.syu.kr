@@ -14,7 +14,8 @@ export function pointAlongPath(path:Point[],fraction:number):Point {
   for(let i=0;i<lengths.length;i++) {if(remaining<=lengths[i]) {const f=lengths[i]?remaining/lengths[i]:0;return [path[i][0]+(path[i+1][0]-path[i][0])*f,path[i][1]+(path[i+1][1]-path[i][1])*f];}remaining-=lengths[i];}
   return path.at(-1)!;
 }
-export function defaultServiceRoute(now:Date) {return Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",hourCycle:"h23"}).format(now))<12?"hwarangdae":"seokgye";}
+const koreaHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", hourCycle: "h23" });
+export function defaultServiceRoute(now:Date) {return Number(koreaHour.format(now))<12?"hwarangdae":"seokgye";}
 
 export function receivedProgress(route:ServiceRoute,locations:BusLocation[],stale:boolean) {
   if(stale)return [];

@@ -119,10 +119,14 @@ describe("chapel seat finder", () => {
     render(<ChapelSeatsPageClient />);
     for (const [section, number] of [["ga", "1"], ["ra", "361"]]) {
       find(section, number);
-      fireEvent.click(screen.getByRole("button", { name: "좌석 확대" }));
-      fireEvent.click(screen.getByRole("button", { name: "확대" }));
-      fireEvent.click(screen.getByRole("button", { name: "확대" }));
       const svg = screen.getByRole("img", { name: /좌석 위치/ });
+      const zoomToSeat = screen.getByRole("button", { name: "좌석 확대" });
+      const zoomIn = screen.getByRole("button", { name: "확대" });
+      const wholeMap = screen.getByRole("button", { name: "전체 보기" });
+      fireEvent.click(zoomToSeat);
+      fireEvent.click(zoomIn);
+      fireEvent.click(zoomIn);
+      expect(svg).toBeInTheDocument();
       const [x, y, width, height] = svg.getAttribute("viewBox")!.split(" ").map(Number);
       const marker = svg.querySelector(`[data-seat-id="grand-auditorium:1:${section}:${number}"] rect`)!;
       const markerX = Number(marker.getAttribute("x")), markerY = Number(marker.getAttribute("y"));
@@ -132,8 +136,9 @@ describe("chapel seat finder", () => {
       expect(markerY + Number(marker.getAttribute("height"))).toBeLessThanOrEqual(y + height);
       const check = Array.from(svg.querySelectorAll("text")).find((node) => node.textContent === "✓")!;
       expect(Number(check.getAttribute("y")) - 3.5).toBeGreaterThanOrEqual(y);
-      expect(screen.getByRole("button", { name: "확대" })).toBeDisabled();
-      fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
+      expect(zoomIn).toBeInTheDocument();
+      expect(zoomIn).toBeDisabled();
+      fireEvent.click(wholeMap);
       expect(svg).toHaveAttribute("viewBox", "0 0 1000 900");
     }
   });

@@ -2,10 +2,15 @@ import {
   BusStop,
   BusArrival,
   BusArrivalsAtStop,
+  PublicTransitProviderStatus,
+  PublicTransitProviders,
+  PublicTransitStopId,
+  PublicTransitStopStatuses,
 } from "@/types";
 import type { LiveDataSourceStatus } from "@/types/live-data";
 import { request as httpsRequest } from "node:https";
 import { requireServerEnv } from "./server/env";
+import { isPublicTransitStopId } from "./public-transit-status";
 import {
   getBusRouteDestination,
   getBusRoutesAtStop,
@@ -35,16 +40,9 @@ type GyeonggiArrivalResponse = {
 
 const PUBLIC_TRANSIT_REQUEST_TIMEOUT_MS = 8000;
 
-type PublicTransitSourceFailure = {
-  provider: BusStop["region"];
-  stopId: string;
-  message: string;
-};
-
 type GyeonggiArrivalResult = {
   arrivals: BusArrival[];
   partialFailure: boolean;
-  failureMessage?: string;
 };
 
 export type PublicTransitArrivalsResult = {
@@ -52,7 +50,7 @@ export type PublicTransitArrivalsResult = {
   stale: boolean;
   sourceStatus: LiveDataSourceStatus;
   error?: string;
-  failures: PublicTransitSourceFailure[];
+  stopStatuses: PublicTransitStopStatuses;
 };
 
 async function fetchWithTimeout(
@@ -443,10 +441,6 @@ async function fetchGyeonggiBusArrivals(
     return {
       arrivals: Array.from(routeMap.values()),
       partialFailure: failedRequests > 0,
-      failureMessage:
-        failedRequests > 0
-          ? "Some Gyeonggi station arrival requests failed"
-          : undefined,
     };
   } catch (error) {
     console.error("Failed to fetch Gyeonggi bus arrivals:", error);
@@ -457,63 +451,42 @@ async function fetchGyeonggiBusArrivals(
 // 대중교통 도착 정보 통합 조회 (모든 정류장)
 export async function fetchPublicTransitArrivals(): Promise<PublicTransitArrivalsResult> {
   const results: BusArrivalsAtStop[] = [];
-  const stopMap = new Map<string, BusArrivalsAtStop>();
-  const failures: PublicTransitSourceFailure[] = [];
-  let attemptedFetches = 0;
+  const stopMap = new Map<PublicTransitStopId, BusArrivalsAtStop>();
+  const stopProviders = new Map<PublicTransitStopId, PublicTransitProviders>();
 
   // 병렬로 모든 정류장의 도착정보 조회
   const promises = PUBLIC_TRANSIT_STOPS.map(async (stop) => {
+    const mergeKey = stop.id.slice(stop.region.length + 1);
+    if (!isPublicTransitStopId(mergeKey)) return;
     let arrivals: BusArrival[] = [];
-    let provider: BusStop["region"] = stop.region;
+    let providerStatus: PublicTransitProviderStatus = "error";
 
     try {
       if (stop.region === "seoul" && stop.seoulArsId) {
-        attemptedFetches += 1;
-        provider = "seoul";
         arrivals = await fetchSeoulBusArrivals(stop.seoulArsId, stop.name);
+        providerStatus = "fresh";
       } else if (
         stop.region === "gyeonggi" &&
         stop.gyeonggiStationIds &&
         stop.gyeonggiStationIds.length > 0
       ) {
-        attemptedFetches += 1;
-        provider = "gyeonggi";
         const result = await fetchGyeonggiBusArrivals(
           stop.gyeonggiStationIds,
           stop.name,
         );
         arrivals = result.arrivals;
-        if (result.partialFailure) {
-          failures.push({
-            provider,
-            stopId: stop.id,
-            message:
-              result.failureMessage ??
-              "Some Gyeonggi station arrival requests failed",
-          });
-        }
+        providerStatus = result.partialFailure ? "partial" : "fresh";
       }
-    } catch (error) {
-      failures.push({
-        provider,
-        stopId: stop.id,
-        message:
-          error instanceof Error
-            ? error.message
-            : "Unknown public transit source failure",
-      });
+    } catch {
+      // Provider helpers log diagnostics. Only public status codes leave this collector.
     }
+
+    const providers = stopProviders.get(mergeKey) ?? {};
+    providers[stop.region] = providerStatus;
+    stopProviders.set(mergeKey, providers);
 
     // noLine 또는 빈 응답 제거
     arrivals = arrivals.filter((a) => a.routeName && a.routeName !== "noLine");
-
-    // 위치/방향 기반 통합 키 생성 (같은 위치의 서울/경기도 합치기)
-    const locationPrefix = stop.id.includes("jungmun")
-      ? "jungmun"
-      : stop.id.includes("humun")
-        ? "humun"
-        : "unknown";
-    const mergeKey = `${locationPrefix}-${stop.direction}`;
 
     if (stopMap.has(mergeKey)) {
       // 이미 이 방향의 데이터가 있으면 arrivals 병합
@@ -564,9 +537,23 @@ export async function fetchPublicTransitArrivals(): Promise<PublicTransitArrival
 
   await Promise.all(promises);
 
-  if (attemptedFetches > 0 && failures.length === attemptedFetches) {
-    throw new Error("All public transit arrival sources failed");
+  const stopStatuses: PublicTransitStopStatuses = {};
+  for (const [id, providers] of stopProviders) {
+    const statuses = Object.values(providers);
+    const status = statuses.every((value) => value === "error") ? "error"
+      : statuses.every((value) => value === "fresh") ? "fresh" : "partial";
+    stopStatuses[id] = { status, providers };
   }
+  const groups = Object.values(stopStatuses);
+  if (groups.every(({ status }) => status === "error")) {
+    return {
+      data: Array.from(stopMap.values()),
+      stale: false,
+      sourceStatus: "error",
+      stopStatuses,
+    };
+  }
+  const partial = groups.some(({ status }) => status !== "fresh");
 
   // 맵의 값들을 배열로 변환
   Array.from(stopMap.values()).forEach((item) => {
@@ -589,11 +576,8 @@ export async function fetchPublicTransitArrivals(): Promise<PublicTransitArrival
   return {
     data: results,
     stale: false,
-    sourceStatus: failures.length > 0 ? "partial" : "fresh",
-    error:
-      failures.length > 0
-        ? "일부 대중교통 도착 정보 제공처를 조회하지 못했습니다."
-        : undefined,
-    failures,
+    sourceStatus: partial ? "partial" : "fresh",
+    error: partial ? "일부 대중교통 도착 정보 제공처를 조회하지 못했습니다." : undefined,
+    stopStatuses,
   };
 }

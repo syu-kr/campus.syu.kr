@@ -23,7 +23,7 @@ describe("submission input length validation", () => {
         type: "bug",
         title: "로그인 오류",
         message: "가".repeat(2001),
-      }),
+      }, "https://campus.syu.kr"),
     );
 
     expect(error).toMatchObject({

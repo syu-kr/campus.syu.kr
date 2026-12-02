@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { getBuildingById, categoryColors } from "../lib/mapData";
+import { getBuildingById, categoryColors, type FacilityLocation } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 import { Badge } from "@/app/components/Badge";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Icon } from "@/app/components/Icon";
 import {
   useDictionary,
@@ -20,12 +20,14 @@ import {
 
 interface FacilityPanelProps {
   buildingId?: string;
+  selectedFacility?: FacilityLocation;
 }
 
-export function FacilityPanel({ buildingId }: FacilityPanelProps) {
+export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelProps) {
   const dictionary = useDictionary();
   const locale = useLocale();
   const text = dictionary.pages.map;
+  const id = useId();
   const building = buildingId ? getBuildingById(buildingId) : null;
   const translation = useContentTranslation({ kind: "map", id: building?.id ?? "" }, building ? {
     name: building.name,
@@ -78,7 +80,12 @@ export function FacilityPanel({ buildingId }: FacilityPanelProps) {
             className="flex-shrink-0 mt-0.5"
           />
           <div>
-            <h2 lang={translation.lang} className="font-bold text-neutral-900 text-lg">
+            <h2
+              lang={translation.lang}
+              tabIndex={-1}
+              data-map-search-target={!selectedFacility ? "" : undefined}
+              className="font-bold text-neutral-900 text-lg scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height)+12px)] focus-visible:outline-2 focus-visible:outline-primary-600"
+            >
               {translation.text("name", building.name)}
             </h2>
             <p className="text-sm text-neutral-600 mt-1">
@@ -108,7 +115,8 @@ export function FacilityPanel({ buildingId }: FacilityPanelProps) {
       <div className="space-y-2">
         {building.floors.map((floor, floorIndex) => {
           const isExpanded = expandedFloors.has(floor.floor);
-          const panelId = `${building.id}-floor-${floor.floor}`;
+          const panelId = `${id}-floor-${floorIndex}`;
+          const floorLabelId = `${panelId}-label`;
 
           return (
             <Card key={floor.floor} className="p-0 overflow-hidden">
@@ -119,7 +127,7 @@ export function FacilityPanel({ buildingId }: FacilityPanelProps) {
                 aria-expanded={isExpanded}
                 aria-controls={panelId}
               >
-                <h3 className="font-semibold text-neutral-900">
+                <h3 id={floorLabelId} className="font-semibold text-neutral-900">
                   {formatMapFloor(floor.floor, locale, text)}
                 </h3>
                 <Icon
@@ -142,10 +150,18 @@ export function FacilityPanel({ buildingId }: FacilityPanelProps) {
                       {translation.text(`floors.${floorIndex}.description`, floor.description ?? "")}
                     </p>
                   ) : (
-                    floor.facilities.map((facility, facilityIndex) => (
-                      <div
+                    floor.facilities.map((facility, facilityIndex) => {
+                      const isTarget = selectedFacility?.floorIndex === floorIndex
+                        && selectedFacility.facilityIndex === facilityIndex;
+                      const labelId = `${panelId}-facility-${facilityIndex}`;
+                      return <div
                         key={`${building.id}-${floor.floor}-${facility.id}-${facilityIndex}`}
-                        className="flex items-start gap-3"
+                        tabIndex={isTarget ? -1 : undefined}
+                        data-map-search-target={isTarget ? "" : undefined}
+                        role={isTarget ? "group" : undefined}
+                        aria-labelledby={isTarget ? labelId : undefined}
+                        aria-describedby={isTarget ? floorLabelId : undefined}
+                        className="flex items-start gap-3 scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height)+12px)] focus-visible:outline-2 focus-visible:outline-primary-600"
                       >
                         <div
                           className="w-3 h-3 rounded-full flex-shrink-0 mt-1.5"
@@ -156,7 +172,7 @@ export function FacilityPanel({ buildingId }: FacilityPanelProps) {
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <p lang={translation.lang} className="font-semibold text-neutral-900 text-sm">
+                            <p id={labelId} lang={translation.lang} className="font-semibold text-neutral-900 text-sm">
                               {translation.text(`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name)}
                             </p>
                             <Badge
@@ -186,8 +202,8 @@ export function FacilityPanel({ buildingId }: FacilityPanelProps) {
                             </p>
                           )}
                         </div>
-                      </div>
-                    ))
+                      </div>;
+                    })
                   )}
                 </div>
               )}

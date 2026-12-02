@@ -31,6 +31,7 @@ export function SearchResultSection({
                 </span>
               </h2>
               <Link
+                data-search-result-id={`category:${key}`}
                 href={{
                   pathname: category.linkPath,
                   query: { search: searchQuery },
@@ -59,6 +60,7 @@ export function SearchResultSection({
             .map(([key, category]) => (
               <Link
                 key={key}
+                data-search-result-id={`category:${key}`}
                 href={{ pathname: category.linkPath, query: { search: searchQuery } }}
                 className="rounded-lg border border-neutral-200 px-3 py-2 text-xs text-neutral-700 hover:border-primary-300 hover:text-primary-700"
               >

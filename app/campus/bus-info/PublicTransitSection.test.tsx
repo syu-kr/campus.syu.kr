@@ -106,6 +106,37 @@ describe("public transit details", () => {
     expect(screen.getByRole("button", { name: /^200 / })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("keeps available arrivals visible during a selected-stop partial failure", async () => {
+    vi.mocked(fetchJson).mockResolvedValue({
+      ...transitPayload(10),
+      sourceStatus: "partial",
+      stopStatuses: { "jungmun-up": { status: "partial" }, "jungmun-down": { status: "error" } },
+    });
+    const { rerender } = render(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const text = getDictionary("ko").pages.busInfo;
+    expect(screen.getByRole("button", { name: /^200 / })).toBeInTheDocument();
+    expect(screen.getByText(text.transitPartialUnavailableMessage)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: text.stopLabels.jungmunDown }));
+    rerender(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
+    expect(screen.getByText(text.transitStopUnavailable)).toBeInTheDocument();
+    expect(screen.queryByText(text.noTransitInfo)).not.toBeInTheDocument();
+  });
+
+  it("does not attribute another stop's stale fallback to a successful empty stop", async () => {
+    vi.mocked(fetchJson).mockResolvedValue({
+      ...transitPayload(null),
+      stale: true,
+      sourceStatus: "stale",
+      stopStatuses: { "jungmun-up": { status: "fresh" }, "jungmun-down": { status: "stale" } },
+    });
+    render(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const dictionary = getDictionary("ko");
+    expect(screen.getByText(dictionary.pages.busInfo.noTransitInfo)).toBeInTheDocument();
+    expect(screen.queryByText(dictionary.liveData.statuses.stale)).not.toBeInTheDocument();
+  });
 });
 
 it.each(["ko", "en"] as const)("shows a user-facing transit failure and retains retry in %s", async (locale) => {

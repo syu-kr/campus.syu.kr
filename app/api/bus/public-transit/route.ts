@@ -1,15 +1,8 @@
 import { NextResponse } from "next/server";
-import {
-  fetchPublicTransitArrivals,
-  getBusRouteKey,
-  type PublicTransitArrivalsResult,
-} from "@/lib/public-transit";
-import type { BusArrivalsAtStop } from "@/types";
+import { fetchPublicTransitArrivals, type PublicTransitArrivalsResult } from "@/lib/public-transit";
+import { isPublicTransitStopId, PUBLIC_TRANSIT_STOP_IDS } from "@/lib/public-transit-status";
 import { resolveTransitTimestamp } from "@/lib/server/transit-cache";
-import type {
-  LiveDataResponse,
-  LiveDataSourceStatus,
-} from "@/types/live-data";
+import type { BusArrivalsAtStop, PublicTransitResponse, PublicTransitStopId, PublicTransitStopStatuses } from "@/types/transit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,186 +10,99 @@ export const dynamic = "force-dynamic";
 const TRANSIT_CACHE_TTL_MS = 10 * 1000;
 const TRANSIT_STALE_RETENTION_MS = 2 * 60 * 1000;
 const TRANSIT_SOURCE = "public-transit-arrivals";
+const TRANSIT_UNAVAILABLE = "대중교통 도착 정보를 불러오지 못했습니다";
 
-let cachedArrivals:
-  | {
-      data: BusArrivalsAtStop[];
-      timestamp: string;
-      stale: boolean;
-      sourceStatus: LiveDataSourceStatus;
-      error?: string;
-      expiresAt: number;
-      fallbackUntil: number;
-    }
-  | undefined;
+type RetainedStop = { data: BusArrivalsAtStop; timestamp: string; until: number };
+const retainedStops = new Map<PublicTransitStopId, RetainedStop>();
+let cachedArrivals: { payload: PublicTransitResponse; expiresAt: number } | undefined;
 let pendingArrivals: Promise<PublicTransitArrivalsResult> | undefined;
 
 export async function GET() {
-  const now = Date.now();
+  if (cachedArrivals && cachedArrivals.expiresAt > Date.now()) {
+    return jsonResponse(cachedArrivals.payload);
+  }
 
   try {
-    if (cachedArrivals && cachedArrivals.expiresAt > now) {
-      return NextResponse.json(
-        {
-          success: true,
-          source: TRANSIT_SOURCE,
-          data: cachedArrivals.data,
-          timestamp: cachedArrivals.timestamp,
-          stale: cachedArrivals.stale,
-          sourceStatus: cachedArrivals.sourceStatus,
-          error: cachedArrivals.error,
-        } satisfies LiveDataResponse<BusArrivalsAtStop[]>,
-        {
-          headers: {
-            "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20",
-          },
-        },
-      );
-    }
-
-    // 서울 4개, 경기 4개 정류장 도착 정보를 병렬 조회한다.
     pendingArrivals ??= fetchPublicTransitArrivals().finally(() => {
       pendingArrivals = undefined;
     });
 
     const freshTransit = await pendingArrivals;
-    const freshArrivals = freshTransit.data;
-    const freshRouteCount = countRoutes(freshArrivals);
-    const cachedRouteCount = cachedArrivals
-      ? countRoutes(cachedArrivals.data)
-      : 0;
-    const usedRouteFallback =
-      freshTransit.stale &&
-      Boolean(cachedArrivals && cachedArrivals.fallbackUntil > now) &&
-      freshRouteCount < cachedRouteCount;
-    const arrivals =
-      usedRouteFallback && cachedArrivals
-        ? preserveMissingRoutes(freshArrivals, cachedArrivals.data)
-        : freshArrivals;
-    // 일부 노선을 이전 캐시에서 보존했다면 전체 응답을 새 데이터처럼 표시하지 않는다.
-    const timestamp = resolveTransitTimestamp(
-      usedRouteFallback,
-      cachedArrivals?.timestamp,
-      new Date().toISOString(),
-    );
-    const stale = usedRouteFallback || freshTransit.stale;
-    const sourceStatus: LiveDataSourceStatus = stale
-      ? "stale"
-      : freshTransit.sourceStatus;
-    cachedArrivals = {
-      data: arrivals,
-      timestamp,
-      stale,
-      sourceStatus,
-      error: freshTransit.error,
-      expiresAt: Date.now() + TRANSIT_CACHE_TTL_MS,
-      fallbackUntil:
-        !cachedArrivals || freshRouteCount >= cachedRouteCount
-          ? Date.now() + TRANSIT_STALE_RETENTION_MS
-          : cachedArrivals.fallbackUntil,
-    };
+    const receivedAt = Date.now();
+    const timestamp = new Date(receivedAt).toISOString();
+    const stopStatuses = freshTransit.stopStatuses && { ...freshTransit.stopStatuses };
+    let oldestFallback: string | undefined;
+    let expiresAt = receivedAt + TRANSIT_CACHE_TTL_MS;
+    const data = freshTransit.data.map((item) => {
+      const id = item.stop.id;
+      if (!isPublicTransitStopId(id)) return item;
 
-    return NextResponse.json(
-      {
-        success: true,
-        source: TRANSIT_SOURCE,
-        data: arrivals,
-        timestamp,
-        stale,
-        sourceStatus,
-        error: freshTransit.error,
-      } satisfies LiveDataResponse<BusArrivalsAtStop[]>,
-      {
-        headers: {
-          "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20",
-        },
-      },
-    );
+      const group = stopStatuses?.[id];
+      if (stopStatuses && group?.status === "error") {
+        const previous = retainedStops.get(id);
+        if (!previous || previous.until <= receivedAt) return item;
+
+        if (!oldestFallback || previous.timestamp < oldestFallback) oldestFallback = previous.timestamp;
+        expiresAt = Math.min(expiresAt, previous.until);
+        stopStatuses[id] = { ...group, status: "stale", timestamp: previous.timestamp };
+        return previous.data;
+      }
+
+      if (stopStatuses && group) stopStatuses[id] = { ...group, timestamp };
+      if (!freshTransit.stale) {
+        retainedStops.set(id, { data: item, timestamp, until: receivedAt + TRANSIT_STALE_RETENTION_MS });
+      }
+      return item;
+    });
+
+    const stale = Boolean(oldestFallback) || freshTransit.stale;
+    const success = stale || freshTransit.sourceStatus !== "error";
+    const payload: PublicTransitResponse = {
+      success,
+      source: TRANSIT_SOURCE,
+      data: success ? data : [],
+      timestamp: resolveTransitTimestamp(Boolean(oldestFallback), oldestFallback, timestamp),
+      stale,
+      sourceStatus: stale ? "stale" : freshTransit.sourceStatus,
+      error: success ? freshTransit.error : TRANSIT_UNAVAILABLE,
+      stopStatuses,
+    };
+    if (success) cachedArrivals = { payload, expiresAt };
+    return jsonResponse(payload);
   } catch (error) {
     console.error("Failed to fetch public transit arrivals:", error);
 
-    if (cachedArrivals && cachedArrivals.fallbackUntil > now) {
-      return NextResponse.json(
-        {
-          success: true,
-          source: TRANSIT_SOURCE,
-          data: cachedArrivals.data,
-          timestamp: cachedArrivals.timestamp,
-          stale: true,
-          sourceStatus: "stale",
-          error: cachedArrivals.error,
-        } satisfies LiveDataResponse<BusArrivalsAtStop[]>,
-        {
-          headers: {
-            "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20",
-          },
-        },
-      );
+    const now = Date.now();
+    const stopStatuses: PublicTransitStopStatuses = {};
+    const data: BusArrivalsAtStop[] = [];
+    let oldestFallback: string | undefined;
+    for (const id of PUBLIC_TRANSIT_STOP_IDS) {
+      const previous = retainedStops.get(id);
+      if (previous && previous.until > now) {
+        data.push(previous.data);
+        if (!oldestFallback || previous.timestamp < oldestFallback) oldestFallback = previous.timestamp;
+        stopStatuses[id] = { status: "stale", timestamp: previous.timestamp };
+      } else {
+        stopStatuses[id] = { status: "error" };
+      }
     }
-
-    return NextResponse.json(
-      {
-        success: false,
-        source: TRANSIT_SOURCE,
-        error: "대중교통 도착 정보를 불러오지 못했습니다",
-        data: [],
-        timestamp: new Date().toISOString(),
-        stale: false,
-        sourceStatus: "error",
-      } satisfies LiveDataResponse<BusArrivalsAtStop[]>,
-      { status: 502 },
-    );
+    return jsonResponse({
+      success: Boolean(oldestFallback),
+      source: TRANSIT_SOURCE,
+      error: oldestFallback ? undefined : TRANSIT_UNAVAILABLE,
+      data,
+      timestamp: oldestFallback ?? new Date(now).toISOString(),
+      stale: Boolean(oldestFallback),
+      sourceStatus: oldestFallback ? "stale" : "error",
+      stopStatuses,
+    });
   }
 }
 
-function preserveMissingRoutes(
-  freshStops: BusArrivalsAtStop[],
-  cachedStops: BusArrivalsAtStop[],
-) {
-  const cachedByStopId = new Map(
-    cachedStops.map((item) => [item.stop.id, item]),
-  );
-
-  return freshStops.map((freshStop) => {
-    const cachedStop = cachedByStopId.get(freshStop.stop.id);
-
-    if (
-      !cachedStop ||
-      countRoutes([freshStop]) >= countRoutes([cachedStop])
-    ) {
-      return freshStop;
-    }
-
-    const mergedByRoute = new Map(
-      cachedStop.arrivals.map((arrival) => [getBusRouteKey(arrival), arrival]),
-    );
-    freshStop.arrivals.forEach((arrival) => {
-      const key = getBusRouteKey(arrival);
-      if (arrival.arrivalMsg1 !== "정보 없음" || !mergedByRoute.has(key)) {
-        mergedByRoute.set(key, arrival);
-      }
-    });
-
-    return {
-      ...freshStop,
-      arrivals: Array.from(mergedByRoute.values()).sort(compareArrivalTime),
-    };
+function jsonResponse(payload: PublicTransitResponse) {
+  return NextResponse.json(payload, {
+    status: payload.success ? 200 : 502,
+    // Shared stale responses must not outlive the oldest stop's fallback window.
+    headers: { "Cache-Control": payload.success && !payload.stale ? "public, s-maxage=10, stale-while-revalidate=20" : "no-store" },
   });
-}
-
-function compareArrivalTime(
-  first: BusArrivalsAtStop["arrivals"][number],
-  second: BusArrivalsAtStop["arrivals"][number],
-) {
-  return (first.predictTime1 || Infinity) - (second.predictTime1 || Infinity);
-}
-
-function countRoutes(stops: BusArrivalsAtStop[]) {
-  return stops.reduce(
-    (total, item) =>
-      total +
-      item.arrivals.filter((arrival) => arrival.arrivalMsg1 !== "정보 없음")
-        .length,
-    0,
-  );
 }
