@@ -10,6 +10,7 @@ import {
   rateLimitResponse,
 } from "@/lib/server/http";
 import { getFirestore, nowTimestamp } from "@/lib/server/firestore";
+import { readPushSubscriptionRevision } from "@/lib/push-subscription-revision";
 
 const RATE_LIMIT = {
   limit: 30,
@@ -25,12 +26,16 @@ export async function POST(req: NextRequest) {
   try {
     enforceSameOrigin(req);
     await enforceRateLimit(req, "notification-subscribe", RATE_LIMIT);
-    const { fcm_token } = await readJsonBody<{ fcm_token?: unknown }>(
+    const { fcm_token, subscription_revision } = await readJsonBody<{
+      fcm_token?: unknown;
+      subscription_revision?: unknown;
+    }>(
       req,
       8 * 1024,
     );
 
-    if (!isValidFcmToken(fcm_token)) {
+    const revision = readPushSubscriptionRevision(subscription_revision);
+    if (!isValidFcmToken(fcm_token) || (subscription_revision !== undefined && !revision)) {
       return NextResponse.json(
         { error: "올바른 FCM 토큰이 필요합니다" },
         { status: 400 },
@@ -48,26 +53,29 @@ export async function POST(req: NextRequest) {
     const docId = getTokenDocumentId(fcm_token);
     const legacyDocId = getLegacyTokenDocumentId(fcm_token);
 
-    const writes: Promise<unknown>[] = [
-      db
-        .collection("user_devices")
-        .doc(docId)
-        .set(
-          {
-            fcm_token,
-            created_at: nowTimestamp(),
-            last_updated: nowTimestamp(),
-            active: true,
-          },
-          { merge: true },
-        ),
-    ];
+    const devices = db.collection("user_devices");
+    const deviceRef = devices.doc(docId);
+    const legacyRef = legacyDocId ? devices.doc(legacyDocId) : undefined;
+    const saved = await db.runTransaction(async (transaction) => {
+      const device = await transaction.get(deviceRef);
+      const current = readPushSubscriptionRevision(device.get("subscription_revision"));
+      if (current && (!revision || revision < current ||
+        (revision === current && device.get("active") === false))) {
+        return false;
+      }
+      const legacy = legacyRef && await transaction.get(legacyRef);
+      if (legacy && legacy.get("fcm_token") === fcm_token) transaction.delete(legacy.ref);
+      transaction.set(deviceRef, {
+        fcm_token,
+        created_at: nowTimestamp(),
+        last_updated: nowTimestamp(),
+        active: true,
+        ...(revision && { subscription_revision: revision }),
+      }, { merge: true });
+      return true;
+    });
 
-    if (legacyDocId) {
-      writes.push(db.collection("user_devices").doc(legacyDocId).delete());
-    }
-
-    await Promise.all(writes);
+    if (!saved) return NextResponse.json({ error: "이전 알림 등록입니다" }, { status: 409 });
 
     return NextResponse.json({
       success: true,
@@ -88,12 +96,16 @@ export async function DELETE(req: NextRequest) {
   try {
     enforceSameOrigin(req);
     await enforceRateLimit(req, "notification-unsubscribe", RATE_LIMIT);
-    const { fcm_token } = await readJsonBody<{ fcm_token?: unknown }>(
+    const { fcm_token, subscription_revision } = await readJsonBody<{
+      fcm_token?: unknown;
+      subscription_revision?: unknown;
+    }>(
       req,
       8 * 1024,
     );
 
-    if (!isValidFcmToken(fcm_token)) {
+    const revision = readPushSubscriptionRevision(subscription_revision);
+    if (!isValidFcmToken(fcm_token) || (subscription_revision !== undefined && !revision)) {
       return NextResponse.json(
         { error: "올바른 FCM 토큰이 필요합니다" },
         { status: 400 },
@@ -107,14 +119,28 @@ export async function DELETE(req: NextRequest) {
     );
 
     const db = getFirestore();
-    const documentIds = [
-      getTokenDocumentId(fcm_token),
-      getLegacyTokenDocumentId(fcm_token),
-    ].filter((id): id is string => Boolean(id));
+    const devices = db.collection("user_devices");
+    const deviceRef = devices.doc(getTokenDocumentId(fcm_token));
+    const legacyId = getLegacyTokenDocumentId(fcm_token);
+    const legacyRef = legacyId ? devices.doc(legacyId) : undefined;
+    await db.runTransaction(async (transaction) => {
+      const device = await transaction.get(deviceRef);
+      const current = readPushSubscriptionRevision(device.get("subscription_revision"));
+      if (current && (!revision || revision < current)) return;
+      const legacy = legacyRef && await transaction.get(legacyRef);
+      if (legacy && legacy.get("fcm_token") === fcm_token) transaction.delete(legacy.ref);
 
-    await Promise.all(
-      documentIds.map((id) => db.collection("user_devices").doc(id).delete()),
-    );
+      if (revision) {
+        // Fence an already-sent POST without retaining its token or sending to it.
+        transaction.set(deviceRef, {
+          active: false,
+          subscription_revision: revision,
+          last_updated: nowTimestamp(),
+        });
+      } else if (device.exists) {
+        transaction.delete(deviceRef);
+      }
+    });
 
     return NextResponse.json({
       success: true,
