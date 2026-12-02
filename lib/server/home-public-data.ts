@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { randomUUID } from "node:crypto";
-import { getAnnouncementSummaryWithSources } from "./announcements";
+import { getAnnouncementSummary } from "./announcements";
 import { firebasePublicDataStore, publicDataBucketName, publicDataFirebaseEnabled, type ActivePublicData } from "./public-data-storage";
 import { getHomeAcademicSchedules, getHomeCafeteriaSnapshot, getHomePublicHolidays } from "./home-data";
 import { measureHomeTask, traceHomeData } from "./home-performance";
@@ -35,8 +35,8 @@ async function readActive() {
 }
 
 async function readHomeData(active?: ActivePublicData) {
-  const [announcements, initialSchedules, initialPublicHolidays, cafeteria, shuttleSchedule] = await Promise.all([
-    measureHomeTask("announcements", () => getAnnouncementSummaryWithSources(12, active)),
+  const [initialAnnouncements, initialSchedules, initialPublicHolidays, cafeteria, shuttleSchedule] = await Promise.all([
+    measureHomeTask("announcements", () => getAnnouncementSummary(12, active)),
     measureHomeTask("schedules", () => getHomeAcademicSchedules(active)),
     measureHomeTask("holidays", () => getHomePublicHolidays(active)),
     measureHomeTask("cafeteria", async () => {
@@ -45,7 +45,7 @@ async function readHomeData(active?: ActivePublicData) {
     }),
     measureHomeTask("shuttle-schedule", () => loadShuttleServiceData(false, active)),
   ]);
-  return { initialAnnouncements: announcements.items, initialAnnouncementSources: announcements.sources, initialSchedules, initialPublicHolidays,
+  return { initialAnnouncements, initialSchedules, initialPublicHolidays,
     initialOverviewData: { cafeteria, shuttleSchedule, firebaseDataEnabled: publicDataFirebaseEnabled() } };
 }
 
@@ -57,7 +57,7 @@ export async function getHomePublicData() {
       const read = unstable_cache((snapshot: ActivePublicData) => {
         missed = true;
         return measureHomeTask("home-snapshot-build", () => readHomeData(snapshot));
-      }, ["home-public-snapshot-v4"], { revalidate: false });
+      }, ["home-public-snapshot-v5"], { revalidate: false });
       return await measureHomeTask("home-snapshot-cache", () => read(active), () => missed);
     } catch (error) { unstable_rethrow(error); }
   }

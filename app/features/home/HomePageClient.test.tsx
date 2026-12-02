@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientLocaleProvider } from "@/app/components/LocaleContext";
 import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import type { AnnouncementSourceStatus, PublicHolidaySnapshot } from "@/types";
+import type { PublicHolidaySnapshot } from "@/types";
 import { HomePageClient } from "./HomePageClient";
 import { HomeSearchBar } from "./HomeSearchBar";
 
@@ -80,13 +80,13 @@ afterEach(() => {
   client.clear();
 });
 
-function renderHome(locale: Locale, sources?: AnnouncementSourceStatus[]) {
+function renderHome(locale: Locale) {
   navigation.pathname = locale === "en" ? "/en" : "/";
   render(
     <ClientLocaleProvider locale={locale} dictionary={getDictionary(locale)}>
       <QueryClientProvider client={client}>
         <HomeSearchBar />
-        <HomePageClient initialAnnouncements={[]} initialAnnouncementSources={sources} initialServiceNotices={[]}
+        <HomePageClient initialAnnouncements={[]} initialServiceNotices={[]}
           initialSchedules={[]} initialPublicHolidays={holidays}
           initialNowIso="2026-10-19T00:00:00.000Z"
           initialOverviewData={{ cafeteria: { menus: [], checkedAt: null, stale: true }, shuttleSchedule }} />
@@ -186,17 +186,17 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
   });
 });
 
-it("updates announced source status with the matching home result and does not show it for service notices", async () => {
-  const dictionary = getDictionary("en");
-  const text = dictionary.pages.announcements.collection;
-  renderHome("en", [{ category: "uisp", status: "stale", lastSuccessAt: "2026-10-18T23:00:00Z" }]);
-  expect(screen.getByText(text.statuses.stale, { exact: false })).toBeInTheDocument();
-
-  api.fetchAnnouncementSummary.mockResolvedValue({ items: [], sources: [{ category: "uisp", status: "fresh" }] });
+it.each(["ko", "en"] as const)("displays refreshed notices without collection metadata in %s", async (locale) => {
+  const notice = {
+    id: "uisp-refresh", title: "Refreshed notice", content: "", category: "uisp",
+    date: "2026-10-19", author: "", isImportant: false,
+  };
+  api.fetchAnnouncementSummary.mockResolvedValue({
+    items: [notice],
+    sources: [{ category: "uisp", status: "stale", lastSuccessAt: "2026-10-18T23:00:00Z" }],
+  });
+  renderHome(locale);
   await act(async () => { await client.invalidateQueries({ queryKey: ["announcements"] }); });
-  expect(await screen.findByText(text.statuses.fresh, { exact: false })).toBeInTheDocument();
-  expect(screen.queryByText(text.statuses.stale, { exact: false })).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("button", { name: dictionary.home.notices.service }));
-  expect(screen.queryByText(text.title)).not.toBeInTheDocument();
+  expect(await screen.findByText(notice.title)).toBeInTheDocument();
+  expect(screen.queryByText(/수집 상태|수집 지연|collection status|collection delayed/i)).not.toBeInTheDocument();
 });

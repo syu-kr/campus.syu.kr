@@ -25,7 +25,6 @@ import {
 import type {
   AcademicSchedule,
   Announcement,
-  AnnouncementSourceStatus,
   HomeNoticeCategory,
   ServiceNotice,
   PublicHolidaySnapshot,
@@ -53,7 +52,6 @@ const ONE_HOUR = 60 * ONE_MINUTE;
 
 interface HomePageClientProps {
   initialAnnouncements: Announcement[];
-  initialAnnouncementSources?: AnnouncementSourceStatus[];
   initialServiceNotices: ServiceNotice[];
   initialServiceNoticesFailed?: boolean;
   initialBanners?: PublicBanner[];
@@ -65,7 +63,6 @@ interface HomePageClientProps {
 
 export function HomePageClient({
   initialAnnouncements,
-  initialAnnouncementSources,
   initialServiceNotices,
   initialServiceNoticesFailed = false,
   initialBanners = [],
@@ -103,7 +100,7 @@ export function HomePageClient({
       selectedCategory && selectedCategory !== "service"
         ? fetchAnnouncements(selectedCategory, signal)
         : fetchAnnouncementSummary(signal),
-    initialData: selectedCategory ? undefined : { items: initialAnnouncements, sources: initialAnnouncementSources },
+    initialData: selectedCategory ? undefined : { items: initialAnnouncements },
     enabled: selectedCategory !== "service",
     staleTime: ONE_MINUTE,
     gcTime: FIVE_MINUTES,
@@ -248,7 +245,6 @@ export function HomePageClient({
           void refetchServiceNotices();
         }}
         homeNotices={homeNotices}
-        announcementSources={announcementFeed ? announcementFeed.sources ?? [] : undefined}
       />
 
       <RelatedLinksSection />
