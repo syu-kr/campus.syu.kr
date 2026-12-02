@@ -6,14 +6,14 @@ import { LiveDataStatusBadge } from "@/app/components/LiveDataStatusBadge";
 import { StateCard } from "@/app/components/StateCard";
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "@/lib/fetch-json";
-import { BusArrivalsAtStop, BusArrival } from "@/types";
+import { isPublicTransitStopId, readPublicTransitStopStatus } from "@/lib/public-transit-status";
+import type { BusArrivalsAtStop, BusArrival, PublicTransitResponse } from "@/types";
 import { useEffect, useState, useMemo, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { usePathname, useSearchParams } from "next/navigation";
 import BusDetailModal from "./BusDetailModal";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import type { Dictionary } from "@/lib/i18n";
-import type { LiveDataResponse } from "@/types/live-data";
 
 interface EnrichedBusArrival extends BusArrival {
   minArrivalTime: number; // 첫번째 도착까지 초 단위
@@ -24,9 +24,9 @@ type TransitStopLabelKey = keyof BusInfoDictionary["stopLabels"];
 type SerializedBusArrivalsAtStop = Omit<BusArrivalsAtStop, "lastUpdated"> & {
   lastUpdated: string;
 };
-type TransitStatusPayload = LiveDataResponse<BusArrivalsAtStop[]>;
+type TransitStatusPayload = PublicTransitResponse;
 type SerializedTransitStatusPayload =
-  LiveDataResponse<SerializedBusArrivalsAtStop[]>;
+  PublicTransitResponse<SerializedBusArrivalsAtStop[]>;
 
 const EMPTY_TRANSIT_STATUS: TransitStatusPayload = {
   success: false,
@@ -54,7 +54,7 @@ export default function PublicTransitSection() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const stopParam = searchParams.get("stop");
-  const selectedStopId = TRANSIT_STOPS.some((stop) => stop.id === stopParam) ? stopParam! : "jungmun-up";
+  const selectedStopId = stopParam && isPublicTransitStopId(stopParam) ? stopParam : "jungmun-up";
   const setSelectedStopId = (stop: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("stop", stop);
@@ -100,8 +100,11 @@ export default function PublicTransitSection() {
     refetchIntervalInBackground: false,
   });
   const arrivals = transitStatus.data;
-  const hasTransitSourceIssue =
-    transitStatus.stale || transitStatus.sourceStatus === "error";
+  const selectedMetadata = readPublicTransitStopStatus(transitStatus, selectedStopId);
+  const selectedStatus = selectedMetadata?.status;
+  const stopIssue = selectedStatus === "error" ? text.transitStopUnavailable
+    : selectedStatus === "stale" ? text.transitStopStale
+    : selectedStatus === "partial" ? text.transitPartialUnavailableMessage : undefined;
 
   const selectedStop = useMemo(
     () =>
@@ -181,9 +184,9 @@ export default function PublicTransitSection() {
               <LiveDataStatusBadge
                 locale={locale}
                 sourceLabel={dictionary.liveData.sources.publicTransit}
-                timestamp={transitStatus.timestamp}
-                stale={transitStatus.stale}
-                sourceStatus={error ? "error" : transitStatus.sourceStatus}
+                timestamp={selectedMetadata ? selectedMetadata.timestamp : transitStatus.timestamp}
+                stale={selectedMetadata ? selectedStatus === "stale" : transitStatus.stale}
+                sourceStatus={error ? "error" : selectedStatus ?? transitStatus.sourceStatus}
               />
             )}
             <p className="mt-2 text-xs leading-5 text-neutral-500">
@@ -246,6 +249,8 @@ export default function PublicTransitSection() {
         </div>
       )}
 
+      {!isLoading && !error && stopIssue && <StateCard type="warning" className="mb-4" message={stopIssue} />}
+
       {isLoading ? (
         <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
@@ -254,22 +259,17 @@ export default function PublicTransitSection() {
             </Card>
           ))}
         </div>
-      ) : error ? null : sortedArrivals.length === 0 ? (
+      ) : error ? null : sortedArrivals.length === 0 ? !stopIssue && (
         <StateCard
-          type={hasTransitSourceIssue ? "warning" : "info"}
-          title={hasTransitSourceIssue ? text.infoUnavailableTitle : undefined}
-          message={
-            hasTransitSourceIssue
-              ? text.transitPartialUnavailableMessage
-              : text.noTransitInfo
-          }
+          type="info"
+          message={selectedStatus === "fresh" ? text.noTransitInfo : text.transitStopUnknown}
         />
       ) : (
         <div className="space-y-3">
-          {activeArrivals.length === 0 && (
+          {activeArrivals.length === 0 && !stopIssue && (
             <Card className="bg-amber-50 border border-amber-200">
               <div className="text-amber-800 text-sm font-medium">
-                {text.noActiveBus}
+                {selectedStatus === "fresh" ? text.noActiveBus : text.transitStopUnknown}
                 <p className="mt-1 text-xs text-amber-700">
                   {text.allRouteStatusHint}
                 </p>

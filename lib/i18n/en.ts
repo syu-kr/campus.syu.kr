@@ -1197,6 +1197,9 @@ export const enDictionary = {
           "Could not check arrival information. Please try again shortly.",
         transitPartialUnavailableMessage:
           "Some real-time providers are delayed, so the selected stop may be missing arrival information. Please try again shortly.",
+        transitStopUnavailable: "Could not load arrivals for the selected stop.",
+        transitStopStale: "Showing earlier arrivals for the selected stop.",
+        transitStopUnknown: "Arrival information status is unavailable for the selected stop.",
         retry: "Retry",
         noTransitInfo: "No transit information is available to display.",
         noActiveBus: "No arrival estimates are currently available.",

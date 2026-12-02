@@ -1182,6 +1182,9 @@ export const koDictionary = {
           "도착 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
         transitPartialUnavailableMessage:
           "일부 실시간 제공처 조회가 지연되어 현재 선택한 정류장 정보가 비어 있을 수 있습니다. 잠시 후 다시 시도해 주세요.",
+        transitStopUnavailable: "선택한 정류장의 도착 정보를 불러오지 못했습니다.",
+        transitStopStale: "선택한 정류장의 이전 도착 정보를 표시하고 있습니다.",
+        transitStopUnknown: "선택한 정류장의 도착 정보 상태를 확인할 수 없습니다.",
         retry: "재시도",
         noTransitInfo: "현재 표시 가능한 운행 정보가 없습니다.",
         noActiveBus: "현재 도착 예정 정보가 없습니다.",
