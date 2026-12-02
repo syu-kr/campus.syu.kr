@@ -49,17 +49,28 @@ export async function getPublicBanners(placement: PublicBanner["placement"], now
 }
 
 export async function readPublicBanners(placement: PublicBanner["placement"], now = Date.now()): Promise<PublicBanner[]> {
+  return readPublicBannerPlacements([placement], now);
+}
+
+export async function readPublicBannerPlacements(
+  placements: readonly PublicBanner["placement"][],
+  now = Date.now(),
+): Promise<PublicBanner[]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const records = await Promise.race([
       getPublicManagedContentRecords(),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Banner read timed out")), 1000); }),
     ]);
-    return records
-      .filter(record => record.published?.kind === "banner" && isVisiblePublication(record, now))
-      .flatMap(record => record.published?.kind === "banner" && record.published.placement === placement
-        ? [{ ...record.published, id: record.id, revision: record.publishedRevision ?? parseInt(createHash("sha256").update(JSON.stringify(record.published)).digest("hex").slice(0, 8), 16) }] : [])
-      .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id, "en"))
-      .slice(0, 3);
+    const visible = records.flatMap(record => {
+      const publication = record.published;
+      if (publication?.kind !== "banner" || !placements.includes(publication.placement) ||
+          !isVisiblePublication(record, now)) return [];
+      const revision = record.publishedRevision ??
+        parseInt(createHash("sha256").update(JSON.stringify(publication)).digest("hex").slice(0, 8), 16);
+      return [{ ...publication, id: record.id, revision }];
+    });
+    visible.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id, "en"));
+    return placements.flatMap(placement => visible.filter(item => item.placement === placement).slice(0, 3));
   } finally { clearTimeout(timer); }
 }
