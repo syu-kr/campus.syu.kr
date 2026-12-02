@@ -7,7 +7,7 @@ import { SearchReturn } from "./SearchReturn";
 
 export function SiteContent({ children, initialPathname }: { children: ReactNode; initialPathname: string }) {
   const pathname = usePathname() || initialPathname;
-  return <main className="m3-content" data-site-route={getSitePresentationRoute(pathname)}>
+  return <main id="main-content" tabIndex={-1} className="m3-content" data-site-route={getSitePresentationRoute(pathname)}>
     {children}
     <Suspense fallback={null}><SearchReturn /></Suspense>
   </main>;

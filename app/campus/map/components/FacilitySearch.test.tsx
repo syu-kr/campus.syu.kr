@@ -29,11 +29,11 @@ it("clears results without selecting a building and still selects a subsequent r
   fireEvent.change(input, { target: { value: buildings[0].name } });
   const result = screen.getByRole("button", { name: new RegExp(buildings[0].name) });
   fireEvent.click(result);
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(buildings[0].id);
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ buildingId: buildings[0].id });
   expect(input).toHaveValue("");
 });
 
-it("shows translated result labels while searching original facility names and selecting the original building ID", () => {
+it("shows translated result labels with the same building, floor, and facility identity", () => {
   translated.active = true;const onSelect = vi.fn();
   const building = buildings.find(item => item.id === "practice-center-1")!, floor = building.floors[0], facility = floor.facilities[0];
   render(<LocaleProvider locale="en"><FacilitySearch onSelect={onSelect} /></LocaleProvider>);
@@ -44,5 +44,20 @@ it("shows translated result labels while searching original facility names and s
   const result = screen.getByRole("button", { name: /English floors\.0\.facilities\.0\.name/ });
   expect(result).toHaveTextContent("English name");
   expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id: building.id }, expect.objectContaining({ "floors.0.facilities.0.name": facility.name, name: building.name }));
-  fireEvent.click(result);expect(onSelect).toHaveBeenCalledExactlyOnceWith(building.id);expect(input).toHaveValue("");
+  fireEvent.click(result);
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ buildingId: building.id, facility: { floorIndex: 0, facilityIndex: 0 } });
+  expect(input).toHaveValue("");
+});
+
+it("closes results from the keyboard and keeps the query and input focus", () => {
+  const text = getDictionary("ko").pages.map;
+  render(<FacilitySearch />);
+  const input = screen.getByRole("textbox", { name: text.searchPlaceholder });
+  fireEvent.change(input, { target: { value: "보건" } });
+  const result = screen.getByRole("button", { name: /보건소.*2층/ });
+  result.focus();
+  fireEvent.keyDown(result, { key: "Escape" });
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("보건");
+  expect(result).not.toBeInTheDocument();
 });

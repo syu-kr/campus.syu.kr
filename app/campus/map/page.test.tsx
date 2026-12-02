@@ -1,15 +1,29 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockKakaoMaps } from "@/tests/kakao-maps-mock";
+import { getDictionary } from "@/lib/i18n";
 import { buildings } from "./lib/mapData";
 import MapPage from "./page";
 
 vi.mock("@/lib/kakao-maps-loader", () => ({ loadKakaoMapsSdk: () => Promise.resolve(true) }));
-vi.mock("./components/FacilitySearch", () => ({
-  FacilitySearch: ({ onSelect }: { onSelect: (id: string) => void }) => <button onClick={() => onSelect(buildings[0].id)}>Select building</button>,
-}));
-vi.mock("./components/FacilityPanel", () => ({ FacilityPanel: () => null }));
-afterEach(() => { delete window.kakao; vi.unstubAllGlobals(); });
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+const scrollIntoView = vi.fn();
+beforeEach(() => {
+  scrollIntoView.mockClear();
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
+});
+afterEach(() => {
+  delete window.kakao;
+  vi.unstubAllGlobals();
+  if (originalScrollIntoView) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScrollIntoView);
+  else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+});
+
+function search(query: string) {
+  const input = screen.getByRole("textbox", { name: getDictionary("ko").pages.map.searchPlaceholder });
+  fireEvent.change(input, { target: { value: query } });
+  return input;
+}
 
 describe("Campus map marker lifecycle", () => {
   it("keeps all markers on building selection and repeated clicks, and releases their windows and listeners", async () => {
@@ -19,12 +33,16 @@ describe("Campus map marker lifecycle", () => {
     await waitFor(() => expect(sdk.markers).toHaveLength(buildings.length));
     act(() => sdk.flushFrames());
     sdk.windows.forEach((infoWindow) => infoWindow.close.mockClear());
-    fireEvent.click(screen.getByRole("button", { name: "Select building" }));
+    const input = search(buildings[0].name);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(buildings[0].name) }));
     expect(sdk.markers).toHaveLength(buildings.length);
     expect(sdk.windows[0].open).toHaveBeenLastCalledWith(sdk.map, sdk.markers[0]);
     expect(sdk.windows[0].close).not.toHaveBeenCalled();
     const firstMarkerClick = sdk.event.addListener.mock.calls[0][2] as () => void;
+    input.focus();
     act(() => firstMarkerClick());
+    act(() => sdk.flushFrames());
+    expect(input).toHaveFocus();
     expect(sdk.markers).toHaveLength(buildings.length);
     expect(sdk.windows[0].close).not.toHaveBeenCalled();
     unmount();
@@ -32,5 +50,28 @@ describe("Campus map marker lifecycle", () => {
     sdk.windows.forEach((infoWindow) => expect(infoWindow.close).toHaveBeenCalled());
     expect(sdk.event.removeListener.mock.calls).toEqual(sdk.event.addListener.mock.calls);
     expect(sdk.pendingFrames()).toBe(0);
+  });
+
+  it.each([false, true])("focuses the exact facility in the visible panel when mobile=%s and the map SDK is unavailable", async (mobile) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: mobile }));
+    const { container } = render(<MapPage />);
+    await screen.findByRole("button", { name: getDictionary("ko").pages.map.retry });
+    const selectClinic = () => {
+      search("보건");
+      fireEvent.click(screen.getByRole("button", { name: /보건소.*2층/ }));
+    };
+    selectClinic();
+    const clinics = screen.getAllByRole("group", { name: "보건소" });
+    const visibleClinic = clinics[mobile ? 1 : 0];
+    await waitFor(() => expect(visibleClinic).toHaveFocus());
+    expect(visibleClinic).toHaveAccessibleDescription("2층");
+    const mobilePanel = container.querySelector("#facility-info") as HTMLElement;
+    expect(within(mobilePanel).getByRole("group", { name: "보건소" })).toBe(clinics[1]);
+    expect(new Set([...container.querySelectorAll("[id]")].map(item => item.id)).size).toBe(container.querySelectorAll("[id]").length);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "instant" });
+
+    selectClinic();
+    const selectedAgain = screen.getAllByRole("group", { name: "보건소" })[mobile ? 1 : 0];
+    await waitFor(() => expect(selectedAgain).toHaveFocus());
   });
 });

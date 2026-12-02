@@ -8,6 +8,7 @@ import { FacilityPanel } from "./components/FacilityPanel";
 import { FacilitySearch } from "./components/FacilitySearch";
 import { Icon } from "@/app/components/Icon";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import type { FacilitySearchSelection } from "./lib/mapData";
 
 export default function MapPage() {
   const dictionary = useDictionary();
@@ -15,26 +16,43 @@ export default function MapPage() {
   const [selectedBuilding, setSelectedBuilding] = useState<string>();
   const [highlightedBuilding, setHighlightedBuilding] = useState<string>();
   const [selectionVersion, setSelectionVersion] = useState(0);
+  const [searchSelection, setSearchSelection] = useState<FacilitySearchSelection>();
+  const desktopFacilityInfoRef = useRef<HTMLDivElement>(null);
   const mobileFacilityInfoRef = useRef<HTMLDivElement>(null);
 
-  const handleFacilitySelect = useCallback((buildingId: string) => {
+  const handleBuildingSelect = useCallback((buildingId: string) => {
+    setSearchSelection(undefined);
     setSelectedBuilding(buildingId);
     setHighlightedBuilding(buildingId);
     setSelectionVersion((version) => version + 1);
   }, []);
 
-  useEffect(() => {
-    if (!selectedBuilding || !window.matchMedia("(max-width: 1023px)").matches) {
-      return;
-    }
+  const handleFacilitySelect = (selection: FacilitySearchSelection) => {
+    handleBuildingSelect(selection.buildingId);
+    setSearchSelection(selection);
+  };
 
-    requestAnimationFrame(() => {
-      mobileFacilityInfoRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+  useEffect(() => {
+    if (!selectedBuilding) return;
+    const mobile = window.matchMedia("(max-width: 1023px)").matches;
+
+    const frame = requestAnimationFrame(() => {
+      if (searchSelection) {
+        const panel = mobile ? mobileFacilityInfoRef.current : desktopFacilityInfoRef.current;
+        const target = panel?.querySelector<HTMLElement>("[data-map-search-target]");
+        if (target) {
+          target.scrollIntoView({ block: "nearest", behavior: "instant" });
+          target.focus({ preventScroll: true });
+        }
+      } else if (mobile) {
+        mobileFacilityInfoRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }
     });
-  }, [selectedBuilding, selectionVersion]);
+    return () => cancelAnimationFrame(frame);
+  }, [selectedBuilding, selectionVersion, searchSelection]);
 
   return (
     <Container className="py-6 sm:py-8">
@@ -64,14 +82,15 @@ export default function MapPage() {
           <MapView
             selectedBuilding={selectedBuilding}
             highlightedBuilding={highlightedBuilding}
-            onBuildingSelect={handleFacilitySelect}
+            onBuildingSelect={handleBuildingSelect}
           />
         </div>
 
-        <div className="hidden lg:flex lg:flex-col space-y-4 max-h-[calc(100vh-6rem)] overflow-y-auto">
+        <div ref={desktopFacilityInfoRef} className="hidden lg:flex lg:flex-col space-y-4 max-h-[calc(100vh-6rem)] overflow-y-auto">
           <FacilityPanel
             key={`desktop-${selectedBuilding}-${selectionVersion}`}
             buildingId={selectedBuilding}
+            selectedFacility={searchSelection?.facility}
           />
         </div>
       </div>
@@ -85,6 +104,7 @@ export default function MapPage() {
           <FacilityPanel
             key={`mobile-${selectedBuilding}-${selectionVersion}`}
             buildingId={selectedBuilding}
+            selectedFacility={searchSelection?.facility}
           />
         </div>
       </div>

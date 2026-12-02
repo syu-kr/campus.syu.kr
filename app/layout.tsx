@@ -205,6 +205,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="m3-site">
+        <a className="m3-skip-link" href="#main-content">{getDictionary(locale).labels.skipToContent}</a>
         <LocaleProvider locale={locale}>
           <Providers roommatesEnabled={areRoommatesEnabled()}>
             <Header />

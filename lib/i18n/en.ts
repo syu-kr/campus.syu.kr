@@ -444,6 +444,7 @@ export const enDictionary = {
       info: "Info",
       close: "Close",
       closeModal: "Close modal",
+      skipToContent: "Skip to main content",
       notificationIconAltSuffix: "notification icon",
       sahmyookUniversity: "Sahmyook University",
     },

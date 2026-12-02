@@ -438,6 +438,7 @@ export const koDictionary = {
       info: "정보",
       close: "닫기",
       closeModal: "모달 닫기",
+      skipToContent: "본문 바로가기",
       notificationIconAltSuffix: "알림 아이콘",
       sahmyookUniversity: "삼육대학교",
     },

@@ -22,6 +22,16 @@ export interface Floor {
   facilities: Facility[];
 }
 
+export interface FacilityLocation {
+  floorIndex: number;
+  facilityIndex: number;
+}
+
+export interface FacilitySearchSelection {
+  buildingId: string;
+  facility?: FacilityLocation;
+}
+
 export interface Building {
   id: string;
   name: string;
