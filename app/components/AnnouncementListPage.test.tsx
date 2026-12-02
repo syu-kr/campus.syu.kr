@@ -233,18 +233,15 @@ it("keeps original notices without exposing source-retention diagnostics or quer
   expect(client.getQueryCache().findAll().map((query) => query.queryKey[0])).toEqual(["announcement-page"]);
 });
 
-it("shows the displayed snapshot's collection status and time in the notice list without a separate request", () => {
-  const text = getDictionary("ko").pages.announcements.collection;
+it("renders notices without exposing the snapshot's collection status or time", () => {
   const lastSuccessAt = "2026-12-01T22:15:00Z";
   const html = renderToStaticMarkup(page({
     ...initialPage,
     sources: [{ category: "academic", status: "stale", lastSuccessAt }],
   }));
-  const summary = new DOMParser().parseFromString(html, "text/html").querySelector("summary");
-  expect(summary?.textContent).toBe(`${text.title} ${text.needsReview}`);
-  expect(html).toContain(text.statuses.stale);
-  expect(html).toContain(`dateTime="${lastSuccessAt}"`);
-  expect(html).toContain("2026. 12. 2.");
+  expect(html).toContain(initialPage.items[0].title);
+  expect(html).not.toMatch(/수집 상태|수집 지연|collection status|collection delayed/i);
+  expect(html).not.toContain(lastSuccessAt);
   expect(fetchAnnouncementPage).not.toHaveBeenCalled();
 });
 

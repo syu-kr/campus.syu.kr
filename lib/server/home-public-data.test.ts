@@ -17,7 +17,7 @@ vi.mock("next/cache", () => ({ unstable_cache: (fn: (...args: unknown[]) => Prom
   return write(await fn(...args));
 } }));
 vi.mock("./public-data-storage", () => ({ publicDataFirebaseEnabled: mocks.enabled, publicDataBucketName: () => "test-bucket", firebasePublicDataStore: () => ({ readActive: mocks.active }), getActivePublicData: mocks.active, readFirebasePublicData: mocks.files }));
-vi.mock("./announcements", () => ({ getAnnouncementSummaryWithSources: mocks.announcements }));
+vi.mock("./announcements", () => ({ getAnnouncementSummary: mocks.announcements }));
 vi.mock("./home-data", () => ({ getHomeAcademicSchedules: mocks.schedules, getHomePublicHolidays: mocks.holidays, getHomeCafeteriaSnapshot: mocks.cafeteria }));
 const healthAt = "1970-01-01T00:00:00.000Z";
 const holidayHash = "c".repeat(64);
@@ -36,10 +36,9 @@ beforeEach(() => {
   vi.resetModules(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(0); mocks.cache.clear();
   vi.spyOn(console, "info").mockImplementation(() => {});
   mocks.enabled.mockReset().mockReturnValue(true); mocks.active.mockReset().mockResolvedValue(active);
-  mocks.announcements.mockReset().mockImplementation(async (_limit, snapshot) => ({
-    items: [{ id: snapshot?.manifest.version ?? "fallback" }],
-    sources: [{ category: "academic", status: snapshot ? "unknown" : "bundled" }],
-  }));
+  mocks.announcements.mockReset().mockImplementation(async (_limit, snapshot) => [
+    { id: snapshot?.manifest.version ?? "fallback" },
+  ]);
   mocks.schedules.mockReset().mockResolvedValue([]); mocks.holidays.mockReset().mockResolvedValue(holidays);
   mocks.cafeteria.mockReset().mockResolvedValue({ menus: [], checkedAt: null, stale: false });
   mocks.files.mockReset().mockImplementation(readPublishedFile);
@@ -53,7 +52,8 @@ it("shares the manifest and complete home snapshot across process/module instanc
   expect(await reader.getHomePublicData()).toEqual(first);
   expect(mocks.active).toHaveBeenCalledTimes(1);
   expect(mocks.announcements).toHaveBeenCalledExactlyOnceWith(12, active);
-  expect(first.initialAnnouncementSources).toEqual([{ category: "academic", status: "unknown" }]);
+  expect(first.initialAnnouncements).toEqual([{ id: active.manifest.version }]);
+  expect(first).not.toHaveProperty("initialAnnouncementSources");
   for (const fn of [mocks.schedules, mocks.cafeteria]) expect(fn).toHaveBeenCalledExactlyOnceWith(active);
   expect(mocks.holidays.mock.calls).toEqual([[active], [active]]);
   expect(mocks.files.mock.calls).toEqual(Object.keys(publishedFiles).map(file => [file, active]));
@@ -146,10 +146,10 @@ it("does not trust a confirmation timestamp in the future", async () => {
 it("changes cached content on deletion, source health updates and rollback revisions", async () => {
   const reader = await import("./home-public-data"); await reader.getHomePublicData();
   vi.setSystemTime(30_000); mocks.active.mockResolvedValue({ revision: 2, manifest: { ...active.manifest, version: "v2" } });
-  mocks.announcements.mockResolvedValue({ items: [], sources: [] }); mocks.holidays.mockResolvedValue({ holidays: [], stale: true });
+  mocks.announcements.mockResolvedValue([]); mocks.holidays.mockResolvedValue({ holidays: [], stale: true });
   expect(await reader.getHomePublicData()).toMatchObject({ initialAnnouncements: [], initialPublicHolidays: { stale: true } });
   vi.setSystemTime(60_000); mocks.active.mockResolvedValue({ ...active, revision: 3 });
-  mocks.announcements.mockResolvedValue({ items: [{ id: "v1" }], sources: [] });
+  mocks.announcements.mockResolvedValue([{ id: "v1" }]);
   expect((await reader.getHomePublicData()).initialAnnouncements[0].id).toBe("v1");
 });
 
