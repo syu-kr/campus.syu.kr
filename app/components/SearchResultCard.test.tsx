@@ -101,7 +101,7 @@ it("keeps the original notice link and localized full AI summary without a dupli
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-it("opens UISP search results in the localized detail page", () => {
+it("opens the official original directly from a UISP search result", () => {
   const title = "사업단 공지";
   render(
     <LocaleProvider locale="en">
@@ -119,6 +119,8 @@ it("opens UISP search results in the localized detail page", () => {
   );
 
   const detailLink = screen.getByRole("link", { name: title });
-  expect(detailLink).toHaveAttribute("href", "/en/announcements/uisp/uisp-743");
-  expect(detailLink).not.toHaveAttribute("target");
+  expect(detailLink).toHaveAttribute("href", "https://uisp.syu.ac.kr/bbs/board.php?bo_table=notice&wr_id=743");
+  expect(detailLink).toHaveAttribute("target", "_blank");
+  expect(detailLink).toHaveAttribute("rel", "noopener noreferrer");
+  expect(detailLink).not.toHaveAttribute("data-search-result-id");
 });

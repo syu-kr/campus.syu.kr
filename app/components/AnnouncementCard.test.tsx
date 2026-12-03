@@ -59,23 +59,33 @@ it("keeps the original notice as the only link when no AI summary is available",
   expect(original).toHaveFocus();
 });
 
-it("opens UISP notices in the localized detail page from list and home cards", () => {
+it("opens the school original directly from UISP list and home cards", () => {
   const uispNotice: Announcement = {
     ...announcement,
     id: "uisp-743",
     category: "uisp",
     url: "http://uisp-fixture.invalid/bbs/board.php?bo_table=notice&wr_id=743",
   };
+  const source = "https://uisp.syu.ac.kr/bbs/board.php?bo_table=notice&wr_id=743";
   const { rerender } = render(<AnnouncementCard announcement={uispNotice} href={uispNotice.url} external />);
-  expect(screen.getByRole("link")).toHaveAttribute("href", "/announcements/uisp/uisp-743");
-  expect(screen.getByRole("link")).not.toHaveAttribute("target");
+  expect(screen.getByRole("link")).toHaveAttribute("href", source);
+  expect(screen.getByRole("link")).toHaveAttribute("target", "_blank");
+  expect(screen.getByRole("link")).toHaveAttribute("rel", "noopener noreferrer");
 
   rerender(
     <LocaleProvider locale="en">
       <HomeNoticeCard notice={{ type: "announcement", data: uispNotice }} />
     </LocaleProvider>,
   );
-  expect(screen.getByRole("link")).toHaveAttribute("href", "/en/announcements/uisp/uisp-743");
+  expect(screen.getByRole("link")).toHaveAttribute("href", source);
+  expect(screen.getByRole("link")).toHaveAttribute("target", "_blank");
+
+  rerender(
+    <LocaleProvider locale="en">
+      <AnnouncementCard announcement={{ ...uispNotice, id: "uisp-legacy" }} href={uispNotice.url} external />
+    </LocaleProvider>,
+  );
+  expect(screen.getByRole("link")).toHaveAttribute("href", "/en/announcements/uisp/uisp-legacy");
   expect(screen.getByRole("link")).not.toHaveAttribute("target");
 });
 

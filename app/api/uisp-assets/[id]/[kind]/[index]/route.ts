@@ -1,6 +1,7 @@
+import { getUispPostId } from "@/lib/announcement-path";
 import { checkRateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { hasUispAnnouncement } from "@/lib/server/announcements";
-import { getUispPostId, readUispAsset } from "@/lib/server/uisp-notices";
+import { readUispAsset } from "@/lib/server/uisp-notices";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
