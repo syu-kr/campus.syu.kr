@@ -1,3 +1,4 @@
+import { getUispPostId } from "../announcement-path";
 import { readResponseBytes } from "./read-response-bytes";
 import { isUispImageUrl, parseUispNotice, type UispNotice } from "./uisp-notice-parser";
 import { getUispBoardUrl, getUispNoticeUrl } from "./uisp-origin.mjs";
@@ -6,10 +7,6 @@ const MAX_NOTICE_BYTES = 1024 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_ATTACHMENT_BYTES = 32 * 1024 * 1024;
 const ATTACHMENT_EXTENSION = /\.(?:pdf|hwp|hwpx|docx?|xlsx?|pptx?|odt|ods|odp|rtf|txt|csv|zip|7z|alz|egg|jpe?g|png|gif|webp|bmp|mp4|m4a|mp3|wav|mov|avi)$/i;
-
-export function getUispPostId(id: string): string | undefined {
-  return /^uisp-([1-9][0-9]{0,8})$/.exec(id)?.[1];
-}
 
 function fetchOrigin(url: string, signal: AbortSignal, headers: HeadersInit) {
   return fetch(url, { cache: "no-store", redirect: "error", signal, headers });

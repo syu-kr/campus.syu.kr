@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import type { AcademicSchedule, Announcement, PhoneNumber } from "@/types";
 import type { SearchCategoryItem } from "@/lib/home";
-import { getAnnouncementDetailPath } from "@/lib/announcement-path";
+import { getAnnouncementDetailPath, getPublicUispNoticeUrl } from "@/lib/announcement-path";
 import { getSearchSnippet, highlightText } from "@/lib/search";
 import { localizePath } from "@/lib/i18n";
 import { getCategoryLabel } from "@/lib/utils";
@@ -72,9 +72,11 @@ function ScheduleSearchResultCard({ item, query }: { item: AcademicSchedule; que
 function AnnouncementSearchResultCard({ announcement, query }: { announcement: Announcement; query: string }) {
   const dictionary = useDictionary(), locale = useLocale();
   const isUisp = announcement.category === "uisp";
+  const uispUrl = isUisp ? getPublicUispNoticeUrl(announcement.id) : undefined;
   const href = isUisp
-    ? localizePath(getAnnouncementDetailPath(announcement.category, announcement.id), locale)
+    ? uispUrl ?? localizePath(getAnnouncementDetailPath(announcement.category, announcement.id), locale)
     : announcement.url;
+  const internal = isUisp && !uispUrl;
   const parts = splitPublicContentText(announcement.content || "");
   const contentFields = announcement.aiSummary?.summary ? {} : Object.fromEntries(parts.map((part, index) => [`contentParts.${index}`, part]));
   const translation = useContentTranslation({ kind: "announcement", id: announcement.id, category: announcement.category }, { ...announcementTranslationFields(announcement), ...contentFields });
@@ -83,11 +85,11 @@ function AnnouncementSearchResultCard({ announcement, query }: { announcement: A
     <Card key={announcement.id} clickable={Boolean(href)} className="relative">
       {href && (
         <Link
-          data-search-result-id={isUisp ? `announcement:${announcement.category}:${announcement.id}` : undefined}
+          data-search-result-id={internal ? `announcement:${announcement.category}:${announcement.id}` : undefined}
           href={href}
           prefetch={false}
-          target={isUisp ? undefined : "_blank"}
-          rel={isUisp ? undefined : "noopener noreferrer"}
+          target={internal ? undefined : "_blank"}
+          rel={internal ? undefined : "noopener noreferrer"}
           className="absolute inset-0 z-10 rounded-card focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
           aria-label={translation.text("title", announcement.title)}
         >

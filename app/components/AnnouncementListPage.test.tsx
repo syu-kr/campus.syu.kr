@@ -256,7 +256,7 @@ const uispPinnedNotice = {
 it("controls the UISP pinned rows separately without removing or duplicating notices", () => {
   const data = {
     ...initialPage,
-    items: [uispPinnedNotice, { ...initialPage.items[0], category: "uisp" as const }],
+    items: [uispPinnedNotice, { ...initialPage.items[0], id: "uisp-754", category: "uisp" as const, url: undefined }],
   };
   render(
     <QueryClientProvider client={client}>
@@ -268,6 +268,9 @@ it("controls the UISP pinned rows separately without removing or duplicating not
   const pinnedGroup = document.getElementById(toggle.getAttribute("aria-controls")!);
   expect(pinnedGroup).toContainElement(screen.getByRole("heading", { name: "사업단 고정 안내" }));
   expect(pinnedGroup).not.toContainElement(screen.getByRole("heading", { name: "서버 초기 공지" }));
+  const original = screen.getByRole("link", { name: "서버 초기 공지 공지" });
+  expect(original).toHaveAttribute("href", "https://uisp.syu.ac.kr/bbs/board.php?bo_table=notice&wr_id=754");
+  expect(original).toHaveAttribute("target", "_blank");
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
