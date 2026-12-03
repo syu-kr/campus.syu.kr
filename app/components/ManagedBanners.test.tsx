@@ -118,6 +118,92 @@ it("uses a populated server snapshot without an extra initial request", () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
+const allBanners: PublicBanner[] = [
+  { ...banner, endsAt: null },
+  { ...banner, id: "banner-site", placement: "site-top", endsAt: null },
+  { ...popup, id: "banner-popup" },
+];
+const homeWithBanners = (populated: boolean) => (
+  <LocaleProvider locale="ko">
+    {allBanners.map((item) => (
+      <ManagedBanners key={item.id} initialBanners={populated ? [item] : []} placement={item.placement} initialNow={now} />
+    ))}
+  </LocaleProvider>
+);
+const groupedBannerUrl = "/api/banners?placements=home,site-top,popup";
+
+it("counts home banner requests for steady polling, visibility recovery, and empty startup failures", async () => {
+  const requests = vi.mocked(fetch);
+  requests.mockImplementation(async (input) => {
+    const params = new URL(String(input), window.location.origin).searchParams;
+    const placements = (params.get("placement") ?? params.get("placements") ?? "").split(",");
+    return Response.json({ banners: allBanners.filter(item => placements.includes(item.placement)) });
+  });
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const mounted = render(homeWithBanners(true));
+  expect(requests).toHaveBeenCalledTimes(0);
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(requests).toHaveBeenCalledTimes(2);
+  expect(requests.mock.calls.map(([input]) => input)).toEqual([
+    groupedBannerUrl,
+    groupedBannerUrl,
+  ]);
+  visibility.mockReturnValue("hidden");
+  fireEvent(document, new Event("visibilitychange"));
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(requests).toHaveBeenCalledTimes(2);
+  visibility.mockReturnValue("visible");
+  fireEvent(document, new Event("visibilitychange"));
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+  expect(requests).toHaveBeenCalledTimes(3);
+  expect(screen.getByRole("dialog")).toBeVisible();
+  mounted.unmount();
+
+  requests.mockReset().mockImplementation(async () => Response.json({}, { status: 503 }));
+  const empty = render(homeWithBanners(false));
+  await act(async () => vi.advanceTimersByTimeAsync(3500));
+  expect(requests).toHaveBeenCalledTimes(3);
+  expect(requests.mock.calls.map(([input]) => input)).toEqual(Array(3).fill(groupedBannerUrl));
+  empty.unmount();
+
+  route.path = "/en/campus/roommates/private";
+  requests.mockClear();
+  render(homeWithBanners(false));
+  fireEvent(document, new Event("visibilitychange"));
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(requests).not.toHaveBeenCalled();
+});
+
+it("uses per-placement requests when the previous API explicitly rejects the grouped query", async () => {
+  const requests = vi.mocked(fetch);
+  let popupFailed = false;
+  requests.mockImplementation(async (input) => {
+    if (input === groupedBannerUrl) return Response.json({ error: "Unknown placement" }, { status: 400 });
+    const placement = new URL(String(input), window.location.origin).searchParams.get("placement");
+    if (placement === "popup" && !popupFailed) {
+      popupFailed = true;
+      return Response.json({ error: "Banners unavailable" }, { status: 503 });
+    }
+    return Response.json({ banners: allBanners.filter(item => item.placement === placement) });
+  });
+  render(homeWithBanners(false));
+  await act(async () => vi.advanceTimersByTimeAsync(1010));
+  const individual = allBanners.map(item => `/api/banners?placement=${item.placement}`);
+  expect(requests.mock.calls.map(([input]) => input)).toEqual([groupedBannerUrl, ...individual, individual[2]]);
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(screen.getAllByRole("heading", { name: banner.title })).toHaveLength(3);
+
+  await act(async () => vi.advanceTimersByTimeAsync(29_000));
+  expect(requests.mock.calls.slice(5).map(([input]) => input)).toEqual(individual);
+});
+
+it("keeps bounded grouped retries for a 400 with a different error", async () => {
+  vi.mocked(fetch).mockImplementation(async () => Response.json({ error: "Unexpected error" }, { status: 400 }));
+  render(homeWithBanners(false));
+  await act(async () => vi.advanceTimersByTimeAsync(3500));
+  expect(vi.mocked(fetch).mock.calls.map(([input]) => input)).toEqual(Array(3).fill(groupedBannerUrl));
+});
+
 it("opens a modal with focus and scroll lock, and Escape restores the previous focus", () => {
   render(<button>Return target</button>);
   const trigger = screen.getByRole("button", { name: "Return target" });trigger.focus();
