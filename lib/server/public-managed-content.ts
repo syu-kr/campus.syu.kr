@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { createHash } from "node:crypto";
+import { cache } from "react";
 import type { PublicManagedContentMetadata, PublicManagedPublication, PublicBanner } from "@/types/managed-content";
 
 export const PUBLIC_MANAGED_CONTENT_TAG = "site-managed-content-v2";
@@ -15,10 +16,10 @@ const readCachedRecords = unstable_cache(async () => {
   } finally { clearTimeout(timer); }
 }, [PUBLIC_MANAGED_CONTENT_TAG], { tags: [PUBLIC_MANAGED_CONTENT_TAG], revalidate: 30 });
 
-export async function getPublicManagedContentRecords(): Promise<PublicManagedContentMetadata[]> {
+export const getPublicManagedContentRecords = cache(async (): Promise<PublicManagedContentMetadata[]> => {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return [];
   return readCachedRecords();
-}
+});
 
 export async function getPublicManagedContentRecord(id: string): Promise<PublicManagedPublication | null> {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) return null;
