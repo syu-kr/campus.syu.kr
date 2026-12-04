@@ -124,14 +124,16 @@ async function sendNotification(
     }
 
     const result = await response.json();
-    console.log("✅ 알림 발송 성공:", JSON.stringify(result, null, 2));
-
-    // 실제 발송된 토큰 수 로깅
-    if (result.data) {
-      console.log(`   - 전체 토큰: ${result.data.tokensCount}`);
-      console.log(`   - 성공: ${result.data.successCount}`);
-      console.log(`   - 실패: ${result.data.failureCount}`);
+    const { tokensCount, successCount, failureCount } = result?.data ?? {};
+    if (result?.success !== true || ![tokensCount, successCount, failureCount].every(count => Number.isSafeInteger(count) && count >= 0)
+      || failureCount !== 0 || tokensCount !== successCount) {
+      throw new Error("발송 API가 전체 처리 완료를 확인하지 못했습니다");
     }
+
+    console.log("✅ 알림 발송 성공:", JSON.stringify(result, null, 2));
+    console.log(`   - 전체 토큰: ${tokensCount}`);
+    console.log(`   - 성공: ${successCount}`);
+    console.log(`   - 실패: ${failureCount}`);
 
     return result;
   } catch (error) {
@@ -151,27 +153,33 @@ async function logNotificationRecord(
     new Date(Date.now() + 90 * 86400000),
   );
 
-  await db.collection("notifications_scheduled").doc(recordId).set({
-    type: "daily-summary",
-    dedupeKey: context.dedupeKey,
-    koreaDate: context.koreaDate,
-    targetDate: context.targetDate,
-    dataSource: "public-data-json",
-    timestamp: admin.firestore.Timestamp.now(),
-    expires_at: expiresAt,
-    stats: {
-      academic: stats.find((s) => s.category === "academic")?.count || 0,
-      scholarship: stats.find((s) => s.category === "scholarship")?.count || 0,
-    },
-    executedBy: "github-actions",
-    status: "success",
-    copySource: copyResult.source,
-    aiModel: copyResult.model,
-    promptVersion: copyResult.promptVersion,
-    copyFallbackReason: copyResult.reason,
+  const recordRef = db.collection("notifications_scheduled").doc(recordId);
+  const created = await db.runTransaction(async transaction => {
+    if ((await transaction.get(recordRef)).exists) return false;
+
+    transaction.create(recordRef, {
+      type: "daily-summary",
+      dedupeKey: context.dedupeKey,
+      koreaDate: context.koreaDate,
+      targetDate: context.targetDate,
+      dataSource: "public-data-json",
+      timestamp: admin.firestore.Timestamp.now(),
+      expires_at: expiresAt,
+      stats: {
+        academic: stats.find((s) => s.category === "academic")?.count || 0,
+        scholarship: stats.find((s) => s.category === "scholarship")?.count || 0,
+      },
+      executedBy: "github-actions",
+      status: "success",
+      copySource: copyResult.source,
+      aiModel: copyResult.model,
+      promptVersion: copyResult.promptVersion,
+      copyFallbackReason: copyResult.reason,
+    });
+    return true;
   });
 
-  console.log("📝 Firestore에 기록 저장됨");
+  console.log(created ? "📝 Firestore에 기록 저장됨" : "📝 기존 예약 기록 유지");
 }
 
 interface DailyNotificationJobOptions {
