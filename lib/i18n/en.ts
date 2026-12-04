@@ -921,8 +921,6 @@ export const enDictionary = {
         shareLoaded: "Shared timetable loaded.",
         shareSemesterMismatch: "This shared timetable has a different or unverified semester and was not loaded.",
         shareCoursesMissing: "Shared timetable loaded without {count} courses unavailable in the current course data.",
-        sourceUpdatedAt: "Course source updated",
-        lastSuccessfulFetch: "Last successful fetch",
         staleDataNotice: "Showing previously available course information. Check SU-WINGs for changes before registering for courses.",
         shareCreateFailed: "Could not create a share link. Your selected courses remain in place. Please try again shortly.",
         shareCreated: "Share link created and copied to clipboard.",

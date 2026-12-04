@@ -197,12 +197,12 @@ describe("timetable recovery and mobile editing", () => {
     expect(screen.queryAllByRole("searchbox")).toHaveLength(width < 1024 ? 0 : 1);
   });
 
-  it("formats public semester and source-date metadata in English while retaining the raw dataset", () => {
+  it("formats the public semester label without displaying the source update date", () => {
     const data = { year: "2026", semester: "2학기 정규", updatedAt: "'26.09.10.(목)", courses: [] };
     responses.timetable = { success: true, data };
     render(<LocaleProvider locale="en"><TimetableBuilderClient /></LocaleProvider>);
     expect(screen.getAllByText("Based on 2026 Semester 2 (regular) timetable data.").length).toBeGreaterThan(0);
-    expect(screen.getByText("Course source updated: Sep 10, 2026")).toBeInTheDocument();
+    expect(screen.queryByText(/Course source updated/)).not.toBeInTheDocument();
     expect(data.semester).toBe("2학기 정규");expect(data.updatedAt).toBe("'26.09.10.(목)");
   });
 
@@ -341,13 +341,15 @@ describe("timetable recovery and mobile editing", () => {
     expect(screen.queryAllByRole("button", { name: "삭제" })).toHaveLength(0);
   });
 
-  it("shows the age and recovery action for an upstream fallback snapshot", () => {
+  it.each(["ko", "en"] as const)("keeps course recovery guidance without showing collection dates (%s)", (locale) => {
     responses.timetable.stale = true;
     responses.timetable.timestamp = "2026-10-01T00:00:00Z";
-    render(<TimetableBuilderClient />);
-    expect(screen.getByText(getDictionary("ko").pages.timetable.staleDataNotice)).toBeInTheDocument();
-    expect(screen.getByText(/마지막 정상 조회:/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "다시 불러오기" })).toBeInTheDocument();
+    responses.timetable.data = { ...(responses.timetable.data as object), updatedAt: "2026-09-10" };
+    render(<LocaleProvider locale={locale}><TimetableBuilderClient /></LocaleProvider>);
+    const text = getDictionary(locale).pages.timetable;
+    expect(screen.getByText(text.staleDataNotice)).toBeInTheDocument();
+    expect(screen.queryByText(/강의 원본 갱신일|마지막 정상 조회|Course source updated|Last successful fetch/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.retry })).toBeInTheDocument();
   });
 
   it("retries a rejected share after the current semester data recovers", () => {
