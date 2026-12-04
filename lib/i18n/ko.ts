@@ -909,8 +909,6 @@ export const koDictionary = {
         shareLoaded: "공유 시간표를 불러왔습니다.",
         shareSemesterMismatch: "공유 시간표의 학기가 현재 강의 정보와 다르거나 확인되지 않아 불러오지 않았습니다.",
         shareCoursesMissing: "현재 강의 정보에 없는 {count}개 과목을 제외하고 공유 시간표를 불러왔습니다.",
-        sourceUpdatedAt: "강의 원본 갱신일",
-        lastSuccessfulFetch: "마지막 정상 조회",
         staleDataNotice: "최근에 확인한 강의 정보를 보여드리고 있습니다. 수강신청 전 변경 사항을 SU-WINGs에서 확인해주세요.",
         shareCreateFailed: "공유 링크를 만들지 못했습니다. 선택한 강의는 유지됩니다. 잠시 후 다시 시도해주세요.",
         shareCreated: "공유 링크를 만들고 클립보드에 복사했습니다.",
