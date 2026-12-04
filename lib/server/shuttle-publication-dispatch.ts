@@ -1,0 +1,165 @@
+import { randomUUID } from "node:crypto";
+import { FieldValue, getFirestore, type Firestore, type Transaction } from "firebase-admin/firestore";
+import type { ShuttleAdminRequestState } from "../../types/shuttle-admin";
+import { initializeFirebaseAdmin } from "../firebaseAdmin";
+import { publicDataFirebaseEnabled } from "./public-data-storage";
+
+export const SHUTTLE_PUBLICATION_OUTBOX = "shuttle_admin_dispatch_outbox";
+export const SHUTTLE_PUBLICATION_REQUESTS = "shuttle_admin_requests";
+
+const OUTBOX_ID = /^([a-f0-9]{64})-([1-9]\d{0,14})$/;
+const DISPATCH_LEASE_MS = 60_000;
+const WORKER_ACK_WAIT_MS = 12 * 60_000;
+const MAX_DISPATCH_ATTEMPTS = 6;
+const RECONCILE_LIMIT = 10;
+const dispatchableStates = new Set<ShuttleAdminRequestState>(["queued", "processing", "verifying", "delayed"]);
+
+export type ShuttlePublicationDispatcher = (requestId: string) => Promise<{ runId?: number }>;
+
+export class ShuttleDispatchProviderError extends Error {
+  constructor(readonly operation: "installation-token" | "workflow-dispatch", readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+type OutboxItem = {
+  requestId: string;
+  sequence: number;
+  createdAt: number;
+  dueAt?: number;
+  attempts: number;
+  status: "pending" | "accepted" | "done" | "exhausted";
+  leaseToken?: string;
+};
+
+type RequestDispatchState = {
+  dispatchSequence?: number;
+  state: ShuttleAdminRequestState;
+  lease?: { expiresAt: number } | null;
+};
+
+type DispatchResult =
+  | { state: "disabled" | "missing" | "waiting" | "done" | "exhausted" | "reclaimed" }
+  | { state: "retry" | "exhausted"; attempts: number; providerDurationMs: number; operation?: string; providerStatus?: number }
+  | { state: "accepted"; runId?: number; attempts: number; dispatchAgeMs: number; providerDurationMs: number };
+
+export function isShuttlePublicationOutboxId(value: string) {
+  return OUTBOX_ID.test(value);
+}
+
+export function shuttlePublicationDispatchEnabled() {
+  return process.env.SHUTTLE_ADMIN_DISPATCH_ENABLED === "1" &&
+    process.env.SHUTTLE_ADMIN_PUBLISH_ENABLED === "1" && publicDataFirebaseEnabled();
+}
+
+export function createShuttlePublicationOutbox(
+  tx: Transaction, database: Firestore, requestId: string, sequence: number, now: number,
+) {
+  const id = `${requestId}-${sequence}`;
+  if (!isShuttlePublicationOutboxId(id)) throw new Error("Invalid shuttle publication dispatch ID");
+  const entry: OutboxItem = {
+    requestId, sequence, createdAt: now, dueAt: now, attempts: 0, status: "pending",
+  };
+  tx.create(database.collection(SHUTTLE_PUBLICATION_OUTBOX).doc(id), entry);
+}
+
+function firestore() {
+  initializeFirebaseAdmin();
+  return getFirestore();
+}
+
+async function claimShuttlePublicationDispatch(database: Firestore, outboxId: string, token: string) {
+  const parsed = OUTBOX_ID.exec(outboxId);
+  if (!parsed) throw new Error("Invalid shuttle publication dispatch ID");
+  const [, requestId, sequence] = parsed;
+  const outbox = database.collection(SHUTTLE_PUBLICATION_OUTBOX).doc(outboxId);
+  const requestRef = database.collection(SHUTTLE_PUBLICATION_REQUESTS).doc(requestId);
+  return database.runTransaction(async tx => {
+    const item = (await tx.get(outbox)).data() as OutboxItem | undefined;
+    if (!item) return { state: "missing" } as const;
+    if (item.status === "done" || item.status === "exhausted") return { state: item.status };
+    const now = Date.now();
+    if (item.dueAt === undefined || item.dueAt > now) return { state: "waiting" } as const;
+    if (item.requestId !== requestId || item.sequence !== Number(sequence)) {
+      throw new Error("Shuttle publication dispatch fields do not match its ID");
+    }
+    // The courier needs request state only. The timetable body can be hundreds of KiB.
+    const [snapshot] = await tx.getAll(requestRef, { fieldMask: ["dispatchSequence", "state", "lease"] });
+    const request = snapshot.data() as RequestDispatchState | undefined;
+    if (!request || request.dispatchSequence !== item.sequence || !dispatchableStates.has(request.state)) {
+      tx.update(outbox, { status: "done", dueAt: FieldValue.delete(), leaseToken: FieldValue.delete() });
+      return { state: "done" } as const;
+    }
+    if (request.state === "processing" && request.lease && request.lease.expiresAt > now) {
+      tx.update(outbox, { dueAt: request.lease.expiresAt });
+      return { state: "waiting" } as const;
+    }
+    if (item.attempts >= MAX_DISPATCH_ATTEMPTS) {
+      tx.update(outbox, { status: "exhausted", dueAt: FieldValue.delete(), leaseToken: FieldValue.delete() });
+      return { state: "exhausted" } as const;
+    }
+    const attempts = item.attempts + 1;
+    tx.update(outbox, { attempts, dueAt: now + DISPATCH_LEASE_MS, leaseToken: token });
+    return { state: "claimed", requestId, createdAt: item.createdAt, attempts } as const;
+  });
+}
+
+export async function processShuttlePublicationDispatch(
+  outboxId: string, dispatch: ShuttlePublicationDispatcher,
+): Promise<DispatchResult> {
+  if (!shuttlePublicationDispatchEnabled()) return { state: "disabled" };
+  const database = firestore(), token = randomUUID();
+  const claimed = await claimShuttlePublicationDispatch(database, outboxId, token);
+  if (claimed.state !== "claimed") return claimed;
+
+  const startedAt = Date.now();
+  let receipt: Awaited<ReturnType<ShuttlePublicationDispatcher>> | undefined;
+  let providerFailure: ShuttleDispatchProviderError | undefined;
+  try { receipt = await dispatch(claimed.requestId); }
+  catch (error) { if (error instanceof ShuttleDispatchProviderError) providerFailure = error; }
+  const finishedAt = Date.now();
+  const providerDurationMs = Math.max(0, finishedAt - startedAt);
+  const outbox = database.collection(SHUTTLE_PUBLICATION_OUTBOX).doc(outboxId);
+  return database.runTransaction(async tx => {
+    const current = (await tx.get(outbox)).data() as OutboxItem | undefined;
+    if (current?.leaseToken !== token) return { state: "reclaimed" };
+    if (receipt) {
+      tx.update(outbox, {
+        status: "accepted",
+        dispatchedAt: finishedAt,
+        workflowRunId: receipt.runId ?? FieldValue.delete(),
+        dueAt: finishedAt + WORKER_ACK_WAIT_MS,
+        leaseToken: FieldValue.delete(),
+      });
+      return {
+        state: "accepted", runId: receipt.runId, attempts: claimed.attempts,
+        dispatchAgeMs: Math.max(0, finishedAt - claimed.createdAt),
+        providerDurationMs,
+      };
+    }
+    const exhausted = claimed.attempts >= MAX_DISPATCH_ATTEMPTS;
+    const retryDelay = Math.min(15_000 * 2 ** (claimed.attempts - 1), 5 * 60_000);
+    tx.update(outbox, {
+      status: exhausted ? "exhausted" : "pending", dueAt: exhausted ? FieldValue.delete() : finishedAt + retryDelay,
+      leaseToken: FieldValue.delete(),
+    });
+    return {
+      state: exhausted ? "exhausted" : "retry", attempts: claimed.attempts, providerDurationMs,
+      ...(providerFailure ? { operation: providerFailure.operation, providerStatus: providerFailure.status } : {}),
+    };
+  });
+}
+
+export async function reconcileShuttlePublicationDispatches(dispatch: ShuttlePublicationDispatcher) {
+  if (!shuttlePublicationDispatchEnabled()) return { scanned: 0, oldestDueAgeMs: 0, results: [], failed: 0 };
+  const now = Date.now();
+  const due = await firestore().collection(SHUTTLE_PUBLICATION_OUTBOX)
+    .where("dueAt", "<=", now).orderBy("dueAt").limit(RECONCILE_LIMIT).get();
+  const results = await Promise.allSettled(due.docs.map(document => processShuttlePublicationDispatch(document.id, dispatch)));
+  return {
+    scanned: due.size,
+    oldestDueAgeMs: Math.max(0, ...due.docs.map(document => now - (document.get("createdAt") as OutboxItem["createdAt"]))),
+    results: results.flatMap(result => result.status === "fulfilled" ? [result.value] : []),
+    failed: results.filter(result => result.status === "rejected").length,
+  };
+}

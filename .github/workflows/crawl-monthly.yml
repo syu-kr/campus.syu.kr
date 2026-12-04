@@ -2,13 +2,12 @@ name: Monthly Crawl - Phone & Schedule
 
 on:
   schedule:
-    # 매월 1일 15시(UTC) 실행 = KST 자정(00:00)
+    # UTC 매월 1일 15:00, KST 매월 2일 00:00
     - cron: "0 15 1 * *"
   workflow_dispatch: # 수동 실행 option
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: monthly-crawl
@@ -49,61 +48,114 @@ jobs:
       - name: Validate monthly crawl data
         run: python scripts/check_monthly_crawl_data.py
 
-      - name: Open monthly crawl pull request
+      - name: Prepare monthly data branch
+        id: monthly_branch
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          monthly_files=(public/data/phone-numbers.json public/data/schedules-major.json)
           changes="$(mktemp)"
           trap 'rm -f "$changes"' EXIT
           git diff --name-only -z HEAD > "$changes"
           git ls-files --others --exclude-standard -z >> "$changes"
           while IFS= read -r -d '' file; do
-            if [[ ! "$file" =~ ^public/data/(phone-[^/]+|schedules-[^/]+)\.json$ ]]; then
-              echo "Refusing a change outside monthly data: $file"
-              exit 1
-            fi
+            case "$file" in
+              "${monthly_files[0]}"|"${monthly_files[1]}") ;;
+              *)
+                echo "Refusing a change outside monthly data: $file"
+                exit 1
+                ;;
+            esac
           done < "$changes"
 
-          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          git add public/data/phone-*.json public/data/schedules-*.json
-
+          git add -- "${monthly_files[@]}"
           if git diff --cached --quiet; then
             echo "No changes to commit."
             exit 0
           fi
 
-          digest="$(git diff --cached --binary -- public/data/phone-*.json public/data/schedules-*.json | sha256sum | cut -d ' ' -f 1)"
+          digest="$(git diff --cached --binary -- "${monthly_files[@]}" | sha256sum | cut -d ' ' -f 1)"
           branch="automation/monthly-reference-data-$digest"
           remote="$(git ls-remote --heads origin "refs/heads/$branch")"
           if [ -n "$remote" ]; then
             git fetch --no-tags --depth 1 origin "refs/heads/$branch"
-            if ! git diff --cached --quiet FETCH_HEAD -- public/data/phone-*.json public/data/schedules-*.json; then
+            if ! git diff --cached --quiet FETCH_HEAD -- "${monthly_files[@]}"; then
               echo "Existing monthly branch has different data; refusing to replace it."
               exit 1
             fi
+            head="$(git rev-parse FETCH_HEAD)"
+            data_only="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$head" \
+              --jq 'all(.files[]; .filename == "public/data/phone-numbers.json" or .filename == "public/data/schedules-major.json")')"
+            if [ "$data_only" != true ]; then
+              echo "Existing monthly branch has changes outside monthly data."
+              exit 1
+            fi
           else
+            git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git config --local user.name "github-actions[bot]"
             git switch -c "$branch"
             git commit -m "chore: update monthly reference data"
             git push origin "$branch"
           fi
+          printf 'branch=%s\n' "$branch" >> "$GITHUB_OUTPUT"
 
-          existing="$(gh pr list --state open --base main --head "$branch" --json number --jq '.[0].number // empty')"
+      - name: Create monthly pull request token
+        if: steps.monthly_branch.outputs.branch != ''
+        id: monthly_pr_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MONTHLY_PR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MONTHLY_PR_APP_PRIVATE_KEY }}
+          owner: syu-kr
+          repositories: campus.syu.kr
+          permission-contents: read
+          permission-pull-requests: write
+
+      - name: Open monthly crawl pull request
+        if: steps.monthly_branch.outputs.branch != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.monthly_pr_token.outputs.token }}
+          MONTHLY_BRANCH: ${{ steps.monthly_branch.outputs.branch }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Missing monthly pull request app token."
+            exit 1
+          fi
+
+          find_open_pr() {
+            gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f base=main -f "head=$GITHUB_REPOSITORY_OWNER:$MONTHLY_BRANCH" \
+              --jq '.[0].number // empty'
+          }
+          existing="$(find_open_pr)"
           if [ -n "$existing" ]; then
             echo "Monthly data already has open pull request #$existing."
             exit 0
           fi
-          if gh pr create \
-            --base main \
-            --head "$branch" \
-            --title "chore: update monthly reference data" \
-            --body "Automated phone directory and academic schedule update. Review the data diff and required checks before merging."; then
+          if gh api --method POST "repos/$GITHUB_REPOSITORY/pulls" \
+            -f base=main -f "head=$MONTHLY_BRANCH" \
+            -f "title=chore: update monthly reference data" \
+            -f "body=Automated phone directory and academic schedule update. Review the data diff and required checks before merging." \
+            --jq .html_url; then
             exit 0
           else
             status=$?
-            compare="https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
-            echo "::error::Monthly data branch is available, but PR creation failed. Review it manually: $compare"
-            printf '## Monthly data review required\n\nPR creation failed; data has not been merged or published. Review the existing branch: %s\n' "$compare" >> "$GITHUB_STEP_SUMMARY"
-            exit "$status"
           fi
+          existing="$(find_open_pr)"
+          if [ -n "$existing" ]; then
+            echo "Monthly data already has open pull request #$existing."
+            exit 0
+          fi
+          exit "$status"
+
+      - name: Report manual monthly pull request recovery
+        if: failure() && steps.monthly_branch.outputs.branch != ''
+        shell: bash
+        env:
+          MONTHLY_BRANCH: ${{ steps.monthly_branch.outputs.branch }}
+        run: |
+          compare="https://github.com/$GITHUB_REPOSITORY/compare/main...$MONTHLY_BRANCH?expand=1"
+          echo "::error::Monthly data branch is available. Review it and open a PR manually: $compare"
+          printf '## Monthly data review required\n\nReview the existing branch and open a PR manually: %s\n' "$compare" >> "$GITHUB_STEP_SUMMARY"

@@ -12,12 +12,25 @@ import * as room from "@/app/api/meet/rooms/[roomId]/route";
 import * as participants from "@/app/api/meet/rooms/[roomId]/participants/route";
 import * as subscriptions from "@/app/api/notifications/subscribe/route";
 import * as notifications from "@/app/api/notifications/send/route";
+import * as shuttleDispatch from "@/app/api/internal/shuttle-publication-dispatch/route";
 import { isPublishedNow, mutateManagedContent, readPublishedManagedContentRecord, readPublishedManagedContentRecords } from "@/lib/server/managed-content";
+import { createShuttlePublicationOutbox, SHUTTLE_PUBLICATION_OUTBOX, SHUTTLE_PUBLICATION_REQUESTS } from "@/lib/server/shuttle-publication-dispatch";
+import { runScheduledDailyPush } from "@/lib/server/daily-push-scheduled";
+import { dailyPushSlotFromScheduleTime } from "@/lib/server/daily-push-slot";
+import { createDailyPushStore } from "@/lib/server/daily-push-store";
 import type { ManagedNoticeDraft } from "@/types/managed-content";
 
 // Only the external FCM transport is replaced; handlers, Auth, transactions and queries remain real.
 const { sendEachForMulticast } = vi.hoisted(() => ({ sendEachForMulticast: vi.fn() }));
 vi.mock("firebase-admin/messaging", () => ({ getMessaging: () => ({ sendEachForMulticast }) }));
+const { verifySchedulerOidc, dispatchWorkflow } = vi.hoisted(() => ({
+  verifySchedulerOidc: vi.fn(),
+  dispatchWorkflow: vi.fn(),
+}));
+vi.mock("@/lib/server/scheduler-oidc", () => ({ verifySchedulerOidc }));
+vi.mock("@/lib/server/shuttle-publication-github", () => ({
+  createShuttleGitHubDispatcher: () => dispatchWorkflow,
+}));
 
 const PROJECT = "demo-syu-roommates";
 const AUTH = "127.0.0.1:9098";
@@ -92,13 +105,106 @@ beforeEach(async () => {
   }));
 });
 
-afterEach(() => { expect(externalAttempts).toBe(0); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  expect(externalAttempts).toBe(0);
+});
 afterAll(async () => {
   globalThis.fetch = nativeFetch;
   await Promise.all(getApps().map(deleteApp));
 });
 
 describe("local real-handler service round trips", () => {
+  it("accepts a new shuttle outbox document once and reconciles a lost event with real Firestore transactions", async () => {
+    const path = "/api/internal/shuttle-publication-dispatch";
+    const environment = {
+      PUBLIC_DATA_BACKEND: "firebase",
+      SHUTTLE_ADMIN_PUBLISH_ENABLED: "1",
+      SHUTTLE_ADMIN_DISPATCH_ENABLED: "1",
+      SHUTTLE_DISPATCH_TARGET: "staging",
+      SHUTTLE_DISPATCH_FIREBASE_PROJECT: PROJECT,
+      SHUTTLE_DISPATCH_OIDC_AUDIENCE: `${ORIGIN}${path}`,
+      SHUTTLE_DISPATCH_EVENT_SUBJECT: "100000000000000000001",
+      SHUTTLE_DISPATCH_RECONCILE_SUBJECT: "100000000000000000002",
+      SHUTTLE_DISPATCH_RECONCILE_JOB: "shuttle-reconcile-fixture",
+    };
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", undefined);
+    await json(await shuttleDispatch.POST(request(path, { method: "POST" })), 404);
+    for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value);
+    verifySchedulerOidc.mockReset().mockImplementation(async (incoming, config) =>
+      incoming.headers.get("authorization") === `Bearer ${config.subject}`);
+    dispatchWorkflow.mockReset().mockResolvedValue({ runId: 42 });
+
+    const first = "a".repeat(64);
+    const missed = "b".repeat(64);
+    const publication = (id: string) => db().collection(SHUTTLE_PUBLICATION_REQUESTS).doc(id);
+    const outbox = (id: string) => db().collection(SHUTTLE_PUBLICATION_OUTBOX).doc(`${id}-1`);
+    await db().runTransaction(async tx => {
+      for (const id of [first, missed]) {
+        tx.create(publication(id), { state: "queued", dispatchSequence: 1 });
+        createShuttlePublicationOutbox(tx, db(), id, 1, Date.now());
+      }
+    });
+    const headers = {
+      "ce-type": "google.cloud.firestore.document.v1.created",
+      "ce-specversion": "1.0",
+      "ce-source": `//firestore.googleapis.com/projects/${PROJECT}/databases/(default)`,
+      "ce-subject": `documents/${SHUTTLE_PUBLICATION_OUTBOX}/${first}-1`,
+      "authorization": `Bearer ${environment.SHUTTLE_DISPATCH_EVENT_SUBJECT}`,
+    };
+    const delivery = () => shuttleDispatch.POST(request(path, { method: "POST", headers }));
+    await json(await shuttleDispatch.POST(request(path, {
+      method: "POST", headers: { ...headers, authorization: `Bearer ${environment.SHUTTLE_DISPATCH_RECONCILE_SUBJECT}` },
+    })), 401);
+    await json(await shuttleDispatch.POST(request(path, {
+      method: "POST", headers: { ...headers, "ce-source": "//firestore.googleapis.com/projects/other/databases/(default)" },
+    })), 400);
+    vi.stubEnv("SHUTTLE_DISPATCH_TARGET", "production");
+    await json(await delivery(), 503);
+    vi.stubEnv("SHUTTLE_DISPATCH_TARGET", "staging");
+    expect(dispatchWorkflow).not.toHaveBeenCalled();
+
+    const events = await Promise.all([delivery(), delivery()]);
+    const results = await Promise.all(events.map(response => json(response)));
+    expect(results.map(result => result.state)).toEqual(expect.arrayContaining(["accepted", "waiting"]));
+    expect(dispatchWorkflow.mock.calls).toEqual([[first]]);
+    expect((await outbox(first).get()).data()).toMatchObject({ attempts: 1, status: "accepted", workflowRunId: 42 });
+
+    const reconcile = () => shuttleDispatch.POST(request(path, { method: "POST", headers: {
+      "x-cloudscheduler-jobname": environment.SHUTTLE_DISPATCH_RECONCILE_JOB,
+      authorization: `Bearer ${environment.SHUTTLE_DISPATCH_RECONCILE_SUBJECT}`,
+    } }));
+    expect(await json(await reconcile())).toMatchObject({ scanned: 1, failed: 0 });
+    expect(dispatchWorkflow.mock.calls).toEqual([[first], [missed]]);
+    await publication(first).update({ state: "published" });
+    await outbox(first).update({ dueAt: Date.now() - 1 });
+    expect(await json(await reconcile())).toMatchObject({ results: [{ state: "done" }] });
+    expect((await outbox(first).get()).get("dueAt")).toBeUndefined();
+    expect(dispatchWorkflow).toHaveBeenCalledTimes(2);
+  });
+
+  it("freezes daily push copy and claims a duplicate scheduler slot only once in Firestore", async () => {
+    const slot = dailyPushSlotFromScheduleTime("2026-12-03T23:00:00Z");
+    if (!slot) throw new Error("Fixture should be a Friday 08:00 KST slot");
+    const now = Date.parse("2026-12-04T08:03:00+09:00");
+    const store = createDailyPushStore(db(), slot);
+    const payload = { title: "테스트 제목", body: "테스트 본문", dataVersion: "isolated-source-v1" };
+    await store.prepare(payload);
+    expect(await store.prepare({ ...payload, title: "재호출에서 생성한 문구" })).toEqual({ status: "prepared", payload });
+    const send = vi.fn(async () => "sent" as const);
+    const readSnapshot = vi.fn();
+    const buildCopy = vi.fn();
+    const dependencies = { now: () => now, store, send, readSnapshot, buildCopy };
+    const statuses = await Promise.all([runScheduledDailyPush(slot, dependencies), runScheduledDailyPush(slot, dependencies)]);
+    expect(statuses).toContain("sent");
+    expect(send).toHaveBeenCalledExactlyOnceWith(payload, slot);
+    expect(readSnapshot).not.toHaveBeenCalled();
+    expect(buildCopy).not.toHaveBeenCalled();
+    expect(await store.read()).toEqual({ status: "sent" });
+    expect(await runScheduledDailyPush(slot, { ...dependencies, now: () => now + 86_400_000 })).toBe("expired");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("persists an inquiry, lists it only for an authenticated administrator, and records status history", async () => {
     const input = { type: "bug", title: "로컬 문의 접수 시험", message: "실제 사용자에게 전달하지 않는 합성 문의입니다.", contact: "test@example.invalid", pageUrl: `${ORIGIN}/more/contact` };
     const { id } = await json<{ id: string }>(await contact.POST(request("/api/contact", { body: input })));

@@ -1,20 +1,16 @@
 // scripts/send-daily-notification.ts
 import { createHash } from "crypto";
-import type { DailyCrawlDataFile } from "../lib/crawl-data-contract";
 import { readDailyCrawlDataJson } from "../lib/server/crawl-data";
+import { DAILY_PUSH_SOURCES, getDailyPushAnnouncementStats, type DailyPushAnnouncement } from "../lib/server/daily-push-announcements";
 import {
   buildDailyPushCopy,
   type AnnouncementStats,
   type DailyPushCopyResult,
 } from "../lib/server/daily-push-copy";
+import { createDailyPushSender, dailyPushDefaults, inspectDailyPushSources, PRODUCTION_DAILY_PUSH_ORIGIN, runScheduledDailyPush } from "../lib/server/daily-push-scheduled";
+import { dailyPushSlotForDate, dailyPushWindow } from "../lib/server/daily-push-slot";
+import { createDailyPushStore } from "../lib/server/daily-push-store";
 import { admin, initializeScriptFirestore } from "./firebase-admin";
-
-interface AnnouncementData {
-  title: string;
-  date: string;
-  category: string;
-  [key: string]: unknown;
-}
 
 interface DailyNotificationContext {
   dedupeKey: string;
@@ -26,54 +22,20 @@ interface KoreaDayWindow {
   dateKey: string;
 }
 
-const DAILY_ANNOUNCEMENT_SOURCES: Record<string, DailyCrawlDataFile> = {
-  academic: "announcements-academic.json",
-  scholarship: "announcements-scholarship.json",
-};
-
 async function getAnnouncementStats(
   targetWindow: KoreaDayWindow,
 ): Promise<AnnouncementStats[]> {
   return Promise.all(
-    Object.entries(DAILY_ANNOUNCEMENT_SOURCES).map(([category, filename]) =>
-      getAnnouncementStatsFromJSON(category, filename, targetWindow),
-    ),
+    Object.entries(DAILY_PUSH_SOURCES).map(async ([category, filename]) => {
+      try {
+        const announcements = await readDailyCrawlDataJson<DailyPushAnnouncement[]>(filename);
+        return getDailyPushAnnouncementStats(announcements, category, targetWindow.dateKey);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`${filename} 공지 JSON을 읽지 못했습니다: ${reason}`);
+      }
+    }),
   );
-}
-
-async function getAnnouncementStatsFromJSON(
-  category: string,
-  filename: DailyCrawlDataFile,
-  targetWindow: KoreaDayWindow,
-): Promise<AnnouncementStats> {
-  try {
-    const announcements =
-      await readDailyCrawlDataJson<AnnouncementData[]>(filename);
-
-    const filtered = announcements.filter((announcement) => {
-      return (
-        normalizeKoreaDateString(announcement.date) === targetWindow.dateKey
-      );
-    });
-
-    const items = filtered
-      .map((announcement) => ({
-        category,
-        title: readAnnouncementTitle(announcement.title),
-        date: normalizeKoreaDateString(announcement.date),
-      }))
-      .filter((item) => item.title);
-
-    return {
-      category,
-      count: filtered.length,
-      titles: items.map((item) => item.title).slice(0, 3),
-      items: items.slice(0, 8),
-    };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${filename} 공지 JSON을 읽지 못했습니다: ${reason}`);
-  }
 }
 
 async function sendNotification(
@@ -258,9 +220,44 @@ export async function runDailyNotificationJob(
   return { dryRun: false, stats, context, copyResult };
 }
 
+export async function runDailyNotificationEntry(env: Record<string, string | undefined> = process.env) {
+  if (env.DAILY_PUSH_SCHEDULER_MODE !== "cloud") return runDailyNotificationJob({ dryRun: env.DRY_RUN === "true" });
+  if (env.GITHUB_EVENT_NAME === "schedule") {
+    console.info("[daily-notification] Cloud Scheduler owns live delivery");
+    return { status: "cloud-owned" };
+  }
+  if (env.DRY_RUN === "true" && !env.DAILY_PUSH_SLOT_DATE) return runDailyNotificationJob({ dryRun: true });
+
+  const slot = dailyPushSlotForDate(env.DAILY_PUSH_SLOT_DATE ?? "");
+  if (!slot) throw new Error("Cloud mode requires an explicit weekday KST slot date (YYYY-MM-DD)");
+  if (env.DRY_RUN === "true") {
+    const sources = await inspectDailyPushSources(slot, dailyPushDefaults);
+    console.info("[daily-notification] Manual source check", { slotDate: slot.koreaDate, ready: Boolean(sources) });
+    return { status: sources ? "shadow-ready" : "shadow-sources-unavailable" };
+  }
+  if (env.GITHUB_EVENT_NAME !== "workflow_dispatch" || env.GITHUB_ACTIONS !== "true"
+    || env.GITHUB_REPOSITORY !== "syu-kr/campus.syu.kr" || env.GITHUB_REF !== "refs/heads/main") {
+    throw new Error("Live cloud recovery requires a manual run on the production repository's main branch");
+  }
+  const window = dailyPushWindow(slot, dailyPushDefaults.now());
+  if (window !== "open") throw new Error(`Daily push slot ${slot.koreaDate} is ${window}`);
+
+  if (env.API_URL !== PRODUCTION_DAILY_PUSH_ORIGIN && env.API_URL !== `${PRODUCTION_DAILY_PUSH_ORIGIN}/`) {
+    throw new Error("Live cloud recovery requires the production notification origin");
+  }
+  const send = createDailyPushSender(env.API_URL, env.PUSH_API_KEY);
+  const db = await initializeScriptFirestore();
+  const status = await runScheduledDailyPush(slot, { ...dailyPushDefaults, store: createDailyPushStore(db, slot), send });
+  console.info("[daily-notification] Manual recovery outcome", { status, slotDate: slot.koreaDate });
+  if (status !== "sent" && status !== "already-processed" && status !== "no-recipients") {
+    throw new Error(`Daily push slot ${slot.koreaDate}: ${status}`);
+  }
+  return { status };
+}
+
 async function main() {
   try {
-    await runDailyNotificationJob();
+    await runDailyNotificationEntry();
   } catch (error) {
     console.error("\n❌ Job 실패:", error);
     process.exitCode = 1;
@@ -327,20 +324,6 @@ function startOfKoreaDate({
   return new Date(
     Date.UTC(Number(year), Number(month) - 1, Number(day)) - 9 * 60 * 60 * 1000,
   );
-}
-
-function normalizeKoreaDateString(value: string): string {
-  const match = value.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})$/);
-  if (!match) return "";
-
-  const [, year, month, day] = match;
-  if (!year || !month || !day) return "";
-
-  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-}
-
-function readAnnouncementTitle(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
 }
 
 if (typeof require !== "undefined" && require.main === module) {
