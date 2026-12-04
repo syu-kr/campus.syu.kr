@@ -38,6 +38,34 @@ async function getAnnouncementStats(
   );
 }
 
+function completeDeliveryCounts(data: { tokensCount?: unknown; successCount?: unknown; failureCount?: unknown } | undefined) {
+  const { tokensCount, successCount, failureCount } = data ?? {};
+  if (typeof tokensCount !== "number" || !Number.isSafeInteger(tokensCount) || tokensCount < 0
+    || successCount !== tokensCount || failureCount !== 0) return undefined;
+  return { tokensCount, successCount, failureCount };
+}
+
+async function hasConfirmedDelivery(dedupeKey: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const db = await initializeScriptFirestore();
+    const id = createHash("sha256").update(dedupeKey).digest("hex");
+    const snapshot = await Promise.race([
+      db.collection("notification_send_locks").doc(id).get(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Notification send lock read timed out")), 3_000);
+      }),
+    ]);
+    const lock = snapshot.data();
+    return lock?.status === "sent" && lock.dedupe_key === dedupeKey && !!completeDeliveryCounts(lock.data);
+  } catch {
+    console.warn("[daily-notification] Could not confirm prior delivery. Using the usual send API dedupe check.");
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function sendNotification(
   stats: AnnouncementStats[],
   context: DailyNotificationContext,
@@ -124,11 +152,11 @@ async function sendNotification(
     }
 
     const result = await response.json();
-    const { tokensCount, successCount, failureCount } = result?.data ?? {};
-    if (result?.success !== true || ![tokensCount, successCount, failureCount].every(count => Number.isSafeInteger(count) && count >= 0)
-      || failureCount !== 0 || tokensCount !== successCount) {
+    const counts = result?.success === true ? completeDeliveryCounts(result.data) : undefined;
+    if (!counts) {
       throw new Error("발송 API가 전체 처리 완료를 확인하지 못했습니다");
     }
+    const { tokensCount, successCount, failureCount } = counts;
 
     console.log("✅ 알림 발송 성공:", JSON.stringify(result, null, 2));
     console.log(`   - 전체 토큰: ${tokensCount}`);
@@ -229,7 +257,18 @@ export async function runDailyNotificationJob(
 }
 
 export async function runDailyNotificationEntry(env: Record<string, string | undefined> = process.env) {
-  if (env.DAILY_PUSH_SCHEDULER_MODE !== "cloud") return runDailyNotificationJob({ dryRun: env.DRY_RUN === "true" });
+  if (env.DAILY_PUSH_SCHEDULER_MODE !== "cloud") {
+    const dryRun = env.DRY_RUN === "true";
+    const now = new Date();
+    if (env.GITHUB_EVENT_NAME === "schedule" && !dryRun) {
+      const { dedupeKey, koreaDate } = createDailyNotificationContext(now, createPreviousKoreaDayWindow(now));
+      if (await hasConfirmedDelivery(dedupeKey)) {
+        console.info("[daily-notification] Prior delivery confirmed", { slotDate: koreaDate });
+        return { status: "already-processed" };
+      }
+    }
+    return runDailyNotificationJob({ dryRun, now });
+  }
   if (env.GITHUB_EVENT_NAME === "schedule") {
     console.info("[daily-notification] Cloud Scheduler owns live delivery");
     return { status: "cloud-owned" };

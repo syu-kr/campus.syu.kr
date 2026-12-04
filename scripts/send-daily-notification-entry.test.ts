@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDailyNotificationEntry } from "./send-daily-notification";
 
-const mocks = vi.hoisted(() => ({ send: vi.fn(), store: vi.fn(), run: vi.fn(), inspect: vi.fn(), db: vi.fn() }));
+const mocks = vi.hoisted(() => ({ send: vi.fn(), store: vi.fn(), run: vi.fn(), inspect: vi.fn(), db: vi.fn(), readNotices: vi.fn() }));
 vi.mock("../lib/server/daily-push-scheduled", () => ({
   PRODUCTION_DAILY_PUSH_ORIGIN: "https://campus.syu.kr",
   createDailyPushSender: mocks.send,
@@ -10,8 +11,11 @@ vi.mock("../lib/server/daily-push-scheduled", () => ({
   runScheduledDailyPush: mocks.run,
 }));
 vi.mock("../lib/server/daily-push-store", () => ({ createDailyPushStore: mocks.store }));
-vi.mock("../lib/server/crawl-data", () => ({ readDailyCrawlDataJson: async () => [] }));
-vi.mock("./firebase-admin", () => ({ admin: {}, initializeScriptFirestore: mocks.db }));
+vi.mock("../lib/server/crawl-data", () => ({ readDailyCrawlDataJson: mocks.readNotices }));
+vi.mock("./firebase-admin", () => ({
+  admin: { firestore: { Timestamp: { fromDate: (date: Date) => date, now: () => new Date() } } },
+  initializeScriptFirestore: mocks.db,
+}));
 
 const liveManualEnv = {
   DAILY_PUSH_SCHEDULER_MODE: "cloud",
@@ -27,11 +31,18 @@ const liveManualEnv = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-06T23:01:00Z"));
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(new Date("2026-12-06T23:01:00Z"));
+  mocks.readNotices.mockResolvedValue([]);
   vi.stubEnv("PUSH_COPY_AI_ENABLED", "false");
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 it("preserves the default manual dry-run behavior without a slot", async () => {
   await expect(runDailyNotificationEntry({ DRY_RUN: "true" })).resolves.toMatchObject({ dryRun: true });
@@ -61,4 +72,85 @@ it("sends manual recovery through the same schedule core and fixed dedupe key", 
   expect(mocks.run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     koreaDate: "2026-12-07", targetDate: "2026-12-06", dedupeKey: "daily-summary:2026-12-07",
   }), expect.any(Object));
+});
+
+describe("legacy natural runs", () => {
+  const dedupeKey = "daily-summary:2026-12-04";
+  const legacyEnv = { GITHUB_EVENT_NAME: "schedule", DRY_RUN: "false" };
+  const readLock = vi.fn();
+  const doc = vi.fn();
+  const collection = vi.fn();
+  const writeSummary = vi.fn();
+  const createSummary = vi.fn();
+  const fetch = vi.fn();
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-04T20:27:28+09:00"));
+    vi.stubEnv("API_URL", "https://fixture.invalid");
+    vi.stubEnv("PUSH_API_KEY", "fixture-key");
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    readLock.mockResolvedValue({ data: () => undefined });
+    doc.mockReturnValue({ get: readLock });
+    collection.mockReturnValue({ doc });
+    writeSummary.mockImplementation(async callback => callback({
+      get: async () => ({ exists: false }), create: createSummary,
+    }));
+    mocks.db.mockResolvedValue({ collection, runTransaction: writeSummary });
+    fetch.mockImplementation(async () => Response.json({
+      success: true, data: { tokensCount: 1, successCount: 1, failureCount: 0 },
+    }));
+  });
+
+  it.each([0, 23])("skips an already confirmed same-day handoff with %d recipients before reading notices", async (count) => {
+    readLock.mockResolvedValue({ data: () => ({
+      status: "sent", dedupe_key: dedupeKey, data: { tokensCount: count, successCount: count, failureCount: 0 },
+    }) });
+    await expect(runDailyNotificationEntry(legacyEnv)).resolves.toEqual({ status: "already-processed" });
+    expect(collection).toHaveBeenCalledExactlyOnceWith("notification_send_locks");
+    expect(doc).toHaveBeenCalledExactlyOnceWith(createHash("sha256").update(dedupeKey).digest("hex"));
+    expect(readLock).toHaveBeenCalledOnce();
+    expect(mocks.readNotices).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(writeSummary).not.toHaveBeenCalled();
+  });
+
+  it("preserves the first legacy send after 08:30 when the lock is absent", async () => {
+    await expect(runDailyNotificationEntry(legacyEnv)).resolves.toMatchObject({ dryRun: false });
+    expect(fetch).toHaveBeenCalledOnce();
+    const body = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(body.dedupeKey).toBe(dedupeKey);
+    expect(body).not.toHaveProperty("scheduledFor");
+    expect(createSummary).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { status: "sending", dedupe_key: dedupeKey },
+    { status: "failed", dedupe_key: dedupeKey },
+    { status: "sent", dedupe_key: dedupeKey, data: { tokensCount: 2, successCount: 1, failureCount: 1 } },
+    { status: "sent", dedupe_key: dedupeKey, data: { tokensCount: "1", successCount: "1", failureCount: 0 } },
+    { status: "sent", dedupe_key: "daily-summary:2026-12-03", data: { tokensCount: 1, successCount: 1, failureCount: 0 } },
+  ])("leaves an unconfirmed lock to the usual API conflict handling (%j)", async (lock) => {
+    readLock.mockResolvedValue({ data: () => lock });
+    fetch.mockImplementation(async () => Response.json({ error: "fixture conflict" }, { status: 409 }));
+    await expect(runDailyNotificationEntry(legacyEnv)).rejects.toThrow(/409.*fixture conflict/);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(writeSummary).not.toHaveBeenCalled();
+  });
+
+  it("continues through the normal API when the lock cannot be read", async () => {
+    readLock.mockRejectedValue(new Error("fixture transport unavailable"));
+    await expect(runDailyNotificationEntry(legacyEnv)).resolves.toMatchObject({ dryRun: false });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("does not wait indefinitely for the preflight read", async () => {
+    readLock.mockReturnValue(new Promise(() => {}));
+    const result = runDailyNotificationEntry(legacyEnv);
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(fetch).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toMatchObject({ dryRun: false });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
 });
