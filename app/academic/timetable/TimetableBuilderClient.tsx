@@ -869,11 +869,6 @@ export function TimetableBuilderClient() {
             <p className="text-sm text-neutral-600 sm:text-base">
               {semesterBaseLabel}
             </p>
-            {response.data.updatedAt && (
-              <p className="mt-1 text-xs text-neutral-500">
-                {text.sourceUpdatedAt}: {formatSourceUpdatedAt(response.data.updatedAt, locale)}
-              </p>
-            )}
           </div>
           <button
             type="button"
@@ -894,23 +889,13 @@ export function TimetableBuilderClient() {
             type="warning"
             message={text.staleDataNotice}
             action={
-              <>
-                {response.timestamp && (
-                  <p className="mb-2 text-xs text-amber-900">
-                    {text.lastSuccessfulFetch}: {new Date(response.timestamp).toLocaleString(
-                      locale === "ko" ? "ko-KR" : "en-US",
-                      { timeZone: "Asia/Seoul" },
-                    )}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void refetch()}
-                  className={buttonStyles("secondary")}
-                >
-                  {text.retry}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className={buttonStyles("secondary")}
+              >
+                {text.retry}
+              </button>
             }
           />
         </div>
@@ -2512,16 +2497,6 @@ function formatSemesterBaseLabel(
   return sourceLabel
     ? `Based on ${sourceLabel} ${text.semesterBase}.`
     : text.semesterBase;
-}
-
-function formatSourceUpdatedAt(value: string, locale: Locale) {
-  if (locale === "ko") return value;
-  const match = value.trim().match(/^['’]?(\d{2}|\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})(?:\.?\s*\([^)]*\))?\.?$/);
-  if (!match) return value;
-  const year = Number(match[1]) + (match[1].length === 2 ? 2000 : 0), month = Number(match[2]), day = Number(match[3]);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return value;
-  return new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(date);
 }
 
 function getDayLabel(day: LectureDay, text: TimetableDictionary) {
