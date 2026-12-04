@@ -154,7 +154,7 @@ describe("read-only daily push observation", () => {
   it("uses the Firestore result after the cloud deadline even when a Scheduler attempt exists", async () => {
     const read = readFor();
     const config = read.get.getMockImplementation()!;
-    read.get.mockImplementation(async url => url.includes("cloudscheduler.googleapis.com")
+    read.get.mockImplementation(async url => url === `https://cloudscheduler.googleapis.com/v1/${fullJob}`
       ? { ...await config(url) as object, httpTarget: { httpMethod: "POST", uri: "https://campus.syu.kr/api/internal/daily-notification" } }
       : undefined);
     expect(await observeDailyPush({ ...options, mode: "cloud" }, read, () => slot + 30 * 60_000)).toMatchObject({
