@@ -13,8 +13,9 @@ import * as participants from "@/app/api/meet/rooms/[roomId]/participants/route"
 import * as subscriptions from "@/app/api/notifications/subscribe/route";
 import * as notifications from "@/app/api/notifications/send/route";
 import * as shuttleDispatch from "@/app/api/internal/shuttle-publication-dispatch/route";
+import * as shuttleAdmin from "@/app/api/admin/shuttle-schedules/route";
 import { isPublishedNow, mutateManagedContent, readPublishedManagedContentRecord, readPublishedManagedContentRecords } from "@/lib/server/managed-content";
-import { createShuttlePublicationOutbox, SHUTTLE_PUBLICATION_OUTBOX, SHUTTLE_PUBLICATION_REQUESTS } from "@/lib/server/shuttle-publication-dispatch";
+import { createShuttlePublicationOutbox, processShuttlePublicationDispatch, ShuttleDispatchProviderError, SHUTTLE_PUBLICATION_OUTBOX, SHUTTLE_PUBLICATION_REQUESTS, type ShuttlePublicationDispatcher } from "@/lib/server/shuttle-publication-dispatch";
 import { runScheduledDailyPush } from "@/lib/server/daily-push-scheduled";
 import { dailyPushSlotFromScheduleTime } from "@/lib/server/daily-push-slot";
 import { createDailyPushStore } from "@/lib/server/daily-push-store";
@@ -115,6 +116,101 @@ afterAll(async () => {
 });
 
 describe("local real-handler service round trips", () => {
+  const shuttleAdminPath = "/api/admin/shuttle-schedules";
+  const adminHeaders = () => ({ authorization: `Bearer ${adminToken}` });
+  const rejected = () => new ShuttleDispatchProviderError("installation-token", 403, "fixture");
+
+  async function seedShuttleRequest() {
+    vi.stubEnv("PUBLIC_DATA_BACKEND", "firebase");
+    vi.stubEnv("SHUTTLE_ADMIN_PUBLISH_ENABLED", "1");
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "1");
+    const id = "c".repeat(64);
+    const publication = db().collection(SHUTTLE_PUBLICATION_REQUESTS).doc(id);
+    const outbox = db().collection(SHUTTLE_PUBLICATION_OUTBOX);
+    await db().runTransaction(async tx => {
+      tx.create(publication, {
+        id, kind: "publish", state: "queued", dispatchSequence: 1, attempts: 0,
+        dates: [], routeIds: [], createdAt: new Date().toISOString(), reason: "fixture", actorUid: "fixture-admin",
+      });
+      createShuttlePublicationOutbox(tx, db(), id, 1, Date.now());
+    });
+    return { id, publication, original: outbox.doc(`${id}-1`), next: outbox.doc(`${id}-2`), third: outbox.doc(`${id}-3`) };
+  }
+
+  async function runShuttleDispatchAttempts(outboxId: string, dispatch: ShuttlePublicationDispatcher, firstAccepted = false) {
+    const original = db().collection(SHUTTLE_PUBLICATION_OUTBOX).doc(outboxId);
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      // Make the next attempt due without changing the emulator SDK's clock.
+      await original.update({ dueAt: Date.now() - 1 });
+      if (attempt === 2 && firstAccepted) await original.update({ dispatchAfter: Date.now() - 1 });
+      expect(await processShuttlePublicationDispatch(original.id, dispatch)).toMatchObject({
+        state: attempt === 1 && firstAccepted ? "accepted" : attempt === 6 ? "exhausted" : "retry", attempts: attempt,
+      });
+    }
+    expect((await original.get()).data()).toMatchObject({ status: "exhausted", attempts: 6 });
+    expect((await original.get()).get("dueAt")).toBeUndefined();
+  }
+
+  const retryShuttlePublication = (id: string, headers: Record<string, string> = adminHeaders()) => shuttleAdmin.POST(request(shuttleAdminPath, {
+    headers, body: { action: "retry", id },
+  }));
+
+  it("lets an operator retry a queued shuttle request after all deliveries were rejected", async () => {
+    const { id, publication, original, next, third } = await seedShuttleRequest();
+    const dispatch = vi.fn<ShuttlePublicationDispatcher>().mockRejectedValue(rejected())
+      .mockRejectedValueOnce(new ShuttleDispatchProviderError("workflow-dispatch", 422, "fixture"));
+    await runShuttleDispatchAttempts(original.id, dispatch);
+    expect(dispatch).toHaveBeenCalledTimes(6);
+    expect((await original.get()).get("rejectedAttempts")).toBe(6);
+    expect((await publication.get()).data()).toMatchObject({ state: "queued", dispatchSequence: 1, dispatchRetryable: true });
+    expect(await json(await shuttleAdmin.GET(request(`${shuttleAdminPath}?view=tracked&requestId=${id}`, {
+      headers: adminHeaders(),
+    })))).toMatchObject({ requests: [{ id, state: "queued", dispatchRetryable: true }] });
+    await json(await retryShuttlePublication(id, {}), 401);
+
+    await Promise.all([retryShuttlePublication(id), retryShuttlePublication(id)].map(async response =>
+      json(await response)));
+    expect((await publication.get()).data()).toMatchObject({ state: "queued", dispatchSequence: 2 });
+    expect((await publication.get()).get("dispatchRetryable")).toBeUndefined();
+    expect((await next.get()).data()).toMatchObject({ status: "pending", attempts: 0, sequence: 2 });
+    expect((await third.get()).exists).toBe(false);
+    expect(await processShuttlePublicationDispatch(original.id, dispatch)).toEqual({ state: "exhausted" });
+    expect(dispatch).toHaveBeenCalledTimes(6);
+  });
+
+  it.each([
+    ["accepted with no run ID", {}],
+    ["accepted with a run ID", { runId: 52 }],
+    ["an ambiguous transport failure", new Error("fixture timeout")],
+    ["an ambiguous provider error", new ShuttleDispatchProviderError("workflow-dispatch", 503, "fixture")],
+  ])("keeps the shuttle request queued without a new generation after %s", async (_label, firstResult) => {
+    const { id, publication, original, next } = await seedShuttleRequest();
+    const dispatch = vi.fn<ShuttlePublicationDispatcher>().mockRejectedValue(rejected());
+    if (firstResult instanceof Error) dispatch.mockRejectedValueOnce(firstResult);
+    else dispatch.mockResolvedValueOnce(firstResult);
+    await runShuttleDispatchAttempts(original.id, dispatch, !(firstResult instanceof Error));
+    expect((await original.get()).get("rejectedAttempts")).toBe(5);
+    expect((await publication.get()).get("dispatchRetryable")).toBeUndefined();
+    await json(await retryShuttlePublication(id));
+    expect((await publication.get()).data()).toMatchObject({ state: "queued", dispatchSequence: 1 });
+    expect((await next.get()).exists).toBe(false);
+  });
+
+  it("does not replace the generation of a worker that claims the request during the final rejection", async () => {
+    const { id, publication, original, next } = await seedShuttleRequest();
+    const lease = { token: "fixture-worker", expiresAt: Date.now() + 60_000 };
+    const dispatch = vi.fn<ShuttlePublicationDispatcher>().mockImplementation(async () => {
+      if (dispatch.mock.calls.length === 6) await publication.update({ state: "processing", lease });
+      throw rejected();
+    });
+    await runShuttleDispatchAttempts(original.id, dispatch);
+    expect((await original.get()).get("rejectedAttempts")).toBe(6);
+    expect((await publication.get()).get("dispatchRetryable")).toBeUndefined();
+    await json(await retryShuttlePublication(id));
+    expect((await publication.get()).data()).toMatchObject({ state: "processing", dispatchSequence: 1, lease });
+    expect((await next.get()).exists).toBe(false);
+  });
+
   it("accepts a new shuttle outbox document once and reconciles a lost event with real Firestore transactions", async () => {
     const path = "/api/internal/shuttle-publication-dispatch";
     const environment = {

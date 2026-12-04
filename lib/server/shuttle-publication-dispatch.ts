@@ -13,6 +13,7 @@ const QUEUE_WARNING_MS = 10 * 60_000;
 const WORKER_ACK_WAIT_MS = 12 * 60_000;
 const MAX_DISPATCH_ATTEMPTS = 6;
 const RECONCILE_LIMIT = 10;
+const rejectedWorkflowStatuses = new Set([400, 401, 403, 404, 422]);
 const dispatchableStates = new Set<ShuttleAdminRequestState>(["queued", "processing", "verifying", "delayed"]);
 
 export type ShuttlePublicationDispatcher = (requestId: string) => Promise<{ runId?: number }>;
@@ -31,12 +32,14 @@ type OutboxItem = {
   dispatchAfter?: number;
   queueWarned?: boolean;
   attempts: number;
+  rejectedAttempts?: number;
   status: "pending" | "accepted" | "done" | "exhausted";
   leaseToken?: string;
 };
 
 type RequestDispatchState = {
   dispatchSequence?: number;
+  activationRevision?: number;
   state: ShuttleAdminRequestState;
   lease?: { expiresAt: number } | null;
 };
@@ -65,6 +68,15 @@ export function createShuttlePublicationOutbox(
     requestId, sequence, createdAt: now, dueAt: now, attempts: 0, status: "pending",
   };
   tx.create(database.collection(SHUTTLE_PUBLICATION_OUTBOX).doc(id), entry);
+}
+
+export async function isExhaustedShuttleDispatchRetryable(
+  tx: Transaction, database: Firestore, requestId: string, sequence: number,
+) {
+  const ref = database.collection(SHUTTLE_PUBLICATION_OUTBOX).doc(`${requestId}-${sequence}`);
+  const item = (await tx.get(ref)).data() as OutboxItem | undefined;
+  return item?.requestId === requestId && item.sequence === sequence && item.status === "exhausted" &&
+    item.attempts === MAX_DISPATCH_ATTEMPTS && item.rejectedAttempts === item.attempts;
 }
 
 function firestore() {
@@ -157,9 +169,24 @@ export async function processShuttlePublicationDispatch(
       };
     }
     const exhausted = claimed.attempts >= MAX_DISPATCH_ATTEMPTS;
+    const rejected = providerFailure && (
+      providerFailure.operation === "installation-token" || rejectedWorkflowStatuses.has(providerFailure.status)
+    );
+    // An accepted or unrecorded result leaves this count below the number of attempts.
+    const rejectedAttempts = (current.rejectedAttempts ?? 0) + (rejected ? 1 : 0);
+    if (exhausted && rejectedAttempts === claimed.attempts) {
+      const requestRef = database.collection(SHUTTLE_PUBLICATION_REQUESTS).doc(claimed.requestId);
+      const [snapshot] = await tx.getAll(requestRef, { fieldMask: ["dispatchSequence", "state", "lease", "activationRevision"] });
+      const request = snapshot.data() as RequestDispatchState | undefined;
+      if (request?.dispatchSequence === current.sequence && request.state === "queued" &&
+          !request.activationRevision && (!request.lease || request.lease.expiresAt <= finishedAt)) {
+        tx.update(requestRef, { dispatchRetryable: true });
+      }
+    }
     const retryDelay = Math.min(15_000 * 2 ** (claimed.attempts - 1), 5 * 60_000);
     tx.update(outbox, {
       status: exhausted ? "exhausted" : "pending",
+      ...(rejected ? { rejectedAttempts } : {}),
       ...(exhausted
         ? { dueAt: FieldValue.delete(), dispatchAfter: FieldValue.delete() }
         : nextDispatchSchedule(current, finishedAt + retryDelay)),

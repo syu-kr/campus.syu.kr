@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { FieldPath, getFirestore, type DocumentSnapshot, type Firestore, type Query, type QueryDocumentSnapshot } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore, type DocumentSnapshot, type Firestore, type Query, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 import type { PublicHolidaySnapshot } from "../../types/public-holidays";
 import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "../../types/transit";
 import type { ShuttleAdminCandidate, ShuttleAdminDraft, ShuttleAdminHistory, ShuttleAdminHistoryState, ShuttleAdminRecordPage, ShuttleAdminRecordQuery, ShuttleAdminRecordScope, ShuttleAdminRequestKind, ShuttleAdminRequestState, ShuttleAdminRequestSummary, StoredShuttleDraft } from "../../types/shuttle-admin";
@@ -10,7 +10,7 @@ import { recoverRegularRestoreScopes, validateCandidateDates, validateRegularPub
 import { matchesShuttleAdminDraft, matchesShuttleAdminRecord } from "../shuttle-admin-record-scope";
 import type { PublicDataFile } from "../public-data-snapshot";
 import { activePublicDataReference, buildPublicDataSnapshotFromActive, firebasePublicDataStore, parseActivePublicData, publicDataFirebaseEnabled, readPublicSnapshotFile, readStoredPublicManifest, uploadPublicSnapshot, verifyPublicSnapshot, type ActivePublicData, type PublicDataStore } from "./public-data-storage";
-import { createShuttlePublicationOutbox, SHUTTLE_PUBLICATION_REQUESTS, shuttlePublicationDispatchEnabled } from "./shuttle-publication-dispatch";
+import { createShuttlePublicationOutbox, isExhaustedShuttleDispatchRetryable, SHUTTLE_PUBLICATION_REQUESTS, shuttlePublicationDispatchEnabled } from "./shuttle-publication-dispatch";
 import { shuttleContentVersion as shuttleScheduleVersion } from "./shuttle-snapshot-version";
 
 export { shuttleScheduleVersion };
@@ -122,6 +122,7 @@ function requestSummary(request: RequestSummaryFields): ShuttleAdminRequestSumma
   const { id, state, kind, reason, actorUid, createdAt, error, scheduleVersion } = request;
   return { id, state, kind, reason, actorUid, createdAt,
     ...recordScope({ ...request, regularScopes: request.candidate?.regularScopes ?? request.regularScopes }),
+    ...(state === "queued" && request.dispatchRetryable && shuttlePublicationDispatchEnabled() ? { dispatchRetryable: true } : {}),
     ...(error ? { error } : {}), ...(scheduleVersion ? { scheduleVersion } : {}) };
 }
 
@@ -132,7 +133,7 @@ function historySummary(entry: StoredHistory): ShuttleAdminHistory {
 }
 
 const scopeFields = ["dates", "routeIds", "routeDates", "regularScopes"] as const;
-const requestSummaryFields = ["id", "state", "kind", "reason", "actorUid", "createdAt", "error", "scheduleVersion", ...scopeFields, "candidate.regularScopes"] as const;
+const requestSummaryFields = ["id", "state", "kind", "reason", "actorUid", "createdAt", "error", "scheduleVersion", "dispatchRetryable", ...scopeFields, "candidate.regularScopes"] as const;
 const historyFields = ["id", "requestId", "kind", "reason", "actorUid", "createdAt", "previousScheduleVersion", "scheduleVersion", "snapshotVersion", "verificationState", ...scopeFields] as const;
 
 export async function getLatestShuttlePublicationTime(): Promise<string | undefined> {
@@ -400,12 +401,19 @@ export async function retryShuttleRequest({ id, uid }: { id: string; uid: string
   return database.runTransaction(async tx => {
     const request = (await tx.get(ref)).data() as StoredRequest | undefined;
     if (!request) throw new ShuttleAdminStoreError("발행 요청을 찾을 수 없습니다.", 404, "REQUEST_NOT_FOUND");
-    if (request.activationRevision || request.state !== "failed") return requestSummary(request);
-    const retried = { ...request, state: "queued" as const, error: "", lease: null };
+    if (request.activationRevision) return requestSummary(request);
     const dispatchEnabled = shuttlePublicationDispatchEnabled();
+    if (request.state !== "failed") {
+      const sequence = request.dispatchSequence;
+      if (request.state !== "queued" || !dispatchEnabled || !request.dispatchRetryable || !sequence ||
+          (request.lease && request.lease.expiresAt > Date.now()) ||
+          !await isExhaustedShuttleDispatchRetryable(tx, database, id, sequence)) return requestSummary(request);
+    }
+    const retried = { ...request, state: "queued" as const, error: "", lease: null, dispatchRetryable: undefined };
     const dispatchSequence = (request.dispatchSequence ?? 0) + 1;
     tx.update(ref, {
       state: retried.state, error: retried.error, lease: null, lastRetryBy: uid,
+      ...(request.dispatchRetryable ? { dispatchRetryable: FieldValue.delete() } : {}),
       ...(dispatchEnabled || request.dispatchSequence !== undefined ? { dispatchSequence } : {}),
     });
     if (dispatchEnabled) createShuttlePublicationOutbox(tx, database, id, dispatchSequence, Date.now());
@@ -447,7 +455,10 @@ async function claimRequest(id: string) {
     if (request.lease && request.lease.expiresAt > Date.now()) return null;
     const lease = { token, expiresAt: Date.now() + LEASE_MS };
     const attempts = request.attempts + 1;
-    tx.update(ref, { state: "processing", lease, attempts });
+    tx.update(ref, {
+      state: "processing", lease, attempts,
+      ...(request.dispatchRetryable ? { dispatchRetryable: FieldValue.delete() } : {}),
+    });
     return { ...request, state: "processing" as const, lease, attempts };
   });
 }

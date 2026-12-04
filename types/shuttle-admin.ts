@@ -62,6 +62,7 @@ export type ShuttleAdminRequestSummary = ShuttleAdminRecordScope & {
   actorUid: string;
   createdAt: string;
   error?: string;
+  dispatchRetryable?: boolean;
   scheduleVersion?: string;
 };
 
