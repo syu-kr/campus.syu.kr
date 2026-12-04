@@ -10,22 +10,12 @@ import { localizePath } from "@/lib/i18n/routing";
 import { getKoreaDateTimeParts } from "@/lib/korea-time";
 import { PageTranslationStatus, useContentTranslation } from "./ContentTranslation";
 import { NativeManagedPopup } from "./NativeManagedPopup";
+import { bannerMediaPattern as mediaPattern, subscribeToBanners } from "./managed-banner-polling";
 import "@/app/styles/m3/managed-banners.css";
 
 function safeLink(value: string) {
   if (value.startsWith("/") && !value.startsWith("//") && !/[\\\u0000-\u0020]/.test(value)) return value;
   try { const url = new URL(value);return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; } catch { return ""; }
-}
-const mediaPattern = /^\/api\/content-media\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function validBanner(value: unknown): value is PublicBanner {
-  if (!value || typeof value !== "object") return false;
-  const item = value as PublicBanner;
-  return item.kind === "banner" && typeof item.id === "string" && Number.isSafeInteger(item.revision) &&
-    ["home", "site-top", "popup"].includes(item.placement) && ["notice", "event", "ad"].includes(item.category) &&
-    [item.title, item.description, item.imageAlt, item.imageDesktop, item.imageMobile, item.link].every(field => typeof field === "string") &&
-    [item.imageDesktop, item.imageMobile].every(field => !field || mediaPattern.test(field)) &&
-    [item.startsAt, item.endsAt].every(field => field === null || (typeof field === "string" && Number.isFinite(Date.parse(field)))) &&
-    typeof item.dismissible === "boolean" && Number.isFinite(item.priority);
 }
 const storageKey = (item: PublicBanner) => `campus-banner:${item.id}:${item.revision}`;
 const visibleAt = (item: PublicBanner, now: number) => (!item.startsAt || Date.parse(item.startsAt) <= now) && (!item.endsAt || now < Date.parse(item.endsAt));
@@ -67,42 +57,14 @@ export function ManagedBanners({ initialBanners, placement, initialNow, nonce }:
   }, [items, placement, storageSnapshot]);
   useEffect(() => {
     if (excluded) return;
-    let disposed = false;
-    let inFlight = false;
-    let recovered = initialBanners.length > 0;
-    let recoveryAttempts = 0;
-    let recoveryTimer: number | undefined;
-    let controller: AbortController | undefined;
-    let requestTimer: number | undefined;
-    const poll = async () => {
-      setNow(Date.now());
-      if (document.visibilityState === "hidden" || inFlight) return;
-      window.clearTimeout(recoveryTimer);
-      inFlight = true;
-      const request = new AbortController();
-      controller = request;
-      requestTimer = window.setTimeout(() => request.abort(), 8000);
-      try {
-        const response = await fetch(`/api/banners?placement=${placement}`, { signal: request.signal, cache: "no-store" });
-        if (!response.ok) return;
-        const body: unknown = await response.json();
-        if (!disposed && body && typeof body === "object" && "banners" in body && Array.isArray(body.banners) && body.banners.every(validBanner)) {
-          setItems(body.banners);
-          recovered = true;
-        }
-      } catch { /* Preserve the last public snapshot; expiration is checked separately. */ }
-      finally {
-        window.clearTimeout(requestTimer);
-        controller = undefined;
-        inFlight = false;
-        if (!disposed && !recovered && recoveryAttempts < 2) recoveryTimer = window.setTimeout(() => void poll(), ++recoveryAttempts * 1000);
-      }
-    };
-    const interval = window.setInterval(() => void poll(), 30_000);
-    if (!initialBanners.length) void poll();
-    const refresh = () => { if (document.visibilityState === "visible") void poll(); };
-    document.addEventListener("visibilitychange", refresh);
-    return () => { disposed = true;controller?.abort();window.clearTimeout(requestTimer);window.clearInterval(interval);window.clearTimeout(recoveryTimer);document.removeEventListener("visibilitychange", refresh); };
+    return subscribeToBanners({
+      placement,
+      recovered: initialBanners.length > 0,
+      publish(currentTime, updatedBanners) {
+        setNow(currentTime);
+        if (updatedBanners) setItems(updatedBanners);
+      },
+    });
   }, [placement, initialBanners.length, excluded]);
   useEffect(() => {
     const nextBoundary = [...items.flatMap(item => [item.startsAt, item.endsAt].map(value => value ? Date.parse(value) : Infinity)), ...Object.values(dismissed)].filter(time => time > now).sort((a, b) => a - b)[0];
