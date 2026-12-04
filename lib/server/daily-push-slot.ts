@@ -10,7 +10,7 @@ export interface DailyPushSlot {
   deadline: number;
 }
 
-function koreaDateKey(value: Date) {
+export function koreaDateKey(value: Date) {
   const { year, month, date } = getKoreaDateTimeParts(value);
   return `${year}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
 }

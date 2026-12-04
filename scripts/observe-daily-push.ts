@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { GoogleAuth } from "google-auth-library";
-import { dailyPushSlotForDate, dailyPushSlotFromScheduleTime } from "../lib/server/daily-push-slot";
+import { dailyPushSlotForDate, dailyPushSlotFromScheduleTime, koreaDateKey } from "../lib/server/daily-push-slot";
 import { readDailyPushTerminalObservation } from "./daily-push-terminal-observation";
 
 const MINUTE = 60_000;
@@ -44,14 +44,23 @@ function time(value: unknown) {
   return typeof value === "string" ? Date.parse(value) : Number.NaN;
 }
 
-function readOptions(args: string[]): Options {
+function readOptions(args: string[], now: number): Options {
   const { values } = parseArgs({ args, options: {
     mode: { type: "string" }, date: { type: "string" }, project: { type: "string" },
     region: { type: "string" }, job: { type: "string" }, receiver: { type: "string" }, source: { type: "string" },
+    scheduled: { type: "boolean", default: false },
   } });
-  const { mode, date, project, region, job, receiver, source } = values;
+  const { mode, project, region, job, receiver, source, scheduled } = values;
+  if (scheduled && values.date !== undefined) throw new Error("Choose a date or scheduled mode.");
+  const date = scheduled ? koreaDateKey(new Date(now)) : values.date;
   if ((mode !== "shadow" && mode !== "cloud") || !date || !project || !region || !job) {
-    throw new Error("Specify mode, weekday date, project, region, and job.");
+    throw new Error("Specify mode, weekday date or scheduled mode, project, region, and job.");
+  }
+  if (scheduled) {
+    const slot = dailyPushSlotForDate(date);
+    if (!slot || now < slot.scheduledAt + 5 * MINUTE || now > slot.deadline + 5 * MINUTE) {
+      throw new Error("Scheduled observation must run from 08:05 to 08:35 Korea time on a weekday.");
+    }
   }
   return { mode, date, project, region, job, receiver, source };
 }
@@ -215,15 +224,32 @@ export async function observeDailyPush(options: Options, read: Read, now = Date.
   return { date, mode, attempts: starts?.length, start, shadow, terminal, outcome };
 }
 
-async function main() {
-  const options = readOptions(process.argv.slice(2));
-  const auth = new GoogleAuth({ scopes: [
-    "https://www.googleapis.com/auth/cloud-platform.read-only",
-    ...(options.mode === "cloud" ? ["https://www.googleapis.com/auth/datastore"] : []),
-  ] });
+export async function runDailyPushObservationCli(
+  args: string[],
+  reader: (mode: Options["mode"]) => Read = googleRead,
+  now = Date.now,
+) {
+  const scheduled = args.includes("--scheduled");
+  let report: Awaited<ReturnType<typeof observeDailyPush>> | { outcome: "observation-unavailable" };
+  try {
+    const options = readOptions(args, now());
+    report = await observeDailyPush(options, reader(options.mode), now);
+  } catch {
+    report = { outcome: "observation-unavailable" };
+  }
+  const failure = report.outcome === "attention" || report.outcome === "observation-unavailable";
+  return {
+    report: scheduled ? { ...report, event: "daily-push-observation", severity: failure ? "ERROR" : "INFO" } : report,
+    exitCode: failure ? 2 : 0,
+    stderr: !scheduled && report.outcome === "observation-unavailable",
+  };
+}
+
+function googleRead(): Read {
+  const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
   let client: ReturnType<GoogleAuth["getClient"]> | undefined;
   const getClient = () => client ??= auth.getClient();
-  const read: Read = {
+  return {
     async get(url) {
       const response = await (await getClient()).request({
         url, method: "GET", timeout: 10_000, maxRedirects: 0, retry: false,
@@ -237,14 +263,12 @@ async function main() {
       })).data;
     },
   };
-  const result = await observeDailyPush(options, read);
-  console.log(JSON.stringify(result));
-  if (result.outcome === "attention") process.exitCode = 2;
 }
 
 if (typeof require !== "undefined" && require.main === module) {
-  main().catch(() => {
-    console.error(JSON.stringify({ outcome: "observation-unavailable" }));
-    process.exitCode = 2;
+  void runDailyPushObservationCli(process.argv.slice(2)).then(({ report, exitCode, stderr }) => {
+    const write = stderr ? console.error : console.log;
+    write(JSON.stringify(report));
+    process.exitCode = exitCode;
   });
 }

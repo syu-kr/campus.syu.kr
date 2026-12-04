@@ -1,5 +1,6 @@
+import { GoogleAuth } from "google-auth-library";
 import { describe, expect, it, vi } from "vitest";
-import { observeDailyPush } from "./observe-daily-push";
+import { observeDailyPush, runDailyPushObservationCli } from "./observe-daily-push";
 
 const options = {
   mode: "shadow" as const, date: "2026-12-04", project: "syu-shuttle-staging-261203",
@@ -169,5 +170,90 @@ describe("read-only daily push observation", () => {
     await expect(observeDailyPush({ ...options, date: "2026-12-05" }, read)).rejects.toThrow("Invalid daily push");
     expect(read.get).not.toHaveBeenCalled();
     expect(read.listLogs).not.toHaveBeenCalled();
+  });
+});
+
+describe("scheduled daily push observer", () => {
+  const args = ["--mode", "shadow", "--project", options.project, "--region", options.region,
+    "--job", options.job, "--receiver", options.receiver, "--source", options.source];
+
+  it.each(["shadow", "cloud"] as const)("requests an OAuth scope accepted by Scheduler in %s mode", async (mode) => {
+    const getClient = vi.spyOn(GoogleAuth.prototype, "getClient").mockRejectedValue(new Error("No real credentials in this test"));
+    try {
+      await runDailyPushObservationCli(["--scheduled", "--mode", mode, ...args.slice(2)], undefined, () => slot + 10 * 60_000);
+      expect(getClient).toHaveBeenCalledOnce();
+      expect(getClient.mock.contexts[0]).toMatchObject({
+        scopes: ["https://www.googleapis.com/auth/cloud-platform"],
+      });
+    } finally {
+      getClient.mockRestore();
+    }
+  });
+
+  it("uses the Korean date for both checkpoints and only reports an observation when evidence is available", async () => {
+    const logs = shadowLogs();
+    const read = vi.fn(() => readFor({ scheduler: logs.scheduler, relay: [] }));
+    const first = await runDailyPushObservationCli([...args, "--scheduled"], read, () => slot + 5 * 60_000);
+    expect(first).toMatchObject({ exitCode: 0, stderr: false, report: {
+      date: options.date, event: "daily-push-observation", severity: "INFO",
+      outcome: "pending", start: { state: "on-time" }, shadow: { state: "pending" },
+    } });
+
+    read.mockReturnValue(readFor(logs));
+    const second = await runDailyPushObservationCli([...args, "--scheduled"], read, () => slot + 10 * 60_000);
+    expect(second).toMatchObject({ exitCode: 0, report: {
+      date: options.date, event: "daily-push-observation", severity: "INFO", outcome: "observed",
+      start: { state: "on-time" }, shadow: { state: "on-time" },
+    } });
+  });
+
+  it("alerts when evidence is missing and recognizes its event timestamp when logs arrive later", async () => {
+    const read = vi.fn(() => readFor({ scheduler: [], relay: [] }));
+    expect(await runDailyPushObservationCli([...args, "--scheduled"], read, () => slot + 10 * 60_000)).toMatchObject({
+      exitCode: 2, stderr: false, report: { event: "daily-push-observation", severity: "ERROR", outcome: "attention",
+        start: { state: "not-observed" }, shadow: { state: "not-observed" } },
+    });
+    read.mockReturnValue(readFor());
+    expect(await runDailyPushObservationCli([...args, "--scheduled"], read, () => slot + 12 * 60_000)).toMatchObject({
+      exitCode: 0, report: { outcome: "observed", shadow: { state: "on-time", at: slot + 6067 } },
+    });
+  });
+
+  it("reports an absent terminal record at the 08:30 cloud checkpoint", async () => {
+    const read = readFor();
+    const shadowConfig = read.get.getMockImplementation()!;
+    read.get.mockImplementation(async url => url === `https://cloudscheduler.googleapis.com/v1/${fullJob}`
+      ? { ...await shadowConfig(url) as object,
+        httpTarget: { httpMethod: "POST", uri: "https://campus.syu.kr/api/internal/daily-notification" } }
+      : undefined);
+    const cloudArgs = ["--scheduled", "--mode", "cloud", "--project", options.project, "--region", options.region,
+      "--job", options.job];
+    expect(await runDailyPushObservationCli(cloudArgs, () => read, () => slot + 30 * 60_000)).toMatchObject({
+      exitCode: 2, report: { mode: "cloud", date: options.date, event: "daily-push-observation", severity: "ERROR",
+        start: { state: "on-time" }, terminal: { state: "missing" }, outcome: "attention" },
+    });
+  });
+
+  it.each([[5 * 60_000 - 1], [35 * 60_000 + 1], [(24 * 60 + 5) * 60_000]])(
+    "fails closed without Google reads when scheduled mode is outside its weekday window (%i ms)",
+    async (offset) => {
+      const read = vi.fn(() => readFor());
+      expect(await runDailyPushObservationCli([...args, "--scheduled"], read, () => slot + offset)).toEqual({
+        exitCode: 2, stderr: false,
+        report: { event: "daily-push-observation", severity: "ERROR", outcome: "observation-unavailable" },
+      });
+      expect(read).not.toHaveBeenCalled();
+    },
+  );
+
+  it("retains plain output for an explicit replay date and rejects using a date in scheduled mode", async () => {
+    const read = vi.fn(() => readFor());
+    expect(await runDailyPushObservationCli([...args, "--date", options.date], read, () => slot - 1)).toEqual({
+      exitCode: 0, stderr: false, report: { mode: "shadow", date: options.date, outcome: "pending" },
+    });
+    read.mockClear();
+    expect(await runDailyPushObservationCli([...args, "--date", options.date, "--scheduled"], read, () => slot + 600_000))
+      .toMatchObject({ exitCode: 2, report: { severity: "ERROR", outcome: "observation-unavailable" } });
+    expect(read).not.toHaveBeenCalled();
   });
 });

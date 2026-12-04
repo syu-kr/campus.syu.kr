@@ -30,6 +30,58 @@
 
 기한에 근거가 없으면 `not-observed`, 로그 조회에 실패하면 `observation-unavailable`을 출력한다. 늦게 도착한 기록은 이벤트 시각을 기준으로 다시 판정한다. 실행 주체와 경보 전달 경로를 실제 환경에서 검증하고 종료 코드 2를 운영 알림에 연결한다. 운영 전환 판단에는 10개의 자연 슬롯을 각각 대조한다.
 
+#### 예약 실행과 누락 경보
+
+검증한 Git 소스에서 `docker build --platform=linux/amd64 -f infra/daily-push-observer.Dockerfile -t "$OBSERVER_IMAGE" .`로 관찰기 이미지를 만든다. Cloud Run Jobs에는 이미지 다이제스트를 지정한다. 기존 `--date YYYY-MM-DD` 대신 `--scheduled`를 사용하면 한국 날짜를 선택한다. 예약 모드는 평일 08:05~08:35 KST에만 조회한다. 로그에 `event=daily-push-observation`과 `severity`를 남기며, 기한 이후에 일어난 이벤트와 필요한 근거가 아직 없는 상태에는 종료 코드 2를 반환한다.
+
+| Cloud Run Job | Scheduler 설정 (`Asia/Seoul`) | 읽는 범위 |
+| --- | --- | --- |
+| `daily-push-observer-start` | `5 8 * * 1-5` | Scheduler 시작. 현재 관찰 중인 발송 경로에 맞춰 `shadow` 또는 `cloud` 사용 |
+| `daily-push-observer-shadow` | `10 8 * * 1-5` | `shadow` 수신 로그와 HTTP 응답. 격리 시범에서 실행 |
+| `daily-push-observer-terminal` | `30 8 * * 1-5` | `cloud` 발송 잠금 및 완료 기록. 운영 전환 승인 이후 실행 |
+
+포함된 이미지 진입점에 `--scheduled,--mode,MODE,--project,MEASURED_PROJECT,--region,MEASURED_REGION,--job,MEASURED_JOB`을 인자로 전달한다. shadow에서는 `--receiver,RECEIVER,--source,SHA`를 추가한다. `--job`은 관찰 대상인 08:00 발송 Scheduler 이름이다. 각 Cloud Run Job은 태스크 1개와 재시도 0회로 실행한다. 이미지에서 사용하는 관찰 계정에는 관찰 대상의 Scheduler 설정과 로그 조회 권한을 주고, Cloud 모드에서만 Firestore 읽기 권한을 추가한다. Scheduler 호출용 계정의 `roles/run.invoker`는 해당 Cloud Run Job에 부여한다.
+
+관찰기는 Scheduler 설정·로그 조회와 Firestore 조회에 공통으로 지원되는 OAuth `cloud-platform` 범위를 사용한다. 관찰용 서비스 계정의 IAM에는 `cloudscheduler.jobs.get`, `logging.logEntries.list`, Cloud 모드에서만 `datastore.entities.get`을 적용한다. 이 권한은 관찰 대상 프로젝트를 기준으로 확인한다. 수동 호출 구분에 쓰는 `RunJob` 기록은 Admin Activity 로그다. 기존 사용자 ADC로 수동 관찰할 때는 저장된 인증의 OAuth 범위와 실제 권한도 확인한다. [Scheduler 설정 조회](https://docs.cloud.google.com/scheduler/docs/reference/rest/v1/projects.locations.jobs/get) · [로그 조회](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/entries/list) · [Firestore IAM](https://docs.cloud.google.com/firestore/native/docs/security/iam) · [Scheduler 감사 로그](https://docs.cloud.google.com/scheduler/docs/audit-logging)
+
+```bash
+gcloud scheduler jobs create http "$OBSERVER_JOB" --project="$OBSERVER_PROJECT" \
+  --location="$SCHEDULER_REGION" --schedule="$OBSERVER_CRON" --time-zone=Asia/Seoul \
+  --uri="https://run.googleapis.com/v2/projects/$OBSERVER_PROJECT/locations/$OBSERVER_REGION/jobs/$OBSERVER_JOB:run" \
+  --http-method=POST --headers=Content-Type=application/json --message-body='{}' \
+  --oauth-service-account-email="$OBSERVER_INVOKER" --max-retry-attempts=0 --attempt-deadline=30s
+```
+
+Scheduler의 성공 응답은 Cloud Run 실행 생성의 증거다. 관찰 결과는 Cloud Run 로그를 읽는다. 다음 로그 필터를 승인된 알림 채널에 연결한다.
+
+```text
+resource.type="cloud_run_job"
+resource.labels.project_id="OBSERVER_PROJECT"
+resource.labels.location="OBSERVER_REGION"
+resource.labels.job_name=~"^daily-push-observer-(start|shadow|terminal)$"
+jsonPayload.event="daily-push-observation"
+severity>=ERROR
+```
+
+`not-observed`는 판정 시점에 근거가 조회되지 않았다는 경보다. 시각이 임박한 기록은 수집 지연으로 나중에 나타날 수 있다. 같은 날짜를 다시 관찰해 실제 이벤트 시각이 기한을 지켰는지 판정한다. 로그를 다시 읽는 과정에는 발송 호출이 없다.
+
+관찰 컨테이너가 시작되지 않으면 위 로그도 생기지 않는다. 활성화한 관찰 Job마다 [Cloud Run 완료 실행 지표](https://docs.cloud.google.com/monitoring/api/metrics_gcp_p_z)로 별도 완료 누락 경보를 둔다. Job의 정상 시험에서 Metrics Explorer가 보여주는 `result` 값으로 `SUCCESS_RESULT`를 채운다. 08:05, 08:10, 08:30 관찰에 대해 각각 `14~18`, `19~23`, `39~43`을 아래 분 범위에 넣는다. 일~목 23시 UTC가 월~금 08시 KST다. 9분 차이는 실행과 지표 수집을 허용하는 관찰기 자체의 확인 시간이다.
+
+```promql
+(
+  sum(sum_over_time(run_googleapis_com:job_completed_execution_count{
+    monitored_resource="cloud_run_job", project_id="OBSERVER_PROJECT",
+    location="OBSERVER_REGION", job_name="OBSERVER_JOB", result="SUCCESS_RESULT"
+  }[14m])) or vector(0)
+) == 0
+and on() (hour() == 23)
+and on() (day_of_week() < 5)
+and on() (minute() >= MINUTE_START)
+and on() (minute() <= MINUTE_END)
+```
+
+처음 연결한 격리 Job에서 자연 실행 성공, 보고서 `ERROR`, Job 호출 없이 경과한 경우를 각각 구분해 확인한다. 실제 채널에서 경보를 받았는지와 경보 시각을 기록한다. [Cloud Run Jobs 예약](https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule) · [로그 경보](https://docs.cloud.google.com/logging/docs/alerting/log-based-alerts) · [PromQL 경보](https://docs.cloud.google.com/monitoring/promql/promql-in-alerting)
+
 ## 월간 자동 PR
 
 전화번호와 전공별 학사 일정 JSON 두 경로에 실제 변경이 있는 경우에만 데이터 브랜치를 만든다. 조직 저장소의 기본 Actions 토큰은 브랜치 작성에 사용한다. PR 조회·생성은 변경 이후에 발급하는 별도 App 설치 토큰으로 수행한다. App은 월간 데이터 대상 저장소에만 설치하고 `Pull requests: Read and write` 및 `Contents: Read-only`를 부여한다. 기존 PR을 재사용하며 App 토큰 또는 PR API 오류가 발생하면 비교 링크가 실행 요약에 남는다. 현 워크플로는 조직의 운영 저장소에서만 실행되므로 최초 App 사용 검증은 격리 저장소용 사본에서 운영 저장소 조건과 App 설치 대상을 함께 바꿔 진행한다. App 자격 증명은 승인 이후 [등록 가이드](ENVIRONMENT_REGISTRATION.md#월간-크롤러-권한)에 따라 적용한다.
