@@ -168,7 +168,13 @@ describe("local real-handler service round trips", () => {
     const results = await Promise.all(events.map(response => json(response)));
     expect(results.map(result => result.state)).toEqual(expect.arrayContaining(["accepted", "waiting"]));
     expect(dispatchWorkflow.mock.calls).toEqual([[first]]);
-    expect((await outbox(first).get()).data()).toMatchObject({ attempts: 1, status: "accepted", workflowRunId: 42 });
+    const firstAccepted = (await outbox(first).get()).data()!;
+    const queueWarningAt = Number(firstAccepted.createdAt) + 10 * 60_000;
+    const retryAt = Number(firstAccepted.dispatchedAt) + 12 * 60_000;
+    expect(firstAccepted).toMatchObject({
+      attempts: 1, status: "accepted", workflowRunId: 42,
+      dueAt: queueWarningAt, dispatchAfter: retryAt,
+    });
 
     const reconcile = () => shuttleDispatch.POST(request(path, { method: "POST", headers: {
       "x-cloudscheduler-jobname": environment.SHUTTLE_DISPATCH_RECONCILE_JOB,
@@ -176,11 +182,52 @@ describe("local real-handler service round trips", () => {
     } }));
     expect(await json(await reconcile())).toMatchObject({ scanned: 1, failed: 0 });
     expect(dispatchWorkflow.mock.calls).toEqual([[first], [missed]]);
-    await publication(first).update({ state: "published" });
-    await outbox(first).update({ dueAt: Date.now() - 1 });
-    expect(await json(await reconcile())).toMatchObject({ results: [{ state: "done" }] });
-    expect((await outbox(first).get()).get("dueAt")).toBeUndefined();
-    expect(dispatchWorkflow).toHaveBeenCalledTimes(2);
+    await publication(missed).update({ state: "published" });
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(await json(await reconcile())).toMatchObject({ scanned: 0 });
+      expect(warning).not.toHaveBeenCalled();
+
+      // Age Firestore records without changing the SDK's clock or retry timers.
+      const acceptedAt = Date.now() - 10 * 60_000 - 1000;
+      const olderRetryAt = acceptedAt + 12 * 60_000;
+      await outbox(first).update({
+        createdAt: acceptedAt, dispatchedAt: acceptedAt,
+        dueAt: acceptedAt + 10 * 60_000, dispatchAfter: olderRetryAt,
+      });
+      await outbox(missed).update({ createdAt: acceptedAt, dueAt: acceptedAt + 10 * 60_000 });
+      const outcome = await json(await reconcile());
+      expect(outcome.results).toEqual(expect.arrayContaining([
+        { state: "waiting", queueWaitMs: expect.any(Number) }, { state: "done" },
+      ]));
+      if (!Array.isArray(outcome.results)) throw new Error("Missing reconciliation results");
+      const age = outcome.results.find(result => result.state === "waiting")?.queueWaitMs;
+      expect(age).toBeGreaterThanOrEqual(10 * 60_000);
+      expect(warning).toHaveBeenCalledExactlyOnceWith("[shuttle-publication-dispatch] queue-delayed", { queueWaitMs: age });
+      expect(dispatchWorkflow).toHaveBeenCalledTimes(2);
+      expect((await outbox(first).get()).data()).toMatchObject({ attempts: 1, dueAt: olderRetryAt });
+
+      expect(await json(await reconcile())).toMatchObject({ scanned: 0 });
+      expect(dispatchWorkflow).toHaveBeenCalledTimes(2);
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect((await outbox(missed).get()).data()).toMatchObject({ status: "done" });
+
+      await outbox(first).update({ attempts: 5, dueAt: Date.now() - 1 });
+      dispatchWorkflow.mockRejectedValueOnce(new Error("GitHub unavailable"));
+      expect(await json(await reconcile())).toMatchObject({
+        results: [{ state: "exhausted", attempts: 6, exhaustedNow: true }],
+      });
+      expect(error).toHaveBeenCalledExactlyOnceWith("[shuttle-publication-dispatch] attempts-exhausted");
+      expect(dispatchWorkflow).toHaveBeenCalledTimes(3);
+      expect((await outbox(first).get()).get("dueAt")).toBeUndefined();
+      expect(await json(await delivery())).toEqual({ state: "exhausted" });
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledTimes(1);
+    } finally {
+      warning.mockRestore();
+      error.mockRestore();
+    }
   });
 
   it("freezes daily push copy and claims a duplicate scheduler slot only once in Firestore", async () => {

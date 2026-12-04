@@ -1,0 +1,100 @@
+import { createHash } from "node:crypto";
+import type { DailyPushSlot } from "../lib/server/daily-push-slot";
+
+type FirestoreValue = {
+  stringValue?: unknown;
+  timestampValue?: unknown;
+  integerValue?: unknown;
+  mapValue?: { fields?: Record<string, FirestoreValue> };
+};
+type FirestoreDocument = {
+  name?: unknown;
+  updateTime?: unknown;
+  fields?: Record<string, FirestoreValue>;
+};
+
+const SCHEDULE_FIELDS = ["type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt"];
+const LOCK_FIELDS = ["status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount"];
+const UNCONFIRMED_STATUSES = ["success", "prepared", "dispatching", "held", "expired", "record-unconfirmed"];
+
+export type DailyPushTerminalObservation = {
+  state: "missing" | "unconfirmed" | "on-time" | "late" | "before-slot";
+  status?: string;
+  completedAt?: number;
+};
+
+function readTimestamp(value: unknown) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(value)) return undefined;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 19) !== value.slice(0, 19)) return undefined;
+  return time;
+}
+
+function readCount(value: FirestoreValue | undefined) {
+  const count = value?.integerValue;
+  if (typeof count !== "string" || !/^\d+$/.test(count)) return undefined;
+  const parsed = Number(count);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
+
+function readCompletionTime(doc: FirestoreDocument, field: string, scheduledAt: number) {
+  const reportedAt = readTimestamp(doc.fields?.[field]?.timestampValue);
+  const persistedAt = readTimestamp(doc.updateTime);
+  // A result prepared before the deadline can still have committed after it.
+  if (reportedAt === undefined || persistedAt === undefined) return undefined;
+  return reportedAt < scheduledAt ? reportedAt : Math.max(reportedAt, persistedAt);
+}
+
+function completed(slot: DailyPushSlot, status: "sent" | "no-recipients", completedAt: number): DailyPushTerminalObservation {
+  if (completedAt < slot.scheduledAt) return { state: "before-slot", status, completedAt };
+  return { state: completedAt < slot.deadline ? "on-time" : "late", status, completedAt };
+}
+
+export async function readDailyPushTerminalObservation(
+  project: string,
+  slot: DailyPushSlot,
+  get: (url: string) => Promise<unknown | undefined>,
+): Promise<DailyPushTerminalObservation> {
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) throw new Error("Invalid notification observer project ID.");
+  const keyHash = createHash("sha256").update(slot.dedupeKey).digest("hex");
+  async function readDocument(collection: string, mask: readonly string[]): Promise<FirestoreDocument | undefined> {
+    const name = `projects/${project}/databases/(default)/documents/${collection}/${keyHash}`;
+    const url = new URL(`https://firestore.googleapis.com/v1/${name}`);
+    for (const field of mask) url.searchParams.append("mask.fieldPaths", field);
+    const data = await get(url.href);
+    if (data === undefined) return undefined;
+    const doc = data as FirestoreDocument | null;
+    return doc?.name === name ? doc : {};
+  }
+
+  const record = await readDocument("notifications_scheduled", SCHEDULE_FIELDS);
+  const fields = record?.fields;
+  const status = fields?.status?.stringValue;
+  if (record && (fields?.type?.stringValue !== "daily-summary" || fields.dedupeKey?.stringValue !== slot.dedupeKey
+    || fields.koreaDate?.stringValue !== slot.koreaDate || fields.targetDate?.stringValue !== slot.targetDate)) {
+    return { state: "unconfirmed" };
+  }
+  if (record && (status === "sent" || status === "no-recipients")) {
+    const finishedAt = readCompletionTime(record, "updatedAt", slot.scheduledAt);
+    if (finishedAt === undefined || readTimestamp(fields?.scheduledAt?.timestampValue) !== slot.scheduledAt) {
+      return { state: "unconfirmed" };
+    }
+    return completed(slot, status, finishedAt);
+  }
+  if (record && status !== "success") {
+    return typeof status === "string" && UNCONFIRMED_STATUSES.includes(status)
+      ? { state: "unconfirmed", status } : { state: "unconfirmed" };
+  }
+
+  const lock = await readDocument("notification_send_locks", LOCK_FIELDS);
+  if (!record) return { state: lock ? "unconfirmed" : "missing" };
+  // The legacy job writes success even when an HTTP 200 reports partial delivery.
+  const counts = lock?.fields?.data?.mapValue?.fields;
+  const total = readCount(counts?.tokensCount);
+  if (lock?.fields?.status?.stringValue === "sent" && lock.fields.dedupe_key?.stringValue === slot.dedupeKey
+    && total !== undefined && readCount(counts?.successCount) === total && readCount(counts?.failureCount) === 0) {
+    const finishedAt = readCompletionTime(lock, "sent_at", slot.scheduledAt);
+    if (finishedAt !== undefined) return completed(slot, total > 0 ? "sent" : "no-recipients", finishedAt);
+  }
+  return { state: "unconfirmed", status: "success" };
+}

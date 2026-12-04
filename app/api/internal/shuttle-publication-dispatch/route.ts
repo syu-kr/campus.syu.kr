@@ -13,6 +13,11 @@ import { isShuttleStagingProject } from "@/lib/server/shuttle-publication-stagin
 export const runtime = "nodejs";
 export const maxDuration = 45;
 
+function reportDispatchWarning({ queueWaitMs, exhaustedNow }: { queueWaitMs?: number; exhaustedNow?: boolean }) {
+  if (queueWaitMs !== undefined) console.warn("[shuttle-publication-dispatch] queue-delayed", { queueWaitMs });
+  if (exhaustedNow) console.error("[shuttle-publication-dispatch] attempts-exhausted");
+}
+
 export async function POST(request: Request) {
   if (!shuttlePublicationDispatchEnabled()) {
     return Response.json({ code: "DISPATCH_DISABLED" }, { status: 404 });
@@ -69,11 +74,13 @@ export async function POST(request: Request) {
     const dispatch = createShuttleGitHubDispatcher();
     if (outboxId) {
       const result = await processShuttlePublicationDispatch(outboxId, dispatch);
+      reportDispatchWarning(result);
       console.info("[shuttle-publication-dispatch] event", { outboxId, ...result });
       return Response.json(result);
     }
 
     const result = await reconcileShuttlePublicationDispatches(dispatch);
+    result.results.forEach(reportDispatchWarning);
     if (result.scanned || result.failed) console.info("[shuttle-publication-dispatch] reconcile", result);
     return Response.json(result, { status: result.failed === 0 ? 200 : 503 });
   } catch {

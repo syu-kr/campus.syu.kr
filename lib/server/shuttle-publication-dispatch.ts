@@ -9,6 +9,7 @@ export const SHUTTLE_PUBLICATION_REQUESTS = "shuttle_admin_requests";
 
 const OUTBOX_ID = /^([a-f0-9]{64})-([1-9]\d{0,14})$/;
 const DISPATCH_LEASE_MS = 60_000;
+const QUEUE_WARNING_MS = 10 * 60_000;
 const WORKER_ACK_WAIT_MS = 12 * 60_000;
 const MAX_DISPATCH_ATTEMPTS = 6;
 const RECONCILE_LIMIT = 10;
@@ -27,6 +28,8 @@ type OutboxItem = {
   sequence: number;
   createdAt: number;
   dueAt?: number;
+  dispatchAfter?: number;
+  queueWarned?: boolean;
   attempts: number;
   status: "pending" | "accepted" | "done" | "exhausted";
   leaseToken?: string;
@@ -38,10 +41,11 @@ type RequestDispatchState = {
   lease?: { expiresAt: number } | null;
 };
 
-type DispatchResult =
+type DispatchResult = (
   | { state: "disabled" | "missing" | "waiting" | "done" | "exhausted" | "reclaimed" }
   | { state: "retry" | "exhausted"; attempts: number; providerDurationMs: number; operation?: string; providerStatus?: number }
-  | { state: "accepted"; runId?: number; attempts: number; dispatchAgeMs: number; providerDurationMs: number };
+  | { state: "accepted"; runId?: number; attempts: number; dispatchAgeMs: number; providerDurationMs: number }
+) & { queueWaitMs?: number; exhaustedNow?: boolean };
 
 export function isShuttlePublicationOutboxId(value: string) {
   return OUTBOX_ID.test(value);
@@ -87,21 +91,35 @@ async function claimShuttlePublicationDispatch(database: Firestore, outboxId: st
     const [snapshot] = await tx.getAll(requestRef, { fieldMask: ["dispatchSequence", "state", "lease"] });
     const request = snapshot.data() as RequestDispatchState | undefined;
     if (!request || request.dispatchSequence !== item.sequence || !dispatchableStates.has(request.state)) {
-      tx.update(outbox, { status: "done", dueAt: FieldValue.delete(), leaseToken: FieldValue.delete() });
+      tx.update(outbox, { status: "done", dueAt: FieldValue.delete(), dispatchAfter: FieldValue.delete(), leaseToken: FieldValue.delete() });
       return { state: "done" } as const;
+    }
+    const queueAge = Math.max(0, now - item.createdAt);
+    const queueWaitMs = request.state === "queued" && !item.queueWarned && queueAge >= QUEUE_WARNING_MS ? queueAge : undefined;
+    const queueWarning = queueWaitMs === undefined ? {} : { queueWarned: true };
+    if (item.dispatchAfter !== undefined && item.dispatchAfter > now) {
+      // The early queue check must leave the original retry deadline in force.
+      tx.update(outbox, { dueAt: item.dispatchAfter, dispatchAfter: FieldValue.delete(), ...queueWarning });
+      return { state: "waiting", queueWaitMs } as const;
     }
     if (request.state === "processing" && request.lease && request.lease.expiresAt > now) {
       tx.update(outbox, { dueAt: request.lease.expiresAt });
       return { state: "waiting" } as const;
     }
     if (item.attempts >= MAX_DISPATCH_ATTEMPTS) {
-      tx.update(outbox, { status: "exhausted", dueAt: FieldValue.delete(), leaseToken: FieldValue.delete() });
-      return { state: "exhausted" } as const;
+      tx.update(outbox, { status: "exhausted", dueAt: FieldValue.delete(), dispatchAfter: FieldValue.delete(), leaseToken: FieldValue.delete(), ...queueWarning });
+      return { state: "exhausted", queueWaitMs, exhaustedNow: true } as const;
     }
     const attempts = item.attempts + 1;
-    tx.update(outbox, { attempts, dueAt: now + DISPATCH_LEASE_MS, leaseToken: token });
-    return { state: "claimed", requestId, createdAt: item.createdAt, attempts } as const;
+    tx.update(outbox, { attempts, dueAt: now + DISPATCH_LEASE_MS, dispatchAfter: FieldValue.delete(), leaseToken: token, ...queueWarning });
+    return { state: "claimed", requestId, createdAt: item.createdAt, attempts, queueWaitMs } as const;
   });
+}
+
+function nextDispatchSchedule(item: OutboxItem, dispatchAfter: number) {
+  const warningAt = item.createdAt + QUEUE_WARNING_MS;
+  if (!item.queueWarned && warningAt < dispatchAfter) return { dueAt: warningAt, dispatchAfter };
+  return { dueAt: dispatchAfter, dispatchAfter: FieldValue.delete() };
 }
 
 export async function processShuttlePublicationDispatch(
@@ -128,23 +146,29 @@ export async function processShuttlePublicationDispatch(
         status: "accepted",
         dispatchedAt: finishedAt,
         workflowRunId: receipt.runId ?? FieldValue.delete(),
-        dueAt: finishedAt + WORKER_ACK_WAIT_MS,
+        ...nextDispatchSchedule(current, finishedAt + WORKER_ACK_WAIT_MS),
         leaseToken: FieldValue.delete(),
       });
       return {
         state: "accepted", runId: receipt.runId, attempts: claimed.attempts,
         dispatchAgeMs: Math.max(0, finishedAt - claimed.createdAt),
         providerDurationMs,
+        queueWaitMs: claimed.queueWaitMs,
       };
     }
     const exhausted = claimed.attempts >= MAX_DISPATCH_ATTEMPTS;
     const retryDelay = Math.min(15_000 * 2 ** (claimed.attempts - 1), 5 * 60_000);
     tx.update(outbox, {
-      status: exhausted ? "exhausted" : "pending", dueAt: exhausted ? FieldValue.delete() : finishedAt + retryDelay,
+      status: exhausted ? "exhausted" : "pending",
+      ...(exhausted
+        ? { dueAt: FieldValue.delete(), dispatchAfter: FieldValue.delete() }
+        : nextDispatchSchedule(current, finishedAt + retryDelay)),
       leaseToken: FieldValue.delete(),
     });
     return {
       state: exhausted ? "exhausted" : "retry", attempts: claimed.attempts, providerDurationMs,
+      queueWaitMs: claimed.queueWaitMs,
+      ...(exhausted ? { exhaustedNow: true } : {}),
       ...(providerFailure ? { operation: providerFailure.operation, providerStatus: providerFailure.status } : {}),
     };
   });
