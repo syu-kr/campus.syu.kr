@@ -77,6 +77,7 @@ it("sends manual recovery through the same schedule core and fixed dedupe key", 
 describe("legacy natural runs", () => {
   const dedupeKey = "daily-summary:2026-12-04";
   const legacyEnv = { GITHUB_EVENT_NAME: "schedule", DRY_RUN: "false" };
+  const productionSchedule = { ...legacyEnv, GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "syu-kr/campus.syu.kr", GITHUB_REF: "refs/heads/main" };
   const readLock = vi.fn();
   const doc = vi.fn();
   const collection = vi.fn();
@@ -121,7 +122,21 @@ describe("legacy natural runs", () => {
     const body = JSON.parse(fetch.mock.calls[0][1].body);
     expect(body.dedupeKey).toBe(dedupeKey);
     expect(body).not.toHaveProperty("scheduledFor");
+    expect(body).not.toHaveProperty("legacyScheduledFor");
     expect(createSummary).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { label: "production natural", override: {}, expected: "2026-12-04" },
+    { label: "manual", override: { GITHUB_EVENT_NAME: "workflow_dispatch" }, expected: undefined },
+    { label: "different ref", override: { GITHUB_REF: "refs/heads/preview" }, expected: undefined },
+    { label: "different repository", override: { GITHUB_REPOSITORY: "another/campus.syu.kr" }, expected: undefined },
+  ])("marks provenance only for the open $label run", async ({ override, expected }) => {
+    vi.setSystemTime(new Date("2026-12-04T08:02:00+09:00"));
+    await expect(runDailyNotificationEntry({ ...productionSchedule, ...override })).resolves.toMatchObject({ dryRun: false });
+    const body = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(body.legacyScheduledFor).toBe(expected);
+    expect(body).not.toHaveProperty("scheduledFor");
   });
 
   it.each([
@@ -152,5 +167,15 @@ describe("legacy natural runs", () => {
     await vi.advanceTimersByTimeAsync(1);
     await expect(result).resolves.toMatchObject({ dryRun: false });
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("does not claim provenance when preparation crosses the end of the slot", async () => {
+    vi.setSystemTime(new Date("2026-12-04T08:29:59+09:00"));
+    mocks.readNotices.mockImplementation(async () => {
+      vi.setSystemTime(new Date("2026-12-04T08:30:00+09:00"));
+      return [];
+    });
+    await expect(runDailyNotificationEntry(productionSchedule)).resolves.toMatchObject({ dryRun: false });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).not.toHaveProperty("legacyScheduledFor");
   });
 });

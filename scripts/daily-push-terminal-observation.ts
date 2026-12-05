@@ -14,7 +14,8 @@ type FirestoreDocument = {
 };
 
 const SCHEDULE_FIELDS = ["type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt", "requestHash"];
-const LOCK_FIELDS = ["status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "request_hash"];
+const LOCK_FIELDS = ["status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "request_hash",
+  "legacy_scheduled_receipt.scheduled_at", "legacy_scheduled_receipt.started_at", "legacy_scheduled_receipt.request_hash"];
 const UNCONFIRMED_STATUSES = ["success", "prepared", "dispatching", "held", "expired", "record-unconfirmed"];
 
 export type DailyPushTerminalObservation = {
@@ -48,6 +49,16 @@ function readCompletionTime(doc: FirestoreDocument, field: string, scheduledAt: 
 function completed(slot: DailyPushSlot, status: "sent" | "no-recipients", completedAt: number): DailyPushTerminalObservation {
   if (completedAt < slot.scheduledAt) return { state: "before-slot", status, completedAt };
   return { state: completedAt < slot.deadline ? "on-time" : "late", status, completedAt };
+}
+
+function readLegacyStart(slot: DailyPushSlot, lock: FirestoreDocument) {
+  const receipt = lock.fields?.legacy_scheduled_receipt?.mapValue?.fields;
+  const started = readTimestamp(receipt?.started_at?.timestampValue);
+  const hash = receipt?.request_hash?.stringValue;
+  if (readTimestamp(receipt?.scheduled_at?.timestampValue) !== slot.scheduledAt
+    || started === undefined || started < slot.scheduledAt || started >= slot.deadline
+    || typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || hash !== lock.fields?.request_hash?.stringValue) return undefined;
+  return started;
 }
 
 export async function readDailyPushTerminalObservation(
@@ -94,7 +105,7 @@ export async function readDailyPushTerminalObservation(
   }
 
   const lock = await readDocument("notification_send_locks", LOCK_FIELDS);
-  if (!record) return { state: lock ? "unconfirmed" : "missing" };
+  if (!record && !lock) return { state: "missing" };
   // The receipt can commit even when the scheduler cannot confirm the send.
   const counts = lock?.fields?.data?.mapValue?.fields;
   const total = readCount(counts?.tokensCount);
@@ -102,7 +113,11 @@ export async function readDailyPushTerminalObservation(
     && (!outerUnconfirmed || lock.fields.request_hash?.stringValue === requestHash)
     && total !== undefined && readCount(counts?.successCount) === total && readCount(counts?.failureCount) === 0) {
     const finishedAt = readCompletionTime(lock, "sent_at", slot.scheduledAt);
-    if (finishedAt !== undefined) return completed(slot, total > 0 ? "sent" : "no-recipients", finishedAt);
+    const legacyStart = record ? undefined : readLegacyStart(slot, lock);
+    const sentAt = readTimestamp(lock.fields.sent_at?.timestampValue);
+    if (finishedAt !== undefined && (record || (legacyStart !== undefined && sentAt !== undefined && sentAt >= legacyStart))) {
+      return completed(slot, total > 0 ? "sent" : "no-recipients", finishedAt);
+    }
   }
   return { state: "unconfirmed", status: typeof status === "string" ? status : undefined };
 }

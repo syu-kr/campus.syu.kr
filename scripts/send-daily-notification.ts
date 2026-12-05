@@ -8,7 +8,7 @@ import {
   type DailyPushCopyResult,
 } from "../lib/server/daily-push-copy";
 import { createDailyPushSender, dailyPushDefaults, inspectDailyPushSources, PRODUCTION_DAILY_PUSH_ORIGIN, runScheduledDailyPush } from "../lib/server/daily-push-scheduled";
-import { dailyPushSlotForDate, dailyPushWindow } from "../lib/server/daily-push-slot";
+import { dailyPushSlotForDate, dailyPushWindow, type DailyPushSlot } from "../lib/server/daily-push-slot";
 import { createDailyPushStore } from "../lib/server/daily-push-store";
 import { admin, initializeScriptFirestore } from "./firebase-admin";
 
@@ -70,6 +70,7 @@ async function sendNotification(
   stats: AnnouncementStats[],
   context: DailyNotificationContext,
   copyResult: DailyPushCopyResult,
+  legacySlot?: DailyPushSlot,
 ) {
   const apiUrl = process.env.API_URL;
   const apiKey = process.env.PUSH_API_KEY;
@@ -118,6 +119,7 @@ async function sendNotification(
       category: "daily-summary",
       url: "/academic/announcements",
       dedupeKey: context.dedupeKey,
+      ...(legacySlot && dailyPushWindow(legacySlot, Date.now()) === "open" ? { legacyScheduledFor: legacySlot.koreaDate } : {}),
       timestamp: koreaTime,
       stats: {
         academic: academicCount,
@@ -265,6 +267,11 @@ export async function runDailyNotificationEntry(env: Record<string, string | und
       if (await hasConfirmedDelivery(dedupeKey)) {
         console.info("[daily-notification] Prior delivery confirmed", { slotDate: koreaDate });
         return { status: "already-processed" };
+      }
+      const slot = dailyPushSlotForDate(koreaDate);
+      if (slot && dailyPushWindow(slot, now.getTime()) === "open" && env.GITHUB_ACTIONS === "true"
+        && env.GITHUB_REPOSITORY === "syu-kr/campus.syu.kr" && env.GITHUB_REF === "refs/heads/main") {
+        return runDailyNotificationJob({ now, send: (stats, context, copy) => sendNotification(stats, context, copy, slot) });
       }
     }
     return runDailyNotificationJob({ dryRun, now });

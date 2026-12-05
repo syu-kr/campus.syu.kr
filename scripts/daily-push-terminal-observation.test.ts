@@ -38,6 +38,18 @@ function sendLock(tokensCount: string, successCount: string, failureCount: strin
   };
 }
 
+function attributedLegacyLock(lock = sendLock("23", "23", "0"), fields = {}) {
+  return {
+    ...lock,
+    fields: {
+      ...lock.fields,
+      legacy_scheduled_receipt: { mapValue: { fields: {
+        scheduled_at: ts(iso(slot.scheduledAt)), started_at: ts(iso(slot.scheduledAt + 1)), request_hash: text(requestHash), ...fields,
+      } } },
+    },
+  };
+}
+
 describe("daily push terminal observer", () => {
   it("reads only masked status and timing for the exact slot, and uses the document commit time", async () => {
     const persistedAt = iso(slot.scheduledAt + 65_000);
@@ -95,6 +107,7 @@ describe("daily push terminal observer", () => {
     expect(lockUrl.pathname).toBe(`/v1/${baseName}/notification_send_locks/${keyHash}`);
     expect(lockUrl.searchParams.getAll("mask.fieldPaths")).toEqual([
       "status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "request_hash",
+      "legacy_scheduled_receipt.scheduled_at", "legacy_scheduled_receipt.started_at", "legacy_scheduled_receipt.request_hash",
     ]);
   });
 
@@ -162,5 +175,33 @@ describe("daily push terminal observer", () => {
     expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed" });
     await expect(readDailyPushTerminalObservation("../other", slot, get)).rejects.toThrow("Invalid notification observer project ID");
     expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { lock: attributedLegacyLock(), state: "on-time", status: "sent" },
+    { lock: attributedLegacyLock(sendLock("0", "0", "0")), state: "on-time", status: "no-recipients" },
+    { lock: attributedLegacyLock(sendLock("23", "23", "0", terminalAt, iso(slot.deadline))), state: "late", status: "sent" },
+  ])("observes a new matched legacy receipt as $state $status without a summary", async ({ lock, state, status }) => {
+    const get = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce(lock);
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toMatchObject({ state, status });
+  });
+
+  it.each([
+    { lock: attributedLegacyLock(sendLock("23", "22", "1")), reason: "partial" },
+    { lock: attributedLegacyLock(undefined, { request_hash: text("b".repeat(64)) }), reason: "different request" },
+    { lock: attributedLegacyLock(undefined, { scheduled_at: ts(iso(slot.scheduledAt + 60_000)) }), reason: "different slot" },
+    { lock: attributedLegacyLock(undefined, { started_at: ts(iso(slot.scheduledAt - 1)) }), reason: "early start" },
+    { lock: attributedLegacyLock(undefined, { started_at: ts(iso(slot.deadline)) }), reason: "closed start" },
+    { lock: attributedLegacyLock(sendLock("23", "23", "0", iso(slot.scheduledAt))), reason: "completion predates start" },
+  ])("leaves legacy evidence unconfirmed after $reason", async ({ lock }) => {
+    const get = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce(lock);
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed" });
+  });
+
+  it("leaves a different Cloud claim unconfirmed even when the lock has a complete legacy receipt", async () => {
+    const record = scheduled("held");
+    record.fields.requestHash = text("b".repeat(64));
+    const get = vi.fn().mockResolvedValueOnce(record).mockResolvedValueOnce(attributedLegacyLock());
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed", status: "held" });
   });
 });
