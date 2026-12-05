@@ -1,12 +1,19 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
+import {
+  nextPushSubscriptionRevision,
+  readPushSubscriptionRevision,
+} from "@/lib/push-subscription-revision";
 
 export const FCM_TOKEN_KEY = "fcm_token";
 const NOTIFICATION_PREFERENCE_KEY = "notification_preference";
 const TOKEN_SYNC_KEY = "fcm_token_synced";
 const TOKEN_RETRY_KEY = "fcm_token_retry";
 const TOKEN_PENDING_KEY = "fcm_token_pending";
+const TOKEN_PENDING_REVISION_KEY = "fcm_token_pending_revision";
+const SUBSCRIPTION_REVISION_KEY = "fcm_subscription_revision";
+const TOKEN_CLEANUP_KEY = "fcm_token_cleanup";
 const DISABLED_REVISION_KEY = "notification_disabled_revision";
 // Keep the server heartbeat below the cleanup job's minimum retention (7 days).
 const TOKEN_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -53,6 +60,18 @@ interface EnablePushNotificationOptions {
   trigger?: "automatic" | "manual";
 }
 
+interface PushRegistration {
+  token: string;
+  revision?: string;
+}
+
+interface PushCleanup {
+  id: string;
+  registrations: PushRegistration[];
+  browserPending: boolean;
+  retryAt?: number;
+}
+
 export class PushSubscriptionError extends Error {
   readonly code: "RATE_LIMITED" | "SUBSCRIBE_FAILED";
 
@@ -72,7 +91,10 @@ export class PushSubscriptionError extends Error {
   }
 }
 
-let operationQueue: Promise<unknown> = Promise.resolve();
+const operationQueues = {
+  settings: Promise.resolve() as Promise<unknown>,
+  browser: Promise.resolve() as Promise<unknown>,
+};
 let pendingEnable:
   | {
       trigger: "automatic" | "manual";
@@ -81,15 +103,20 @@ let pendingEnable:
     }
   | undefined;
 
-function serializePushOperation<T>(operation: () => Promise<T>): Promise<T> {
-  const result = operationQueue.then(() => {
-    if (navigator.locks?.request) {
-      return navigator.locks.request("syu-push-notifications", operation);
+function hasPushWebLocks() {
+  return typeof navigator.locks?.request === "function";
+}
+
+function serializePushOperation<T>(operation: () => Promise<T>, scope: keyof typeof operationQueues = "settings"): Promise<T> {
+  const result = operationQueues[scope].then(() => {
+    if (hasPushWebLocks()) {
+      const lockName = scope === "settings" ? "syu-push-notifications" : "syu-push-browser-mutation";
+      return navigator.locks.request(lockName, operation);
     }
     // ponytail: without Web Locks, serialization is limited to this tab.
     return operation();
   });
-  operationQueue = result.catch(() => {});
+  operationQueues[scope] = result.catch(() => {});
   return result;
 }
 
@@ -202,6 +229,12 @@ async function registerPushNotifications(
       "알림 서비스 워커 준비 시간이 초과되었습니다. 페이지를 새로고침한 뒤 다시 시도해주세요.",
     );
     await waitForServiceWorkerReady();
+    if (cancelled()) return null;
+    const cleanup = readPushCleanup();
+    if (cleanup?.browserPending && hasPushWebLocks()) {
+      await withPushTimeout(removeBrowserPushSubscription(cleanup.id), "브라우저의 알림 구독을 해제하지 못했습니다.");
+    }
+    if (cancelled()) return null;
 
     updateStatus("initializing-firebase");
     setFirebasePhase("messaging-import");
@@ -231,7 +264,7 @@ async function registerPushNotifications(
       throw new Error(FIREBASE_INIT_ERROR);
     }
 
-    setupForegroundNotifications();
+    setupForegroundNotifications(() => getNotificationPreference() !== "disabled");
     setFirebasePhase();
 
     const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
@@ -241,16 +274,21 @@ async function registerPushNotifications(
 
     updateStatus("requesting-fcm-token");
     const token = await withPushTimeout(
-      getToken(messaging, { serviceWorkerRegistration: swRegistration, vapidKey }),
+      // The mutating SDK call can outlive its UI timeout. Keep its actual
+      // settlement ahead of any later unsubscribe or replacement registration.
+      serializePushOperation(
+        () => cancelled() ? Promise.resolve(null) : getToken(messaging, { serviceWorkerRegistration: swRegistration, vapidKey }),
+        "browser",
+      ),
       "알림 토큰을 발급하지 못했습니다.",
     );
 
     if (!token) {
+      if (cancelled()) return null;
       throw new Error("알림 토큰을 발급하지 못했습니다.");
     }
     if (Notification.permission !== "granted") {
-      setNotificationPreference("disabled");
-      await unregisterPushNotifications();
+      await unregisterPushNotifications(beginPushOptOut());
       return null;
     }
     if (cancelled()) return null;
@@ -272,11 +310,21 @@ async function registerPushNotifications(
 
       // Keep an uncertain write available to opt-out without marking it subscribed.
       const previousPendingToken = localStorage.getItem(TOKEN_PENDING_KEY);
+      const previousPendingRevision = localStorage.getItem(TOKEN_PENDING_REVISION_KEY);
+      const previousRevision = localStorage.getItem(SUBSCRIPTION_REVISION_KEY);
+      const activeRevision = getNotificationPreference() === "enabled" &&
+        readPushSubscriptionRevision(previousRevision);
+      const revision = activeRevision || nextPushSubscriptionRevision(previousRevision);
+      localStorage.setItem(SUBSCRIPTION_REVISION_KEY, revision);
       localStorage.setItem(TOKEN_PENDING_KEY, token);
+      localStorage.setItem(TOKEN_PENDING_REVISION_KEY, revision);
+      const hasThisPendingWrite = () =>
+        localStorage.getItem(TOKEN_PENDING_KEY) === token &&
+        localStorage.getItem(TOKEN_PENDING_REVISION_KEY) === revision;
       let response: Response;
       let hasUncertainWrite = false;
       try {
-        response = await requestPushSubscription("POST", token);
+        response = await requestPushSubscription("POST", { token, revision });
       } catch (error) {
         if (
           trigger !== "automatic" ||
@@ -289,25 +337,22 @@ async function registerPushNotifications(
         hasUncertainWrite = true;
         await new Promise((resolve) => window.setTimeout(resolve, 5000));
         if ("Notification" in window && Notification.permission !== "granted") {
-          setNotificationPreference("disabled");
-          await unregisterPushNotifications();
+          await unregisterPushNotifications(beginPushOptOut());
           return null;
         }
         if (cancelled()) return null;
         if (!navigator.onLine || document.visibilityState !== "visible") throw error;
         checkSubscriptionCooldown(token);
-        response = await requestPushSubscription("POST", token);
+        response = await requestPushSubscription("POST", { token, revision });
       }
 
       if (!response.ok) {
         // A rejected retry does not rule out the earlier POST having reached the server.
-        if (response.status >= 400 && response.status < 500 && !hasUncertainWrite) {
-          if (previousPendingToken) {
-            localStorage.setItem(TOKEN_PENDING_KEY, previousPendingToken);
-          } else {
-            localStorage.removeItem(TOKEN_PENDING_KEY);
-          }
+        if (response.status >= 400 && response.status < 500 && !hasUncertainWrite && hasThisPendingWrite()) {
+          storeOptionalString(TOKEN_PENDING_KEY, previousPendingToken);
+          storeOptionalString(TOKEN_PENDING_REVISION_KEY, previousPendingRevision);
         }
+        if (cancelled()) return null;
         if (response.status === 429) {
           const scope =
             response.headers.get("X-RateLimit-Scope") === "subscribe-ip"
@@ -323,23 +368,26 @@ async function registerPushNotifications(
         throw new PushSubscriptionError(response.status);
       }
 
-      // An already-sent POST must leave its token for the queued opt-out to delete.
-      localStorage.setItem(FCM_TOKEN_KEY, token);
-      localStorage.removeItem(TOKEN_PENDING_KEY);
       if (Notification.permission !== "granted") {
-        setNotificationPreference("disabled");
-        await unregisterPushNotifications();
+        await unregisterPushNotifications(beginPushOptOut());
         return null;
       }
       if (cancelled()) return null;
+      if (!hasThisPendingWrite()) return null;
+      localStorage.setItem(FCM_TOKEN_KEY, token);
+      localStorage.removeItem(TOKEN_PENDING_KEY);
+      localStorage.removeItem(TOKEN_PENDING_REVISION_KEY);
       localStorage.setItem(
         TOKEN_SYNC_KEY,
-        JSON.stringify({ token, savedAt: Date.now() }),
+        JSON.stringify({ token, revision, savedAt: Date.now() }),
       );
       localStorage.removeItem(TOKEN_RETRY_KEY);
     }
 
     setNotificationPreference("enabled");
+    if (trigger === "manual" && cleanup?.browserPending) {
+      updatePushCleanup(cleanup.id, (current) => ({ ...current, browserPending: false }));
+    }
     updateStatus("enabled");
     return token;
   } catch (error) {
@@ -377,7 +425,7 @@ async function registerPushNotifications(
               elapsed_ms: firebaseElapsedMs,
               online: navigator.onLine,
               visibility: document.visibilityState,
-              web_locks: Boolean(navigator.locks?.request),
+              web_locks: hasPushWebLocks(),
               ...(original && { original_error_type: original.type }),
             },
           },
@@ -462,57 +510,147 @@ async function requestNotificationPermission(): Promise<NotificationPermission> 
 
 export function disablePushNotifications(): Promise<void> {
   pendingEnable = undefined;
-  // Reflect opt-out immediately; the same queue/lock orders server and SDK changes.
-  setNotificationPreference("disabled");
-  return serializePushOperation(unregisterPushNotifications);
+  const id = beginPushOptOut();
+  return serializePushOperation(() => unregisterPushNotifications(id));
 }
 
-async function unregisterPushNotifications(): Promise<void> {
-  const tokens = new Set([
-    localStorage.getItem(FCM_TOKEN_KEY),
-    localStorage.getItem(TOKEN_PENDING_KEY),
-  ]);
-  let serverUnsubscribeFailed = false;
+export function retryPushUnsubscription(): Promise<void> {
+  const id = readPushCleanup()?.id;
+  if (!id) return Promise.resolve();
+  return serializePushOperation(() => unregisterPushNotifications(id));
+}
 
-  for (const token of tokens) {
-    if (!token) continue;
-    try {
-      const response = await requestPushSubscription("DELETE", token);
-      if (!response.ok) serverUnsubscribeFailed = true;
-    } catch {
-      serverUnsubscribeFailed = true;
+export function getPendingPushUnsubscription() {
+  const cleanup = readPushCleanup();
+  if (!cleanup) return undefined;
+  const browserDeferred = cleanup.browserPending && !hasPushWebLocks();
+  return {
+    browserDeferred,
+    canRetry: cleanup.registrations.length > 0 || !browserDeferred,
+    retryAt: cleanup.retryAt,
+  };
+}
+
+function readPushCleanup(): PushCleanup | undefined {
+  const value = readStoredObject(TOKEN_CLEANUP_KEY);
+  if (typeof value.id !== "string" || !Array.isArray(value.registrations)) return;
+  const registrations = value.registrations.flatMap((item: Partial<PushRegistration> | null) =>
+    typeof item?.token === "string" && item.token
+      ? [{ token: item.token, revision: readPushSubscriptionRevision(item.revision) }]
+      : [],
+  );
+  if (!registrations.length && value.browserPending !== true) return;
+  const now = Date.now();
+  const retryAt = registrations.length > 0 && typeof value.retryAt === "number" &&
+    value.retryAt > now && value.retryAt <= now + MAX_RETRY_MS ? value.retryAt : undefined;
+  return { id: value.id, registrations, browserPending: value.browserPending === true, retryAt };
+}
+
+function storeOptionalString(key: string, value: string | null) {
+  if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+}
+
+function beginPushOptOut() {
+  setNotificationPreference("disabled");
+  const id = localStorage.getItem(DISABLED_REVISION_KEY) ?? crypto.randomUUID();
+  const previous = readPushCleanup();
+  const active = localStorage.getItem(FCM_TOKEN_KEY);
+  const pending = localStorage.getItem(TOKEN_PENDING_KEY);
+  const synced = readStoredObject(TOKEN_SYNC_KEY);
+  const registrations = new Map(previous?.registrations.map((item) =>
+    [item.token, item] as const,
+  ));
+  if (active) registrations.set(active, {
+    token: active,
+    revision: synced.token === active ? readPushSubscriptionRevision(synced.revision) : undefined,
+  });
+  if (pending) registrations.set(pending, {
+    token: pending,
+    revision: readPushSubscriptionRevision(localStorage.getItem(TOKEN_PENDING_REVISION_KEY)),
+  });
+  localStorage.setItem(TOKEN_CLEANUP_KEY, JSON.stringify({
+    id,
+    registrations: [...registrations.values()],
+    browserPending: true,
+    retryAt: previous?.retryAt,
+  }));
+  localStorage.removeItem(FCM_TOKEN_KEY);
+  localStorage.removeItem(TOKEN_SYNC_KEY);
+  localStorage.removeItem(TOKEN_RETRY_KEY);
+  localStorage.removeItem(TOKEN_PENDING_KEY);
+  localStorage.removeItem(TOKEN_PENDING_REVISION_KEY);
+  return id;
+}
+
+function updatePushCleanup(id: string, update: (cleanup: PushCleanup) => PushCleanup) {
+  const current = readPushCleanup();
+  if (current?.id !== id) return;
+  const next = update(current);
+  if (next.registrations.length || next.browserPending) {
+    localStorage.setItem(TOKEN_CLEANUP_KEY, JSON.stringify(next));
+  } else {
+    localStorage.removeItem(TOKEN_CLEANUP_KEY);
+  }
+}
+
+async function removeBrowserPushSubscription(id: string): Promise<void> {
+  if (!hasPushWebLocks()) return;
+  return serializePushOperation(async () => {
+    const pending = () => {
+      const cleanup = readPushCleanup();
+      return cleanup?.id === id && cleanup.browserPending;
+    };
+    if (!pending()) return;
+    const registration = await navigator.serviceWorker?.getRegistration("/");
+    const worker = registration?.active ?? registration?.waiting ?? registration?.installing;
+    const subscription = registration && worker &&
+      new URL(worker.scriptURL).pathname === "/sw.js"
+      ? await registration.pushManager.getSubscription()
+      : null;
+    if (!pending()) return;
+
+    // Firebase revocation reads the current subscription after network I/O.
+    // Unsubscribe this object instead so a late completion cannot target a replacement.
+    if (subscription && !await subscription.unsubscribe()) {
+      throw new Error("브라우저의 알림 구독을 해제하지 못했습니다.");
+    }
+    updatePushCleanup(id, (cleanup) => ({ ...cleanup, browserPending: false }));
+  }, "browser");
+}
+
+async function unregisterPushNotifications(id: string): Promise<void> {
+  const cleanup = readPushCleanup();
+  if (cleanup?.id !== id) return;
+  const browser = withPushTimeout(
+    removeBrowserPushSubscription(id),
+    "브라우저의 알림 구독을 해제하지 못했습니다.",
+  ).catch(() => {});
+  for (const registration of cleanup.registrations) {
+    const current = readPushCleanup();
+    if (current?.id !== id) return;
+    if (current.retryAt !== undefined) break;
+    const response = await requestPushSubscription("DELETE", registration).catch(() => null);
+    if (response?.ok) {
+      updatePushCleanup(id, (current) => ({
+        ...current,
+        registrations: current.registrations.filter(({ token }) => token !== registration.token),
+      }));
+    } else if (response?.status === 429) {
+      const retryAt = readRetryAt(response);
+      updatePushCleanup(id, (current) => ({ ...current, retryAt }));
+      break;
     }
   }
-
-  try {
-    const { deleteToken } = await withPushTimeout(
-      import("firebase/messaging"),
-      "알림 서비스를 초기화하지 못했습니다.",
-    );
-    const { messaging } = await withPushTimeout(
-      import("@/lib/firebase"),
-      "알림 서비스를 초기화하지 못했습니다.",
-    );
-
-    if (messaging) {
-      await withPushTimeout(
-        deleteToken(messaging),
-        "서버의 알림 토큰을 제거하지 못했습니다.",
-      );
-    }
-  } catch {
-    // Always clear local activation even if the server or Firebase cannot respond.
-  } finally {
-    localStorage.removeItem(FCM_TOKEN_KEY);
-    localStorage.removeItem(TOKEN_SYNC_KEY);
-    localStorage.removeItem(TOKEN_RETRY_KEY);
-    localStorage.removeItem(TOKEN_PENDING_KEY);
-    // Preserve the opt-out revision so a later explicit opt-in can run next.
-    localStorage.setItem(NOTIFICATION_PREFERENCE_KEY, "disabled");
+  await browser;
+  const remaining = readPushCleanup();
+  if (remaining?.id !== id) return;
+  if (remaining.retryAt !== undefined) {
+    throw new PushSubscriptionError(429, remaining.retryAt, undefined, cleanup.retryAt !== undefined);
   }
-
-  if (serverUnsubscribeFailed) {
-    throw new Error("서버의 알림 토큰을 제거하지 못했습니다.");
+  if (remaining.registrations.length) throw new Error("서버의 알림 토큰을 제거하지 못했습니다.");
+  if (remaining.browserPending && hasPushWebLocks()) {
+    throw new Error("브라우저의 알림 구독을 해제하지 못했습니다.");
   }
 }
 
@@ -523,13 +661,13 @@ async function waitForServiceWorkerReady() {
   );
 }
 
-async function requestPushSubscription(method: "POST" | "DELETE", token: string) {
+async function requestPushSubscription(method: "POST" | "DELETE", { token, revision }: PushRegistration) {
   const controller = new AbortController();
   return withPushTimeout(
     fetch("/api/notifications/subscribe", {
       method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fcm_token: token }),
+      body: JSON.stringify({ fcm_token: token, ...(revision && { subscription_revision: revision }) }),
       signal: controller.signal,
     }),
     "알림 서버 응답 시간이 초과되었습니다.",

@@ -36,7 +36,7 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
 
 export { auth, messaging, messagingInitializationFailure };
 
-export function setupForegroundNotifications() {
+export function setupForegroundNotifications(canReceive = () => true) {
   if (!messaging) return;
 
   if (foregroundListenerRegistered) {
@@ -44,7 +44,7 @@ export function setupForegroundNotifications() {
   }
 
   onMessage(messaging, (payload) => {
-    if (payload.notification) {
+    if (canReceive() && payload.notification) {
       const notification = {
         title: payload.notification.title || "",
         body: payload.notification.body || "",
