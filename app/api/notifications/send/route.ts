@@ -7,6 +7,7 @@ import { initializeFirebaseAdmin } from "@/lib/firebaseAdmin";
 import { sendFCMMessage } from "@/lib/firebaseMessaging";
 import { admin } from "@/lib/server/firestore";
 import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/server/http";
+import { dailyPushSlotForDate, dailyPushWindow, type DailyPushSlot } from "@/lib/server/daily-push-slot";
 
 const NOTIFICATION_CATEGORIES = [
   "academic",
@@ -25,6 +26,7 @@ interface SendNotificationInput {
   url?: unknown;
   announcementId?: unknown;
   dedupeKey?: unknown;
+  scheduledFor?: unknown;
 }
 
 interface SendNotificationRequest {
@@ -34,6 +36,7 @@ interface SendNotificationRequest {
   url?: string;
   announcementId?: string;
   dedupeKey?: string;
+  dailySlot?: DailyPushSlot;
 }
 
 interface NotificationSendResult {
@@ -73,6 +76,7 @@ export async function POST(req: NextRequest) {
       await readJsonBody<SendNotificationInput>(req, 8 * 1024),
     );
     const { title, body, category, url, announcementId } = request;
+    requireOpenDailySlot(request.dailySlot);
 
     initializeFirebaseAdmin();
     const db = admin.firestore();
@@ -96,6 +100,7 @@ export async function POST(req: NextRequest) {
       const data = doc.data();
       return data.fcm_token;
     }).filter((token): token is string => typeof token === "string");
+    requireOpenDailySlot(request.dailySlot);
 
     if (tokens.length === 0) {
       const data = { tokensCount: 0, successCount: 0, failureCount: 0 };
@@ -177,14 +182,30 @@ function readNotificationRequest(
     throw new NotificationRequestError("category가 올바르지 않습니다");
   }
 
+  const dedupeKey = readOptionalDedupeKey(input.dedupeKey);
+  let dailySlot: DailyPushSlot | undefined;
+  if (input.scheduledFor !== undefined) {
+    dailySlot = typeof input.scheduledFor === "string" ? dailyPushSlotForDate(input.scheduledFor) : undefined;
+    if (!dailySlot || category !== "daily-summary" || dedupeKey !== dailySlot.dedupeKey) {
+      throw new NotificationRequestError("예약 날짜 또는 중복 방지 키가 올바르지 않습니다");
+    }
+  }
+
   return {
     title,
     body,
     category: category as NotificationCategory,
     url: readOptionalUrl(input.url),
     announcementId: readOptionalText(input.announcementId, "announcementId", 200),
-    dedupeKey: readOptionalDedupeKey(input.dedupeKey),
+    dedupeKey,
+    dailySlot,
   };
+}
+
+function requireOpenDailySlot(slot: DailyPushSlot | undefined) {
+  if (slot && dailyPushWindow(slot, Date.now()) !== "open") {
+    throw new ApiError("예약 알림 발송 가능 시간이 아닙니다", 409);
+  }
 }
 
 function readRequiredText(value: unknown, field: string, maxLength: number) {

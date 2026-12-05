@@ -6,8 +6,11 @@ import { publicDataPath } from "../public-data-snapshot";
 import { buildShuttleAdminChange, restoreShuttleAdminChange, shuttleActiveDrafts } from "../shuttle-admin";
 import { buildPublicDataSnapshotFromActive, type ActivePublicData, type PublicDataStore, uploadPublicSnapshot } from "./public-data-storage";
 import { deleteShuttleDraft, enqueueShuttleRequest, getLatestShuttlePublicationTime, getShuttleAdminActive, getShuttleDraft, getShuttleHistory, getShuttleRequestByKey, listShuttleAdminHistoryForRequests, listShuttleAdminPage, listShuttleAdminTrackedRequests, processShuttlePublication, resolveUnreceivedShuttleRequest, retryShuttleRequest, saveShuttleDraft, shuttleScheduleVersion, withdrawShuttleRequest } from "./shuttle-admin-store";
+import { processShuttlePublicationDispatch, reconcileShuttlePublicationDispatches, SHUTTLE_PUBLICATION_OUTBOX } from "./shuttle-publication-dispatch";
 
-vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => database, FieldPath: { documentId: () => "__name__" } }));
+vi.mock("firebase-admin/firestore", () => ({
+  getFirestore: () => database, FieldPath: { documentId: () => "__name__" }, FieldValue: { delete: () => deletedField },
+}));
 vi.mock("../firebaseAdmin", () => ({ initializeFirebaseAdmin: vi.fn() }));
 vi.mock("./public-data-storage", async importOriginal => ({ ...await importOriginal<typeof import("./public-data-storage")>(), firebasePublicDataStore: () => store }));
 
@@ -15,8 +18,10 @@ type Document = Record<string, unknown>;
 const documents = new Map<string, Document>();
 const objects = new Map<string, Buffer>();
 const pointer = "site_public_data/current";
+const deletedField = "__delete_test_field__";
 const requestPath = (id: string) => `shuttle_admin_requests/${id}`;
 const historyPath = (id: string) => `shuttle_admin_history/${id}`;
+const outboxPath = (id: string) => `${SHUTTLE_PUBLICATION_OUTBOX}/${id}`;
 
 function snapshotOf(path: string) {
   const payload = structuredClone(documents.get(path));
@@ -33,11 +38,15 @@ type MockQuery = {
   doc: (id: string) => { path: string; get: () => Promise<ReturnType<typeof snapshotOf>> };
   select: (...fields: string[]) => MockQuery;
   orderBy: (field: string, direction: "asc" | "desc") => MockQuery;
-  where: (field: string, op: "==" | "in", value: string | string[]) => MockQuery;
+  where: (field: string, op: "==" | "in" | "<=", value: string | string[] | number) => MockQuery;
   startAfter: (...keys: string[]) => MockQuery;
   limit: (count: number) => MockQuery;
-  get: () => Promise<{ docs: ReturnType<typeof snapshotOf>[] }>;
+  get: () => Promise<{ docs: ReturnType<typeof snapshotOf>[]; size: number }>;
 };
+
+function mockGetAll(...refs: ({ path: string } | { fieldMask: string[] })[]) {
+  return Promise.resolve(refs.flatMap(ref => "path" in ref ? [snapshotOf(ref.path)] : []));
+}
 
 function mockQuery(collection: string, options: QueryOptions = {}): MockQuery {
   const order = options.order ?? [];
@@ -53,7 +62,11 @@ function mockQuery(collection: string, options: QueryOptions = {}): MockQuery {
     select: () => mockQuery(collection, options),
     orderBy: (field, direction) => mockQuery(collection, { ...options, order: [...order, { field, direction }] }),
     where: (field, op, entry) => mockQuery(collection, { ...options, filter: {
-      field, accepts: value => op === "in" ? (entry as string[]).some(candidate => candidate === value) : entry === value,
+      field, accepts: value => {
+        if (op === "in") return (entry as string[]).some(candidate => candidate === value);
+        if (op === "<=") return typeof value === "number" && typeof entry === "number" && value <= entry;
+        return entry === value;
+      },
     } }),
     startAfter: (...keys) => mockQuery(collection, { ...options, start: keys }),
     limit: count => mockQuery(collection, { ...options, count }),
@@ -63,18 +76,18 @@ function mockQuery(collection: string, options: QueryOptions = {}): MockQuery {
         .filter(document => !options.filter || options.filter.accepts(document.get(options.filter.field)))
         .filter(document => !options.start || compare(tuple(document), options.start) > 0)
         .sort((a, b) => compare(tuple(a), tuple(b)) || a.id.localeCompare(b.id));
-      return { docs: docs.slice(0, options.count) };
+      const page = docs.slice(0, options.count);
+      return { docs: page, size: page.length };
     },
   };
 }
 
 const database = {
   collection: mockQuery,
-  async getAll(...refs: ({ path: string } | { fieldMask: string[] })[]) {
-    return refs.flatMap(ref => "path" in ref ? [snapshotOf(ref.path)] : []);
-  },
+  getAll: mockGetAll,
   async runTransaction<T>(fn: (tx: {
     get: (ref: { get: () => Promise<{ data: () => Document | undefined }> }) => Promise<{ data: () => Document | undefined }>;
+    getAll: typeof mockGetAll;
     create: (ref: { path: string }, document: Document) => void;
     update: (ref: { path: string }, document: Document) => void;
     set: (ref: { path: string }, document: Document) => void;
@@ -82,8 +95,16 @@ const database = {
     const changes: (() => void)[] = [];
     const result = await fn({
       get: ref => ref.get(),
+      getAll: mockGetAll,
       create(ref, document) { changes.push(() => { if (documents.has(ref.path)) throw new Error("Document exists"); documents.set(ref.path, structuredClone(document)); }); },
-      update(ref, document) { changes.push(() => { if (!documents.has(ref.path)) throw new Error("Missing document"); documents.set(ref.path, { ...documents.get(ref.path), ...structuredClone(document) }); }); },
+      update(ref, document) {
+        changes.push(() => {
+          if (!documents.has(ref.path)) throw new Error("Missing document");
+          const merged = { ...documents.get(ref.path), ...structuredClone(document) };
+          for (const [field, value] of Object.entries(document)) if (value === deletedField) delete merged[field];
+          documents.set(ref.path, merged);
+        });
+      },
       set(ref, document) { changes.push(() => { documents.set(ref.path, structuredClone(document)); }); },
     });
     for (const commit of changes) commit();
@@ -106,6 +127,7 @@ beforeEach(async () => {
   await uploadPublicSnapshot(store, snapshot.manifest, snapshot.payloads);
   vi.stubEnv("PUBLIC_DATA_BACKEND", "firebase");
   vi.stubEnv("SHUTTLE_ADMIN_PUBLISH_ENABLED", "1");
+  vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "0");
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -119,6 +141,81 @@ async function publication() {
     candidate: { buses: base.buses, calendar, specialIds: [first.id], regularRouteIds: [], dates: [], affectedRoutes: ["shuttle-0"] },
   };
 }
+
+describe("shuttle publication delivery", () => {
+  it("stores one small outbox per approved request or retry and invalidates older delivery generations", async () => {
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "1");
+    const input = await publication();
+    const receipt = await enqueueShuttleRequest(input);
+    const first = `${receipt.id}-1`, second = `${receipt.id}-2`;
+    expect(await enqueueShuttleRequest(input)).toEqual(receipt);
+    expect(documents.get(outboxPath(first))).toEqual({
+      requestId: receipt.id, sequence: 1, createdAt: Date.parse(receipt.createdAt), dueAt: Date.parse(receipt.createdAt), attempts: 0, status: "pending",
+    });
+    const request = documents.get(requestPath(receipt.id));
+    documents.set(requestPath(receipt.id), { ...request, state: "failed" });
+    expect(await retryShuttleRequest({ id: receipt.id, uid: "admin" })).toMatchObject({ state: "queued" });
+    expect(documents.get(requestPath(receipt.id))).toMatchObject({ dispatchSequence: 2 });
+    expect(documents.get(outboxPath(second))).toMatchObject({ requestId: receipt.id, sequence: 2 });
+    const dispatch = vi.fn(async () => ({ runId: 42 }));
+    expect(await processShuttlePublicationDispatch(first, dispatch)).toEqual({ state: "done" });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(await processShuttlePublicationDispatch(second, dispatch)).toMatchObject({ state: "accepted", runId: 42, attempts: 1 });
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(receipt.id);
+  });
+
+  it("serializes duplicate events, backs off failures and reconciles unclaimed workflow runs", async () => {
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "1");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const receipt = await enqueueShuttleRequest(await publication());
+    const id = `${receipt.id}-1`;
+    let failAttempt!: (error: Error) => void;
+    const firstAttempt = new Promise<{ runId?: number }>((_, reject) => { failAttempt = reject; });
+    let signalStarted!: () => void;
+    const started = new Promise<void>(resolve => { signalStarted = resolve; });
+    const dispatch = vi.fn(async () => {
+      signalStarted();
+      return firstAttempt;
+    });
+    const inFlight = processShuttlePublicationDispatch(id, dispatch);
+    await started;
+    expect(await processShuttlePublicationDispatch(id, dispatch)).toEqual({ state: "waiting" });
+    failAttempt(new Error("GitHub timeout"));
+    expect(await inFlight).toMatchObject({ state: "retry", attempts: 1 });
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({ scanned: 0 });
+    vi.setSystemTime(Date.now() + 15_001);
+    dispatch.mockResolvedValue({ runId: 52 });
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({
+      scanned: 1, results: [{ state: "accepted", runId: 52, attempts: 2 }], failed: 0,
+    });
+    expect(await processShuttlePublicationDispatch(id, dispatch)).toMatchObject({ state: "waiting" });
+    vi.setSystemTime(Date.now() + 12 * 60_000 + 1);
+    dispatch.mockResolvedValue({ runId: 53 });
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({
+      scanned: 1, results: [{ state: "accepted", runId: 53, attempts: 3 }], failed: 0,
+    });
+    documents.set(requestPath(receipt.id), { ...documents.get(requestPath(receipt.id)), state: "published" });
+    vi.setSystemTime(Date.now() + 12 * 60_000 + 1);
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({ scanned: 1, results: [{ state: "done" }] });
+    expect(dispatch).toHaveBeenCalledTimes(3);
+    expect(documents.get(outboxPath(id))).not.toHaveProperty("dueAt");
+  });
+
+  it("caps automatic workflow attempts and retains the request for the existing fallback worker", async () => {
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "1");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const receipt = await enqueueShuttleRequest(await publication());
+    const id = `${receipt.id}-1`;
+    const dispatch = vi.fn(async () => { throw new Error("GitHub unavailable"); });
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      expect(await processShuttlePublicationDispatch(id, dispatch)).toMatchObject({ state: attempt === 6 ? "exhausted" : "retry", attempts: attempt });
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+    }
+    expect(await processShuttlePublicationDispatch(id, dispatch)).toEqual({ state: "exhausted" });
+    expect(dispatch).toHaveBeenCalledTimes(6);
+    expect(documents.get(requestPath(receipt.id))).toMatchObject({ state: "queued" });
+  });
+});
 
 describe("admin shuttle publication persistence", () => {
   it("returns the same request after a lost receipt and active revision change and rejects a changed payload", async () => {
