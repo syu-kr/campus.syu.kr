@@ -11,6 +11,7 @@ const text = (stringValue: string) => ({ stringValue });
 const ts = (timestampValue: string) => ({ timestampValue });
 const iso = (time: number) => new Date(time).toISOString();
 const terminalAt = iso(slot.scheduledAt + 60_000);
+const requestHash = "a".repeat(64);
 
 function scheduled(status: string, at = terminalAt, persistedAt = at) {
   return {
@@ -19,7 +20,7 @@ function scheduled(status: string, at = terminalAt, persistedAt = at) {
     fields: {
       type: text("daily-summary"), status: text(status), dedupeKey: text(slot.dedupeKey),
       koreaDate: text(slot.koreaDate), targetDate: text(slot.targetDate),
-      scheduledAt: ts(iso(slot.scheduledAt)), updatedAt: ts(at),
+      scheduledAt: ts(iso(slot.scheduledAt)), updatedAt: ts(at), requestHash: text(requestHash),
     },
   };
 }
@@ -29,7 +30,7 @@ function sendLock(tokensCount: string, successCount: string, failureCount: strin
     name: `${baseName}/notification_send_locks/${keyHash}`,
     updateTime: persistedAt,
     fields: {
-      status: text("sent"), dedupe_key: text(slot.dedupeKey), sent_at: ts(at),
+      status: text("sent"), dedupe_key: text(slot.dedupeKey), request_hash: text(requestHash), sent_at: ts(at),
       data: { mapValue: { fields: {
         tokensCount: { integerValue: tokensCount }, successCount: { integerValue: successCount }, failureCount: { integerValue: failureCount },
       } } },
@@ -49,7 +50,7 @@ describe("daily push terminal observer", () => {
     expect(url.origin).toBe("https://firestore.googleapis.com");
     expect(url.pathname).toBe(`/v1/${baseName}/notifications_scheduled/${keyHash}`);
     expect(url.searchParams.getAll("mask.fieldPaths")).toEqual([
-      "type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt",
+      "type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt", "requestHash",
     ]);
   });
 
@@ -93,8 +94,48 @@ describe("daily push terminal observer", () => {
     const lockUrl = new URL(get.mock.calls[1][0]);
     expect(lockUrl.pathname).toBe(`/v1/${baseName}/notification_send_locks/${keyHash}`);
     expect(lockUrl.searchParams.getAll("mask.fieldPaths")).toEqual([
-      "status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount",
+      "status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "request_hash",
     ]);
+  });
+
+  it.each([
+    ["dispatching", sendLock("23", "23", "0"), "sent", "on-time", Date.parse(terminalAt)],
+    ["held", sendLock("0", "0", "0"), "no-recipients", "on-time", Date.parse(terminalAt)],
+    ["held", sendLock("23", "23", "0", iso(slot.deadline - 1), iso(slot.deadline)), "sent", "late", slot.deadline],
+  ])("uses the delivery receipt when the slot is %s", async (status, lock, outcome, state, completedAt) => {
+    const get = vi.fn().mockResolvedValueOnce(scheduled(status)).mockResolvedValueOnce(lock);
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state, status: outcome, completedAt });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["dispatching", "held"])("leaves a partial receipt unconfirmed when the slot is %s", async status => {
+    const get = vi.fn().mockResolvedValueOnce(scheduled(status)).mockResolvedValueOnce(sendLock("23", "22", "1"));
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed", status });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["dispatching", "held"])("does not accept a complete receipt for a different request when the slot is %s", async status => {
+    const lock = sendLock("23", "23", "0");
+    lock.fields.request_hash = text("b".repeat(64));
+    const get = vi.fn().mockResolvedValueOnce(scheduled(status)).mockResolvedValueOnce(lock);
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed", status });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a legacy held record without a request hash unconfirmed", async () => {
+    const record = scheduled("held");
+    const { requestHash: _requestHash, ...fields } = record.fields;
+    const get = vi.fn().mockResolvedValueOnce({ ...record, fields }).mockResolvedValueOnce(sendLock("23", "23", "0"));
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed", status: "held" });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires the dispatching record to have the exact scheduled time before checking the receipt", async () => {
+    const record = scheduled("dispatching");
+    record.fields.scheduledAt = ts(iso(slot.scheduledAt + 60_000));
+    const get = vi.fn().mockResolvedValueOnce(record).mockResolvedValueOnce(sendLock("23", "23", "0"));
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed" });
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it("retains a legacy send before the slot when its write crosses the start boundary", async () => {

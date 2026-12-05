@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Timestamp, type DocumentData, type Firestore } from "firebase-admin/firestore";
 import type { DailyPushStore, DailyPushRecord } from "./daily-push-scheduled";
 import type { DailyPushSlot } from "./daily-push-slot";
+import { dailyPushNotificationRequest, hashNotificationRequest } from "./notification-send-request";
 
 function readRecord(data: DocumentData | undefined): DailyPushRecord | undefined {
   if (!data) return undefined;
@@ -41,7 +42,11 @@ export function createDailyPushStore(db: Firestore, slot: DailyPushSlot): DailyP
       return db.runTransaction(async transaction => {
         const existing = readRecord((await transaction.get(ref)).data());
         if (existing?.status !== "prepared") return false;
-        transaction.update(ref, { status: "dispatching", updatedAt: Timestamp.now() });
+        transaction.update(ref, {
+          status: "dispatching",
+          requestHash: hashNotificationRequest(dailyPushNotificationRequest(existing.payload, slot)),
+          updatedAt: Timestamp.now(),
+        });
         return true;
       });
     },

@@ -8,6 +8,7 @@ import { sendFCMMessage } from "@/lib/firebaseMessaging";
 import { admin } from "@/lib/server/firestore";
 import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/server/http";
 import { dailyPushSlotForDate, dailyPushWindow, type DailyPushSlot } from "@/lib/server/daily-push-slot";
+import { hashNotificationRequest } from "@/lib/server/notification-send-request";
 
 const NOTIFICATION_CATEGORIES = [
   "academic",
@@ -416,19 +417,4 @@ function readCount(value: unknown) {
 
 function hashDedupeKey(dedupeKey: string) {
   return createHash("sha256").update(dedupeKey).digest("hex");
-}
-
-function hashNotificationRequest(request: SendNotificationRequest) {
-  return createHash("sha256")
-    .update(
-      JSON.stringify({
-        title: request.title,
-        body: request.body,
-        category: request.category,
-        url: request.url || "/",
-        announcementId: request.announcementId || "",
-        dedupeKey: request.dedupeKey || "",
-      }),
-    )
-    .digest("hex");
 }

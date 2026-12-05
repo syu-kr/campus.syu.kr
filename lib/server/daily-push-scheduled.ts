@@ -2,6 +2,7 @@ import { readDailyCrawlDataSnapshot, type CrawlDataSnapshot } from "./crawl-data
 import { DAILY_PUSH_SOURCES, getDailyPushAnnouncementStats, type DailyPushAnnouncement } from "./daily-push-announcements";
 import { buildDailyPushCopy, type DailyPushCopy } from "./daily-push-copy";
 import { dailyPushWindow, type DailyPushSlot } from "./daily-push-slot";
+import { dailyPushNotificationRequest } from "./notification-send-request";
 
 export const PRODUCTION_DAILY_PUSH_ORIGIN = "https://campus.syu.kr";
 
@@ -99,7 +100,7 @@ export function createDailyPushSender(origin: string | undefined, apiKey: string
     const response = await fetcher(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey },
-      body: JSON.stringify({ title: copy.title, body: copy.body, category: "daily-summary", url: "/academic/announcements", dedupeKey: slot.dedupeKey, scheduledFor: slot.koreaDate }),
+      body: JSON.stringify(dailyPushNotificationRequest(copy, slot)),
       redirect: "error",
       cache: "no-store",
       signal: AbortSignal.timeout(120_000),

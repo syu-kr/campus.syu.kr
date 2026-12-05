@@ -13,8 +13,8 @@ type FirestoreDocument = {
   fields?: Record<string, FirestoreValue>;
 };
 
-const SCHEDULE_FIELDS = ["type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt"];
-const LOCK_FIELDS = ["status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount"];
+const SCHEDULE_FIELDS = ["type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt", "requestHash"];
+const LOCK_FIELDS = ["status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "request_hash"];
 const UNCONFIRMED_STATUSES = ["success", "prepared", "dispatching", "held", "expired", "record-unconfirmed"];
 
 export type DailyPushTerminalObservation = {
@@ -70,31 +70,39 @@ export async function readDailyPushTerminalObservation(
   const record = await readDocument("notifications_scheduled", SCHEDULE_FIELDS);
   const fields = record?.fields;
   const status = fields?.status?.stringValue;
+  const outerUnconfirmed = status === "dispatching" || status === "held";
+  const requestHash = fields?.requestHash?.stringValue;
   if (record && (fields?.type?.stringValue !== "daily-summary" || fields.dedupeKey?.stringValue !== slot.dedupeKey
     || fields.koreaDate?.stringValue !== slot.koreaDate || fields.targetDate?.stringValue !== slot.targetDate)) {
     return { state: "unconfirmed" };
   }
+  if (record && (outerUnconfirmed || status === "sent" || status === "no-recipients")
+    && readTimestamp(fields?.scheduledAt?.timestampValue) !== slot.scheduledAt) {
+    return { state: "unconfirmed" };
+  }
   if (record && (status === "sent" || status === "no-recipients")) {
     const finishedAt = readCompletionTime(record, "updatedAt", slot.scheduledAt);
-    if (finishedAt === undefined || readTimestamp(fields?.scheduledAt?.timestampValue) !== slot.scheduledAt) {
-      return { state: "unconfirmed" };
-    }
+    if (finishedAt === undefined) return { state: "unconfirmed" };
     return completed(slot, status, finishedAt);
   }
-  if (record && status !== "success") {
+  if (record && status !== "success" && !outerUnconfirmed) {
     return typeof status === "string" && UNCONFIRMED_STATUSES.includes(status)
       ? { state: "unconfirmed", status } : { state: "unconfirmed" };
+  }
+  if (outerUnconfirmed && (typeof requestHash !== "string" || !/^[0-9a-f]{64}$/.test(requestHash))) {
+    return { state: "unconfirmed", status };
   }
 
   const lock = await readDocument("notification_send_locks", LOCK_FIELDS);
   if (!record) return { state: lock ? "unconfirmed" : "missing" };
-  // The legacy job writes success even when an HTTP 200 reports partial delivery.
+  // The receipt can commit even when the scheduler cannot confirm the send.
   const counts = lock?.fields?.data?.mapValue?.fields;
   const total = readCount(counts?.tokensCount);
   if (lock?.fields?.status?.stringValue === "sent" && lock.fields.dedupe_key?.stringValue === slot.dedupeKey
+    && (!outerUnconfirmed || lock.fields.request_hash?.stringValue === requestHash)
     && total !== undefined && readCount(counts?.successCount) === total && readCount(counts?.failureCount) === 0) {
     const finishedAt = readCompletionTime(lock, "sent_at", slot.scheduledAt);
     if (finishedAt !== undefined) return completed(slot, total > 0 ? "sent" : "no-recipients", finishedAt);
   }
-  return { state: "unconfirmed", status: "success" };
+  return { state: "unconfirmed", status: typeof status === "string" ? status : undefined };
 }
