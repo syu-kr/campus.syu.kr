@@ -124,8 +124,8 @@ describe("daily push terminal observer", () => {
 
   it("keeps a legacy held record without a request hash unconfirmed", async () => {
     const record = scheduled("held");
-    const { requestHash: _requestHash, ...fields } = record.fields;
-    const get = vi.fn().mockResolvedValueOnce({ ...record, fields }).mockResolvedValueOnce(sendLock("23", "23", "0"));
+    Reflect.deleteProperty(record.fields, "requestHash");
+    const get = vi.fn().mockResolvedValueOnce(record).mockResolvedValueOnce(sendLock("23", "23", "0"));
     expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed", status: "held" });
     expect(get).toHaveBeenCalledTimes(1);
   });
