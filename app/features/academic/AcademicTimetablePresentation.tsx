@@ -17,7 +17,7 @@ interface Props {
   conflictCourseIds: Set<string>;
   dayLabel: (day: LectureDay) => string;
   periodLabel: (period: number) => string;
-  periodTimeLabel: (period: number) => string;
+  periodTimeLabel: (period: number) => string | undefined;
   completionLabel: (value: string) => string;
   renderWeek: (onOpenCourse?: (course: LectureTimetableCourse) => void) => ReactNode;
 }
@@ -35,12 +35,6 @@ export function getAcademicAgendaRows(courses: LectureTimetableCourse[], day: Le
     .filter((slot) => slot.day === day)
     .map((slot, index) => ({ course, slot, key: `${course.id}-${slot.startPeriod}-${slot.endPeriod}-${index}` })))
     .sort((first, second) => first.slot.startPeriod - second.slot.startPeriod || first.slot.endPeriod - second.slot.endPeriod);
-}
-
-export function getAcademicSlotTime(slot: LectureTimeSlot, periodTimeLabel: (period: number) => string) {
-  const start = periodTimeLabel(slot.startPeriod).split("-")[0];
-  const end = periodTimeLabel(slot.endPeriod).split("-").at(-1);
-  return { start, end, label: `${start}–${end}` };
 }
 
 export function AcademicTimetableCell({ course, onOpenCourse, className, children }: {
@@ -78,20 +72,34 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
   const scopedLabel = (label: string) => contextLabel ? `${contextLabel} · ${label}` : label;
   const dayName = (value: LectureDay) => copy.fullDayLabel.replace("{day}", dayLabel(value));
   const credit = (course: LectureTimetableCourse) => course.credits == null ? "—" : `${course.credits}${locale === "ko" ? "" : " "}${text.creditsUnit}`;
-  const courseRow = (course: LectureTimetableCourse, time?: ReturnType<typeof getAcademicSlotTime>, key = course.id) => (
-    <TranslatedCourse key={key} course={course}>{translation => <li>
-      <button type="button" className="m3-academic-agenda-course" onClick={() => openCourse(course)}
-        aria-label={`${translation.text("courseName", course.courseName)} ${copy.details}`} aria-haspopup="dialog" data-academic-course-id={course.id}>
-        <span className="m3-academic-agenda-time">{time ? <>{time.start}<span>–{time.end}</span></> : text.timeMissing}</span>
-        <span className="m3-academic-agenda-copy">
-          <strong lang={translation.lang}>{translation.text("courseName", course.courseName)}</strong><span lang={translation.lang}>{translation.text("place", course.place || text.placeMissing)}</span>
-          <span><span lang={course.professor ? "ko" : locale} translate="no">{course.professor || text.professorMissing}</span>{[course.completionType ? completionLabel(course.completionType) : undefined, credit(course)].filter(Boolean).map((part, index) => <span key={index}> · {part}</span>)}</span>
-          {conflictCourseIds.has(course.id) && <span className="m3-academic-conflict">{text.conflictBadge}</span>}
-        </span>
-        <span className="m3-academic-agenda-chevron" aria-hidden="true">›</span>
-      </button>
-    </li>}</TranslatedCourse>
-  );
+  const slotClock = (slot: LectureTimeSlot) => {
+    const start = periodTimeLabel(slot.startPeriod)?.split("-")[0];
+    const end = periodTimeLabel(slot.endPeriod)?.split("-").at(-1);
+    return start && end ? { start, end, label: `${start}–${end}` } : undefined;
+  };
+  const slotPeriods = ({ startPeriod, endPeriod }: LectureTimeSlot) =>
+    startPeriod === endPeriod
+      ? periodLabel(startPeriod)
+      : `${periodLabel(startPeriod)}–${periodLabel(endPeriod)}`;
+  const courseRow = (course: LectureTimetableCourse, slot?: LectureTimeSlot, key = course.id) => {
+    const time = slot && slotClock(slot);
+    const start = time?.start ?? (slot ? periodLabel(slot.startPeriod) : text.timeMissing);
+    const end = time?.end ?? (slot && slot.startPeriod !== slot.endPeriod ? periodLabel(slot.endPeriod) : undefined);
+    return (
+      <TranslatedCourse key={key} course={course}>{translation => <li>
+        <button type="button" className="m3-academic-agenda-course" onClick={() => openCourse(course)}
+          aria-label={`${translation.text("courseName", course.courseName)} ${copy.details}`} aria-haspopup="dialog" data-academic-course-id={course.id}>
+          <span className="m3-academic-agenda-time">{start}{end && <span>–{end}</span>}</span>
+          <span className="m3-academic-agenda-copy">
+            <strong lang={translation.lang}>{translation.text("courseName", course.courseName)}</strong><span lang={translation.lang}>{translation.text("place", course.place || text.placeMissing)}</span>
+            <span><span lang={course.professor ? "ko" : locale} translate="no">{course.professor || text.professorMissing}</span>{[course.completionType ? completionLabel(course.completionType) : undefined, credit(course)].filter(Boolean).map((part, index) => <span key={index}> · {part}</span>)}</span>
+            {conflictCourseIds.has(course.id) && <span className="m3-academic-conflict">{text.conflictBadge}</span>}
+          </span>
+          <span className="m3-academic-agenda-chevron" aria-hidden="true">›</span>
+        </button>
+      </li>}</TranslatedCourse>
+    );
+  };
 
   // Both compact selected-course views are server-rendered; CSS chooses the viewport without a hydration swap.
   return (
@@ -114,7 +122,7 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
         <p className="m3-academic-agenda-summary" role="status" aria-live="polite">
           {copy.dayClassCount.replace("{day}", dayName(activeDay)).replace("{count}", String(rows.length))}
         </p>
-        {rows.length ? <ul className="m3-academic-agenda-list">{rows.map(({ course, slot, key }) => courseRow(course, getAcademicSlotTime(slot, periodTimeLabel), key))}</ul>
+        {rows.length ? <ul className="m3-academic-agenda-list">{rows.map(({ course, slot, key }) => courseRow(course, slot, key))}</ul>
           : <div className="m3-academic-agenda-empty"><strong>{copy.emptyDayTitle}</strong><p>{copy.emptyDayDescription}</p></div>}
         {unscheduled.length > 0 && <section className="m3-academic-unscheduled"><h3>{text.timeMissing}</h3><p>{copy.unscheduledDescription}</p><ul className="m3-academic-agenda-list">{unscheduled.map((course) => courseRow(course))}</ul></section>}
       </section>
@@ -124,7 +132,7 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
           const printRows = getAcademicAgendaRows(selectedCourses, value);
           return printRows.length > 0 && <section key={value}><h4>{dayName(value)}</h4><ul>
             {printRows.map(({ course, slot, key }) => <TranslatedCourse key={key} course={course}>{translation => <li>
-              <strong lang={translation.lang}>{getAcademicSlotTime(slot, periodTimeLabel).label} · {translation.text("courseName", course.courseName)}</strong>
+              <strong lang={translation.lang}>{slotClock(slot)?.label ?? slotPeriods(slot)} · {translation.text("courseName", course.courseName)}</strong>
               <span><span lang={course.professor ? "ko" : locale} translate="no">{course.professor || text.professorMissing}</span> · {translation.text("place", course.place || text.placeMissing)} · {credit(course)}</span>
               {conflictCourseIds.has(course.id) && <span>{text.conflictBadge}</span>}
             </li>}</TranslatedCourse>)}
@@ -146,9 +154,10 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
           {detailCourse.grade && <Detail label={text.grade} value={String(detailCourse.grade)} />}
           <Detail label={copy.professor} value={<span lang={detailCourse.professor ? "ko" : locale} translate="no">{detailCourse.professor || text.professorMissing}</span>} />
           <Detail label={text.time} value={<span translate="no">{detailCourse.classTime || text.timeMissing}</span>} />
-          {detailCourse.timeSlots.length > 0 && <Detail label={copy.classTimes} value={<ul>{detailCourse.timeSlots.map((slot, index) => <li key={index}>
-            {dayLabel(slot.day)} {periodLabel(slot.startPeriod)}{slot.endPeriod !== slot.startPeriod ? `–${periodLabel(slot.endPeriod)}` : ""}<br />{getAcademicSlotTime(slot, periodTimeLabel).label}
-          </li>)}</ul>} />}
+          {detailCourse.timeSlots.length > 0 && <Detail label={copy.classTimes} value={<ul>{detailCourse.timeSlots.map((slot, index) => {
+            const time = slotClock(slot);
+            return <li key={index}>{dayLabel(slot.day)} {slotPeriods(slot)}{time && <><br />{time.label}</>}</li>;
+          })}</ul>} />}
           <Detail label={text.place} value={translation.text("place", detailCourse.place || text.placeMissing)} />
           <Detail label={copy.credits} value={credit(detailCourse)} />
           {detailCourse.completionType && <Detail label={text.completionType} value={completionLabel(detailCourse.completionType)} />}

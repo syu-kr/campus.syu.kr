@@ -47,6 +47,12 @@ describe("timetable display policy", () => {
     ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   });
 
+  it("starts at zero when a selected course requires it and still extends to the latest period", () => {
+    expect(getVisibleTimetablePeriods([course("early", 0, 2), course("late", 16, 16)])).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+    ]);
+  });
+
   it("keeps course filter options capped at period 12", () => {
     expect(TIMETABLE_FILTER_PERIODS).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
