@@ -108,7 +108,7 @@ describe("push initialization through the Sentry browser event pipeline", () => 
   );
 
   it.each(["code", "type"] as const)("keeps distinct SDK %ss while deduplicating an identical retry", async (identity) => {
-    // Prime the lazy import so the following retries have the same async stack.
+    // Prime the lazy import before comparing failures from one call site.
     isSupported.mockRejectedValueOnce(new SyntaxError("warmup"));
     await expect(push.enablePushNotifications()).rejects.toThrow("warmup");
     await client.flush();
@@ -118,15 +118,23 @@ describe("push initialization through the Sentry browser event pipeline", () => 
       Object.assign(new Error("unsupported"), { name: "FirebaseError", code: "messaging/unsupported-browser" }),
       Object.assign(new Error("unsupported again"), { name: "FirebaseError", code: "messaging/unsupported-browser" }),
     ] : [new Error("first failure"), new TypeError("second failure"), new TypeError("same kind again")];
-    for (const failure of failures) {
-      isSupported.mockRejectedValueOnce(failure);
-      await expect(push.enablePushNotifications()).rejects.toBe(failure);
-      await client.flush();
+    const originalStackTraceLimit = Error.stackTraceLimit;
+    try {
+      // Keep the application capture frame and omit runner-dependent async parents.
+      Error.stackTraceLimit = 1;
+      for (const failure of failures) {
+        isSupported.mockRejectedValueOnce(failure);
+        await expect(push.enablePushNotifications()).rejects.toBe(failure);
+        await client.flush();
+      }
+    } finally {
+      Error.stackTraceLimit = originalStackTraceLimit;
     }
 
     expect(events).toHaveLength(2);
-    expect(events[0].exception?.values?.[0].stacktrace?.frames)
-      .toEqual(events[1].exception?.values?.[0].stacktrace?.frames);
+    const frames = events[0].exception?.values?.[0].stacktrace?.frames;
+    expect(frames).toEqual([expect.objectContaining({ function: "registerPushNotifications" })]);
+    expect(frames).toEqual(events[1].exception?.values?.[0].stacktrace?.frames);
     expect(events.map((event) => event.fingerprint?.at(-1)))
       .toEqual(identity === "code"
         ? ["messaging/indexed-db-unsupported", "messaging/unsupported-browser"]
