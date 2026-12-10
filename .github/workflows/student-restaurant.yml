@@ -1,5 +1,7 @@
 name: Daily Crawl - 만나의집 (기숙사 식당)
 
+run-name: ${{ inputs.validate_only && 'Manna House validation only' || 'Daily Crawl - 만나의집 (기숙사 식당)' }}
+
 on:
   schedule:
     # Every day at 22:00 UTC = 07:00 KST the following day.
@@ -8,6 +10,10 @@ on:
     - cron: "0 0 * * *"
   workflow_dispatch:
     inputs:
+      validate_only:
+        description: "Validate collection without publishing data or saving the image checkpoint."
+        type: boolean
+        default: false
       reviewed_menu_json:
         description: "Optional public menu JSON verified against the source image; requires its SHA-256."
         required: false
@@ -86,35 +92,35 @@ jobs:
 
       - name: Publish validated Firebase snapshot
         id: firebase
-        if: env.PUBLIC_DATA_BACKEND == 'firebase'
+        if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND == 'firebase'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: npm run data:snapshot -- --publish --scope student-restaurant
 
       - name: Prepare public Pages artifact
-        if: env.PUBLIC_DATA_BACKEND != 'firebase'
+        if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND != 'firebase'
         id: prepare
         run: npm run prepare:crawl-data-pages -- "$RUNNER_TEMP/crawl-data-pages-${GITHUB_RUN_ID}"
 
       - name: Configure GitHub Pages
-        if: steps.prepare.outputs.changed == 'true'
+        if: inputs.validate_only != true && steps.prepare.outputs.changed == 'true'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       - name: Upload public Pages artifact
-        if: steps.prepare.outputs.changed == 'true'
+        if: inputs.validate_only != true && steps.prepare.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: ${{ runner.temp }}/crawl-data-pages-${{ github.run_id }}
           retention-days: 1
 
       - name: Deploy public Pages artifact
-        if: steps.prepare.outputs.changed == 'true'
+        if: inputs.validate_only != true && steps.prepare.outputs.changed == 'true'
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
       # Save only after successful deployment, or when the verified public data was unchanged.
       - name: Save successful internal image state
-        if: success() && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')
+        if: success() && inputs.validate_only != true && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/student-restaurant/state.json

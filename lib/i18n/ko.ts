@@ -1285,9 +1285,11 @@ export const koDictionary = {
         cornerA: "A 코너",
         cornerB: "B 코너",
         operationHours: "운영 시간",
+        termOperatingHours: "학기 중 운영 시간",
         breakfastHours: "조식: 08:00 ~ 09:30",
         lunchHours: "중식: 11:30 ~ 14:00 (A/B 코너 운영)",
-        dinnerHours: "석식: 17:30 ~ 18:30 (금요일 휴무)",
+        dinnerHours: "석식: 월~목 16:30 ~ 19:00",
+        lunchOnlyNotice: "2026년 12월 15~31일에는 중식만 운영합니다 (11:30 ~ 13:30).",
         allergyTitle: "알레르기 정보:",
         allergyMessage:
           "음식 알레르기가 있다면 표시된 항목을 참고하여 식사를 선택하세요. 제공 데이터 기준이므로 중증 알레르기가 있다면 식당에 직접 확인하세요.",

@@ -1300,9 +1300,11 @@ export const enDictionary = {
         cornerA: "Corner A",
         cornerB: "Corner B",
         operationHours: "Operating Hours",
+        termOperatingHours: "Term-time Hours",
         breakfastHours: "Breakfast: 08:00 - 09:30",
         lunchHours: "Lunch: 11:30 - 14:00 (A/B corners)",
-        dinnerHours: "Dinner: 17:30 - 18:30 (closed Fridays)",
+        dinnerHours: "Dinner: Mon–Thu 16:30 - 19:00",
+        lunchOnlyNotice: "Lunch only from December 15 to 31, 2026 (11:30 - 13:30).",
         allergyTitle: "Allergy information:",
         allergyMessage:
           "If you have food allergies, use the listed items as a reference when choosing meals. The data is provider-based, so confirm directly with the cafeteria for severe allergies.",

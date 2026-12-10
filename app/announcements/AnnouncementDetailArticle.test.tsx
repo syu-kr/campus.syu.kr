@@ -19,12 +19,30 @@ const announcement: Announcement = {
   url: "https://example.invalid/legacy-source",
 };
 
-it("shows UISP original content without rendering a legacy source URL", () => {
+it("shows UISP original content and links the title to the official post by ID", () => {
   render(<AnnouncementDetailArticle announcement={announcement} locale="ko" sourceContent={<p>공식 게시글 본문</p>} />);
   const text = getDictionary("ko").pages.announcements;
   expect(screen.queryByText(text.views)).not.toBeInTheDocument();
   expect(screen.getByText("공식 게시글 본문")).toBeVisible();
   expect(screen.queryByText(text.detailContentFallback)).not.toBeInTheDocument();
+  const link = screen.getByRole("link", { name: announcement.title });
+  expect(link).toHaveAttribute("href", "https://uisp.syu.ac.kr/bbs/board.php?bo_table=notice&wr_id=744");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(screen.getAllByRole("link")).toEqual([link]);
+});
+
+it("offers the public original in an English detail even when the embedded notice is unavailable", () => {
+  const message = getDictionary("en").pages.announcements.uispOriginalUnavailable;
+  render(<AnnouncementDetailArticle announcement={announcement} locale="en" sourceContent={<p role="status">{message}</p>} />);
+  expect(screen.getByRole("status")).toHaveTextContent(message);
+  expect(screen.getByRole("link", { name: announcement.title }))
+    .toHaveAttribute("href", "https://uisp.syu.ac.kr/bbs/board.php?bo_table=notice&wr_id=744");
+});
+
+it("does not link an invalid UISP ID or expose the replacement feed URL", () => {
+  render(<AnnouncementDetailArticle announcement={{ ...announcement, id: "uisp-0?wr_id=744" }} locale="ko" />);
+  expect(screen.getByRole("heading", { name: announcement.title })).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
 

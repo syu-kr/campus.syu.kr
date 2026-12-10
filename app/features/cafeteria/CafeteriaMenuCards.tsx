@@ -222,10 +222,15 @@ export function CafeteriaClosedCard({
   );
 }
 
-export function CafeteriaInfoCards({ restaurant = "su-lounge" }: { restaurant?: "su-lounge" | "manna" }) {
+export function CafeteriaInfoCards({
+  restaurant = "su-lounge",
+  today = "",
+}: { restaurant?: "su-lounge" | "manna"; today?: string }) {
   const text = useDictionary().pages.cafeteria;
   const hours = restaurant === "manna" ? text.studentRestaurant : text;
   const operatingHours = [hours.breakfastHours, hours.lunchHours, hours.dinnerHours].map(splitOperatingHour);
+  const showLunchOnlyNotice = restaurant === "su-lounge" && today !== "" && today <= "2026-12-31";
+  const lunchOnly = showLunchOnlyNotice && today >= "2026-12-15";
 
   return (
     <>
@@ -236,23 +241,28 @@ export function CafeteriaInfoCards({ restaurant = "su-lounge" }: { restaurant?: 
           </div>
           <div className="min-w-0 flex-1">
             <p className="mb-2 font-semibold text-neutral-900">
-              {text.operationHours}
+              {restaurant === "su-lounge" && !lunchOnly ? text.termOperatingHours : text.operationHours}
             </p>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {operatingHours.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5"
-                >
-                  <p className="text-xs font-semibold text-neutral-500">
-                    {item.label}
-                  </p>
-                  <p className="mt-1 break-keep text-sm font-medium leading-5 text-neutral-800">
-                    {item.detail || item.label}
-                  </p>
-                </div>
-              ))}
-            </div>
+            {!lunchOnly && (
+              <div className="grid gap-2 sm:grid-cols-3">
+                {operatingHours.map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5"
+                  >
+                    <p className="text-xs font-semibold text-neutral-500">
+                      {item.label}
+                    </p>
+                    <p className="mt-1 break-keep text-sm font-medium leading-5 text-neutral-800">
+                      {item.detail || item.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {showLunchOnlyNotice && (
+              <p className="mt-2 text-sm leading-5 text-neutral-800">{text.lunchOnlyNotice}</p>
+            )}
             {restaurant === "manna" && <p className="mt-3 text-xs leading-5 text-neutral-600">
               {text.studentRestaurant.hoursReference}{" "}
               <a className="underline underline-offset-2" href="https://www.syu.ac.kr/dorm/?p=93424" target="_blank" rel="noopener noreferrer">

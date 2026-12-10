@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
+import { APIError } from "openai";
 import { analyzeStudentRestaurantImage } from "./student-restaurant-openai";
 
 const { create, construct } = vi.hoisted(() => ({ create: vi.fn(), construct: vi.fn() }));
-vi.mock("openai", () => ({ default: class {
+vi.mock("openai", async (importOriginal) => ({ ...await importOriginal<typeof import("openai")>(), default: class {
   responses = { create };
   constructor(options: unknown) { construct(options); }
 } }));
@@ -115,7 +116,7 @@ describe("Manna House OpenAI extraction", () => {
       if (request.text.format.name === `student_restaurant_${column}`) throw new Error("private source request failure");
       return { status: "completed", output: [], output_text: JSON.stringify(extraction) };
     });
-    await expect(analyzeStudentRestaurantImage(image, options)).rejects.toThrow(/^STUDENT_RESTAURANT_ANALYSIS_FAILED$/);
+    await expect(analyzeStudentRestaurantImage(image, options)).rejects.toThrow(/^STUDENT_RESTAURANT_OPENAI_REQUEST_FAILED$/);
     expect(create).toHaveBeenCalledTimes(2);
   });
   it.each([
@@ -133,12 +134,12 @@ describe("Manna House OpenAI extraction", () => {
     expect(result.days[0]).toMatchObject({ breakfast: [], dinner: null, ingredients: { breakfast: null, lunch: null, dinner: null } });
   });
   it.each([Buffer.from("invalid image"), Buffer.alloc(10 * 1024 * 1024 + 1)])("rejects invalid or oversized images before requesting analysis", async (bytes) => {
-    await expect(analyzeStudentRestaurantImage({ ...image, bytes }, options)).rejects.toThrow(/^STUDENT_RESTAURANT_ANALYSIS_FAILED$/);
+    await expect(analyzeStudentRestaurantImage({ ...image, bytes }, options)).rejects.toThrow(/^STUDENT_RESTAURANT_IMAGE_PREPARATION_FAILED$/);
     expect(create).not.toHaveBeenCalled();
   });
   it("rejects a compressed image with excessive pixel dimensions before requesting analysis", async () => {
     const bytes = await sharp({ create: { width: 4001, height: 4001, channels: 3, background: "white" } }).png().toBuffer();
-    await expect(analyzeStudentRestaurantImage({ ...image, bytes }, options)).rejects.toThrow(/^STUDENT_RESTAURANT_ANALYSIS_FAILED$/);
+    await expect(analyzeStudentRestaurantImage({ ...image, bytes }, options)).rejects.toThrow(/^STUDENT_RESTAURANT_IMAGE_PREPARATION_FAILED$/);
     expect(create).not.toHaveBeenCalled();
   });
   it("extracts both weeks and resolves the year from image modification metadata, independent of execution time", async () => {
@@ -167,12 +168,20 @@ describe("Manna House OpenAI extraction", () => {
   });
   it.each([
     { ...extraction, year: 2020 },
-    { ...extraction, days: [{ ...extraction.days[0], weekday: 2 }] },
     { ...extraction, days: [{ ...extraction.days[0], month: 2, day: 30 }] },
     { ...extraction, days: [{ ...extraction.days[0], month: 12, day: 7 }] },
-  ])("rejects invented years, mismatched weekdays, impossible or distant dates", async (value) => {
+  ])("rejects invented years and impossible or distant dates", async (value) => {
     create.mockResolvedValue({ status: "completed", output: [], output_text: JSON.stringify(value) });
     await expect(analyzeStudentRestaurantImage(image, options)).rejects.toThrow(/^STUDENT_RESTAURANT_ANALYSIS_FAILED$/);
+  });
+  it.each([null, 2026])("rejects readable dates with conflicting printed weekdays (year %s)", async (year) => {
+    const days = [8, 9, 10, 11, 12].map((day, index) => ({ ...extraction.days[0], month: 12, day, weekday: index + 1 }));
+    create.mockResolvedValue({ status: "completed", output: [], output_text: JSON.stringify({ reliable: true, year, days }) });
+    await expect(analyzeStudentRestaurantImage({ ...image, lastModified: "2026-12-08T00:43:54Z" }, options))
+      .rejects.toMatchObject({
+        message: "STUDENT_RESTAURANT_DATE_WEEKDAY_MISMATCH",
+        diagnostic: { stage: "model_date", column: expect.stringMatching(/^(menu|ingredients)$/), elapsedMs: expect.any(Number) },
+      });
   });
   it.each([
     { status: "incomplete", output: [], output_text: JSON.stringify(extraction) },
@@ -185,8 +194,15 @@ describe("Manna House OpenAI extraction", () => {
     create.mockResolvedValue(response);
     await expect(analyzeStudentRestaurantImage(image, options)).rejects.toThrow(/^STUDENT_RESTAURANT_ANALYSIS_FAILED$/);
   });
-  it("does not leak SDK errors", async () => {
-    create.mockRejectedValue(new Error("request https://private.invalid image base64 Authorization secret"));
-    await expect(analyzeStudentRestaurantImage(image, options)).rejects.toThrow(/^STUDENT_RESTAURANT_ANALYSIS_FAILED$/);
+  it.each([
+    ["insufficient_quota", "STUDENT_RESTAURANT_OPENAI_INSUFFICIENT_QUOTA"],
+    ["rate_limit_exceeded", "STUDENT_RESTAURANT_OPENAI_RATE_LIMIT_EXCEEDED"],
+    ["private payload", "STUDENT_RESTAURANT_OPENAI_REQUEST_FAILED"],
+  ])("exposes only safe diagnostics for an OpenAI HTTP 429 (%s)", async (code, failure) => {
+    create.mockRejectedValue(new APIError(429, { code }, "https://private.invalid Authorization secret", new Headers()));
+    await expect(analyzeStudentRestaurantImage(image, options)).rejects.toMatchObject({
+      message: failure, failure, httpStatus: 429,
+      diagnostic: { stage: "model_request", elapsedMs: expect.any(Number) },
+    });
   });
 });

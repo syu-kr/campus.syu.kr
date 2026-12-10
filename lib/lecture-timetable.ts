@@ -6,6 +6,22 @@ export interface LectureTimeSlot {
   endPeriod: number;
 }
 
+// A whole day allows at most 28 full 50-minute periods.
+const MAX_LECTURE_PERIOD = 28;
+
+export function isSupportedLectureTimeSlot({
+  startPeriod,
+  endPeriod,
+}: LectureTimeSlot): boolean {
+  return (
+    Number.isInteger(startPeriod) &&
+    Number.isInteger(endPeriod) &&
+    startPeriod >= 0 &&
+    endPeriod <= MAX_LECTURE_PERIOD &&
+    startPeriod <= endPeriod
+  );
+}
+
 export interface LectureTimetableCourse {
   id: string;
   courseCode?: string;
@@ -118,22 +134,13 @@ function parseLectureTimeSlots(classTime?: string): LectureTimeSlot[] {
       const startPeriod = Number(match[2]);
       const endPeriod = Number(match[3] ?? match[2]);
 
-      if (
-        !Number.isFinite(startPeriod) ||
-        !Number.isFinite(endPeriod) ||
-        startPeriod <= 0 ||
-        endPeriod <= 0
-      ) {
-        return [];
-      }
+      const slot = {
+        day: match[1] as LectureDay,
+        startPeriod: Math.min(startPeriod, endPeriod),
+        endPeriod: Math.max(startPeriod, endPeriod),
+      };
 
-      return [
-        {
-          day: match[1] as LectureDay,
-          startPeriod: Math.min(startPeriod, endPeriod),
-          endPeriod: Math.max(startPeriod, endPeriod),
-        },
-      ];
+      return isSupportedLectureTimeSlot(slot) ? [slot] : [];
     });
 }
 
