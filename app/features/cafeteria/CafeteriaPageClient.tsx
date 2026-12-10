@@ -145,7 +145,7 @@ export function CafeteriaPageClient({
                 {!isLoading && todayMenu && !isCafeteriaClosedDay(todayMenu) && <TodayMenuCard menu={todayMenu} />}
               </section>
 
-              <CafeteriaInfoCards />
+              <CafeteriaInfoCards today={todayInfo.dateStringDash} />
 
               <section className="mb-8" aria-labelledby="su-lounge-weekly-heading">
                 <h2 id="su-lounge-weekly-heading" className="mb-4 text-lg font-bold text-neutral-900">{text.weeklyMenu}</h2>
