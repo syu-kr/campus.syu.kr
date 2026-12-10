@@ -19,6 +19,7 @@ const openPullRequest = scriptFor("Open monthly crawl pull request");
 const reportRecovery = scriptFor("Report manual monthly pull request recovery");
 const bash = process.platform === "win32" ? path.join(process.env.ProgramFiles ?? "C:/Program Files", "Git/bin/bash.exe") : "bash";
 const roots: string[] = [];
+const expectedHead = "1111111111111111111111111111111111111111";
 const mocked = `git() {
   [[ "$GH_TOKEN" == "workflow-test-token" ]] || return 92
   if [[ "$*" == "diff --name-only -z HEAD" ]]; then printf '%s\\0' "$MOCK_PATH"; return 0; fi
@@ -28,13 +29,29 @@ const mocked = `git() {
   if [[ "$*" == "diff --cached --binary -- public/data/phone-numbers.json public/data/schedules-major.json" ]]; then printf '%s' 'fixed data diff'; return 0; fi
   if [[ "$1" == "ls-remote" ]]; then
     [[ "$MOCK_CASE" == "remote-failure" ]] && return 28
+    if grep -q '^git push ' "$MOCK_TRACE"; then
+      echo "git $*" >> "$MOCK_TRACE"
+      case "$MOCK_CASE" in
+        push-ack-lost) printf '%s\\t%s\\n' '${expectedHead}' "$4";;
+        push-head-mismatch) printf '%s\\t%s\\n' '2222222222222222222222222222222222222222' "$4";;
+        push-lookup-failed) printf '%s\\t%s\\n' '${expectedHead}' "$4"; return 28;;
+      esac
+      return 0
+    fi
     case "$MOCK_CASE" in existing|pr-recovery|data-conflict|unexpected-remote-diff) echo 'existing-remote-sha';; esac
     return 0
   fi
+  if [[ "$*" == "rev-parse HEAD" ]]; then echo '${expectedHead}'; return 0; fi
   if [[ "$*" == "rev-parse FETCH_HEAD" ]]; then echo 'existing-remote-sha'; return 0; fi
   if [[ "$1" == "fetch" ]]; then return 0; fi
   if [[ "$2 $3 $4" == "--cached --quiet FETCH_HEAD" ]]; then [[ "$MOCK_CASE" != "data-conflict" ]]; return $?; fi
-  case "$1" in switch|commit|push) echo "git $*" >> "$MOCK_TRACE"; return 0;; esac
+  case "$1" in
+    switch|commit) echo "git $*" >> "$MOCK_TRACE"; return 0;;
+    push)
+      echo "git $*" >> "$MOCK_TRACE"
+      [[ "$MOCK_CASE" == push-* ]] && return 128
+      return 0;;
+  esac
   return 90
 }
 gh() {
@@ -129,6 +146,31 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.calls.match(/git push /g)).toHaveLength(1);
     expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
     expect(result.branch).toMatch(/^automation\/monthly-reference-data-[a-f0-9]{64}$/);
+  });
+
+  it("opens the PR after a failed push when the remote branch is at the expected commit", () => {
+    const result = run("push-ack-lost");
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("/pull/42");
+    expect(result.calls).toContain(`git ls-remote --heads origin refs/heads/${result.branch}`);
+    expect(result.calls.match(/git push /g)).toHaveLength(1);
+    expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
+    expect(result.summary).toBe("");
+  });
+
+  it.each([
+    ["push-head-mismatch", "The remote branch points to a different commit."],
+    ["push-lookup-failed", "The remote branch could not be read."],
+    ["push-branch-missing", "The remote lookup returned no candidate branch."],
+  ])("keeps the run failed and reports the candidate after %s", (scenario, reason) => {
+    const result = run(scenario);
+    expect(result.status).toBe(128);
+    expect(result.branch).toBeUndefined();
+    expect(result.calls.match(/git push /g)).toHaveLength(1);
+    expect(result.calls).not.toMatch(/gh api --method (GET|POST)/);
+    expect(result.summary).toContain(reason);
+    expect(result.summary).toContain(`Expected commit \`${expectedHead}\` on \`refs/heads/automation/monthly-reference-data-`);
+    expect(result.summary).not.toContain("open a PR manually");
   });
 
   it("uses the same content branch across attempts", () => {

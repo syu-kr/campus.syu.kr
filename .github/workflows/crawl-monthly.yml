@@ -96,7 +96,29 @@ jobs:
             git config --local user.name "github-actions[bot]"
             git switch -c "$branch"
             git commit -m "chore: update monthly reference data"
-            git push origin "$branch"
+            expected_head="$(git rev-parse HEAD)"
+            push_status=0
+            git push origin "$branch" || push_status=$?
+            if [ "$push_status" -ne 0 ]; then
+              ref="refs/heads/$branch"
+              lookup_status=0
+              remote="$(git ls-remote --heads origin "$ref")" || lookup_status=$?
+              if [ "$lookup_status" -eq 0 ] && [ "$remote" = "$expected_head"$'\t'"$ref" ]; then
+                echo "::warning::Verified the expected remote commit after a monthly data push error."
+              else
+                if [ "$lookup_status" -ne 0 ]; then
+                  reason="The remote branch could not be read."
+                elif [ -z "$remote" ]; then
+                  reason="The remote lookup returned no candidate branch."
+                else
+                  reason="The remote branch points to a different commit."
+                fi
+                echo "::error::Monthly data push could not be verified. $reason"
+                printf '## Monthly data push requires verification\n\n%s\n\nExpected commit `%s` on `%s`. Git push exited with status %s.\n' \
+                  "$reason" "$expected_head" "$ref" "$push_status" >> "$GITHUB_STEP_SUMMARY"
+                exit "$push_status"
+              fi
+            fi
           fi
           printf 'branch=%s\n' "$branch" >> "$GITHUB_OUTPUT"
 
