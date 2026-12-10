@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/app/components/Badge";
 import { useDictionary } from "@/app/components/LocaleProvider";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
+import { getPublicUispNoticeUrl } from "@/lib/announcement-path";
 import { announcementTranslationFields, splitPublicContentText } from "@/lib/content-translation";
 import { formatDateWithYear, getCategoryColor, getCategoryLabel } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/routing";
@@ -17,6 +18,8 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
   const dictionary = useDictionary(), text = dictionary.pages.announcements, aiLabels = dictionary.labels.aiSummaryDetails;
   const parts = splitPublicContentText(announcement.content || "");
   const translation = useContentTranslation({ kind: "announcement", id: announcement.id, category: announcement.category }, { ...announcementTranslationFields(announcement), ...Object.fromEntries(parts.map((part, index) => [`contentParts.${index}`, part])) });
+  const title = translation.text("title", announcement.title);
+  const uispOriginalUrl = announcement.category === "uisp" ? getPublicUispNoticeUrl(announcement.id) : undefined;
   const detail = (field: "summary" | "target" | "deadline" | "requiredAction") => {
     const value = formatAiDetail(announcement.aiSummary?.[field] ?? "", aiLabels.empty);
     return value === aiLabels.empty ? value : translation.text(`aiSummary.${field}`, value);
@@ -40,7 +43,16 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
               </div>
 
               <h1 lang={translation.lang} className="mb-4 text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
-                {translation.text("title", announcement.title)}
+                {uispOriginalUrl ? (
+                  <a
+                    href={uispOriginalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded text-primary-700 underline underline-offset-4 hover:text-primary-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
+                  >
+                    {title}
+                  </a>
+                ) : title}
               </h1>
 
               <dl className="mb-6 flex flex-wrap items-center gap-3 border-b border-neutral-200 pb-4 text-sm text-neutral-600">
