@@ -159,7 +159,7 @@ export function parseRoommateFilters(params: URLSearchParams): RoommatePostFilte
   return filters;
 }
 
-export function matchesRoommateFilters(post: RoommatePostInput, filters: RoommatePostFilters): boolean {
+export function matchesRoommateFilters(post: Pick<RoommatePostInput, "dorm" | "roomSize" | "stayStart" | "stayEnd" | "habits">, filters: RoommatePostFilters): boolean {
   if (filters.dorm && post.dorm !== filters.dorm) return false;
   if (filters.roomSize && post.roomSize !== filters.roomSize) return false;
   if (filters.stayStart && post.stayEnd < filters.stayStart) return false;

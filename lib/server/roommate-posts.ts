@@ -40,6 +40,13 @@ export interface RoommatePostDocument {
   disclosure_consent?: { accepted_at: Timestamp; policy_version: string };
 }
 
+const ROOMMATE_LIST_FIELDS = [
+  "nickname", "dorm", "room_size", "stay_start", "stay_end", "roommates_needed", "recruit_deadline", "habits",
+  "status", "version", "created_at", "updated_at", "recruit_until", "expires_at",
+] as const satisfies readonly (keyof RoommatePostDocument)[];
+
+type RoommateListDocument = Pick<RoommatePostDocument, (typeof ROOMMATE_LIST_FIELDS)[number]>;
+
 export interface RoommateOwnerStateDocument {
   active_post_id: string | null;
   latest_post_id: string | null;
@@ -68,17 +75,20 @@ interface RoommateReportDocument {
   handled_at?: Timestamp;
 }
 
-export function isRecruiting(post: RoommatePostDocument, now = Date.now()): boolean {
+export function isRecruiting(post: Pick<RoommatePostDocument, "status" | "recruit_until" | "expires_at">, now = Date.now()): boolean {
   return post.status === "recruiting" && post.recruit_until.toMillis() > now && post.expires_at.toMillis() > now;
 }
 
-function postInput(post: RoommatePostDocument): RoommatePostInput {
+function postSummaryInput(post: RoommateListDocument): Omit<RoommatePostInput, "description" | "openChatUrl"> {
   return {
     nickname: post.nickname, dorm: post.dorm, roomSize: post.room_size,
     stayStart: post.stay_start, stayEnd: post.stay_end, roommatesNeeded: post.roommates_needed,
     recruitUntil: post.recruit_deadline, habits: post.habits,
-    description: post.description, openChatUrl: post.open_chat_url,
   };
+}
+
+function postInput(post: RoommatePostDocument): RoommatePostInput {
+  return { ...postSummaryInput(post), description: post.description, openChatUrl: post.open_chat_url };
 }
 
 export function serializeRoommatePost(post: RoommatePostDocument, id: string, now = Date.now()): RoommatePost {
@@ -90,13 +100,10 @@ export function serializeRoommatePost(post: RoommatePostDocument, id: string, no
   };
 }
 
-function serializeRoommateSummary(post: RoommatePostDocument, id: string, now = Date.now()): RoommatePostSummary {
-  const detail = serializeRoommatePost(post, id, now);
+function serializeRoommateSummary(post: RoommateListDocument, id: string): RoommatePostSummary {
   return {
-    id: detail.id, nickname: detail.nickname, dorm: detail.dorm, roomSize: detail.roomSize,
-    stayStart: detail.stayStart, stayEnd: detail.stayEnd, roommatesNeeded: detail.roommatesNeeded,
-    recruitUntil: detail.recruitUntil, habits: detail.habits, status: detail.status,
-    version: detail.version, createdAt: detail.createdAt, updatedAt: detail.updatedAt,
+    id, ...postSummaryInput(post), status: post.status,
+    version: post.version, createdAt: post.created_at.toDate().toISOString(), updatedAt: post.updated_at.toDate().toISOString(),
   };
 }
 
@@ -134,6 +141,7 @@ export function decodeRoommateCursor(value: string): RoommateListCursor {
 export async function listRoommatePosts(filters: RoommatePostFilters, cursor?: string | null, now = Date.now()): Promise<RoommatePostList> {
   const db = getFirestore();
   let query = db.collection(ROOMMATE_COLLECTIONS.posts)
+    .select(...ROOMMATE_LIST_FIELDS)
     .where("status", "==", "recruiting")
     .orderBy("created_at", "desc").orderBy(admin.firestore.FieldPath.documentId(), "desc").limit(100);
   if (cursor) {
@@ -145,13 +153,13 @@ export async function listRoommatePosts(filters: RoommatePostFilters, cursor?: s
   let examined = 0;
   for (const doc of snapshot.docs) {
     examined += 1;
-    const post = doc.data() as RoommatePostDocument;
-    if (isRecruiting(post, now) && matchesRoommateFilters(postInput(post), filters)) items.push(serializeRoommateSummary(post, doc.id, now));
+    const post = doc.data() as RoommateListDocument;
+    if (isRecruiting(post, now) && matchesRoommateFilters(postSummaryInput(post), filters)) items.push(serializeRoommateSummary(post, doc.id));
     if (items.length === 20) break;
   }
   const last = snapshot.docs[examined - 1];
   const hasMore = examined < snapshot.docs.length || snapshot.docs.length === 100;
-  return { items, nextCursor: last && hasMore ? encodeRoommateCursor((last.data() as RoommatePostDocument).created_at, last.id) : null };
+  return { items, nextCursor: last && hasMore ? encodeRoommateCursor((last.data() as RoommateListDocument).created_at, last.id) : null };
 }
 
 export async function getRoommatePost(id: string, ownerKey: string, now = Date.now()): Promise<RoommatePost> {
