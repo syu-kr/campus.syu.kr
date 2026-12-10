@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { getCafeteriaWeekMenus } from "../lib/cafeteria";
+import { getKoreaDateTimeParts } from "../lib/korea-time";
 import { parseStudentRestaurantMenu, type StudentRestaurantMenu } from "../lib/student-restaurant";
 import { StudentRestaurantCollectionError, studentRestaurantStage } from "./student-restaurant-diagnostics";
 
@@ -125,6 +127,15 @@ async function optionalRead(file: string): Promise<string | undefined> {
   }
 }
 
+function assertCurrentMenu(menu: StudentRestaurantMenu) {
+  const { year, month, date } = getKoreaDateTimeParts(new Date());
+  const today = new Date(Date.UTC(year, month - 1, date)).toISOString().slice(0, 10);
+  const days = getCafeteriaWeekMenus(menu.days, today);
+  if (!days.some((day) => [day.breakfast, day.lunch, day.dinner].some((meal) => meal !== null))) {
+    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_STALE_MENU");
+  }
+}
+
 export async function collectStudentRestaurant(options: {
   apiUrl: URL;
   outputPath: string;
@@ -141,16 +152,24 @@ export async function collectStudentRestaurant(options: {
     await optionalRead(options.outputPath), await optionalRead(options.statePath),
   ]);
   if (!options.forceAnalysis && previous && state) {
+    let cachedMenu: StudentRestaurantMenu | undefined;
     try {
-      parseStudentRestaurantMenu(JSON.parse(previous));
       const checkpoint = JSON.parse(state) as Record<string, unknown>;
-      if (checkpoint.analysisVersion === ANALYSIS_VERSION && checkpoint.imageHash === imageHash && checkpoint.analysisContextHash === analysisContextHash && checkpoint.outputHash === studentRestaurantHash(previous)) return "unchanged";
+      if (checkpoint.analysisVersion === ANALYSIS_VERSION && checkpoint.imageHash === imageHash &&
+        checkpoint.analysisContextHash === analysisContextHash && checkpoint.outputHash === studentRestaurantHash(previous)) {
+        cachedMenu = parseStudentRestaurantMenu(JSON.parse(previous));
+      }
     } catch { /* A missing or invalid checkpoint must never suppress analysis. */ }
+    if (cachedMenu) {
+      await studentRestaurantStage("menu_validation", () => assertCurrentMenu(cachedMenu));
+      return "unchanged";
+    }
   }
   const analysis = await options.analyze(image);
   const menu = await studentRestaurantStage("menu_validation", () => {
     const menu = parseStudentRestaurantMenu(analysis);
     if (!menu.days.length || menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_EMPTY_ANALYSIS");
+    assertCurrentMenu(menu);
     return menu;
   });
   const output = `${JSON.stringify(menu, null, 2)}\n`;

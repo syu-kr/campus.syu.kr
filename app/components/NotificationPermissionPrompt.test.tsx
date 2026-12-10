@@ -10,6 +10,9 @@ import {
   PushSubscriptionError,
 } from "@/lib/push-notifications";
 
+// Load the real modal before the footer interaction tests start.
+import "./ContactModal";
+
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 vi.mock("@/lib/push-notifications", async (importOriginal) => ({
@@ -64,8 +67,6 @@ describe("NotificationPermissionPrompt", () => {
 
   it.each(["ko", "en"] as const)("waits for the completed %s footer click before inserting an inline prompt", async (locale) => {
     vi.useRealTimers();
-    // Preload the lazy dialog before exercising the pointer and click handling.
-    await import("./ContactModal");
     const dictionary = dictionaries[locale];
     render(<LocaleProvider locale={locale}>
       <NotificationPermissionPrompt />
