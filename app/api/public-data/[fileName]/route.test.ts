@@ -1,10 +1,11 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import bundledCalendar from "@/public/data/shuttle-special-periods.json";
 import bundledBuses from "@/public/data/shuttle-bus-schedule.json";
 const read = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/public-data", () => ({ readPublicDataBundle: read }));
 import { GET } from "./route";
 beforeEach(() => { read.mockReset().mockResolvedValue({ data: { "phone-numbers.json": [{ department: "Office", phone: "123" }] }, source: "firebase-storage", version: "test-version" }); });
+afterEach(() => vi.unstubAllEnvs());
 const params = (fileName: string) => ({ params: Promise.resolve({ fileName }) });
 it("rejects unknown or private paths before reading storage", async () => {
   for (const file of ["../private.json", "secrets.json", "manifest.json"]) expect((await GET(new Request("https://campus.syu.kr/api/public-data/x"), params(file))).status).toBe(404);
@@ -23,6 +24,29 @@ it("uses a user-facing failure without exposing provider diagnostics", async () 
   const response = await GET(new Request("https://campus.syu.kr/api/public-data/phone-numbers.json"), params("phone-numbers.json"));
   expect(response.status).toBe(503); expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.text()).not.toContain("private provider diagnostic");
+});
+
+it.each([
+  { file: "student-restaurant-1.json", backend: "firebase", source: "bundled-fallback", cache: "private, no-store" },
+  { file: "student-restaurant-1.json", backend: "firebase", source: "firebase-storage", cache: "public, max-age=60, stale-while-revalidate=300" },
+  { file: "student-restaurant-1.json", backend: "pages", source: "bundled-fallback", cache: "public, max-age=60, stale-while-revalidate=300" },
+  { file: "phone-numbers.json", backend: "firebase", source: "bundled-fallback", cache: "public, max-age=60, stale-while-revalidate=300" },
+])("limits no-store to the Firebase Manna fallback for $file ($backend, $source)", async ({ file, backend, source, cache }) => {
+  vi.stubEnv("PUBLIC_DATA_BACKEND", backend);
+  const data = file === "student-restaurant-1.json"
+    ? { updatedAt: "2026-10-26T00:00:00Z", weekStart: "2026-10-26", days: [] }
+    : [{ department: "Office", phone: "123" }];
+  read.mockResolvedValue({ data: { [file]: data }, source, version: "test-version" });
+  const request = new Request("https://campus.syu.kr/api/public-data/" + file);
+  const response = await GET(request, params(file));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe(cache);
+  expect(response.headers.get("x-public-data-source")).toBe(source);
+  expect(await response.json()).toEqual(data);
+
+  const revalidated = await GET(new Request(request, { headers: { "If-None-Match": response.headers.get("etag")! } }), params(file));
+  expect(revalidated.status).toBe(304);
+  expect(revalidated.headers.get("cache-control")).toBe(cache);
 });
 
 it("projects the same four legacy arrays at KST midnight and changes the ETag without changing the snapshot", async () => {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { isPublicDataFile } from "@/lib/public-data-snapshot";
 import { readPublicDataBundle } from "@/lib/server/public-data";
+import { publicDataFirebaseEnabled } from "@/lib/server/public-data-storage";
 import { shuttlePublicFiles } from "@/lib/server/shuttle-snapshot-version";
 import { projectLegacyShuttleBuses, shuttleCalendarForBuses, shuttleKoreaDate, withOfficialShuttleOrigins } from "@/lib/shuttle-regular";
 import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
@@ -21,7 +22,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     const json = JSON.stringify(data);
     const etag = `"${createHash("sha256").update(json).digest("hex")}"`;
     const secondsToMidnight = Math.floor((Date.parse(date + "T00:00:00+09:00") + 86_400_000 - now.getTime()) / 1000);
-    const cache = isShuttle ? `public, max-age=0, s-maxage=${Math.min(30, secondsToMidnight)}, must-revalidate` : "public, max-age=60, stale-while-revalidate=300";
+    const firebaseMenuFallback = fileName === "student-restaurant-1.json" &&
+      snapshot.source === "bundled-fallback" && publicDataFirebaseEnabled();
+    const standardCache = isShuttle ? `public, max-age=0, s-maxage=${Math.min(30, secondsToMidnight)}, must-revalidate` : "public, max-age=60, stale-while-revalidate=300";
+    const cache = firebaseMenuFallback ? "private, no-store" : standardCache;
     const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": cache, "X-Public-Data-Source": snapshot.source, "X-Public-Data-Version": snapshot.version, ETag: etag };
     if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
     return new Response(json, { headers });
