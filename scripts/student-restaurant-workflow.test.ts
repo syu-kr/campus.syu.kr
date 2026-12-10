@@ -30,8 +30,27 @@ describe("student restaurant workflow security", () => {
     const storageSteps = workflow.split(/\n      - name:/).filter(step => step.includes("FIREBASE_SERVICE_ACCOUNT:"));
     expect(storageSteps).toHaveLength(2);
     expect(storageSteps[0]).toContain("Restore current public data");
-    expect(storageSteps[1]).toContain("if: env.PUBLIC_DATA_BACKEND == 'firebase'");
+    expect(storageSteps[1]).toContain("if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND == 'firebase'");
     expect(storageSteps[1]).toContain("--publish --scope student-restaurant");
+  });
+
+  it("keeps manual validation out of publishing, checkpoints, and search notifications", async () => {
+    const workflow = await readFile(path.join(process.cwd(), ".github/workflows/student-restaurant.yml"), "utf8");
+    expect(workflow).toMatch(/validate_only:\s+description: [^\n]+\s+type: boolean\s+default: false/);
+    expect(workflow).toContain("inputs.validate_only && 'Manna House validation only'");
+    const steps = workflow.split(/\n      - name: /);
+    for (const name of [
+      "Publish validated Firebase snapshot",
+      "Prepare public Pages artifact",
+      "Configure GitHub Pages",
+      "Upload public Pages artifact",
+      "Deploy public Pages artifact",
+      "Save successful internal image state",
+    ]) {
+      expect(steps.find((step) => step.startsWith(name))).toMatch(/if: [^\n]*inputs\.validate_only != true/);
+    }
+    expect(await readFile(path.join(process.cwd(), ".github/workflows/indexnow.yml"), "utf8"))
+      .toContain("github.event.workflow_run.display_title != 'Manna House validation only'");
   });
 
   it("persists only successful internal state after deployment and uploads only prepared public artifacts", async () => {
@@ -43,7 +62,7 @@ describe("student restaurant workflow security", () => {
     const saveIndex = workflow.indexOf("name: Save successful internal image state");
     expect(saveIndex).toBeGreaterThan(workflow.indexOf("uses: actions/deploy-pages@"));
     const save = workflow.slice(saveIndex);
-    expect(save).toContain("if: success() && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')");
+    expect(save).toContain("if: success() && inputs.validate_only != true && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')");
     expect(save).toContain("path: .cache/student-restaurant/state.json");
     expect(workflow).not.toMatch(/uses: actions\/cache@|upload-artifact@|set -x|printenv/);
   });

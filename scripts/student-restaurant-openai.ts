@@ -1,6 +1,8 @@
-import OpenAI from "openai";
+import OpenAI, { APIError } from "openai";
 import sharp from "sharp";
 import { parseStudentRestaurantMenu, type StudentRestaurantMenu } from "../lib/student-restaurant";
+
+import { StudentRestaurantCollectionError } from "./student-restaurant";
 
 export const STUDENT_RESTAURANT_MODEL = "gpt-6.1-sol";
 
@@ -37,6 +39,7 @@ const INSTRUCTIONS = `만나의집 기숙사 식당 식단 이미지에서 날�
 가격, 원산지, 영양성분, 칼로리와 식단 외 안내는 제외한다. 재료 표기는 공식 알레르기 정보와 구분한다.
 이미지에 명시된 월·일·요일만 사용한다. weekday는 월=1, 화=2, 수=3, 목=4, 금=5, 토=6, 일=7이다.
 year는 이미지에 인쇄된 연도만 출력하고, 연도 표기가 없으면 반드시 null로 한다. 실행일이나 일반 지식으로 연도를 추정하지 않는다.
+월·일과 요일을 각각 판독하여 원문 그대로 전사한다. 두 표기가 선명하면 달력상 서로 다른 경우에도 수정하거나 생략하지 않고 둘 다 전사한다.
 월·일·요일 또는 표의 칸 경계가 불확실하면 reliable=false, year=null, days=[]로 한다.
 실제 표시된 날짜만 출력한다. 이미지에 없는 날짜나 내용을 만들지 않는다.`;
 
@@ -80,11 +83,15 @@ function extractionDate(day: Record<string, unknown>, year: unknown, lastModifie
     .filter((date) => {
       const parsed = new Date(`${date}T00:00:00Z`);
       return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date &&
-        (parsed.getUTCDay() || 7) === day.weekday &&
         (!reference || Math.abs(parsed.getTime() - reference.getTime()) <= 45 * 86_400_000);
     });
   if (candidates.length !== 1) throw new Error();
-  return candidates[0];
+  const date = candidates[0];
+  const weekday = new Date(date).getUTCDay() || 7;
+  if (weekday !== day.weekday) {
+    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_DATE_WEEKDAY_MISMATCH");
+  }
+  return date;
 }
 
 export async function analyzeStudentRestaurantImage(
@@ -96,7 +103,9 @@ export async function analyzeStudentRestaurantImage(
     const client = options.client ?? new OpenAI({
       apiKey: options.apiKey, baseURL: "https://api.openai.com/v1", timeout: 480_000, maxRetries: 1, logLevel: "off",
     });
-    const images = await imageInputs(image, model === STUDENT_RESTAURANT_MODEL ? "original" : "high");
+    const images = await imageInputs(image, model === STUDENT_RESTAURANT_MODEL ? "original" : "high").catch(() => {
+      throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_IMAGE_PREPARATION_FAILED");
+    });
     const updatedAt = (options.now ?? new Date()).toISOString();
     async function extract(column: keyof typeof EXTRACTION_TASKS): Promise<StudentRestaurantMenu> {
       const response = await client.responses.create({
@@ -110,6 +119,19 @@ export async function analyzeStudentRestaurantImage(
         ] }],
         text: { format: { type: "json_schema", name: `student_restaurant_${column}`, strict: true, schema: STUDENT_RESTAURANT_EXTRACTION_SCHEMA } },
         max_output_tokens: 40000,
+      }).catch((error: unknown) => {
+        if (error instanceof APIError && error.status === 429) {
+          if (error.code === "insufficient_quota") {
+            throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_OPENAI_INSUFFICIENT_QUOTA", 429);
+          }
+          if (error.code === "rate_limit_exceeded") {
+            throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_OPENAI_RATE_LIMIT_EXCEEDED", 429);
+          }
+        }
+        const status = error instanceof APIError ? error.status : undefined;
+        const httpStatus = status !== undefined && Number.isInteger(status) && status >= 400 && status <= 599
+          ? status : undefined;
+        throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_OPENAI_REQUEST_FAILED", httpStatus);
       });
       if (response.status !== "completed" || response.output.some((item) =>
         item.type === "message" && item.content.some((part) => part.type === "refusal"))) throw new Error();
@@ -134,8 +156,9 @@ export async function analyzeStudentRestaurantImage(
       const { breakfast, lunch, dinner } = ingredients.days[index];
       return { ...day, ingredients: { breakfast, lunch, dinner } };
     }) });
-  } catch {
-    // SDK errors can contain request URLs, headers, or model output.
-    throw new Error("STUDENT_RESTAURANT_ANALYSIS_FAILED");
+  } catch (error) {
+    if (error instanceof StudentRestaurantCollectionError) throw error;
+    // Never expose raw image-processing, API or validation errors.
+    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_ANALYSIS_FAILED");
   }
 }

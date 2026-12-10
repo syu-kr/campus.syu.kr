@@ -127,7 +127,13 @@ it("marks the published source rather than the draft with the same ID and preser
   const published = { ...draft, name: "공개 시간표" };
   const stored = { id: draft.id, draft, revision: 3, updatedAt: createdAt };
   const onSelect = vi.fn(), onReview = vi.fn();
-  render(<ShuttleScheduleRecords data={{ ...data, drafts: [stored], activeDrafts: [published] }}
+  const nowIso = `${dates[0]}T09:00:00+09:00`;
+  render(<ShuttleScheduleRecords data={{
+    ...data, drafts: [stored], activeDrafts: [published], cataloguePolicy: {
+      nowIso, calendar: { specialPeriods: [], semesterPeriods: [], vacationPeriods: [] },
+      holidays: { schemaVersion: 1, sourceUrl: PUBLIC_HOLIDAY_SOURCE_URL, lastSuccessAt: nowIso, years: [2026], holidays: [] },
+    },
+  }}
     busy={false} selection={{ id: draft.id, source: "published" }} {...handlers} onSelect={onSelect} onReview={onReview} />);
   expect(screen.getByRole("button", { name: /편집 중 셔틀/ })).toHaveAttribute("aria-pressed", "false");
   const publicRow = screen.getByRole("button", { name: /공개 시간표/ });
