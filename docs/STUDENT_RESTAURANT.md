@@ -20,7 +20,7 @@
 | 이름 | 등록 위치 | 용도 |
 | --- | --- | --- |
 | `HAKSIK_API_URL` | Actions Secret | 사용자가 확인한 원본 API 전체 주소 |
-| `OPENAI_API_KEY` | Actions Secret | 이미지 분석용 OpenAI 프로젝트 키 |
+| `OPENAI_API_KEY` | Actions Secret | 자동 이미지 분석용 OpenAI 프로젝트 키 |
 | `OPENAI_MODEL` | Actions Variable, 선택 | 기본값 `gpt-6.1-sol`을 다른 이미지·Structured Outputs 지원 모델로 변경 |
 | `FIREBASE_SERVICE_ACCOUNT` | Actions Secret 및 Vercel 서버 환경변수 | Firebase 모드의 Storage·Firestore 서버 연결. 브라우저에 전달하지 않음 |
 | `PUBLIC_DATA_BACKEND` | Actions Variable 및 Vercel 서버 환경변수 | `firebase`이면 Firebase, 미설정/`pages`이면 기존 Pages·번들 경로. Vercel은 build/runtime 양쪽에 같은 값 적용 |
@@ -29,7 +29,7 @@
 
 Firebase 모드의 앱 rewrite는 빌드 때 결정되므로 `PUBLIC_DATA_BACKEND`의 runtime 값만 바꾸지 않고 재빌드·배포합니다. 버킷은 코드의 다른 버킷 설정 fallback에 기대지 않고 `PUBLIC_DATA_STORAGE_BUCKET`으로 명시합니다. 최초 active snapshot 준비와 전환·복구 조건은 [공개 데이터 Firebase 운영](PUBLIC_DATA_FIREBASE.md) 및 [전환 실행 가이드](FIREBASE_CUTOVER.md)를 따릅니다.
 
-원본 주소는 Actions의 수집 단계에만 전달됩니다. Vercel 환경변수나 `NEXT_PUBLIC_` 변수에 등록하지 않습니다. `.env.example`의 빈 `HAKSIK_API_URL=`은 이름을 안내하기 위한 것이며, 실제 수집은 GitHub Actions에서만 실행합니다. 필요한 Secret이 비어 있으면 변수 이름만 포함한 오류로 중단합니다.
+원본 주소는 Actions의 수집 단계에만 전달됩니다. Vercel 환경변수나 `NEXT_PUBLIC_` 변수에 등록하지 않습니다. `.env.example`의 빈 `HAKSIK_API_URL=`은 이름을 안내하기 위한 것이며, 실제 수집은 GitHub Actions에서만 실행합니다. 필요한 Secret이 비어 있으면 변수 이름만 포함한 오류로 중단합니다. 원본 해시로 검수한 JSON을 제출하는 수동 실행은 원본 주소만 필요합니다.
 
 기본 모델은 복잡한 두 주 식단표에서 요일·끼니·메뉴/재료 열과 작은 한글을 구분하도록 `gpt-6.1-sol`과 `xhigh` 추론을 사용합니다. [공식 모델 문서](https://developers.openai.com/api/docs/models/gpt-6.1-sol)에서 이미지 입력·Responses API·Structured Outputs 지원을 확인할 수 있습니다. 기본 모델에는 원본 해상도 입력(`detail: original`)을 사용하고, 다른 모델로 변경하면 호환되는 `high` 입력을 사용합니다. 요청별 최대 출력 토큰은 40,000이며, 제한 시간은 480초이고 재시도는 한 번입니다.
 
@@ -54,6 +54,10 @@ AI는 이미지의 월·일·요일과 인쇄된 연도만 추출합니다. 연�
 예약은 매일 오전 07:00 KST 수집과 09:00 KST 재확인입니다. 월요일 이후에 늦게 올라오는 식단도 다음 예약에서 확인합니다. 매번 API의 최신 이미지 파일명을 조회하고, 성공 체크포인트의 이미지 바이트·분석 문맥·공개 출력이 모두 같으면 AI 분석을 생략합니다. 파일명만 바뀌고 내용과 분석 문맥이 같으면 재분석하지 않으며, 같은 파일명을 유지한 채 이미지 내용이 바뀌어도 재분석합니다. 공개 내용이 같으면 Firebase 발행은 no-op이고 Pages 재배포도 생략합니다. `.github/workflows/student-restaurant.yml`의 `cron: "0 22 * * *"`은 매일 22:00 UTC, `cron: "0 0 * * *"`은 매일 00:00 UTC를 뜻합니다. 변경할 때 KST에서 9시간을 빼고 날짜도 함께 변환합니다. Actions 예약은 실행 대기나 지연이 발생할 수 있습니다.
 
 현재 공개 데이터에 새 파일이 추가된 뒤 과거 실행을 `Re-run jobs`하면, 당시 커밋의 허용 목록으로 현재 snapshot을 복원하다 `Invalid public data: manifest allowlist`로 중단될 수 있습니다. 이 경우 허용 목록 검증을 우회하거나 공개 파일을 삭제하지 말고, 해당 파일을 지원하는 최신 `main`에서 `Run workflow`로 새 실행을 시작합니다. 기존 실행의 재시도는 최신 코드를 가져오지 않습니다.
+
+수집 실패 시 Actions의 수집 로그에는 고정 오류 코드와, OpenAI가 HTTP 오류를 반환했다면 숫자 상태만 남습니다. 원본 조회·이미지 준비·OpenAI 요청·결과 검증 실패를 구분할 수 있습니다. 이미지의 날짜와 요일이 충돌하면 별도 오류 코드로 중단하며, 원본 날짜가 확인될 때까지 기존 식단을 보존합니다. HTTP 429 중 OpenAI가 확인한 쿼터 부족과 요청 한도 초과는 오류 코드에 별도로 표시됩니다.
+
+수동 실행에서 `validate_only`를 선택하면 같은 원본 수집과 검증을 수행하며, 공개 발행과 성공 체크포인트 저장은 건너뜁니다. 검수 입력 없이 실행하면 유료 이미지 분석이 발생할 수 있습니다.
 
 ## 원본 해시 한정 수동검수
 
