@@ -66,6 +66,28 @@ afterEach(() => {
 });
 
 describe("cafeteria menu content and sources", () => {
+  describe.each([
+    ["ko", "월~목 16:30 ~ 19:00", "2026년 12월 15~31일에는 중식만 운영합니다 (11:30 ~ 13:30)."],
+    ["en", "Mon–Thu 16:30 - 19:00", "Lunch only from December 15 to 31, 2026 (11:30 - 13:30)."],
+  ] as const)("SU-Lounge hours in %s", (locale, dinnerHours, lunchOnlyNotice) => {
+    it.each([
+      ["2026-12-14T14:59:00Z", true, true],
+      ["2026-12-14T15:00:00Z", false, true],
+      ["2026-12-31T14:59:00Z", false, true],
+      ["2026-12-31T15:00:00Z", true, false],
+    ] as const)("renders the schedule at %s", (now, showsTermHours, showsNotice) => {
+      const { tree } = page(snapshot, locale, now);
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(tree);
+      const view = within(container);
+
+      expect(Boolean(view.queryByText(dinnerHours))).toBe(showsTermHours);
+      expect(Boolean(view.queryByText(/08:00 [~-] 09:30/))).toBe(showsTermHours);
+      expect(Boolean(view.queryByText(/11:30 [~-] 14:00/))).toBe(showsTermHours);
+      expect(Boolean(view.queryByText(lunchOnlyNotice))).toBe(showsNotice);
+    });
+  });
+
   it.each(["ko", "en"] as const)("renders the initial menu once and places source links after the notices in %s", (locale) => {
     const dictionary = getDictionary(locale);
     const { tree } = page(snapshot, locale);
