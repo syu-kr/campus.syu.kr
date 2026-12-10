@@ -80,7 +80,10 @@ describe("Manna House source security", () => {
   });
   it("sanitizes network errors", async () => {
     const request = vi.fn().mockRejectedValue(new Error("https://source.invalid/private Authorization: secret"));
-    await expect(downloadStudentRestaurantImage(apiUrl, request)).rejects.toThrow(/^STUDENT_RESTAURANT_DOWNLOAD_FAILED$/);
+    await expect(downloadStudentRestaurantImage(apiUrl, request)).rejects.toMatchObject({
+      message: "STUDENT_RESTAURANT_DOWNLOAD_FAILED",
+      diagnostic: { stage: "source_index_fetch", elapsedMs: expect.any(Number) },
+    });
   });
 });
 

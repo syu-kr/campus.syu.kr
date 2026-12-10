@@ -178,7 +178,10 @@ describe("Manna House OpenAI extraction", () => {
     const days = [8, 9, 10, 11, 12].map((day, index) => ({ ...extraction.days[0], month: 12, day, weekday: index + 1 }));
     create.mockResolvedValue({ status: "completed", output: [], output_text: JSON.stringify({ reliable: true, year, days }) });
     await expect(analyzeStudentRestaurantImage({ ...image, lastModified: "2026-12-08T00:43:54Z" }, options))
-      .rejects.toThrow(/^STUDENT_RESTAURANT_DATE_WEEKDAY_MISMATCH$/);
+      .rejects.toMatchObject({
+        message: "STUDENT_RESTAURANT_DATE_WEEKDAY_MISMATCH",
+        diagnostic: { stage: "model_date", column: expect.stringMatching(/^(menu|ingredients)$/), elapsedMs: expect.any(Number) },
+      });
   });
   it.each([
     { status: "incomplete", output: [], output_text: JSON.stringify(extraction) },
@@ -199,6 +202,7 @@ describe("Manna House OpenAI extraction", () => {
     create.mockRejectedValue(new APIError(429, { code }, "https://private.invalid Authorization secret", new Headers()));
     await expect(analyzeStudentRestaurantImage(image, options)).rejects.toMatchObject({
       message: failure, failure, httpStatus: 429,
+      diagnostic: { stage: "model_request", elapsedMs: expect.any(Number) },
     });
   });
 });

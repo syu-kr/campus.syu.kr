@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseStudentRestaurantMenu, type StudentRestaurantMenu } from "../lib/student-restaurant";
+import { StudentRestaurantCollectionError, studentRestaurantStage } from "./student-restaurant-diagnostics";
 
 const MAX_API_BYTES = 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -50,30 +51,6 @@ export function reviewedStudentRestaurantMenu(
   return menu;
 }
 
-type StudentRestaurantFailure =
-  | "INVALID_HAKSIK_API_URL"
-  | "INVALID_STUDENT_RESTAURANT_SOURCE"
-  | "INVALID_STUDENT_RESTAURANT_IMAGE"
-  | "STUDENT_RESTAURANT_DOWNLOAD_FAILED"
-  | "STUDENT_RESTAURANT_IMAGE_PREPARATION_FAILED"
-  | "STUDENT_RESTAURANT_OPENAI_REQUEST_FAILED"
-  | "STUDENT_RESTAURANT_OPENAI_INSUFFICIENT_QUOTA"
-  | "STUDENT_RESTAURANT_OPENAI_RATE_LIMIT_EXCEEDED"
-  | "STUDENT_RESTAURANT_ANALYSIS_FAILED"
-  | "STUDENT_RESTAURANT_DATE_WEEKDAY_MISMATCH"
-  | "STUDENT_RESTAURANT_EMPTY_ANALYSIS"
-  | "STUDENT_RESTAURANT_READ_FAILED"
-  | "STUDENT_RESTAURANT_WRITE_FAILED"
-  | "INVALID_STUDENT_RESTAURANT_REVIEW"
-  | "STUDENT_RESTAURANT_REVIEW_SOURCE_MISMATCH"
-  | "STUDENT_RESTAURANT_REVIEW_DATE_MISMATCH";
-
-export class StudentRestaurantCollectionError extends Error {
-  constructor(readonly failure: StudentRestaurantFailure, readonly httpStatus?: number) {
-    super(failure);
-  }
-}
-
 export function parseStudentRestaurantApiUrl(value: string): URL {
   try {
     const url = new URL(value);
@@ -97,8 +74,8 @@ export function studentRestaurantImageUrl(value: unknown, apiUrl: URL): URL {
   } catch { throw new StudentRestaurantCollectionError("INVALID_STUDENT_RESTAURANT_SOURCE"); }
 }
 
-async function boundedDownload(url: URL, maxBytes: number, allowedTypes: string[], request: typeof fetch) {
-  try {
+async function boundedDownload(stage: "source_index_fetch" | "image_download", url: URL, maxBytes: number, allowedTypes: string[], request: typeof fetch) {
+  return studentRestaurantStage(stage, async () => {
     const response = await request(url, { redirect: "error", signal: AbortSignal.timeout(20_000), cache: "no-store", headers: { Accept: allowedTypes.join(", ") } });
     const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
     if (!response.ok || !allowedTypes.includes(contentType) || !response.body || Number(response.headers.get("content-length")) > maxBytes) throw new Error();
@@ -119,20 +96,22 @@ async function boundedDownload(url: URL, maxBytes: number, allowedTypes: string[
     const modifiedTime = Date.parse(modifiedHeader ?? "");
     const lastModified = Number.isFinite(modifiedTime) && new Date(modifiedTime).toUTCString() === modifiedHeader ? new Date(modifiedTime).toISOString() : null;
     return { bytes: Buffer.concat(chunks), contentType, lastModified };
-  } catch { throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_DOWNLOAD_FAILED"); }
+  });
 }
 
 export async function downloadStudentRestaurantImage(apiUrl: URL, request: typeof fetch = fetch): Promise<StudentRestaurantImage> {
-  const api = await boundedDownload(apiUrl, MAX_API_BYTES, ["application/json"], request);
-  let value: unknown;
-  try { value = JSON.parse(api.bytes.toString("utf8")); } catch { throw new StudentRestaurantCollectionError("INVALID_STUDENT_RESTAURANT_SOURCE"); }
-  const image = await boundedDownload(studentRestaurantImageUrl(value, apiUrl), MAX_IMAGE_BYTES, ["image/png", "image/jpeg", "image/webp"], request);
-  const { bytes, contentType } = image;
-  const valid = contentType === "image/png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) :
-    contentType === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 :
-      bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
-  if (!valid) throw new StudentRestaurantCollectionError("INVALID_STUDENT_RESTAURANT_IMAGE");
-  return image;
+  const api = await boundedDownload("source_index_fetch", apiUrl, MAX_API_BYTES, ["application/json"], request);
+  const imageUrl = await studentRestaurantStage("source_index_parse", () =>
+    studentRestaurantImageUrl(JSON.parse(api.bytes.toString("utf8")), apiUrl));
+  const image = await boundedDownload("image_download", imageUrl, MAX_IMAGE_BYTES, ["image/png", "image/jpeg", "image/webp"], request);
+  return studentRestaurantStage("image_validation", () => {
+    const { bytes, contentType } = image;
+    const valid = contentType === "image/png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) :
+      contentType === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 :
+        bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
+    if (!valid) throw new Error();
+    return image;
+  });
 }
 
 export function studentRestaurantHash(bytes: Buffer | string): string {
@@ -142,7 +121,7 @@ export function studentRestaurantHash(bytes: Buffer | string): string {
 async function optionalRead(file: string): Promise<string | undefined> {
   try { return await readFile(file, "utf8"); } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_READ_FAILED");
+    throw error;
   }
 }
 
@@ -158,8 +137,9 @@ export async function collectStudentRestaurant(options: {
   const image = await downloadStudentRestaurantImage(options.apiUrl, options.request);
   const imageHash = studentRestaurantHash(image.bytes);
   const analysisContextHash = studentRestaurantHash(JSON.stringify([image.lastModified, options.analysisContext ?? ""]));
-  const previous = await optionalRead(options.outputPath);
-  const state = await optionalRead(options.statePath);
+  const [previous, state] = await studentRestaurantStage("local_read", async () => [
+    await optionalRead(options.outputPath), await optionalRead(options.statePath),
+  ]);
   if (!options.forceAnalysis && previous && state) {
     try {
       parseStudentRestaurantMenu(JSON.parse(previous));
@@ -167,24 +147,27 @@ export async function collectStudentRestaurant(options: {
       if (checkpoint.analysisVersion === ANALYSIS_VERSION && checkpoint.imageHash === imageHash && checkpoint.analysisContextHash === analysisContextHash && checkpoint.outputHash === studentRestaurantHash(previous)) return "unchanged";
     } catch { /* A missing or invalid checkpoint must never suppress analysis. */ }
   }
-  const menu = parseStudentRestaurantMenu(await options.analyze(image));
-  if (!menu.days.length || menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_EMPTY_ANALYSIS");
+  const analysis = await options.analyze(image);
+  const menu = await studentRestaurantStage("menu_validation", () => {
+    const menu = parseStudentRestaurantMenu(analysis);
+    if (!menu.days.length || menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_EMPTY_ANALYSIS");
+    return menu;
+  });
   const output = `${JSON.stringify(menu, null, 2)}\n`;
   const nextState = JSON.stringify({ analysisVersion: ANALYSIS_VERSION, imageHash, analysisContextHash, outputHash: studentRestaurantHash(output) });
   const outputTemp = `${options.outputPath}.tmp`;
   const stateTemp = `${options.statePath}.tmp`;
-  await mkdir(path.dirname(options.outputPath), { recursive: true });
-  await mkdir(path.dirname(options.statePath), { recursive: true });
-  try {
-    await writeFile(outputTemp, output, { mode: 0o600 });
-    await writeFile(stateTemp, nextState, { mode: 0o600 });
-    await rename(outputTemp, options.outputPath);
-    await rename(stateTemp, options.statePath);
-  } catch {
-    // The workflow publishes and caches only after the entire collection succeeds.
-    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_WRITE_FAILED");
-  } finally {
-    await Promise.all([rm(outputTemp, { force: true }), rm(stateTemp, { force: true })]);
-  }
+  await studentRestaurantStage("local_write", async () => {
+    try {
+      await mkdir(path.dirname(options.outputPath), { recursive: true });
+      await mkdir(path.dirname(options.statePath), { recursive: true });
+      await writeFile(outputTemp, output, { mode: 0o600 });
+      await writeFile(stateTemp, nextState, { mode: 0o600 });
+      await rename(outputTemp, options.outputPath);
+      await rename(stateTemp, options.statePath);
+    } finally {
+      await Promise.all([rm(outputTemp, { force: true }), rm(stateTemp, { force: true })]);
+    }
+  });
   return "updated";
 }
