@@ -617,9 +617,13 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
   );
 }
 
-export default async function PrivacyPage() {
+async function getPrivacyPageContext() {
   const locale = await getRequestLocale();
-  const now = Date.now();
+  return { locale, now: Date.now() };
+}
+
+export default async function PrivacyPage() {
+  const { locale, now } = await getPrivacyPageContext();
   const retentionEffective = now >= SUBMISSION_RETENTION_EFFECTIVE_AT;
   const analyticsRevisionDate = now >= ANALYTICS_PRIVACY_EFFECTIVE_AT
     ? new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ko-KR", {
