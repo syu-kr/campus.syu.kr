@@ -93,6 +93,21 @@ describe("lecture timetable filters", () => {
     expect(filtered.map((course) => course.id)).toEqual(["A-01"]);
   });
 
+  it("treats zero as a selected start or end period", () => {
+    const availableCourses = [...courses, {
+      ...courses[0],
+      id: "EARLY-01",
+      timeSlots: [{ day: "월", startPeriod: 0, endPeriod: 2 }],
+    } satisfies LectureTimetableCourse];
+
+    expect(filterLectureTimetableCourses(availableCourses, {
+      ...emptyFilters, startPeriod: 0,
+    }).map((course) => course.id)).toEqual(["A-01", "B-01", "EARLY-01"]);
+    expect(filterLectureTimetableCourses(availableCourses, {
+      ...emptyFilters, endPeriod: 0,
+    }).map((course) => course.id)).toEqual(["EARLY-01"]);
+  });
+
   it("requires day and period filters to match the same class slot", () => {
     const filtered = filterLectureTimetableCourses(courses, {
       ...emptyFilters,
