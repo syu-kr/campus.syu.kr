@@ -2,6 +2,8 @@ import { admin, initializeScriptFirestore } from "./firebase-admin";
 import { cleanupRoommateDocuments } from "./roommate-cleanup";
 
 const QUERY_LIMIT = 100;
+const FIRESTORE_FAILED_PRECONDITION = 9;
+const MAX_PRECONDITION_RETRIES = 2;
 
 async function cleanupExpiredFirestoreDocuments() {
   try {
@@ -109,6 +111,7 @@ export async function deleteExpiredDocuments(
   now: admin.firestore.Timestamp,
 ): Promise<number> {
   let deleted = 0;
+  let preconditionRetries = 0;
 
   while (true) {
     const snapshot = await db
@@ -127,7 +130,19 @@ export async function deleteExpiredDocuments(
       batch.delete(document.ref, { lastUpdateTime: document.updateTime });
     }
 
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (error) {
+      if (!(error instanceof Error) || !("code" in error) ||
+          error.code !== FIRESTORE_FAILED_PRECONDITION ||
+          preconditionRetries >= MAX_PRECONDITION_RETRIES) {
+        throw error;
+      }
+      // Reread expiry and update times after a concurrent renewal invalidates the batch.
+      preconditionRetries++;
+      continue;
+    }
+    preconditionRetries = 0;
     deleted += snapshot.size;
     console.log(`${collectionName}: ${snapshot.size}개 삭제`);
   }

@@ -287,6 +287,10 @@ Firestore rules는 저장소 루트의 `firestore.rules`가 기준입니다. 복
 firebase deploy --only firestore:rules,firestore:indexes
 ```
 
+## 운영 가용성 점검
+
+운영 주소의 `GET /api/health`는 배포된 Next.js 런타임이 요청에 응답하는지 확인합니다. 정상 응답은 HTTP 200과 `{"status":"ok"}`이며 CDN에 캐시하지 않습니다. 이 엔드포인트는 Firebase나 외부 API를 호출하지 않습니다. 홈 렌더링은 별도 `GET /` 모니터로 확인합니다.
+
 ## 배포
 
 개발 원본은 Organization 레포 `syu-kr/campus.syu.kr`입니다. Vercel 연결을 유지하기 위해 배포는 개인 레포 `singhic/syu-campus`를 통해 진행합니다.

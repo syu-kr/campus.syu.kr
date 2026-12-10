@@ -36,13 +36,13 @@ export function getVisibleTimetableDays(
 export function getVisibleTimetablePeriods(
   courses: LectureTimetableCourse[],
 ): number[] {
-  const lastPeriod = courses.reduce((currentLastPeriod, course) => {
-    return course.timeSlots.reduce(
-      (courseLastPeriod, slot) =>
-        Math.max(courseLastPeriod, slot.endPeriod),
-      currentLastPeriod,
-    );
-  }, DEFAULT_TIMETABLE_PERIOD_COUNT);
-
-  return Array.from({ length: lastPeriod }, (_, index) => index + 1);
+  let firstPeriod = 1;
+  let lastPeriod = DEFAULT_TIMETABLE_PERIOD_COUNT;
+  for (const { timeSlots } of courses) {
+    for (const { startPeriod, endPeriod } of timeSlots) {
+      firstPeriod = Math.min(firstPeriod, startPeriod);
+      lastPeriod = Math.max(lastPeriod, endPeriod);
+    }
+  }
+  return Array.from({ length: lastPeriod - firstPeriod + 1 }, (_, index) => firstPeriod + index);
 }

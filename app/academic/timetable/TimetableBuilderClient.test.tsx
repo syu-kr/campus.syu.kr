@@ -192,8 +192,8 @@ describe("timetable recovery and mobile editing", () => {
   it.each([1023, 1024, 1279, 1280, 1440])("mounts only the usable course picker at %ipx", (width) => {
     viewportWidth = width;
     setManyCourses();
-    render(<TimetableBuilderClient />);
-    expect(screen.queryAllByRole("article")).toHaveLength(width < 1024 ? 0 : 300);
+    const { container } = render(<TimetableBuilderClient />);
+    expect(container.querySelectorAll("article")).toHaveLength(width < 1024 ? 0 : 300);
     expect(screen.queryAllByRole("searchbox")).toHaveLength(width < 1024 ? 0 : 1);
   });
 
@@ -322,6 +322,104 @@ describe("timetable recovery and mobile editing", () => {
     expect(screen.getByRole("heading", { name: "컴퓨터 강의" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "초기화" }));
     expect(screen.getAllByRole("article")).toHaveLength(2);
+  });
+
+  it.each([390, 1440])("filters through the latest valid cached course period at %ipx", (width) => {
+    viewportWidth = width;
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
+      { id: "regular", courseName: "일반 강의", normalizedName: "일반 강의", timeSlots: [{ day: "목", startPeriod: 9, endPeriod: 10 }] },
+      { id: "late", courseName: "주말 특강", normalizedName: "주말 특강", timeSlots: [
+        { day: "월", startPeriod: 3, endPeriod: 4294967296 },
+        { day: "일", startPeriod: 15, endPeriod: 16 },
+      ] },
+    ] } };
+    render(<TimetableBuilderClient />);
+    if (width < 1024) {
+      fireEvent.click(screen.getAllByRole("button", { name: "강의 추가" }).at(-1)!);
+      screen.getByRole("dialog").querySelector("details")!.open = true;
+    }
+    for (const name of ["시작", "종료"]) {
+      const select = screen.getByRole("combobox", { name });
+      expect(within(select).getByRole("option", { name: "16교시" })).toBeInTheDocument();
+      expect(within(select).queryByRole("option", { name: "17교시" })).not.toBeInTheDocument();
+      fireEvent.change(select, { target: { value: "16" } });
+      expect(select).toHaveValue("16");
+    }
+    expect(screen.getByRole("heading", { name: "주말 특강" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "일반 강의" })).not.toBeInTheDocument();
+  });
+
+  it("filters by period zero and shows its weekly row only while an early course is selected", () => {
+    viewportWidth = 1440;
+    const regular = {
+      id: "regular", courseName: "일반 강의", normalizedName: "일반 강의",
+      timeSlots: [{ day: "월", startPeriod: 1, endPeriod: 2 }],
+    };
+    const early = {
+      id: "early", courseName: "이른 강의", normalizedName: "이른 강의",
+      classTime: "월0~1", timeSlots: [{ day: "월", startPeriod: 0, endPeriod: 1 }],
+    };
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [regular] } };
+    const view = render(<TimetableBuilderClient />);
+    const start = screen.getByRole("combobox", { name: "시작" });
+    const end = screen.getByRole("combobox", { name: "종료" });
+    const week = screen.getByRole("region", { name: "주간 시간표" });
+    expect(within(start).queryByRole("option", { name: "0교시" })).not.toBeInTheDocument();
+    expect(within(end).queryByRole("option", { name: "0교시" })).not.toBeInTheDocument();
+    expect(week.querySelector('[data-timetable-period="0"]')).not.toBeInTheDocument();
+
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [regular, early] } };
+    view.rerender(<TimetableBuilderClient />);
+    for (const select of [start, end]) {
+      expect(within(select).getByRole("option", { name: "0교시" })).toBeInTheDocument();
+      fireEvent.change(select, { target: { value: "0" } });
+      expect(select).toHaveValue("0");
+    }
+    expect(screen.queryByRole("heading", { name: "일반 강의" })).not.toBeInTheDocument();
+    const card = screen.getByRole("heading", { name: "이른 강의" }).closest("article")!;
+    fireEvent.click(within(card).getByRole("button", { name: "추가" }));
+    const zeroRow = week.querySelector('[data-timetable-period="0"]');
+    expect(zeroRow).toHaveTextContent("0교시");
+    expect(zeroRow).toHaveTextContent("이른 강의");
+    fireEvent.click(within(card).getByRole("button", { name: "삭제" }));
+    expect(week.querySelector('[data-timetable-period="0"]')).not.toBeInTheDocument();
+
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [regular] } };
+    view.rerender(<TimetableBuilderClient />);
+    for (const select of [start, end]) expect(select).toHaveValue("0");
+    for (const select of [start, end]) fireEvent.change(select, { target: { value: "" } });
+    for (const select of [start, end]) {
+      expect(within(select).queryByRole("option", { name: "0교시" })).not.toBeInTheDocument();
+    }
+  });
+
+  it("shows confirmed clock times and preserves later periods across timetable views", () => {
+    viewportWidth = 1440;
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
+      { id: "regular", courseName: "일반 강의", normalizedName: "일반 강의", classTime: "월9~11", timeSlots: [{ day: "월", startPeriod: 9, endPeriod: 11 }] },
+      { id: "late", courseName: "주말 특강", normalizedName: "주말 특강", classTime: "일15~16", timeSlots: [{ day: "일", startPeriod: 15, endPeriod: 16 }] },
+    ] } };
+    const { container } = render(<TimetableBuilderClient />);
+    for (const courseName of ["일반 강의", "주말 특강"]) {
+      const card = screen.getByRole("heading", { name: courseName }).closest("article")!;
+      fireEvent.click(within(card).getByRole("button", { name: "추가" }));
+    }
+
+    const week = screen.getByRole("region", { name: "주간 시간표" });
+    expect(week.querySelector('[data-timetable-period="9"]')).toHaveTextContent("17:00-17:50");
+    expect(week.querySelector('[data-timetable-period="11"]')).toHaveTextContent("19:00-19:50");
+    expect(week.querySelector('[data-timetable-period="16"]')).toHaveTextContent("16교시");
+    expect(week).not.toHaveTextContent(/24:00|25:00/);
+
+    const agenda = within(screen.getByRole("region", { name: "요일별 시간표" }));
+    expect(agenda.getByRole("button", { name: "일반 강의 상세 보기" })).toHaveTextContent("17:00–19:50");
+    fireEvent.click(agenda.getByRole("button", { name: "일요일" }));
+    const lateCourse = agenda.getByRole("button", { name: "주말 특강 상세 보기" });
+    expect(lateCourse).toHaveTextContent("15교시–16교시");
+    expect(container.querySelector(".m3-academic-print-surface")).toHaveTextContent("15교시–16교시");
+    fireEvent.click(lateCourse);
+    expect(screen.getByRole("dialog", { name: "주말 특강" })).toHaveTextContent("일15~16");
+    expect(document.body).not.toHaveTextContent(/24:00|25:00/);
   });
 
   it("does not map a previous semester's shared course ID to the current course", () => {
