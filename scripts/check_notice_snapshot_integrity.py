@@ -8,9 +8,10 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from bs4 import BeautifulSoup
+import requests
 
 import crawler_utils as crawler
 import crawl_department_notices as departments
@@ -29,7 +30,44 @@ def board(*rows: str) -> BeautifulSoup:
     return BeautifulSoup("<table><tbody>" + "".join(rows) + "</tbody></table>", "html.parser")
 
 
+def check_hhp_board_discovery() -> None:
+    homepage = "https://www.syu.ac.kr/hhp"
+    direct_board = f"{homepage}/community/notice/page"
+    department = {"name": "체육학과", "url": homepage}
+    other_board = "https://www.syu.ac.kr/cse/community/notice/page"
+    other_home = BeautifulSoup(
+        '<a href="https://www.syu.ac.kr/cse/community/notice/">공지사항</a>', "html.parser",
+    )
+    with patch.object(departments, "request_soup", return_value=other_home) as discover:
+        for url in [homepage, f"{homepage}/?source=guide#info"]:
+            assert departments.discover_notice_board_url(None, {**department, "url": url}, set()) == direct_board
+        discover.assert_not_called()
+        for url in ["https://hhp.syu.ac.kr/hhp", "https://www.syu.ac.kr.example/hhp", f"{homepage}-archive", f"{homepage}/other"]:
+            assert departments.discover_notice_board_url(None, {**department, "url": url}, set()) == other_board
+            discover.assert_called_with(None, url)
+
+    config = crawler.NoticeCrawlerConfig(
+        category="campus", label="HHP fixture", base_url=direct_board, output_path="unused.json",
+        default_author=department["name"], max_pages=1,
+    )
+    page_url = f"{direct_board}/1/"
+    notices = board(row("체육학과 공모전", href="/hhp/competition/"))
+    with patch.object(departments, "request_soup", return_value=notices) as fetch, contextlib.redirect_stdout(io.StringIO()):
+        candidates = departments.crawl_department_board(None, config, department, {}, [], 0)
+    fetch.assert_called_once_with(None, page_url)
+    assert [item["url"] for item in candidates.values()] == [f"{homepage}/competition/"]
+
+    failed_session = Mock()
+    failed_session.request.side_effect = requests.Timeout("fixture board timeout")
+    failed_output = io.StringIO()
+    with patch("crawler_utils.time.sleep"), contextlib.redirect_stdout(failed_output):
+        assert departments.crawl_department_board(failed_session, config, department, {}, [], 0) == {}
+    assert [call.args[1] for call in failed_session.request.call_args_list] == [page_url] * crawler.REQUEST_ATTEMPTS
+    assert "[warn] 요청 오류:" in failed_output.getvalue()
+
+
 def main() -> None:
+    check_hhp_board_discovery()
     title_config = crawler.NoticeCrawlerConfig(
         category="academic", label="title fixture", base_url="https://www.syu.ac.kr/academic/",
         output_path="unused.json", default_author="교무처",
