@@ -442,6 +442,10 @@ function EnglishPrivacyPage({ retentionEffective }: { retentionEffective: boolea
               email storage and removal are explained in Article 2.
             </p>
             <p className="text-sm text-neutral-600">
+              The language preference cookie remembers your choice of Korean or
+              English for up to 365 days.
+            </p>
+            <p className="text-sm text-neutral-600">
               Google Analytics uses first-party cookies: _ga distinguishes
               visitors, and _ga_&lt;id&gt; maintains session state. Cookie expiry
               and Analytics event retention are separate settings. Blocking
@@ -449,6 +453,15 @@ function EnglishPrivacyPage({ retentionEffective }: { retentionEffective: boolea
               cookies, and clearing cookies alone does not stop all analytics
               requests. Blocking this site&apos;s cookies can also prevent roommate
               sign-in; blocking third-party cookies may limit map features.
+            </p>
+            <p className="text-sm text-neutral-600">
+              Google Analytics is enabled by default. Turn off future collection
+              in this browser under{" "}
+              <Link href="/en/more/privacy" className="text-primary-700 underline">Notifications and Privacy</Link>.
+              If browser storage cannot save your choice, this site uses a
+              first-party opt-out cookie for up to 365 days. If neither is
+              available, the setting applies to the current page only. Existing
+              cookies and previously collected data follow their own retention settings.
             </p>
             <p className="text-sm text-neutral-600">
               On supported desktop browsers, Google&apos;s{" "}
@@ -1077,9 +1090,21 @@ export default async function PrivacyPage() {
                 인증 대기 이메일의 브라우저 저장·삭제 기준은 제2조에 따릅니다.
               </p>
               <p className="text-sm text-neutral-600 mb-3">
+                언어 설정 쿠키는 선택한 한국어 또는 영어를 최대 365일 기억합니다.
+              </p>
+              <p className="text-sm text-neutral-600 mb-3">
                 Google Analytics는 이용자 구분을 위한 자사 쿠키 _ga와 세션
                 상태 유지를 위한 _ga_&lt;id&gt;를 사용합니다. 쿠키 만료와 분석
                 이벤트 보유기간은 별도 설정입니다.
+              </p>
+              <p className="text-sm text-neutral-600 mb-3">
+                Google Analytics는 기본으로 켜져 있습니다.{" "}
+                <Link href="/more/privacy" className="text-primary-700 underline">알림 및 개인정보</Link>
+                에서 이 브라우저의 향후 분석 수집을 끌 수 있습니다. 브라우저
+                저장소에 선택을 저장할 수 없으면 이 사이트의 분석 거부 쿠키로
+                최대 365일간 기억합니다. 두 곳에 모두 저장할 수 없으면 현재
+                페이지에만 적용됩니다. 기존 쿠키와 이미 수집한 데이터는 각각의
+                보존 설정에 따릅니다.
               </p>
               <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded border border-gray-200">
                 <p>

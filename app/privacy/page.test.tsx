@@ -16,6 +16,16 @@ beforeEach(() => {
 });
 
 describe.each(["ko", "en"])("privacy policy (%s)", (locale) => {
+  it("documents the language cookie and links to the browser analytics choice", async () => {
+    request.locale = locale;
+    render(await PrivacyPage());
+    expect(screen.getByText(locale === "en"
+      ? /language preference cookie.*365 days/
+      : /언어 설정 쿠키는.*365일/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: locale === "en" ? "Notifications and Privacy" : "알림 및 개인정보" }))
+      .toHaveAttribute("href", locale === "en" ? "/en/more/privacy" : "/more/privacy");
+  });
+
   it("links the contents to all eleven articles in their existing order", async () => {
     request.locale = locale;
     const { container } = render(await PrivacyPage());

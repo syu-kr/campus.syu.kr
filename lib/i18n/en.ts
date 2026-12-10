@@ -1796,7 +1796,12 @@ export const enDictionary = {
           "Notifications are allowed in your browser. Select Enable notifications to finish setup.",
         analyticsTitle: "Analytics Tools",
         analyticsDescription:
-          "Google Analytics is used to improve service quality and identify errors. Analytics data is handled within the purposes and scope of the Privacy Policy.",
+          "Google Analytics helps improve this service. You can turn collection off in this browser. It is on by default. When you turn it back on, reload any other open public pages to apply the change.",
+        analyticsSetting: "Allow Google Analytics",
+        analyticsEnabled: "On",
+        analyticsDisabled: "Off",
+        analyticsDisableFailure: "Analytics is off on this page only. Your browser could not save the setting.",
+        analyticsEnableFailure: "Analytics remains off on this page. Your browser could not save the change.",
         analyticsCookies:
           "Google Analytics uses first-party _ga and _ga_<id> cookies to distinguish visitors and maintain sessions. Blocking third-party cookies or clearing cookies alone does not stop all analytics requests.",
         analyticsRefusal:
