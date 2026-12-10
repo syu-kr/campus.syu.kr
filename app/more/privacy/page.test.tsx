@@ -9,6 +9,7 @@ import {
   enablePushNotifications,
   FCM_TOKEN_KEY,
   PushSubscriptionError,
+  retryPushUnsubscription,
 } from "@/lib/push-notifications";
 
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
@@ -16,6 +17,7 @@ vi.mock("@/lib/push-notifications", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/push-notifications")>()),
   enablePushNotifications: vi.fn(),
   disablePushNotifications: vi.fn(),
+  retryPushUnsubscription: vi.fn(),
 }));
 
 function renderPage(locale: Locale = "ko") {
@@ -32,6 +34,7 @@ describe("NotificationPrivacyPage", () => {
     vi.setSystemTime(new Date("2026-10-04T12:00:00Z"));
     vi.mocked(enablePushNotifications).mockReset();
     vi.mocked(disablePushNotifications).mockReset();
+    vi.mocked(retryPushUnsubscription).mockReset();
     localStorage.clear();
     Object.defineProperty(window, "Notification", {
       configurable: true,
@@ -144,6 +147,44 @@ describe("NotificationPrivacyPage", () => {
     });
     expect(disablePushNotifications).toHaveBeenCalledTimes(1);
     expect(screen.getByText(text.tokenMissing)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.enableAction })).toBeEnabled();
+  });
+
+  it("shows the saved unsubscribe deadline on reload and enables only cleanup retry when it expires", async () => {
+    const text = dictionaries.en.pages.notificationPrivacy;
+    const retryAt = Date.now() + 17_000;
+    localStorage.setItem("notification_preference", "disabled");
+    localStorage.setItem("fcm_token_cleanup", JSON.stringify({
+      id: "earlier", registrations: [{ token: "earlier-fcm-token" }], browserPending: false, retryAt,
+    }));
+    vi.mocked(retryPushUnsubscription).mockImplementation(async () => {
+      localStorage.removeItem("fcm_token_cleanup");
+    });
+    renderPage("en");
+
+    const retry = screen.getByRole("button", { name: text.retryCleanup });
+    expect(retry).toBeDisabled();
+    expect(screen.getByRole("button", { name: text.enableAction })).toBeEnabled();
+    expect(screen.getByText(text.rateLimited.replace("{time}", new Date(retryAt).toLocaleString("en-US")))).toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(retryPushUnsubscription).not.toHaveBeenCalled();
+
+    await act(async () => { vi.advanceTimersByTime(17_000); });
+    expect(retry).toBeEnabled();
+    await act(async () => { fireEvent.click(retry); });
+    expect(retryPushUnsubscription).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: text.retryCleanup })).not.toBeInTheDocument();
+  });
+
+  it("shows deferred browser cleanup without a dead-end retry action", () => {
+    const text = dictionaries.en.pages.notificationPrivacy;
+    Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+    localStorage.setItem("notification_preference", "disabled");
+    localStorage.setItem("fcm_token_cleanup", JSON.stringify({ id: "earlier", registrations: [], browserPending: true }));
+    renderPage("en");
+    expect(screen.getByText(text.tokenMissing)).toBeInTheDocument();
+    expect(screen.getByText(text.cleanupBrowserDeferred)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text.retryCleanup })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: text.enableAction })).toBeEnabled();
   });
 });
