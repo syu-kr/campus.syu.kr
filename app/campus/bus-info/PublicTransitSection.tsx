@@ -197,11 +197,13 @@ export default function PublicTransitSection() {
           </div>
           <button
             type="button"
-            onClick={() => refetch()}
-            disabled={isFetching}
+            onClick={() => {
+              if (!isFetching) void refetch({ cancelRefetch: false });
+            }}
+            aria-disabled={isFetching}
             title={text.refresh}
             aria-label={text.refreshTransit}
-            className="m3-icon-button shrink-0" data-m3-icon
+            className="m3-icon-button m3-transit-refresh shrink-0" data-m3-icon
           >
             <RefreshIcon className={isFetching ? "animate-spin" : undefined} />
           </button>

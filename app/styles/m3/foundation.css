@@ -42,7 +42,8 @@ body{margin:0;min-width:280px}button,input,textarea,select{font-family:inherit}b
 .m3-root .m3-site :is(.ui-button-primary,.ui-button-danger):is(:disabled,[aria-disabled=true]){background-color:var(--sys-disabled-container);border-color:transparent}
 .m3-root .m3-site .ui-button-secondary:is(:disabled,[aria-disabled=true]){background-color:transparent;border-color:var(--sys-outline-variant)}
 .m3-root .m3-site .ui-button-ghost:is(:disabled,[aria-disabled=true]){background-color:transparent;border-color:transparent}
-.m3-root .m3-site button:disabled:not(.ui-button):not([data-slot]){background:var(--sys-disabled-container);color:var(--sys-disabled-content);border-color:transparent;opacity:1;box-shadow:none;cursor:not-allowed}
+.m3-root .m3-site button:disabled:not(.ui-button):not([data-slot]),
+.m3-root .m3-site button.m3-transit-refresh[aria-disabled=true]{background:var(--sys-disabled-container);color:var(--sys-disabled-content);border-color:transparent;opacity:1;box-shadow:none;cursor:not-allowed}
 
 .m3-content :is(article,div.rounded-card)>a.absolute.inset-0,.m3-content a.rounded-card:has(>.rounded-card){border:0;border-radius:inherit;box-shadow:none}
 /* A whole-card link has one focus boundary; its surface supplies interaction feedback. */

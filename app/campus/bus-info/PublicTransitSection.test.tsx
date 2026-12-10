@@ -60,6 +60,42 @@ async function openBusDetail() {
 }
 
 describe("public transit details", () => {
+  it("keeps manual refresh focus and avoids duplicate requests during and after polling", async () => {
+    let resolvePoll!: (payload: ReturnType<typeof transitPayload>) => void;
+    vi.mocked(fetchJson)
+      .mockResolvedValueOnce(transitPayload(10))
+      .mockImplementationOnce(() => new Promise(resolve => { resolvePoll = resolve; }))
+      .mockResolvedValue(transitPayload(3));
+    render(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const refresh = screen.getByRole("button", { name: getDictionary("ko").pages.busInfo.refreshTransit });
+    refresh.focus();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(fetchJson).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveFocus();
+    expect(refresh).not.toBeDisabled();
+    expect(refresh).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(refresh);
+    expect(fetchJson).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolvePoll(transitPayload(7));
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(refresh).toHaveFocus();
+    expect(refresh).toHaveAttribute("aria-disabled", "false");
+
+    await act(async () => {
+      fireEvent.click(refresh);
+      fireEvent.click(refresh);
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(fetchJson).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("button", { name: /^200 / })).toHaveTextContent("3분");
+    expect(refresh).toHaveFocus();
+  });
+
   it("announces the selected stop and updates its state independently of bus details", async () => {
     vi.mocked(fetchJson).mockResolvedValue(transitPayload(10));
     const { rerender } = render(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
