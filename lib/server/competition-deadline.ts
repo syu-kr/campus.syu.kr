@@ -5,6 +5,7 @@ const timePattern = /^\s*\.?\s*(?:(오전|오후)\s*)?(\d{1,2})(?:\s*:\s*(\d{2})
 const applicationLabel = /(?:접수|응모|신청|지원|모집)\s*(?:기간|일시|마감|기한|[:：])/;
 const otherPeriod = /(?:결과\s*(?:발표|안내)|수상자\s*발표|(?:심사|면접|행사|대회)\s*(?:일정|기간)|시상(?:식|\s*일정)|등록금|참가비|납부|서류\s*제출)/;
 const rangeStart = /^\s*\.?\s*(?:[~∼～–—]|-\s|부터)/;
+const applicationDeadlineAnnotation = /^\s*\.?\s*[-–—]\s+(?:(?:참가\s*)?(?:접수|응모|신청|지원|모집)|(?:참가\s*신청서|지원서|응모작)[^\d~∼～–—-]*제출)\s*(?:마감|기한)[\s.!]*$/;
 const shortRangeEnd = /^\s*\.?\s*(?:[~∼～–—]|-\s|부터)\s*(\d{1,2})\s*일(?:\.?\s*\([월화수목금토일](?:요일)?\))?/;
 const dayMs = 86_400_000;
 const koreaOffsetMs = 9 * 60 * 60 * 1000;
@@ -72,8 +73,8 @@ function readPeriodEnd(value: string, reference: { year: number; month: number }
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
 
-  // A range with an unreadable end or a start-only date is not a deadline.
-  if (rangeStart.test(following) || /^\s*(?:이후|오픈|시작)/.test(following)) return null;
+  const incompleteRange = rangeStart.test(following) && !applicationDeadlineAnnotation.test(following);
+  if (incompleteRange || /^\s*(?:이후|오픈|시작)/.test(following)) return null;
   if (!time) return date.getTime() - koreaOffsetMs + dayMs;
 
   let hour = Number(time[2]);

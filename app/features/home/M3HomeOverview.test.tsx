@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   fetchCafeteriaSnapshot: vi.fn(),
 }));
 const fetchTransit = vi.hoisted(() => vi.fn());
+const fetchMenu = vi.fn();
 const fetchShuttleSchedule = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/fetch-json", () => ({ fetchJson: fetchTransit }));
@@ -53,8 +54,9 @@ beforeEach(() => {
   fetchTransit.mockReset().mockResolvedValue({
     success: true, source: "public-transit-arrivals", data: [], timestamp: now.toISOString(), stale: false, sourceStatus: "fresh",
   });
+  vi.stubGlobal("fetch", fetchMenu.mockReset().mockRejectedValue(new Error("Unexpected menu request")));
 });
-afterEach(() => { client.clear(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+afterEach(() => { client.clear(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 function view(locale: Locale = "ko", data: HomeOverviewData = initial, at: Date = now, calendar: AcademicSchedule[] = []) {
   return <ClientLocaleProvider locale={locale} dictionary={getDictionary(locale)}>
@@ -322,7 +324,7 @@ it("keeps manual refresh for actual transit arrivals and leaves static queries a
 it.each(["fresh", "missing", "loading"] as const)("does not offer forced refresh for the Manna %s state", async (state) => {
   const publicUrl = "https://example.github.io/data/cafeteria/student-restaurant-1.json";
   vi.stubEnv("NEXT_PUBLIC_CAFETERIA_JSON_URL", publicUrl);
-  if (state === "loading") fetchTransit.mockReturnValue(new Promise(() => {}));
+  if (state === "loading") fetchMenu.mockReturnValue(new Promise(() => {}));
   else client.setQueryData(["student-restaurant", publicUrl], {
     updatedAt: now.toISOString(), weekStart: "2026-10-19",
     days: [{ date: state === "missing" ? "2026-10-18" : "2026-10-19", breakfast: [], lunch: ["Manna lunch"], dinner: [] }],
@@ -332,29 +334,29 @@ it.each(["fresh", "missing", "loading"] as const)("does not offer forced refresh
   expect(screen.queryByRole("button", { name: text.refresh })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: getDictionary("ko").home.dashboard.retry })).not.toBeInTheDocument();
   if (state === "loading") expect(screen.getByText(text.mealLoading)).toBeInTheDocument();
-  else expect(fetchTransit).not.toHaveBeenCalled();
+  else expect(fetchMenu).not.toHaveBeenCalled();
 });
 
 it("retains Manna error recovery and removes retry after a successful response", async () => {
   const publicUrl = "https://example.github.io/data/cafeteria/student-restaurant-1.json";
   vi.stubEnv("NEXT_PUBLIC_CAFETERIA_JSON_URL", publicUrl);
   client.setQueryDefaults(["student-restaurant", publicUrl], { retryDelay: 0 });
-  fetchTransit.mockRejectedValue(new Error("offline"));
+  fetchMenu.mockRejectedValue(new Error("offline"));
   render(view());
   fireEvent.click(screen.getByRole("button", { name: getDictionary("ko").pages.cafeteria.mannaTab }));
   const retry = await screen.findByRole("button", { name: getDictionary("ko").home.dashboard.retry });
   expect(screen.queryByRole("button", { name: text.refresh })).not.toBeInTheDocument();
-  let finish!: (value: unknown) => void;
-  fetchTransit.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  let finish!: (value: Response) => void;
+  fetchMenu.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   retry.focus();
   fireEvent.click(retry);
   await waitFor(() => expect(retry).toBeDisabled());
   expect(retry).toHaveFocus();
   expect(screen.getByText(text.mealLoading)).toBeInTheDocument();
-  await act(async () => finish({
+  await act(async () => finish(Response.json({
     updatedAt: now.toISOString(), weekStart: "2026-10-19",
     days: [{ date: "2026-10-19", breakfast: [], lunch: ["Recovered Manna lunch"], dinner: [] }],
-  }));
+  })));
   expect(await screen.findByText("Recovered Manna lunch")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: getDictionary("ko").home.dashboard.retry })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: text.refresh })).not.toBeInTheDocument();
@@ -363,13 +365,13 @@ it("retains Manna error recovery and removes retry after a successful response",
 it("loads Firebase Manna from a restored home choice without the legacy URL", async () => {
   vi.stubEnv("NEXT_PUBLIC_CAFETERIA_JSON_URL", "");
   sessionStorage.setItem("campus-m3-home-restaurant", "manna");
-  fetchTransit.mockResolvedValue({
+  fetchMenu.mockResolvedValue(Response.json({
     updatedAt: now.toISOString(), weekStart: "2026-10-19",
     days: [{ date: "2026-10-19", breakfast: [], lunch: ["Firebase Manna lunch"], dinner: [] }],
-  });
+  }, { headers: { "X-Public-Data-Source": "firebase-storage" } }));
   render(view("ko", { ...initial, firebaseDataEnabled: true }));
   expect(await screen.findByText("Firebase Manna lunch")).toBeInTheDocument();
-  expect(fetchTransit).toHaveBeenCalledWith("/api/public-data/student-restaurant-1.json", expect.objectContaining({ credentials: "omit", redirect: "error" }));
+  expect(fetchMenu).toHaveBeenCalledWith("/api/public-data/student-restaurant-1.json", expect.objectContaining({ credentials: "omit", redirect: "error" }));
   expect(screen.queryByText(getDictionary("ko").pages.cafeteria.studentRestaurant.notConfigured)).not.toBeInTheDocument();
 });
 

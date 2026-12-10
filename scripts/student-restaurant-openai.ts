@@ -1,6 +1,8 @@
-import OpenAI from "openai";
+import OpenAI, { APIError } from "openai";
 import sharp from "sharp";
 import { parseStudentRestaurantMenu, type StudentRestaurantMenu } from "../lib/student-restaurant";
+
+import { StudentRestaurantCollectionError, studentRestaurantStage } from "./student-restaurant-diagnostics";
 
 export const STUDENT_RESTAURANT_MODEL = "gpt-6.1-sol";
 
@@ -37,6 +39,7 @@ const INSTRUCTIONS = `만나의집 기숙사 식당 식단 이미지에서 날�
 가격, 원산지, 영양성분, 칼로리와 식단 외 안내는 제외한다. 재료 표기는 공식 알레르기 정보와 구분한다.
 이미지에 명시된 월·일·요일만 사용한다. weekday는 월=1, 화=2, 수=3, 목=4, 금=5, 토=6, 일=7이다.
 year는 이미지에 인쇄된 연도만 출력하고, 연도 표기가 없으면 반드시 null로 한다. 실행일이나 일반 지식으로 연도를 추정하지 않는다.
+월·일과 요일을 각각 판독하여 원문 그대로 전사한다. 두 표기가 선명하면 달력상 서로 다른 경우에도 수정하거나 생략하지 않고 둘 다 전사한다.
 월·일·요일 또는 표의 칸 경계가 불확실하면 reliable=false, year=null, days=[]로 한다.
 실제 표시된 날짜만 출력한다. 이미지에 없는 날짜나 내용을 만들지 않는다.`;
 
@@ -80,26 +83,31 @@ function extractionDate(day: Record<string, unknown>, year: unknown, lastModifie
     .filter((date) => {
       const parsed = new Date(`${date}T00:00:00Z`);
       return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date &&
-        (parsed.getUTCDay() || 7) === day.weekday &&
         (!reference || Math.abs(parsed.getTime() - reference.getTime()) <= 45 * 86_400_000);
     });
   if (candidates.length !== 1) throw new Error();
-  return candidates[0];
+  const date = candidates[0];
+  const weekday = new Date(date).getUTCDay() || 7;
+  if (weekday !== day.weekday) {
+    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_DATE_WEEKDAY_MISMATCH");
+  }
+  return date;
 }
 
 export async function analyzeStudentRestaurantImage(
   image: { bytes: Buffer; contentType: string; lastModified?: string | null },
   options: { apiKey: string; model?: string; now?: Date; client?: Pick<OpenAI, "responses"> },
 ): Promise<StudentRestaurantMenu> {
-  try {
+  return studentRestaurantStage("model_validation", async () => {
     const model = options.model || STUDENT_RESTAURANT_MODEL;
-    const client = options.client ?? new OpenAI({
+    const client = await studentRestaurantStage("model_client", () => options.client ?? new OpenAI({
       apiKey: options.apiKey, baseURL: "https://api.openai.com/v1", timeout: 480_000, maxRetries: 1, logLevel: "off",
-    });
-    const images = await imageInputs(image, model === STUDENT_RESTAURANT_MODEL ? "original" : "high");
-    const updatedAt = (options.now ?? new Date()).toISOString();
+    }));
+    const images = await studentRestaurantStage("image_preparation", () =>
+      imageInputs(image, model === STUDENT_RESTAURANT_MODEL ? "original" : "high"));
+    const updatedAt = await studentRestaurantStage("model_date", () => (options.now ?? new Date()).toISOString());
     async function extract(column: keyof typeof EXTRACTION_TASKS): Promise<StudentRestaurantMenu> {
-      const response = await client.responses.create({
+      const response = await studentRestaurantStage("model_request", () => client.responses.create({
         model,
         ...(model === STUDENT_RESTAURANT_MODEL ? { reasoning: { effort: "xhigh" as const } } : {}),
         store: false,
@@ -110,32 +118,54 @@ export async function analyzeStudentRestaurantImage(
         ] }],
         text: { format: { type: "json_schema", name: `student_restaurant_${column}`, strict: true, schema: STUDENT_RESTAURANT_EXTRACTION_SCHEMA } },
         max_output_tokens: 40000,
-      });
-      if (response.status !== "completed" || response.output.some((item) =>
-        item.type === "message" && item.content.some((part) => part.type === "refusal"))) throw new Error();
-      const result: unknown = JSON.parse(response.output_text);
-      if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error();
-      const record = result as Record<string, unknown>;
-      if (Object.keys(record).length !== 3 || !Object.hasOwn(record, "year") || record.reliable !== true || !Array.isArray(record.days) || record.days.length === 0) throw new Error();
-      const days = record.days.map((value: unknown) => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
-        const day = value as Record<string, unknown>;
-        if (Object.keys(day).length !== 6) throw new Error();
-        return { date: extractionDate(day, record.year, image.lastModified), breakfast: day.breakfast, lunch: day.lunch, dinner: day.dinner };
-      }).sort((a, b) => a.date.localeCompare(b.date));
-      const start = new Date(`${days[0].date}T00:00:00Z`);
-      start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
-      return parseStudentRestaurantMenu({ updatedAt, weekStart: start.toISOString().slice(0, 10), days });
+      }).catch((error: unknown) => {
+        if (error instanceof APIError && error.status === 429) {
+          if (error.code === "insufficient_quota") {
+            throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_OPENAI_INSUFFICIENT_QUOTA", 429);
+          }
+          if (error.code === "rate_limit_exceeded") {
+            throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_OPENAI_RATE_LIMIT_EXCEEDED", 429);
+          }
+        }
+        const status = error instanceof APIError ? error.status : undefined;
+        const httpStatus = status !== undefined && Number.isInteger(status) && status >= 400 && status <= 599
+          ? status : undefined;
+        throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_OPENAI_REQUEST_FAILED", httpStatus);
+      }), column);
+      const { rows, year } = await studentRestaurantStage("model_result", () => {
+        if (response.status !== "completed" || response.output.some((item) =>
+          item.type === "message" && item.content.some((part) => part.type === "refusal"))) throw new Error();
+        const result: unknown = JSON.parse(response.output_text);
+        if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error();
+        const record = result as Record<string, unknown>;
+        if (Object.keys(record).length !== 3 || !Object.hasOwn(record, "year") || record.reliable !== true || !Array.isArray(record.days) || record.days.length === 0) throw new Error();
+        const rows = record.days.map((value: unknown) => {
+          if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
+          const day = value as Record<string, unknown>;
+          if (Object.keys(day).length !== 6) throw new Error();
+          return day;
+        });
+        return { rows, year: record.year };
+      }, column);
+      const days = await studentRestaurantStage("model_date", () => rows.map((day) => ({
+        date: extractionDate(day, year, image.lastModified), breakfast: day.breakfast, lunch: day.lunch, dinner: day.dinner,
+      })).sort((a, b) => a.date.localeCompare(b.date)), column);
+      return studentRestaurantStage("model_validation", () => {
+        const start = new Date(`${days[0].date}T00:00:00Z`);
+        start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+        return parseStudentRestaurantMenu({ updatedAt, weekStart: start.toISOString().slice(0, 10), days });
+      }, column);
     }
     const [menu, ingredients] = await Promise.all([extract("menu"), extract("ingredients")]);
-    if (menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new Error();
-    if (menu.days.length !== ingredients.days.length || menu.days.some((day, index) => day.date !== ingredients.days[index].date)) throw new Error();
-    return parseStudentRestaurantMenu({ ...menu, days: menu.days.map((day, index) => {
-      const { breakfast, lunch, dinner } = ingredients.days[index];
-      return { ...day, ingredients: { breakfast, lunch, dinner } };
-    }) });
-  } catch {
-    // SDK errors can contain request URLs, headers, or model output.
-    throw new Error("STUDENT_RESTAURANT_ANALYSIS_FAILED");
-  }
+    return studentRestaurantStage("model_validation", async () => {
+      if (menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new Error();
+      await studentRestaurantStage("model_date", () => {
+        if (menu.days.length !== ingredients.days.length || menu.days.some((day, index) => day.date !== ingredients.days[index].date)) throw new Error();
+      });
+      return parseStudentRestaurantMenu({ ...menu, days: menu.days.map((day, index) => {
+        const { breakfast, lunch, dinner } = ingredients.days[index];
+        return { ...day, ingredients: { breakfast, lunch, dinner } };
+      }) });
+    });
+  });
 }

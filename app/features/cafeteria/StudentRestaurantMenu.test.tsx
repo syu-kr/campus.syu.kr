@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/app/components/LocaleProvider";
@@ -19,8 +19,12 @@ const cafeteriaText = getDictionary("ko").pages.cafeteria;
 const text = cafeteriaText.studentRestaurant;
 const clients: QueryClient[] = [];
 
-function renderMenu(today = "2026-10-15", locale: Locale = "ko", firebaseDataEnabled = false) {
-  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+function renderMenu(
+  today = "2026-10-15",
+  locale: Locale = "ko",
+  firebaseDataEnabled = false,
+  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } }),
+) {
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
@@ -32,7 +36,7 @@ function renderMenu(today = "2026-10-15", locale: Locale = "ko", firebaseDataEna
 }
 
 function mockJson(value: unknown) {
-  return vi.fn().mockResolvedValue({ ok: true, json: async () => value });
+  return vi.fn().mockImplementation(async () => Response.json(value));
 }
 
 beforeEach(() => {
@@ -279,6 +283,90 @@ describe("Manna House menu", () => {
     expect(fetch).toHaveBeenCalledWith("/api/public-data/student-restaurant-1.json", expect.objectContaining({ credentials: "omit", redirect: "error" }));
   });
 
+  it("shows the older Firebase fallback and refreshes it after one minute", async () => {
+    const older = {
+      ...menu, weekStart: "2026-10-05",
+      days: [{ date: "2026-10-08", breakfast: [], lunch: ["이전 주 식단"], dinner: [] }],
+    };
+    const replies = vi.fn()
+      .mockResolvedValueOnce(Response.json(older, { headers: { "X-Public-Data-Source": "bundled-fallback" } }))
+      .mockImplementation(() => Promise.resolve(Response.json(menu, { headers: { "X-Public-Data-Source": "firebase-storage" } })));
+    vi.stubGlobal("fetch", replies);
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    try {
+      renderMenu("2026-10-15", "ko", true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(screen.getByText(text.staleTitle)).toBeInTheDocument();
+      expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
+      expect(replies).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(replies).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("목요일 중식")).toBeInTheDocument();
+      expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(replies).toHaveBeenCalledTimes(2);
+    } finally {
+      focusManager.setFocused(undefined);
+      vi.useRealTimers();
+    }
+  });
+
+  it("refetches a cached Firebase fallback on re-entry after one minute", async () => {
+    const replies = vi.fn()
+      .mockResolvedValueOnce(Response.json(menu, { headers: { "X-Public-Data-Source": "bundled-fallback" } }))
+      .mockImplementation(() => Promise.resolve(Response.json(menu, { headers: { "X-Public-Data-Source": "firebase-storage" } })));
+    vi.stubGlobal("fetch", replies);
+    vi.useFakeTimers();
+    try {
+      const first = renderMenu("2026-10-15", "ko", true);
+      const client = clients.at(-1)!;
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(screen.getByText("목요일 중식")).toBeInTheDocument();
+      first.unmount();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+      const early = renderMenu("2026-10-15", "ko", true, client);
+      expect(replies).toHaveBeenCalledTimes(1);
+      early.unmount();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+      const recovered = renderMenu("2026-10-15", "ko", true, client);
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(replies).toHaveBeenCalledTimes(2);
+      recovered.unmount();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      renderMenu("2026-10-15", "ko", true, client);
+      expect(replies).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("목요일 중식")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { backend: "Firebase", firebase: true, source: "firebase-storage" },
+    { backend: "legacy Pages", firebase: false, source: "bundled-fallback" },
+  ])("keeps the healthy $backend menu on a 30-minute cycle", async ({ firebase, source }) => {
+    const replies = vi.fn().mockImplementation(() => Promise.resolve(Response.json(menu, { headers: { "X-Public-Data-Source": source } })));
+    vi.stubGlobal("fetch", replies);
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    try {
+      renderMenu("2026-10-15", "ko", firebase);
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(screen.getByText("목요일 중식")).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(replies).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(29 * 60_000); });
+      expect(replies).toHaveBeenCalledTimes(2);
+    } finally {
+      focusManager.setFocused(undefined);
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps retry available if Firebase is configured but unavailable without a legacy URL", async () => {
     vi.stubEnv("NEXT_PUBLIC_CAFETERIA_JSON_URL", "");
     const fetchMock = vi.fn().mockRejectedValue(new Error("unavailable"));
@@ -286,7 +374,7 @@ describe("Manna House menu", () => {
     renderMenu("2026-10-15", "ko", true);
     expect(await screen.findByRole("alert")).toHaveTextContent(text.errorTitle);
     expect(screen.queryByText(text.notConfigured)).not.toBeInTheDocument();
-    fetchMock.mockResolvedValue({ ok: true, json: async () => menu });
+    fetchMock.mockImplementation(async () => Response.json(menu, { headers: { "X-Public-Data-Source": "firebase-storage" } }));
     fireEvent.click(screen.getByRole("button", { name: getDictionary("ko").home.dashboard.retry }));
     expect(await screen.findByText("목요일 중식")).toBeInTheDocument();
   });

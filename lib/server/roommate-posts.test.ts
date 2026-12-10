@@ -1,25 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Timestamp } from "firebase-admin/firestore";
 
-const fixture = vi.hoisted(() => ({ store: new Map<string, Record<string, unknown>>(), sequence: 0, queue: Promise.resolve() as Promise<unknown> }));
+const fixture = vi.hoisted(() => ({
+  store: new Map<string, Record<string, unknown>>(), sequence: 0, queue: Promise.resolve() as Promise<unknown>,
+  listingQueries: [] as { limit: number; fields?: string[] }[],
+}));
 
 vi.mock("@/lib/server/firestore", async () => {
   const { Timestamp, FieldPath } = await import("firebase-admin/firestore");
   function reference(path: string) {
     return { path, id: path.split("/").at(-1)!, get: async () => snapshot(path) };
   }
-  function snapshot(path: string) {
-    return { id: path.split("/").at(-1)!, exists: fixture.store.has(path), data: () => fixture.store.get(path), get: (key: string) => fixture.store.get(path)?.[key] };
+  function snapshot(path: string, fields?: string[]) {
+    const data = () => {
+      const document = fixture.store.get(path);
+      return !document || !fields ? document : Object.fromEntries(fields.filter(field => field in document).map(field => [field, document[field]]));
+    };
+    return { id: path.split("/").at(-1)!, exists: fixture.store.has(path), data, get: (key: string) => data()?.[key] };
   }
   function collection(name: string) {
-    const state: { conditions: [string, unknown][]; cursor?: [Timestamp, string]; max: number } = { conditions: [], max: Infinity };
+    const state: { conditions: [string, unknown][]; cursor?: [Timestamp, string]; max: number; fields?: string[] } = { conditions: [], max: Infinity };
     const query = {
       doc: (id?: string) => reference(`${name}/${id ?? String(++fixture.sequence).padStart(20, "0")}`),
       where: (key: string, _op: string, value: unknown) => { state.conditions.push([key, value]); return query; },
       orderBy: () => query,
       limit: (value: number) => { state.max = value; return query; },
+      select: (...fields: string[]) => { state.fields = fields; return query; },
       startAfter: (timestamp: Timestamp, id: string) => { state.cursor = [timestamp, id]; return query; },
       get: async () => {
+        fixture.listingQueries.push({ limit: state.max, fields: state.fields });
         const docs = [...fixture.store.entries()].filter(([path, data]) => path.startsWith(`${name}/`) && state.conditions.every(([key, value]) => data[key] === value))
           .sort(([pathA, a], [pathB, b]) => {
             const left = a.created_at as Timestamp; const right = b.created_at as Timestamp;
@@ -29,7 +38,7 @@ vi.mock("@/lib/server/firestore", async () => {
             if (!state.cursor) return true;
             const [timestamp, id] = state.cursor; const actual = data.created_at as Timestamp;
             return actual.seconds < timestamp.seconds || (actual.seconds === timestamp.seconds && (actual.nanoseconds < timestamp.nanoseconds || (actual.nanoseconds === timestamp.nanoseconds && path.split("/").at(-1)! < id)));
-          }).slice(0, state.max).map(([path]) => snapshot(path));
+          }).slice(0, state.max).map(([path]) => snapshot(path, state.fields));
         return { docs };
       },
     };
@@ -67,7 +76,7 @@ function input(at = now) {
 function document(id: string): RoommatePostDocument { return fixture.store.get(`roommate_posts/${id}`) as unknown as RoommatePostDocument; }
 function owner(key: string) { return fixture.store.get(`roommate_owner_state/${key}`)!; }
 
-beforeEach(() => { fixture.store.clear(); fixture.sequence = 0; fixture.queue = Promise.resolve(); });
+beforeEach(() => { fixture.store.clear(); fixture.sequence = 0; fixture.queue = Promise.resolve(); fixture.listingQueries.length = 0; });
 
 describe("roommate post transactions", () => {
   it("records server-side disclosure consent on each write without exposing it in student responses", async () => {
@@ -206,6 +215,23 @@ describe("roommate post transactions", () => {
 });
 
 describe("private listing and precise cursors", () => {
+  it("keeps one 100-document summary-field read per request and keeps full detail access", async () => {
+    const post = await createRoommatePost("author", input(), now);
+    const regular = await listRoommatePosts({}, null, now);
+    const filtered = await listRoommatePosts({ dorm: post.dorm }, null, now);
+    const detail = await getRoommatePost(post.id, "other", now);
+    const { description, openChatUrl, expiresAt, isOwner, ...expected } = detail;
+    expect(description).toBe(input().description);
+    expect(openChatUrl).toBe(input().openChatUrl);
+    expect(expiresAt).toBe(post.expiresAt);
+    expect(isOwner).toBe(false);
+    expect(regular).toEqual({ items: [expected], nextCursor: null });
+    expect(filtered).toEqual(regular);
+    const mask = ["nickname", "dorm", "room_size", "stay_start", "stay_end", "roommates_needed",
+      "recruit_deadline", "habits", "status", "version", "created_at", "updated_at", "recruit_until", "expires_at"];
+    expect(fixture.listingQueries).toEqual([{ limit: 100, fields: mask }, { limit: 100, fields: mask }]);
+  });
+
   it("preserves timestamp nanoseconds and rejects malformed cursor payloads", () => {
     const timestamp = new Timestamp(123, 456);
     expect(decodeRoommateCursor(encodeRoommateCursor(timestamp, "12345678901234567890"))).toEqual({ seconds: 123, nanoseconds: 456, id: "12345678901234567890" });

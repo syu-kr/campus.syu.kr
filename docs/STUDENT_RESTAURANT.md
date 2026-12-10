@@ -20,7 +20,7 @@
 | 이름 | 등록 위치 | 용도 |
 | --- | --- | --- |
 | `HAKSIK_API_URL` | Actions Secret | 사용자가 확인한 원본 API 전체 주소 |
-| `OPENAI_API_KEY` | Actions Secret | 이미지 분석용 OpenAI 프로젝트 키 |
+| `OPENAI_API_KEY` | Actions Secret | 자동 이미지 분석용 OpenAI 프로젝트 키 |
 | `OPENAI_MODEL` | Actions Variable, 선택 | 기본값 `gpt-6.1-sol`을 다른 이미지·Structured Outputs 지원 모델로 변경 |
 | `FIREBASE_SERVICE_ACCOUNT` | Actions Secret 및 Vercel 서버 환경변수 | Firebase 모드의 Storage·Firestore 서버 연결. 브라우저에 전달하지 않음 |
 | `PUBLIC_DATA_BACKEND` | Actions Variable 및 Vercel 서버 환경변수 | `firebase`이면 Firebase, 미설정/`pages`이면 기존 Pages·번들 경로. Vercel은 build/runtime 양쪽에 같은 값 적용 |
@@ -29,7 +29,7 @@
 
 Firebase 모드의 앱 rewrite는 빌드 때 결정되므로 `PUBLIC_DATA_BACKEND`의 runtime 값만 바꾸지 않고 재빌드·배포합니다. 버킷은 코드의 다른 버킷 설정 fallback에 기대지 않고 `PUBLIC_DATA_STORAGE_BUCKET`으로 명시합니다. 최초 active snapshot 준비와 전환·복구 조건은 [공개 데이터 Firebase 운영](PUBLIC_DATA_FIREBASE.md) 및 [전환 실행 가이드](FIREBASE_CUTOVER.md)를 따릅니다.
 
-원본 주소는 Actions의 수집 단계에만 전달됩니다. Vercel 환경변수나 `NEXT_PUBLIC_` 변수에 등록하지 않습니다. `.env.example`의 빈 `HAKSIK_API_URL=`은 이름을 안내하기 위한 것이며, 실제 수집은 GitHub Actions에서만 실행합니다. 필요한 Secret이 비어 있으면 변수 이름만 포함한 오류로 중단합니다.
+원본 주소는 Actions의 수집 단계에만 전달됩니다. Vercel 환경변수나 `NEXT_PUBLIC_` 변수에 등록하지 않습니다. `.env.example`의 빈 `HAKSIK_API_URL=`은 이름을 안내하기 위한 것이며, 실제 수집은 GitHub Actions에서만 실행합니다. 필요한 Secret이 비어 있으면 변수 이름만 포함한 오류로 중단합니다. 원본 해시로 검수한 JSON을 제출하는 수동 실행은 원본 주소만 필요합니다.
 
 기본 모델은 복잡한 두 주 식단표에서 요일·끼니·메뉴/재료 열과 작은 한글을 구분하도록 `gpt-6.1-sol`과 `xhigh` 추론을 사용합니다. [공식 모델 문서](https://developers.openai.com/api/docs/models/gpt-6.1-sol)에서 이미지 입력·Responses API·Structured Outputs 지원을 확인할 수 있습니다. 기본 모델에는 원본 해상도 입력(`detail: original`)을 사용하고, 다른 모델로 변경하면 호환되는 `high` 입력을 사용합니다. 요청별 최대 출력 토큰은 40,000이며, 제한 시간은 480초이고 재시도는 한 번입니다.
 
@@ -54,6 +54,12 @@ AI는 이미지의 월·일·요일과 인쇄된 연도만 추출합니다. 연�
 예약은 매일 오전 07:00 KST 수집과 09:00 KST 재확인입니다. 월요일 이후에 늦게 올라오는 식단도 다음 예약에서 확인합니다. 매번 API의 최신 이미지 파일명을 조회하고, 성공 체크포인트의 이미지 바이트·분석 문맥·공개 출력이 모두 같으면 AI 분석을 생략합니다. 파일명만 바뀌고 내용과 분석 문맥이 같으면 재분석하지 않으며, 같은 파일명을 유지한 채 이미지 내용이 바뀌어도 재분석합니다. 공개 내용이 같으면 Firebase 발행은 no-op이고 Pages 재배포도 생략합니다. `.github/workflows/student-restaurant.yml`의 `cron: "0 22 * * *"`은 매일 22:00 UTC, `cron: "0 0 * * *"`은 매일 00:00 UTC를 뜻합니다. 변경할 때 KST에서 9시간을 빼고 날짜도 함께 변환합니다. Actions 예약은 실행 대기나 지연이 발생할 수 있습니다.
 
 현재 공개 데이터에 새 파일이 추가된 뒤 과거 실행을 `Re-run jobs`하면, 당시 커밋의 허용 목록으로 현재 snapshot을 복원하다 `Invalid public data: manifest allowlist`로 중단될 수 있습니다. 이 경우 허용 목록 검증을 우회하거나 공개 파일을 삭제하지 말고, 해당 파일을 지원하는 최신 `main`에서 `Run workflow`로 새 실행을 시작합니다. 기존 실행의 재시도는 최신 코드를 가져오지 않습니다.
+
+수집 실패 시 Actions의 수집 로그에는 고정 오류 코드와, OpenAI가 HTTP 오류를 반환했다면 숫자 상태만 남습니다. 원본 조회·이미지 준비·OpenAI 요청·결과 검증 실패를 구분할 수 있습니다. 이미지의 날짜와 요일이 충돌하면 별도 오류 코드로 중단하며, 원본 날짜가 확인될 때까지 기존 식단을 보존합니다. HTTP 429 중 OpenAI가 확인한 쿼터 부족과 요청 한도 초과는 오류 코드에 별도로 표시됩니다.
+
+새 분석 결과와 성공 체크포인트에서 재사용한 식단은 한국시간 기준으로 주차를 확인합니다. 평일에는 이번 주, 주말에는 다음 주 평일 자료가 있으면 다음 주를 확인합니다. 신규 결과가 기존 빈 분석 검사를 통과했더라도 해당 기간의 평일에 확인된 식사나 명시된 휴무가 하나도 없으면 `STUDENT_RESTAURANT_STALE_MENU`와 `stage=menu_validation`을 남기고 중단합니다. 기존 공개 식단과 성공 체크포인트를 보존합니다.
+
+수동 실행에서 `validate_only`를 선택하면 같은 원본 수집과 검증을 수행하며, 공개 발행과 성공 체크포인트 저장은 건너뜁니다. 검수 입력 없이 실행하면 유료 이미지 분석이 발생할 수 있습니다.
 
 ## 원본 해시 한정 수동검수
 
@@ -95,7 +101,7 @@ Pages 아티팩트는 전용 출력 디렉터리에서 허용된 JSON과 기존 
 
 서버 사본은 `weekStart=2026-10-26`, `updatedAt=2026-10-25T23:43:27.846Z`를 보존한 정적 장애 복구용 snapshot이며 정규 Weekly의 자동 갱신 대상이 아닙니다. 이를 canonical `public/cafeteria/`에 넣으면 Pages 모드에서도 로컬 파일이 설정된 원격 식단 조회를 가리므로 서버 전용 경로에 둡니다. 기존 `github.io` 구주소를 직접 사용하는 앱·설치 앱과 마지막 URL fallback의 호환 정책이 확인되기 전에는 Pages 유지가 필요합니다. 이 새 경로의 실제 배포·serverless 파일 포함·운영 장애 복구는 아직 검증하지 않았습니다.
 
-앱은 공개 JSON을 런타임 검증하고 선택한 식당의 오늘의 메뉴를 위에, 주간 메뉴를 아래에 표시합니다. 기본 선택은 SU-Lounge입니다. 두 식당 모두 한국시간 기준 이번 주 월요일~일요일의 자료만 보여주며, 이전 주·다음 주 자료가 남아 있어도 이번 주 메뉴에 섞지 않습니다. 만나의집 JSON은 `weekStart`부터 연속된 두 주(최대 14일)를 보관하므로 이미지가 그대로여도 다음 주에는 해당 주의 메뉴가 표시됩니다. 만나의집에 이번 주 자료가 없으면 안내만 표시합니다. `[]`는 이미지에 식사 미제공이 명시된 경우이고, `null`은 읽기 어렵거나 제공 여부가 불명확한 경우입니다. 로딩·조회 실패·데이터 없음을 구분하고 이미지 추출 안내를 표시합니다. 실패한 AI 분석의 상세 상태나 원본 메타데이터는 공개 JSON에 추가하지 않습니다.
+앱은 공개 JSON을 런타임 검증하고 선택한 식당의 오늘의 메뉴를 위에, 주간 메뉴를 아래에 표시합니다. 기본 선택은 SU-Lounge입니다. 두 식당 모두 한국시간 기준 평일 메뉴를 한 주씩 보여줍니다. 주말에는 다음 주 평일 자료가 있으면 그 자료를 먼저 보여줍니다. 만나의집 JSON은 `weekStart`부터 연속된 두 주(최대 14일)를 보관하므로 이미지가 그대로여도 다음 주에는 해당 주의 메뉴가 표시됩니다. 표시할 주의 만나의집 자료가 없으면 안내만 표시합니다. `[]`는 이미지에 식사 미제공이 명시된 경우이고, `null`은 읽기 어렵거나 제공 여부가 불명확한 경우입니다. 로딩·조회 실패·데이터 없음을 구분하고 이미지 추출 안내를 표시합니다. 실패한 AI 분석의 상세 상태나 원본 메타데이터는 공개 JSON에 추가하지 않습니다.
 
 각 날짜의 기존 `breakfast`, `lunch`, `dinner` 메뉴 배열은 유지합니다. 새 수집 결과에는 `ingredients: { breakfast, lunch, dinner }`를 추가하며, 각 배열은 해당 끼니의 재료 셀을 위에서 아래로 읽은 원문 문자열입니다. 한 재료 셀의 줄바꿈만 이어 붙이고 중복이나 구두점은 유지합니다. 재료를 읽을 수 없거나 표에 없으면 해당 끼니는 `null`입니다. 예전 JSON에 `ingredients`가 없어도 앱과 배포 검증은 호환됩니다.
 
