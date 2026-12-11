@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { flushShuttleMetrics, recordShuttleMetric } from "./shuttle-metrics";
+import { flushShuttleMetrics, measureShuttlePhase, recordShuttleMetric, ShuttleTransportTimeout } from "./shuttle-metrics";
 
 afterEach(() => { flushShuttleMetrics(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 it("logs numeric totals and excludes identifiers and unknown fields", () => {
@@ -13,4 +13,31 @@ it("logs numeric totals and excludes identifiers and unknown fields", () => {
   const output = String(log.mock.calls[0][1]);
   expect(JSON.parse(output)["content.list"]).toEqual({ reads: 17, documents: 17 });
   expect(output).not.toMatch(/private|vehicleId/);
+});
+
+it("logs slow successful server work with its phase and elapsed time", async () => {
+  vi.stubEnv("SHUTTLE_PHASE_LOGS", undefined);
+  vi.stubEnv("VERCEL_REGION", "icn1");
+  const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
+  const clock = vi.spyOn(performance, "now");
+  clock.mockReturnValueOnce(0).mockReturnValueOnce(749);
+  await expect(measureShuttlePhase("schedule-before-fetch", () => ({ activeRevision: 10 })))
+    .resolves.toEqual({ activeRevision: 10 });
+  expect(log).not.toHaveBeenCalled();
+  clock.mockReturnValueOnce(0).mockReturnValueOnce(750);
+  await expect(measureShuttlePhase("save", async () => "ready")).resolves.toBe("ready");
+  expect(log).toHaveBeenCalledWith("[shuttle-phase]", JSON.stringify({
+    phase: "save", outcome: "ok", durationMs: 750, region: "icn1",
+  }));
+});
+
+it("records only bounded timeout details in the phase log", async () => {
+  vi.stubEnv("VERCEL_REGION", "private-request-identifier");
+  const log = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  vi.spyOn(performance, "now").mockReturnValueOnce(0).mockReturnValueOnce(3500);
+  const timeout = new ShuttleTransportTimeout("headers");
+  await expect(measureShuttlePhase("positions", () => { throw timeout; })).rejects.toBe(timeout);
+  expect(log).toHaveBeenCalledWith("[shuttle-phase]", JSON.stringify({
+    phase: "positions", outcome: "timeout", waitStage: "headers", durationMs: 3500, region: "unknown",
+  }));
 });

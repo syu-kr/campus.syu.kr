@@ -59,6 +59,16 @@ describe.each(["ko", "en"])("Terms effective dates (%s)", (locale) => {
     expect(container).toHaveTextContent(locale === "en"
       ? "at least 30 days in advance"
       : "최소 30일 이전에 공지");
+    const english = locale === "en";
+    expect(screen.queryByText(english ? "Terms clarification announced November 3, 2026" : "이용약관 추가 개정 공지: 2026년 11월 3일"))
+      .not.toBeInTheDocument();
+    expect(screen.queryByText(english ? "Terms amendment announced October 4, 2026" : "이용약관 개정 공지: 2026년 10월 4일"))
+      .not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: english ? "Revision history" : "개정 이력" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: english ? "December 4, 2026 revision" : "2026년 12월 4일 개정" }))
+      .toHaveAttribute("href", `${english ? "/en" : ""}/service/notices/021-policy-clarifications`);
+    expect(screen.getByRole("link", { name: english ? "November 4, 2026 revision and previous Terms" : "2026년 11월 4일 개정 및 이전 약관" }))
+      .toHaveAttribute("href", `${english ? "/en" : ""}/service/notices/017-roommate-board`);
   });
 });
 

@@ -18,6 +18,8 @@ let root: string;
 let outputPath: string;
 let statePath: string;
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-15T00:00:00Z"));
   root = await mkdtemp(path.join(os.tmpdir(), "manna-menu-"));
   outputPath = path.join(root, "public", "cafeteria", "student-restaurant-1.json");
   statePath = path.join(root, "private", "state.json");
@@ -80,7 +82,10 @@ describe("Manna House source security", () => {
   });
   it("sanitizes network errors", async () => {
     const request = vi.fn().mockRejectedValue(new Error("https://source.invalid/private Authorization: secret"));
-    await expect(downloadStudentRestaurantImage(apiUrl, request)).rejects.toThrow(/^STUDENT_RESTAURANT_DOWNLOAD_FAILED$/);
+    await expect(downloadStudentRestaurantImage(apiUrl, request)).rejects.toMatchObject({
+      message: "STUDENT_RESTAURANT_DOWNLOAD_FAILED",
+      diagnostic: { stage: "source_index_fetch", elapsedMs: expect.any(Number) },
+    });
   });
 });
 
@@ -204,7 +209,6 @@ describe("Manna House collection", () => {
     expect(analyze).toHaveBeenCalledTimes(2);
   });
   it("keeps both weeks cached when the unchanged image is collected in the next week", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-12T00:00:00Z"));
     const twoWeeks = { ...menu, days: [...menu.days, { ...menu.days[0], date: "2026-10-19", lunch: ["다음 주 메뉴"] }] };
     const analyze = vi.fn().mockResolvedValue(twoWeeks);
@@ -217,6 +221,41 @@ describe("Manna House collection", () => {
     expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(twoWeeks);
     expect(await readFile(outputPath, "utf8")).toBe(before);
   });
+  it("rejects stale cached and newly analyzed menus after the KST week changes", async () => {
+    const analyze = vi.fn().mockResolvedValue(menu);
+    const options = { apiUrl, outputPath, statePath, analyze };
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("updated");
+    const published = await readFile(outputPath, "utf8");
+    const state = await readFile(statePath, "utf8");
+
+    vi.setSystemTime(new Date("2026-10-18T14:59:59Z"));
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("unchanged");
+    vi.setSystemTime(new Date("2026-10-18T15:00:00Z"));
+    const stale = {
+      failure: "STUDENT_RESTAURANT_STALE_MENU",
+      diagnostic: { stage: "menu_validation", elapsedMs: expect.any(Number) },
+    };
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).rejects.toMatchObject(stale);
+    expect(analyze).toHaveBeenCalledTimes(1);
+    const changed = Buffer.concat([image, Buffer.from([2])]);
+    await expect(collectStudentRestaurant({ ...options, request: requests(changed) })).rejects.toMatchObject(stale);
+    expect(analyze).toHaveBeenCalledTimes(2);
+    expect(await readFile(outputPath, "utf8")).toBe(published);
+    expect(await readFile(statePath, "utf8")).toBe(state);
+  });
+
+  it("accepts a weekend preview of next week's explicitly closed days", async () => {
+    vi.setSystemTime(new Date("2026-10-16T15:05:00Z"));
+    const closure = {
+      ...menu,
+      weekStart: "2026-10-19",
+      days: [{ date: "2026-10-19", breakfast: [], lunch: [], dinner: [] }],
+    };
+    const options = { apiUrl, outputPath, statePath, analyze: async () => closure, request: requests() };
+    await expect(collectStudentRestaurant(options)).resolves.toBe("updated");
+    expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(closure);
+  });
+
   it("detects changed bytes even at the same image path", async () => {
     const analyze = vi.fn().mockResolvedValue(menu);
     const options = { apiUrl, outputPath, statePath, analyze };

@@ -57,11 +57,12 @@ import {
   type TimetableWorkspace,
   type TimetableWorkspaceItem,
 } from "@/lib/timetable-workspace";
-import type {
-  LectureDay,
-  LectureTimeSlot,
-  LectureTimetableCourse,
-  LectureTimetableDataset,
+import {
+  isSupportedLectureTimeSlot,
+  type LectureDay,
+  type LectureTimeSlot,
+  type LectureTimetableCourse,
+  type LectureTimetableDataset,
 } from "@/lib/lecture-timetable";
 import {
   getVisibleTimetableDays,
@@ -92,7 +93,6 @@ interface CreateShareResponse {
   error?: string;
 }
 
-const PERIOD_OPTIONS = TIMETABLE_FILTER_PERIODS.map(String);
 const VISIBLE_SEARCH_MATCH_FIELDS: LectureSearchMatchField[] = [
   "departmentName",
   "collegeName",
@@ -258,7 +258,28 @@ export function TimetableBuilderClient() {
   const shareStatus = shareError instanceof TimetableShareError ? shareError.status : 0;
   const isShareUnavailable = shareStatus === 400 || shareStatus === 404;
 
-  const courses = response.data.courses;
+  const responseCourses = response.data.courses;
+  const courses = useMemo(
+    () => responseCourses.map((course) =>
+      course.timeSlots.every(isSupportedLectureTimeSlot)
+        ? course
+        : { ...course, timeSlots: course.timeSlots.filter(isSupportedLectureTimeSlot) },
+    ),
+    [responseCourses],
+  );
+  const periodOptions = useMemo(() => {
+    const availablePeriods = getVisibleTimetablePeriods(courses);
+    const startPeriod = parseOptionalPeriod(startPeriodFilter);
+    const endPeriod = parseOptionalPeriod(endPeriodFilter);
+    const firstPeriod = startPeriod === 0 || endPeriod === 0 ? 0 : availablePeriods[0];
+    const lastPeriod = Math.max(
+      TIMETABLE_FILTER_PERIODS.length,
+      availablePeriods.at(-1) ?? 0,
+      startPeriod ?? 0,
+      endPeriod ?? 0,
+    );
+    return Array.from({ length: lastPeriod - firstPeriod + 1 }, (_, index) => String(firstPeriod + index));
+  }, [courses, startPeriodFilter, endPeriodFilter]);
 
   useEffect(() => {
     try {
@@ -1196,6 +1217,7 @@ export function TimetableBuilderClient() {
                       searchQuery={searchQuery}
                       selectedIdSet={selectedIdSet}
                       startPeriodFilter={startPeriodFilter}
+                      periodOptions={periodOptions}
                       timetableMemberships={
                         timetableWorkspace.isCompareMode
                           ? timetableWorkspace.timetables
@@ -1260,6 +1282,7 @@ export function TimetableBuilderClient() {
                 searchQuery={searchQuery}
                 selectedIdSet={selectedIdSet}
                 startPeriodFilter={startPeriodFilter}
+                periodOptions={periodOptions}
                 visibleCourses={visibleCourses}
                 conflictCourseIds={conflictSummary.courseIds}
                 idPrefix="desktop"
@@ -1300,6 +1323,7 @@ export function TimetableBuilderClient() {
                 searchQuery={searchQuery}
                 selectedIdSet={selectedIdSet}
                 startPeriodFilter={startPeriodFilter}
+                periodOptions={periodOptions}
                 visibleCourses={visibleCourses}
                 conflictCourseIds={conflictSummary.courseIds}
                 idPrefix="mobile"
@@ -1658,6 +1682,7 @@ function CoursePicker({
   searchQuery,
   selectedIdSet,
   startPeriodFilter,
+  periodOptions,
   timetableMemberships,
   visibleCourses,
   conflictCourseIds,
@@ -1692,6 +1717,7 @@ function CoursePicker({
   searchQuery: string;
   selectedIdSet: Set<string>;
   startPeriodFilter: string;
+  periodOptions: string[];
   timetableMemberships?: TimetableWorkspaceItem[];
   visibleCourses: LectureTimetableCourse[];
   conflictCourseIds: Set<string>;
@@ -1789,7 +1815,7 @@ function CoursePicker({
                   label={text.startPeriod}
                   value={startPeriodFilter}
                   onChange={onStartPeriodFilterChange}
-                  options={PERIOD_OPTIONS}
+                  options={periodOptions}
                   allLabel={text.anyPeriod}
                   getOptionLabel={(option) => formatPeriodLabel(Number(option), text)}
                 />
@@ -1798,7 +1824,7 @@ function CoursePicker({
                   label={text.endPeriod}
                   value={endPeriodFilter}
                   onChange={onEndPeriodFilterChange}
-                  options={PERIOD_OPTIONS}
+                  options={periodOptions}
                   allLabel={text.anyPeriod}
                   getOptionLabel={(option) => formatPeriodLabel(Number(option), text)}
                 />
@@ -2660,14 +2686,10 @@ function includesPeriod(
 }
 
 function getPeriodTimeLabel(period: number) {
-  const startHour = period + 8;
-  const endHour = startHour + 1;
-
-  return `${formatHour(startHour)}-${formatHour(endHour)}`;
-}
-
-function formatHour(hour: number) {
-  return `${String(hour).padStart(2, "0")}:00`;
+  // The university's published timetable gives clock times for periods 0 through 11.
+  if (period < 0 || period > 11) return undefined;
+  const hour = String(period + 8).padStart(2, "0");
+  return `${hour}:00-${hour}:50`;
 }
 
 function uniqueSorted(values: Array<string | undefined>) {
@@ -2677,9 +2699,9 @@ function uniqueSorted(values: Array<string | undefined>) {
 }
 
 function parseOptionalPeriod(value: string): number | null {
-  if (!value) return null;
+  if (!value.trim()) return null;
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
 function getSearchMatchFieldLabel(

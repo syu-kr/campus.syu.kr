@@ -54,6 +54,27 @@ describe("lecture timetable route", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("keeps zero periods in upstream lecture times and rejects malformed slots", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json([{
+        과목명: "교시 검증 강의",
+        수업시간: "월0,화0~2,수2~0,목0.5,금-1,토~0,일15~16,월4294967296,금29,토3~4294967296,화28",
+      }])),
+    );
+    const { GET } = await import("./route");
+
+    const { data } = await (await GET()).json();
+    expect(data.courses[0].classTime).toContain("월4294967296");
+    expect(data.courses[0].timeSlots).toEqual([
+      { day: "월", startPeriod: 0, endPeriod: 0 },
+      { day: "화", startPeriod: 0, endPeriod: 2 },
+      { day: "수", startPeriod: 0, endPeriod: 2 },
+      { day: "일", startPeriod: 15, endPeriod: 16 },
+      { day: "화", startPeriod: 28, endPeriod: 28 },
+    ]);
+  });
+
   it("rejects an oversized upstream response before reading it", async () => {
     vi.stubGlobal(
       "fetch",

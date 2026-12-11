@@ -6,7 +6,7 @@ SYU CAMPUS 개발, 운영, 배포에 필요한 핵심 정보를 정리한 문서
 
 ### 요구사항
 
-- Node.js 24.22.1 이상, 25 미만 (`package.json`의 `engines`, CI는 24.22.1 사용)
+- Node.js 24.24.0 이상, 25 미만 (`package.json`의 `engines`, CI는 24.24.0 사용)
 - npm 10.9.4 (`package.json`의 `packageManager`, CI 고정 버전)
 - Python 3.11 이상: 크롤러 실행 시 필요
 
@@ -286,6 +286,10 @@ Firestore rules는 저장소 루트의 `firestore.rules`가 기준입니다. 복
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes
 ```
+
+## 운영 가용성 점검
+
+운영 주소의 `GET /api/health`는 배포된 Next.js 런타임이 요청에 응답하는지 확인합니다. 정상 응답은 HTTP 200과 `{"status":"ok"}`이며 CDN에 캐시하지 않습니다. 이 엔드포인트는 Firebase나 외부 API를 호출하지 않습니다. 홈 렌더링은 별도 `GET /` 모니터로 확인합니다.
 
 ## 배포
 

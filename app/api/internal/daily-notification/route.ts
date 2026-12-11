@@ -34,19 +34,23 @@ export async function POST(request: Request) {
   const slot = dailyPushSlotFromScheduleTime(request.headers.get("x-cloudscheduler-scheduletime"));
   if (!slot) return reply("invalid-schedule-time", 400);
 
-  let status: string;
-  try {
-    const window = dailyPushWindow(slot, dailyPushDefaults.now());
-    if (window !== "open") {
-      status = window;
-    } else if (mode === "shadow") {
-      status = await inspectDailyPushSources(slot, dailyPushDefaults) ? "shadow-ready" : "shadow-sources-unavailable";
-    } else {
-      const send = createDailyPushSender(PRODUCTION_DAILY_PUSH_ORIGIN, process.env.PUSH_API_KEY);
-      status = await runScheduledDailyPush(slot, { ...dailyPushDefaults, store: createDailyPushStore(getFirestore(), slot), send });
+  const initialWindow = dailyPushWindow(slot, dailyPushDefaults.now());
+  let status: string = initialWindow;
+  if (initialWindow === "open") {
+    try {
+      if (mode === "shadow") {
+        status = await inspectDailyPushSources(slot, dailyPushDefaults) ? "shadow-ready" : "shadow-sources-unavailable";
+      } else {
+        const send = createDailyPushSender(PRODUCTION_DAILY_PUSH_ORIGIN, process.env.PUSH_API_KEY);
+        status = await runScheduledDailyPush(slot, { ...dailyPushDefaults, store: createDailyPushStore(getFirestore(), slot), send });
+      }
+    } catch {
+      status = "processing-unavailable";
     }
-  } catch {
-    status = "processing-unavailable";
+    if (mode === "shadow") {
+      const completedWindow = dailyPushWindow(slot, dailyPushDefaults.now());
+      if (completedWindow !== "open") status = completedWindow;
+    }
   }
   console.info("[daily-notification] scheduler outcome", { status, mode, slotDate: slot.koreaDate, targetDate: slot.targetDate });
   const retryable = status === "sources-unavailable" || status === "shadow-sources-unavailable" || status === "processing-unavailable";

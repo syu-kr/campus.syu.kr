@@ -2,7 +2,7 @@ import OpenAI, { APIError } from "openai";
 import sharp from "sharp";
 import { parseStudentRestaurantMenu, type StudentRestaurantMenu } from "../lib/student-restaurant";
 
-import { StudentRestaurantCollectionError } from "./student-restaurant";
+import { StudentRestaurantCollectionError, studentRestaurantStage } from "./student-restaurant-diagnostics";
 
 export const STUDENT_RESTAURANT_MODEL = "gpt-6.1-sol";
 
@@ -98,17 +98,16 @@ export async function analyzeStudentRestaurantImage(
   image: { bytes: Buffer; contentType: string; lastModified?: string | null },
   options: { apiKey: string; model?: string; now?: Date; client?: Pick<OpenAI, "responses"> },
 ): Promise<StudentRestaurantMenu> {
-  try {
+  return studentRestaurantStage("model_validation", async () => {
     const model = options.model || STUDENT_RESTAURANT_MODEL;
-    const client = options.client ?? new OpenAI({
+    const client = await studentRestaurantStage("model_client", () => options.client ?? new OpenAI({
       apiKey: options.apiKey, baseURL: "https://api.openai.com/v1", timeout: 480_000, maxRetries: 1, logLevel: "off",
-    });
-    const images = await imageInputs(image, model === STUDENT_RESTAURANT_MODEL ? "original" : "high").catch(() => {
-      throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_IMAGE_PREPARATION_FAILED");
-    });
-    const updatedAt = (options.now ?? new Date()).toISOString();
+    }));
+    const images = await studentRestaurantStage("image_preparation", () =>
+      imageInputs(image, model === STUDENT_RESTAURANT_MODEL ? "original" : "high"));
+    const updatedAt = await studentRestaurantStage("model_date", () => (options.now ?? new Date()).toISOString());
     async function extract(column: keyof typeof EXTRACTION_TASKS): Promise<StudentRestaurantMenu> {
-      const response = await client.responses.create({
+      const response = await studentRestaurantStage("model_request", () => client.responses.create({
         model,
         ...(model === STUDENT_RESTAURANT_MODEL ? { reasoning: { effort: "xhigh" as const } } : {}),
         store: false,
@@ -132,33 +131,41 @@ export async function analyzeStudentRestaurantImage(
         const httpStatus = status !== undefined && Number.isInteger(status) && status >= 400 && status <= 599
           ? status : undefined;
         throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_OPENAI_REQUEST_FAILED", httpStatus);
-      });
-      if (response.status !== "completed" || response.output.some((item) =>
-        item.type === "message" && item.content.some((part) => part.type === "refusal"))) throw new Error();
-      const result: unknown = JSON.parse(response.output_text);
-      if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error();
-      const record = result as Record<string, unknown>;
-      if (Object.keys(record).length !== 3 || !Object.hasOwn(record, "year") || record.reliable !== true || !Array.isArray(record.days) || record.days.length === 0) throw new Error();
-      const days = record.days.map((value: unknown) => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
-        const day = value as Record<string, unknown>;
-        if (Object.keys(day).length !== 6) throw new Error();
-        return { date: extractionDate(day, record.year, image.lastModified), breakfast: day.breakfast, lunch: day.lunch, dinner: day.dinner };
-      }).sort((a, b) => a.date.localeCompare(b.date));
-      const start = new Date(`${days[0].date}T00:00:00Z`);
-      start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
-      return parseStudentRestaurantMenu({ updatedAt, weekStart: start.toISOString().slice(0, 10), days });
+      }), column);
+      const { rows, year } = await studentRestaurantStage("model_result", () => {
+        if (response.status !== "completed" || response.output.some((item) =>
+          item.type === "message" && item.content.some((part) => part.type === "refusal"))) throw new Error();
+        const result: unknown = JSON.parse(response.output_text);
+        if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error();
+        const record = result as Record<string, unknown>;
+        if (Object.keys(record).length !== 3 || !Object.hasOwn(record, "year") || record.reliable !== true || !Array.isArray(record.days) || record.days.length === 0) throw new Error();
+        const rows = record.days.map((value: unknown) => {
+          if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
+          const day = value as Record<string, unknown>;
+          if (Object.keys(day).length !== 6) throw new Error();
+          return day;
+        });
+        return { rows, year: record.year };
+      }, column);
+      const days = await studentRestaurantStage("model_date", () => rows.map((day) => ({
+        date: extractionDate(day, year, image.lastModified), breakfast: day.breakfast, lunch: day.lunch, dinner: day.dinner,
+      })).sort((a, b) => a.date.localeCompare(b.date)), column);
+      return studentRestaurantStage("model_validation", () => {
+        const start = new Date(`${days[0].date}T00:00:00Z`);
+        start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+        return parseStudentRestaurantMenu({ updatedAt, weekStart: start.toISOString().slice(0, 10), days });
+      }, column);
     }
     const [menu, ingredients] = await Promise.all([extract("menu"), extract("ingredients")]);
-    if (menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new Error();
-    if (menu.days.length !== ingredients.days.length || menu.days.some((day, index) => day.date !== ingredients.days[index].date)) throw new Error();
-    return parseStudentRestaurantMenu({ ...menu, days: menu.days.map((day, index) => {
-      const { breakfast, lunch, dinner } = ingredients.days[index];
-      return { ...day, ingredients: { breakfast, lunch, dinner } };
-    }) });
-  } catch (error) {
-    if (error instanceof StudentRestaurantCollectionError) throw error;
-    // Never expose raw image-processing, API or validation errors.
-    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_ANALYSIS_FAILED");
-  }
+    return studentRestaurantStage("model_validation", async () => {
+      if (menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new Error();
+      await studentRestaurantStage("model_date", () => {
+        if (menu.days.length !== ingredients.days.length || menu.days.some((day, index) => day.date !== ingredients.days[index].date)) throw new Error();
+      });
+      return parseStudentRestaurantMenu({ ...menu, days: menu.days.map((day, index) => {
+        const { breakfast, lunch, dinner } = ingredients.days[index];
+        return { ...day, ingredients: { breakfast, lunch, dinner } };
+      }) });
+    });
+  });
 }

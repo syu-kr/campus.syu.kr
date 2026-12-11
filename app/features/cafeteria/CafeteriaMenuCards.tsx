@@ -264,10 +264,7 @@ export function CafeteriaInfoCards({
               <p className="mt-2 text-sm leading-5 text-neutral-800">{text.lunchOnlyNotice}</p>
             )}
             {restaurant === "manna" && <p className="mt-3 text-xs leading-5 text-neutral-600">
-              {text.studentRestaurant.hoursReference}{" "}
-              <a className="underline underline-offset-2" href="https://www.syu.ac.kr/dorm/?p=93424" target="_blank" rel="noopener noreferrer">
-                {text.studentRestaurant.hoursSource}
-              </a>
+              {text.studentRestaurant.hoursReference}
             </p>}
           </div>
         </div>

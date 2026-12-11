@@ -2,13 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   captureException,
-  deleteToken,
+  unsubscribeBrowser,
+  getBrowserSubscription,
   getToken,
   isSupported,
   setupForegroundNotifications,
 } = vi.hoisted(() => ({
   captureException: vi.fn(),
-  deleteToken: vi.fn(),
+  unsubscribeBrowser: vi.fn(),
+  getBrowserSubscription: vi.fn(),
   getToken: vi.fn(),
   isSupported: vi.fn(),
   setupForegroundNotifications: vi.fn(),
@@ -47,6 +49,10 @@ function readSynced() {
   return JSON.parse(localStorage.getItem(SYNCED_KEY) || "null");
 }
 
+function disableTestWebLocks() {
+  Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+}
+
 describe("push notifications", () => {
   it("treats an unreadable preference as unavailable", async () => {
     const notifications = await import("./push-notifications");
@@ -59,15 +65,17 @@ describe("push notifications", () => {
     localStorage.setItem("fcm_token", TOKEN_A);
     localStorage.setItem("notification_preference", "enabled");
     vi.spyOn(Date, "now").mockReturnValue(NOW);
-    deleteToken.mockReset();
-    deleteToken.mockResolvedValue(true);
+    unsubscribeBrowser.mockReset();
+    unsubscribeBrowser.mockResolvedValue(true);
+    getBrowserSubscription.mockReset();
+    getBrowserSubscription.mockResolvedValue({ unsubscribe: unsubscribeBrowser });
     getToken.mockReset();
     getToken.mockResolvedValue(TOKEN_A);
     isSupported.mockReset();
     isSupported.mockResolvedValue(true);
     setupForegroundNotifications.mockReset();
     captureException.mockReset();
-    vi.doMock("firebase/messaging", () => ({ deleteToken, getToken, isSupported }));
+    vi.doMock("firebase/messaging", () => ({ getToken, isSupported }));
     vi.doMock("@/lib/firebase", () => ({
       messaging: {},
       messagingInitializationFailure: undefined,
@@ -83,11 +91,15 @@ describe("push notifications", () => {
       value: {
         ready: Promise.resolve({}),
         register: vi.fn().mockResolvedValue({ scope: "/" }),
+        getRegistration: vi.fn().mockResolvedValue({
+          active: { scriptURL: "https://campus.syu.kr/sw.js" },
+          pushManager: { getSubscription: getBrowserSubscription },
+        }),
       },
     });
     Object.defineProperty(navigator, "locks", {
       configurable: true,
-      value: undefined,
+      value: { request: (_: string, callback: () => Promise<unknown>) => callback() },
     });
     fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response());
     vi.stubGlobal("fetch", fetchMock);
@@ -106,9 +118,11 @@ describe("push notifications", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/notifications/subscribe", expect.objectContaining({
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fcm_token: TOKEN_A }),
+      body: expect.stringContaining(`"fcm_token":"${TOKEN_A}"`),
     }));
-    expect(readSynced()).toEqual({ token: TOKEN_A, savedAt: NOW });
+    expect(readSynced()).toMatchObject({ token: TOKEN_A, savedAt: NOW });
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string).subscription_revision).toBe(readSynced().revision);
+    expect(readSynced().revision).toMatch(/^\d{13}:[0-9a-f-]{36}$/);
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(TOKEN_A);
     expect(push.getNotificationPreference()).toBe("enabled");
   });
@@ -147,7 +161,7 @@ describe("push notifications", () => {
       if (phase === "messaging-import") {
         vi.doMock("firebase/messaging", async () => {
           await wait();
-          return { deleteToken, getToken, isSupported };
+          return { getToken, isSupported };
         });
       } else if (phase === "support-check") {
         isSupported.mockImplementationOnce(wait);
@@ -161,6 +175,7 @@ describe("push notifications", () => {
     }
 
     it.each(INITIALIZATION_PHASES)("keeps %s pending at 9999 ms and times out once at 10000 ms", async (phase) => {
+      disableTestWebLocks();
       writeSynced();
       const delayed = stallPhase(phase);
       const statuses = vi.fn();
@@ -203,9 +218,9 @@ describe("push notifications", () => {
       ]);
       expect(getToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
-      expect(deleteToken).not.toHaveBeenCalled();
+      expect(unsubscribeBrowser).not.toHaveBeenCalled();
       expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(TOKEN_A);
-      expect(readSynced()).toEqual({ token: TOKEN_A, savedAt: NOW });
+      expect(readSynced()).toMatchObject({ token: TOKEN_A, savedAt: NOW });
       expect(push.getNotificationPreference()).toBe("enabled");
 
       delayed.resolve(true);
@@ -343,7 +358,7 @@ describe("push notifications", () => {
       expect(fetchMock).toHaveBeenCalledTimes(calls);
       expect(fetchMock.mock.calls.map((call) => call[1]?.method)).toEqual([next === "disable" ? "DELETE" : "POST"]);
       expect(getToken).toHaveBeenCalledTimes(next === "disable" ? 0 : 1);
-      expect(deleteToken).toHaveBeenCalledTimes(next === "disable" ? 1 : 0);
+      expect(unsubscribeBrowser).toHaveBeenCalledTimes(next === "disable" ? 1 : 0);
       expect(push.getNotificationPreference()).toBe(next === "disable" ? "disabled" : "enabled");
       expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(next === "disable" ? null : TOKEN_A);
       expect(localStorage.getItem(SYNCED_KEY)).toBe(synced);
@@ -363,7 +378,7 @@ describe("push notifications", () => {
       expect(captureException).toHaveBeenCalledOnce();
       expect(getToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
-      expect(deleteToken).not.toHaveBeenCalled();
+      expect(unsubscribeBrowser).not.toHaveBeenCalled();
       expect(JSON.stringify(captureException.mock.calls)).not.toContain("late private SDK failure");
     });
   });
@@ -375,10 +390,10 @@ describe("push notifications", () => {
     await expect(push.enablePushNotifications()).resolves.toBe(TOKEN_B);
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toMatchObject({
       fcm_token: TOKEN_B,
     });
-    expect(readSynced()).toEqual({ token: TOKEN_B, savedAt: NOW });
+    expect(readSynced()).toMatchObject({ token: TOKEN_B, savedAt: NOW });
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(TOKEN_B);
   });
 
@@ -388,7 +403,7 @@ describe("push notifications", () => {
     await push.enablePushNotifications({ trigger: "automatic" });
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(readSynced()).toEqual({ token: TOKEN_A, savedAt: NOW });
+    expect(readSynced()).toMatchObject({ token: TOKEN_A, savedAt: NOW });
   });
 
   it.each([
@@ -402,7 +417,7 @@ describe("push notifications", () => {
     await push.enablePushNotifications();
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(readSynced()).toEqual({ token: TOKEN_A, savedAt: NOW });
+    expect(readSynced()).toMatchObject({ token: TOKEN_A, savedAt: NOW });
   });
 
   it("preserves the last successful token and timestamp after a rejected rotated token", async () => {
@@ -416,7 +431,7 @@ describe("push notifications", () => {
     });
 
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(TOKEN_A);
-    expect(readSynced()).toEqual({ token: TOKEN_A, savedAt: NOW });
+    expect(readSynced()).toMatchObject({ token: TOKEN_A, savedAt: NOW });
   });
 
   it("persists a 429 wait across reload and retries only after expiry", async () => {
@@ -460,7 +475,7 @@ describe("push notifications", () => {
       push.enablePushNotifications({ trigger: "automatic" }),
     ).resolves.toBe(TOKEN_A);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(readSynced()).toEqual({
+    expect(readSynced()).toMatchObject({
       token: TOKEN_A,
       savedAt: NOW + 120_000,
     });
@@ -481,7 +496,7 @@ describe("push notifications", () => {
     await expect(push.enablePushNotifications()).resolves.toBe(TOKEN_B);
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(readSynced()).toEqual({ token: TOKEN_B, savedAt: NOW });
+    expect(readSynced()).toMatchObject({ token: TOKEN_B, savedAt: NOW });
   });
 
   it("applies an IP-wide wait even after token rotation", async () => {
@@ -606,7 +621,7 @@ describe("push notifications", () => {
 
       expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(TOKEN_A);
       expect(localStorage.getItem("fcm_token_pending")).toBe(TOKEN_B);
-      expect(readSynced()).toEqual({ token: TOKEN_A, savedAt: NOW });
+      expect(readSynced()).toMatchObject({ token: TOKEN_A, savedAt: NOW });
       await vi.advanceTimersByTimeAsync(4999);
       expect(fetchMock).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(1);
@@ -616,7 +631,7 @@ describe("push notifications", () => {
       expect(getToken).toHaveBeenCalledOnce();
       expect(fetchMock.mock.calls.map((call) => JSON.parse(call[1]?.body as string).fcm_token))
         .toEqual([TOKEN_B, TOKEN_B]);
-      expect(readSynced()).toEqual({ token: TOKEN_B, savedAt: Date.now() });
+      expect(readSynced()).toMatchObject({ token: TOKEN_B, savedAt: Date.now() });
       expect(readSynced().savedAt).toBeGreaterThan(NOW);
       expect(localStorage.getItem("fcm_token_pending")).toBeNull();
       expect(captureException).not.toHaveBeenCalled();
@@ -676,7 +691,7 @@ describe("push notifications", () => {
 
       expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(TOKEN_A);
       expect(localStorage.getItem("fcm_token_pending")).toBe(TOKEN_B);
-      expect(readSynced()).toEqual({ token: TOKEN_A, savedAt: NOW });
+      expect(readSynced()).toMatchObject({ token: TOKEN_A, savedAt: NOW });
       expect(captureException).toHaveBeenCalledOnce();
       if (status === 429) {
         await expect(push.enablePushNotifications({ trigger: "automatic" })).rejects.toMatchObject({
@@ -741,7 +756,7 @@ describe("push notifications", () => {
       expect(fetchMock.mock.calls.map((call) => call[1]?.method)).toEqual(["POST", "DELETE", "DELETE"]);
       expect(fetchMock.mock.calls.slice(1).map((call) => JSON.parse(call[1]?.body as string).fcm_token).sort())
         .toEqual([TOKEN_A, TOKEN_B].sort());
-      expect(deleteToken).toHaveBeenCalledOnce();
+      expect(unsubscribeBrowser).toHaveBeenCalledOnce();
       expect(push.getNotificationPreference()).toBe("disabled");
       expect(localStorage.getItem("fcm_token_pending")).toBeNull();
       expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
@@ -755,14 +770,16 @@ describe("push notifications", () => {
       const { enabling } = await startNetworkFailure();
       const shared = push.enablePushNotifications({ trigger: "automatic" });
       const manual = push.enablePushNotifications({ trigger: "manual" });
-      expect(request).toHaveBeenCalledOnce();
+      expect(request).toHaveBeenCalledTimes(2);
       expect(getToken).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(5000);
       await expect(Promise.all([enabling, shared, manual])).resolves.toEqual([TOKEN_A, TOKEN_A, TOKEN_A]);
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(getToken).toHaveBeenCalledTimes(2);
-      expect(request).toHaveBeenCalledTimes(2);
-      expect(request.mock.calls.every((call) => call[0] === "syu-push-notifications")).toBe(true);
+      expect(request.mock.calls.map((call) => call[0])).toEqual([
+        "syu-push-notifications", "syu-push-browser-mutation",
+        "syu-push-notifications", "syu-push-browser-mutation",
+      ]);
     });
 
     it("lets queued opt-out delete both tokens without sending the scheduled retry", async () => {
@@ -842,12 +859,12 @@ describe("push notifications", () => {
     vi.stubGlobal("Notification", notification);
     let releaseLock!: () => void;
     const request = vi.fn(
-      (...args: unknown[]) => new Promise<unknown>((resolve, reject) => {
-        releaseLock = () => {
-          const callback = args.at(-1) as () => Promise<unknown>;
-          void Promise.resolve().then(callback).then(resolve, reject);
-        };
-      }),
+      (name: string, callback: () => Promise<unknown>) => {
+        if (name === "syu-push-browser-mutation") return callback();
+        return new Promise<unknown>((resolve, reject) => {
+          releaseLock = () => void Promise.resolve().then(callback).then(resolve, reject);
+        });
+      },
     );
     Object.defineProperty(navigator, "locks", {
       configurable: true,
@@ -979,9 +996,10 @@ describe("push notifications", () => {
     await push.enablePushNotifications();
     await push.disablePushNotifications();
 
-    expect(request).toHaveBeenCalledTimes(2);
-    expect(typeof request.mock.calls[0][0]).toBe("string");
-    expect(request.mock.calls[0][0]).toBe(request.mock.calls[1][0]);
+    expect(request.mock.calls.map((call) => call[0])).toEqual([
+      "syu-push-notifications", "syu-push-browser-mutation",
+      "syu-push-notifications", "syu-push-browser-mutation",
+    ]);
   });
 
   it("checks shared success state again after acquiring the native lock", async () => {
@@ -1015,25 +1033,16 @@ describe("push notifications", () => {
     const disabling = push.disablePushNotifications();
     expect(push.getNotificationPreference()).toBe("disabled");
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(deleteToken).not.toHaveBeenCalled();
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
     completePost(response());
 
     const results = await Promise.all([enabling, disabling]);
     expect(results[0]).toBeNull();
 
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      "/api/notifications/subscribe",
-      expect.objectContaining({
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fcm_token: TOKEN_B }),
-      }),
-    );
-    expect(deleteToken).toHaveBeenCalledOnce();
-    expect(deleteToken.mock.invocationCallOrder[0]).toBeGreaterThan(
-      fetchMock.mock.invocationCallOrder[1],
-    );
+    const [post, ...deletes] = fetchMock.mock.calls.map((call) => JSON.parse(call[1]?.body as string));
+    expect(deletes).toEqual([{ fcm_token: TOKEN_A }, post]);
+    expect(fetchMock.mock.calls.map((call) => call[1]?.method)).toEqual(["POST", "DELETE", "DELETE"]);
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(SYNCED_KEY)).toBeNull();
     expect(localStorage.getItem(RETRY_KEY)).toBeNull();
@@ -1057,9 +1066,9 @@ describe("push notifications", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/notifications/subscribe", expect.objectContaining({
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fcm_token: TOKEN_A }),
+      body: expect.stringContaining(`"fcm_token":"${TOKEN_A}"`),
     }));
-    expect(deleteToken).toHaveBeenCalledOnce();
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(SYNCED_KEY)).toBeNull();
     expect(push.getNotificationPreference()).toBe("disabled");
@@ -1079,17 +1088,10 @@ describe("push notifications", () => {
     completePost(response());
     await expect(enabling).resolves.toBeNull();
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      "/api/notifications/subscribe",
-      expect.objectContaining({
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fcm_token: TOKEN_B }),
-      }),
-    );
-    expect(deleteToken).toHaveBeenCalledOnce();
+    const [post, ...deletes] = fetchMock.mock.calls.map((call) => JSON.parse(call[1]?.body as string));
+    expect(deletes).toEqual([{ fcm_token: TOKEN_A }, post]);
+    expect(fetchMock.mock.calls.map((call) => call[1]?.method)).toEqual(["POST", "DELETE", "DELETE"]);
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(SYNCED_KEY)).toBeNull();
     expect(push.getNotificationPreference()).toBe("disabled");
@@ -1138,7 +1140,7 @@ describe("push notifications", () => {
     expect(
       deletes.map((call) => JSON.parse(call[1]?.body as string).fcm_token).sort(),
     ).toEqual([TOKEN_A, TOKEN_B].sort());
-    expect(deleteToken).toHaveBeenCalledOnce();
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem("fcm_token_pending")).toBeNull();
     expect(push.getNotificationPreference()).toBe("disabled");
@@ -1167,29 +1169,38 @@ describe("push notifications", () => {
     const deletes = fetchMock.mock.calls.slice(1);
     expect(deletes.map((call) => JSON.parse(call[1]?.body as string).fcm_token).sort())
       .toEqual([TOKEN_A, TOKEN_B].sort());
-    expect(deleteToken).toHaveBeenCalledOnce();
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
     expect(localStorage.getItem("fcm_token_pending")).toBeNull();
     expect(push.getNotificationPreference()).toBe("disabled");
   });
 
-  it("releases the operation queue after getToken stalls for ten seconds", async () => {
+  it("disables the server token while a timed-out SDK call still holds the browser mutation lock", async () => {
     vi.useFakeTimers();
-    getToken.mockImplementationOnce(() => new Promise<string>(() => {}));
+    let completeGetToken!: (token: string) => void;
+    getToken.mockImplementationOnce(() => new Promise<string>((resolve) => { completeGetToken = resolve; }));
     const enabling = push.enablePushNotifications({ trigger: "manual" });
     const rejection = expect(enabling).rejects.toThrow();
     await vi.waitFor(() => expect(getToken).toHaveBeenCalledOnce());
 
     const disabling = push.disablePushNotifications();
+    const disableRejection = expect(disabling).rejects.toThrow("브라우저의 알림 구독을 해제하지 못했습니다.");
     expect(fetchMock).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(10_000);
     await rejection;
-    await disabling;
+    await vi.advanceTimersByTimeAsync(10_000);
+    await disableRejection;
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][1]?.method).toBe("DELETE");
-    expect(deleteToken).toHaveBeenCalledOnce();
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
     expect(push.getNotificationPreference()).toBe("disabled");
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
+    expect(push.getPendingPushUnsubscription()).toBeDefined();
+
+    completeGetToken(TOKEN_A);
+    await vi.waitFor(() => expect(unsubscribeBrowser).toHaveBeenCalledOnce());
+    expect(push.getPendingPushUnsubscription()).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("honors a later manual enable queued while disable is still completing", async () => {
@@ -1213,7 +1224,7 @@ describe("push notifications", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1]?.method).toBe("POST");
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBe(TOKEN_B);
-    expect(readSynced()).toEqual({ token: TOKEN_B, savedAt: NOW });
+    expect(readSynced()).toMatchObject({ token: TOKEN_B, savedAt: NOW });
     expect(push.getNotificationPreference()).toBe("enabled");
     expect(localStorage.getItem("notification_disabled_revision")).toBe(
       disabledRevision,
@@ -1245,7 +1256,7 @@ describe("push notifications", () => {
     expect(push.getNotificationPreference()).toBe("enabled");
   });
 
-  it("disables locally and clears synchronization records even when the server rejects unsubscribe", async () => {
+  it("persists the server DELETE cooldown across reload and stops sending further DELETEs until it expires", async () => {
     writeSynced();
     localStorage.setItem(
       RETRY_KEY,
@@ -1255,17 +1266,32 @@ describe("push notifications", () => {
         retryAt: NOW + 120_000,
       }),
     );
-    fetchMock.mockResolvedValue(response(429));
+    localStorage.setItem("fcm_token_pending", TOKEN_B);
+    fetchMock.mockResolvedValueOnce(response(429, { "Retry-After": "17" }));
 
-    await expect(push.disablePushNotifications()).rejects.toThrow(
-      "서버의 알림 토큰을 제거하지 못했습니다.",
-    );
+    const retryAt = NOW + 17_000;
+    await expect(push.disablePushNotifications()).rejects.toMatchObject({ status: 429, retryAt });
 
     expect(push.getNotificationPreference()).toBe("disabled");
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(SYNCED_KEY)).toBeNull();
     expect(localStorage.getItem(RETRY_KEY)).toBeNull();
-    expect(deleteToken).toHaveBeenCalledOnce();
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.resetModules();
+    push = await import("./push-notifications");
+    vi.mocked(Date.now).mockReturnValue(retryAt - 1);
+    expect(push.getPendingPushUnsubscription()).toMatchObject({ retryAt, canRetry: true });
+    await expect(push.retryPushUnsubscription()).rejects.toMatchObject({ status: 429, retryAt, fromCooldown: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.mocked(Date.now).mockReturnValue(retryAt);
+    await expect(push.retryPushUnsubscription()).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls.map((call) => JSON.parse(call[1]?.body as string).fcm_token))
+      .toEqual([TOKEN_A, TOKEN_A, TOKEN_B]);
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
+    expect(push.getPendingPushUnsubscription()).toBeUndefined();
   });
 
   it("disables locally when the unsubscribe request cannot connect", async () => {
@@ -1274,7 +1300,68 @@ describe("push notifications", () => {
     await expect(push.disablePushNotifications()).rejects.toThrow();
     expect(push.getNotificationPreference()).toBe("disabled");
     expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
-    expect(deleteToken).toHaveBeenCalledOnce();
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
+  });
+
+  it("retries only unfinished server and browser work across reload", async () => {
+    fetchMock.mockResolvedValueOnce(response(500));
+    unsubscribeBrowser.mockRejectedValueOnce(new Error("Browser provider unavailable"));
+    await expect(push.disablePushNotifications()).rejects.toThrow();
+    expect(push.getPendingPushUnsubscription()).toBeDefined();
+    expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
+
+    vi.resetModules();
+    push = await import("./push-notifications");
+    await expect(push.retryPushUnsubscription()).resolves.toBeUndefined();
+    expect(push.getPendingPushUnsubscription()).toBeUndefined();
+    expect(push.getNotificationPreference()).toBe("disabled");
+    expect(getToken).not.toHaveBeenCalled();
+    expect(unsubscribeBrowser).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map((call) => call[1]?.method)).toEqual(["DELETE", "DELETE"]);
+  });
+
+  it("does not read an updated browser subscription when retrying only an old server DELETE after re-enable", async () => {
+    await push.enablePushNotifications();
+    const oldRevision = readSynced().revision;
+    fetchMock.mockResolvedValueOnce(response(500));
+    await expect(push.disablePushNotifications()).rejects.toThrow();
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
+
+    await push.enablePushNotifications();
+    const nextRevision = readSynced().revision;
+    expect(nextRevision > oldRevision).toBe(true);
+    await push.retryPushUnsubscription();
+
+    const attempts = fetchMock.mock.calls.map((call) => JSON.parse(call[1]?.body as string).subscription_revision);
+    expect(attempts).toEqual([oldRevision, oldRevision, nextRevision, oldRevision]);
+    expect(push.getNotificationPreference()).toBe("enabled");
+    expect(push.getPendingPushUnsubscription()).toBeUndefined();
+    expect(unsubscribeBrowser).toHaveBeenCalledOnce();
+  });
+
+  it("defers browser cleanup without Web Locks and allows explicit enable to supersede it", async () => {
+    disableTestWebLocks();
+    await push.enablePushNotifications();
+    const oldRevision = readSynced().revision;
+
+    await expect(push.disablePushNotifications()).resolves.toBeUndefined();
+    expect(push.getNotificationPreference()).toBe("disabled");
+    expect(push.getPendingPushUnsubscription()).toMatchObject({ browserDeferred: true, canRetry: false });
+    expect(localStorage.getItem(push.FCM_TOKEN_KEY)).toBeNull();
+    await expect(push.retryPushUnsubscription()).resolves.toBeUndefined();
+    await expect(push.enablePushNotifications({ trigger: "automatic" })).resolves.toBeNull();
+    expect(getBrowserSubscription).not.toHaveBeenCalled();
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await expect(push.enablePushNotifications({ trigger: "manual" })).resolves.toBe(TOKEN_A);
+    const nextRevision = readSynced().revision;
+    expect(nextRevision > oldRevision).toBe(true);
+    expect(fetchMock.mock.calls.map((call) => JSON.parse(call[1]?.body as string).subscription_revision))
+      .toEqual([oldRevision, oldRevision, nextRevision]);
+    expect(push.getNotificationPreference()).toBe("enabled");
+    expect(push.getPendingPushUnsubscription()).toBeUndefined();
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
   });
 
   it("reports the failing FCM step without including a token", async () => {
@@ -1285,7 +1372,7 @@ describe("push notifications", () => {
 
     await expect(push.enablePushNotifications()).rejects.toBe(tokenError);
 
-    expect(captureException).toHaveBeenCalledWith(tokenError, {
+    expect(captureException).toHaveBeenCalledWith(new Error("알림 토큰을 발급하지 못했습니다."), {
       tags: {
         feature: "push-notifications",
         step: "requesting-fcm-token",
@@ -1293,6 +1380,7 @@ describe("push notifications", () => {
         trigger: "manual",
         firebase_error_code: "messaging/token-subscribe-failed",
       },
+      fingerprint: ["{{ default }}", "requesting-fcm-token", "messaging/token-subscribe-failed"],
     });
     expect(JSON.stringify(captureException.mock.calls)).not.toContain(
       "fcm_token",

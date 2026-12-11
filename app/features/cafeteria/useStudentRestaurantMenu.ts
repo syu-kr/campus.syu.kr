@@ -1,21 +1,37 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type Query } from "@tanstack/react-query";
 
-import { fetchJson } from "@/lib/fetch-json";
-import { parseStudentRestaurantMenu, parseStudentRestaurantPublicUrl } from "@/lib/student-restaurant";
+import { parseStudentRestaurantMenu, parseStudentRestaurantPublicUrl, type StudentRestaurantMenu } from "@/lib/student-restaurant";
 
-async function fetchStudentRestaurantMenu(jsonUrl: string, firebaseDataEnabled: boolean) {
+type MenuQueryData = StudentRestaurantMenu & { firebaseFallback?: true };
+const MENU_REFRESH_MS = 30 * 60 * 1000;
+const FALLBACK_REFRESH_MS = 60_000;
+
+function menuRefreshInterval(query: Query<MenuQueryData>) {
+  return query.state.data?.firebaseFallback ? FALLBACK_REFRESH_MS : MENU_REFRESH_MS;
+}
+
+async function fetchStudentRestaurantMenu(jsonUrl: string, firebaseDataEnabled: boolean): Promise<MenuQueryData> {
   if (!firebaseDataEnabled) parseStudentRestaurantPublicUrl(jsonUrl);
-  const value = await fetchJson<unknown>("/api/public-data/student-restaurant-1.json", {
-    fallback: null,
-    throwOnError: true,
-    timeoutMs: 12_000,
-    credentials: "omit",
-    redirect: "error",
-    referrerPolicy: "no-referrer",
-  });
-  return parseStudentRestaurantMenu(value);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch("/api/public-data/student-restaurant-1.json", {
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
+    const menu = parseStudentRestaurantMenu(await response.json());
+    return firebaseDataEnabled && response.headers.get("x-public-data-source") === "bundled-fallback"
+      ? { ...menu, firebaseFallback: true }
+      : menu;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export function useStudentRestaurantMenu(firebaseDataEnabled = false) {
@@ -25,8 +41,9 @@ export function useStudentRestaurantMenu(firebaseDataEnabled = false) {
     queryKey: ["student-restaurant", firebaseDataEnabled ? "firebase" : jsonUrl],
     queryFn: () => fetchStudentRestaurantMenu(jsonUrl, firebaseDataEnabled),
     enabled: isConfigured,
-    staleTime: 30 * 60 * 1000,
-    refetchInterval: 30 * 60 * 1000,
+    select: ({ updatedAt, weekStart, days }) => ({ updatedAt, weekStart, days }),
+    staleTime: menuRefreshInterval,
+    refetchInterval: menuRefreshInterval,
     gcTime: 60 * 60 * 1000,
     retry: 1,
   });

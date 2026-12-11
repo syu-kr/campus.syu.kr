@@ -48,19 +48,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 function TermsClarificationNotice({ locale }: { locale: Locale }) {
+  if (clarifiedTermsAreEffective()) return null;
   const english = locale === "en";
-  const effective = clarifiedTermsAreEffective();
   return (
     <aside className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900">
       <p className="font-semibold">{english ? "Terms clarification announced November 3, 2026" : "이용약관 추가 개정 공지: 2026년 11월 3일"}</p>
       <p className="mt-2">
         {english
-          ? effective
-            ? "The clarified load-testing and timetable-sharing clauses below apply from 00:00 Korean time on December 4, 2026. Other clauses retain their November 4, 2026 revision."
-            : "The load-testing and timetable-sharing clauses will change at 00:00 Korean time on December 4, 2026. The text below keeps the November 4 revision until then. The notice preserves the existing clauses and shows the upcoming wording."
-          : effective
-            ? "아래의 부하 시험·시간표 공유 조항은 2026년 12월 4일 00:00(한국 시간)부터 적용됩니다. 다른 조항은 2026년 11월 4일 개정 내용을 유지합니다."
-            : "부하 시험·시간표 공유 조항은 2026년 12월 4일 00:00(한국 시간)에 변경됩니다. 그 전까지 아래 본문은 11월 4일 개정 내용을 유지하며, 추가 개정 공지에서 기존 조항과 시행 예정 문안을 확인할 수 있습니다."}
+          ? "The load-testing and timetable-sharing clauses will change at 00:00 Korean time on December 4, 2026. The text below keeps the November 4 revision until then. The notice preserves the existing clauses and shows the upcoming wording."
+          : "부하 시험·시간표 공유 조항은 2026년 12월 4일 00:00(한국 시간)에 변경됩니다. 그 전까지 아래 본문은 11월 4일 개정 내용을 유지하며, 추가 개정 공지에서 기존 조항과 시행 예정 문안을 확인할 수 있습니다."}
       </p>
       <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
         {english ? "Existing and upcoming clauses, reasons, and effective date" : "기존·시행 예정 조항과 변경 사유·시행일 확인"}
@@ -70,7 +66,7 @@ function TermsClarificationNotice({ locale }: { locale: Locale }) {
 }
 
 function TermsRevisionNotice({ locale }: { locale: Locale }) {
-  const effective = revisedTermsAreEffective();
+  if (revisedTermsAreEffective()) return null;
   const english = locale === "en";
   return (
     <aside className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900">
@@ -79,17 +75,35 @@ function TermsRevisionNotice({ locale }: { locale: Locale }) {
       </p>
       <p className="mt-2">
         {english
-          ? effective
-            ? "These revised Terms apply from 00:00 Korean time on November 4, 2026. The amendment notice explains the changes and preserves the previous Terms."
-            : "This is the upcoming Terms text, scheduled to apply from 00:00 Korean time on November 4, 2026. Until then, the current Terms preserved in the amendment notice remain applicable."
-          : effective
-            ? "이 개정 약관은 2026년 11월 4일 00:00(한국 시간)부터 적용됩니다. 변경 내용과 이전 약관 전문은 개정 공지에서 확인할 수 있습니다."
-            : "아래는 2026년 11월 4일 00:00(한국 시간)부터 적용할 시행 예정 약관입니다. 그 전까지는 개정 공지에 보존한 현행 약관이 적용됩니다."}
+          ? "This is the upcoming Terms text, scheduled to apply from 00:00 Korean time on November 4, 2026. Until then, the current Terms preserved in the amendment notice remain applicable."
+          : "아래는 2026년 11월 4일 00:00(한국 시간)부터 적용할 시행 예정 약관입니다. 그 전까지는 개정 공지에 보존한 현행 약관이 적용됩니다."}
       </p>
       <Link href={localizePath("/service/notices/017-roommate-board", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
         {english ? "Amendment notice and current/previous Terms in full" : "개정 공지와 현행·이전 약관 전문 확인"}
       </Link>
     </aside>
+  );
+}
+
+function TermsRevisionHistory({ locale }: { locale: Locale }) {
+  if (!revisedTermsAreEffective()) return null;
+  const english = locale === "en";
+  return (
+    <div className="border-t border-neutral-200 pt-3 text-sm">
+      <h3 className="font-semibold">{english ? "Revision history" : "개정 이력"}</h3>
+      <ul>
+        {clarifiedTermsAreEffective() && <li>
+          <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+            {english ? "December 4, 2026 revision" : "2026년 12월 4일 개정"}
+          </Link>
+        </li>}
+        <li>
+          <Link href={localizePath("/service/notices/017-roommate-board", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+            {english ? "November 4, 2026 revision and previous Terms" : "2026년 11월 4일 개정 및 이전 약관"}
+          </Link>
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -235,7 +249,7 @@ function EnglishTermsPage() {
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title={revisedTermsAreEffective() ? "Terms of Use" : "Upcoming Terms of Use"}
-        description={clarifiedTermsAreEffective() ? "SYU CAMPUS Terms of Use. Clarified clauses announced November 3, 2026 and effective December 4, 2026." : "SYU CAMPUS Terms amendment announced October 4, 2026. Effective November 4, 2026."}
+        description="SYU CAMPUS Terms of Use."
         noticeTitle="Important Notice"
         noticeTone="red"
         notice="SYU CAMPUS is not an official Sahmyook University service. This English version is provided for convenience; if it differs from the Korean version, the Korean version applies."
@@ -414,6 +428,7 @@ function EnglishTermsPage() {
               consent is legally required, it will be obtained separately;
               silence or continued use alone will not replace it.
             </NumberedParagraph>
+            <TermsRevisionHistory locale="en" />
           </div>
         </LegalSection>
 
@@ -440,7 +455,7 @@ export default async function TermsPage() {
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title={revisedTermsAreEffective() ? "이용약관" : "이용약관 개정안 (시행 예정)"}
-        description={clarifiedTermsAreEffective() ? "SYU CAMPUS 이용약관입니다. 추가 개정 조항은 2026년 11월 3일 공지, 2026년 12월 4일 시행." : "SYU CAMPUS 이용약관 개정안입니다. 2026년 10월 4일 공지, 2026년 11월 4일 시행."}
+        description="SYU CAMPUS 이용약관입니다."
         noticeTitle="중요 공지"
         noticeTone="red"
         notice="본 서비스는 삼육대학교의 공식 서비스가 아닙니다. 학사·캠퍼스 안내는 참고용이며 학교 공식 웹사이트에서 확인해주세요. 룸메이트 모집글은 이용자가 작성한 내용입니다."
@@ -652,6 +667,7 @@ export default async function TermsPage() {
               사항은 별도로 동의를 받으며, 응답이 없거나 계속 이용한다는
               이유만으로 이를 대신하지 않습니다.
             </NumberedParagraph>
+            <TermsRevisionHistory locale={locale} />
           </div>
         </LegalSection>
 

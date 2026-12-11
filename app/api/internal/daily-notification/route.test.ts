@@ -82,9 +82,37 @@ it("checks only source freshness in shadow mode", async () => {
   expect(mocks.sender).not.toHaveBeenCalled();
   mocks.inspect.mockResolvedValueOnce(undefined);
   expect((await POST(request())).status).toBe(503);
+  mocks.inspect.mockRejectedValueOnce(new Error("Source lookup failed"));
+  const failure = await POST(request());
+  expect(failure.status).toBe(503);
+  expect(await failure.json()).toEqual({ status: "processing-unavailable", slotDate: "2026-12-07" });
   mocks.now.mockReturnValue(Date.parse("2026-12-07T08:30:00+09:00"));
   expect(await (await POST(request())).json()).toEqual({ status: "expired", slotDate: "2026-12-07" });
-  expect(mocks.inspect).toHaveBeenCalledTimes(3);
+  expect(mocks.inspect).toHaveBeenCalledTimes(4);
+});
+
+it.each([
+  ["ready", () => ({ dataVersion: "test-v1", stats: [] })],
+  ["unavailable", () => undefined],
+  ["failed", () => { throw new Error("Source lookup failed"); }],
+])("acknowledges an expired shadow slot when the lookup ends at the deadline (%s)", async (_label, lookup) => {
+  vi.stubEnv("DAILY_PUSH_SCHEDULER_MODE", "shadow");
+  mocks.now.mockReturnValue(Date.parse("2026-12-07T08:29:59+09:00"));
+  mocks.inspect.mockImplementationOnce(async () => {
+    mocks.now.mockReturnValue(Date.parse("2026-12-07T08:30:00+09:00"));
+    return lookup();
+  });
+
+  const response = await POST(trigger());
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({ status: "expired", slotDate: "2026-12-07" });
+  expect(mocks.inspect).toHaveBeenCalledOnce();
+  expect(mocks.db).not.toHaveBeenCalled();
+  expect(mocks.store).not.toHaveBeenCalled();
+  expect(mocks.sender).not.toHaveBeenCalled();
+  expect(mocks.run).not.toHaveBeenCalled();
 });
 
 it("acknowledges an expired slot without starting another date", async () => {

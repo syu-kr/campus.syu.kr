@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import NotificationPrivacyPage from "./page";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
+import { setAnalyticsEnabled } from "@/lib/analytics-privacy";
 import { dictionaries, type Locale } from "@/lib/i18n";
 import {
   disablePushNotifications,
   enablePushNotifications,
   FCM_TOKEN_KEY,
   PushSubscriptionError,
+  retryPushUnsubscription,
 } from "@/lib/push-notifications";
 
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
@@ -16,6 +18,7 @@ vi.mock("@/lib/push-notifications", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/push-notifications")>()),
   enablePushNotifications: vi.fn(),
   disablePushNotifications: vi.fn(),
+  retryPushUnsubscription: vi.fn(),
 }));
 
 function renderPage(locale: Locale = "ko") {
@@ -32,6 +35,7 @@ describe("NotificationPrivacyPage", () => {
     vi.setSystemTime(new Date("2026-10-04T12:00:00Z"));
     vi.mocked(enablePushNotifications).mockReset();
     vi.mocked(disablePushNotifications).mockReset();
+    vi.mocked(retryPushUnsubscription).mockReset();
     localStorage.clear();
     Object.defineProperty(window, "Notification", {
       configurable: true,
@@ -52,6 +56,57 @@ describe("NotificationPrivacyPage", () => {
     expect(screen.getByRole("link", { name: text.privacyPolicyLink })).toHaveAttribute("href", locale === "en" ? "/en/privacy" : "/privacy");
     expect(enablePushNotifications).not.toHaveBeenCalled();
     expect(disablePushNotifications).not.toHaveBeenCalled();
+  });
+
+  it("defaults analytics on and persists an explicit off choice without changing push", () => {
+    renderPage("en");
+    const control = screen.getByRole("button", { name: "Allow Google Analytics" });
+    expect(control).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(control);
+    expect(control).toHaveAttribute("aria-pressed", "false");
+    expect(localStorage.getItem("syu_analytics_disabled")).toBe("true");
+    expect(enablePushNotifications).not.toHaveBeenCalled();
+    expect(disablePushNotifications).not.toHaveBeenCalled();
+  });
+
+  it.each(["ko", "en"] as const)("announces that %s refusal applies to this page when both stores reject writes", (locale) => {
+    const text = dictionaries[locale].pages.notificationPrivacy;
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("fixture quota", "QuotaExceededError");
+    });
+    const cookie = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    try {
+      renderPage(locale);
+      const control = screen.getByRole("button", { name: text.analyticsSetting });
+      fireEvent.click(control);
+      expect(control).toHaveAttribute("aria-pressed", "false");
+      const notice = screen.getByText(text.analyticsDisableFailure);
+      expect(notice).toHaveAttribute("role", "status");
+      expect(control).toHaveAttribute("aria-describedby", notice.id);
+      expect(localStorage.getItem("syu_analytics_disabled")).toBeNull();
+      expect(disablePushNotifications).not.toHaveBeenCalled();
+    } finally {
+      storage.mockRestore();
+      cookie.mockRestore();
+      setAnalyticsEnabled(true);
+    }
+  });
+
+  it("keeps analytics off if the browser refuses to remove the opt-out cookie", () => {
+    const text = dictionaries.en.pages.notificationPrivacy;
+    const read = vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-syu_analytics_disabled=true");
+    const write = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    try {
+      renderPage("en");
+      const control = screen.getByRole("button", { name: text.analyticsSetting });
+      expect(control).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(control);
+      expect(control).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText(text.analyticsEnableFailure)).toHaveAttribute("role", "status");
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
   });
 
   it.each(["ko", "en"] as const)("shows simple %s registration labels and progress", async (locale) => {
@@ -144,6 +199,44 @@ describe("NotificationPrivacyPage", () => {
     });
     expect(disablePushNotifications).toHaveBeenCalledTimes(1);
     expect(screen.getByText(text.tokenMissing)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.enableAction })).toBeEnabled();
+  });
+
+  it("shows the saved unsubscribe deadline on reload and enables only cleanup retry when it expires", async () => {
+    const text = dictionaries.en.pages.notificationPrivacy;
+    const retryAt = Date.now() + 17_000;
+    localStorage.setItem("notification_preference", "disabled");
+    localStorage.setItem("fcm_token_cleanup", JSON.stringify({
+      id: "earlier", registrations: [{ token: "earlier-fcm-token" }], browserPending: false, retryAt,
+    }));
+    vi.mocked(retryPushUnsubscription).mockImplementation(async () => {
+      localStorage.removeItem("fcm_token_cleanup");
+    });
+    renderPage("en");
+
+    const retry = screen.getByRole("button", { name: text.retryCleanup });
+    expect(retry).toBeDisabled();
+    expect(screen.getByRole("button", { name: text.enableAction })).toBeEnabled();
+    expect(screen.getByText(text.rateLimited.replace("{time}", new Date(retryAt).toLocaleString("en-US")))).toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(retryPushUnsubscription).not.toHaveBeenCalled();
+
+    await act(async () => { vi.advanceTimersByTime(17_000); });
+    expect(retry).toBeEnabled();
+    await act(async () => { fireEvent.click(retry); });
+    expect(retryPushUnsubscription).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: text.retryCleanup })).not.toBeInTheDocument();
+  });
+
+  it("shows deferred browser cleanup without a dead-end retry action", () => {
+    const text = dictionaries.en.pages.notificationPrivacy;
+    Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+    localStorage.setItem("notification_preference", "disabled");
+    localStorage.setItem("fcm_token_cleanup", JSON.stringify({ id: "earlier", registrations: [], browserPending: true }));
+    renderPage("en");
+    expect(screen.getByText(text.tokenMissing)).toBeInTheDocument();
+    expect(screen.getByText(text.cleanupBrowserDeferred)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text.retryCleanup })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: text.enableAction })).toBeEnabled();
   });
 });

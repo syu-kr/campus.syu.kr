@@ -68,6 +68,7 @@ describe("push initialization through the Sentry browser event pipeline", () => 
     Sentry.getCurrentScope().clear();
     Sentry.getIsolationScope().clear();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it.each(["support-check", "messaging-instance"] as const)(
@@ -107,8 +108,54 @@ describe("push initialization through the Sentry browser event pipeline", () => 
     },
   );
 
+  it.each([
+    ["messaging/token-subscribe-failed", "messaging/token-subscribe-failed"],
+    ["messaging/token-update-failed", "messaging/token-update-failed"],
+    ["installations/request-failed", "installations/request-failed"],
+    ["messaging/private-fcm-registration", undefined],
+  ] as const)("redacts token request error details while preserving the diagnostic code for %s", async (code, reportedCode) => {
+    const secret = "private-fcm-registration";
+    const sdkError = Object.assign(new Error(`Provider returned ${secret}`, { cause: new Error(secret) }), {
+      name: "FirebaseError", code, customData: { errorInfo: secret },
+    });
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_VAPID_KEY", "fixture-vapid-key");
+    getToken.mockRejectedValueOnce(sdkError);
+
+    await expect(push.enablePushNotifications()).rejects.toBe(sdkError);
+    await client.flush();
+
+    expect(events).toHaveLength(1);
+    const [event] = events;
+    expect(event.tags).toMatchObject({ step: "requesting-fcm-token", feature: "push-notifications" });
+    expect(event.tags?.firebase_error_code).toBe(reportedCode);
+    expect(event.tags?.firebase_phase).toBeUndefined();
+    expect(event.exception?.values?.map(({ value }) => value)).toEqual(["알림 토큰을 발급하지 못했습니다."]);
+    expect(JSON.stringify(event)).not.toContain(secret);
+    expect(getToken).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps distinct token error codes when their redacted messages and frames are equal", async () => {
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_VAPID_KEY", "fixture-vapid-key");
+    const stackTraceLimit = Error.stackTraceLimit;
+    try {
+      Error.stackTraceLimit = 1;
+      for (const code of ["messaging/token-subscribe-failed", "messaging/token-update-failed", "messaging/token-update-failed"]) {
+        const error = Object.assign(new Error("provider error"), { code });
+        getToken.mockRejectedValueOnce(error);
+        await expect(push.enablePushNotifications()).rejects.toBe(error);
+        await client.flush();
+      }
+    } finally {
+      Error.stackTraceLimit = stackTraceLimit;
+    }
+    expect(events.map(event => event.tags?.firebase_error_code)).toEqual([
+      "messaging/token-subscribe-failed", "messaging/token-update-failed",
+    ]);
+  });
+
   it.each(["code", "type"] as const)("keeps distinct SDK %ss while deduplicating an identical retry", async (identity) => {
-    // Prime the lazy import so the following retries have the same async stack.
+    // Prime the lazy import before comparing failures from one call site.
     isSupported.mockRejectedValueOnce(new SyntaxError("warmup"));
     await expect(push.enablePushNotifications()).rejects.toThrow("warmup");
     await client.flush();
@@ -118,15 +165,23 @@ describe("push initialization through the Sentry browser event pipeline", () => 
       Object.assign(new Error("unsupported"), { name: "FirebaseError", code: "messaging/unsupported-browser" }),
       Object.assign(new Error("unsupported again"), { name: "FirebaseError", code: "messaging/unsupported-browser" }),
     ] : [new Error("first failure"), new TypeError("second failure"), new TypeError("same kind again")];
-    for (const failure of failures) {
-      isSupported.mockRejectedValueOnce(failure);
-      await expect(push.enablePushNotifications()).rejects.toBe(failure);
-      await client.flush();
+    const originalStackTraceLimit = Error.stackTraceLimit;
+    try {
+      // Keep the application capture frame and omit runner-dependent async parents.
+      Error.stackTraceLimit = 1;
+      for (const failure of failures) {
+        isSupported.mockRejectedValueOnce(failure);
+        await expect(push.enablePushNotifications()).rejects.toBe(failure);
+        await client.flush();
+      }
+    } finally {
+      Error.stackTraceLimit = originalStackTraceLimit;
     }
 
     expect(events).toHaveLength(2);
-    expect(events[0].exception?.values?.[0].stacktrace?.frames)
-      .toEqual(events[1].exception?.values?.[0].stacktrace?.frames);
+    const frames = events[0].exception?.values?.[0].stacktrace?.frames;
+    expect(frames).toEqual([expect.objectContaining({ function: "registerPushNotifications" })]);
+    expect(frames).toEqual(events[1].exception?.values?.[0].stacktrace?.frames);
     expect(events.map((event) => event.fingerprint?.at(-1)))
       .toEqual(identity === "code"
         ? ["messaging/indexed-db-unsupported", "messaging/unsupported-browser"]

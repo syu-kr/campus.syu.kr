@@ -2,7 +2,7 @@
 
 import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import type { DocumentReference, Firestore, Timestamp } from "firebase-admin/firestore";
+import type { DocumentReference, Firestore, QueryDocumentSnapshot, Timestamp } from "firebase-admin/firestore";
 import { initializeFirebaseAdmin } from "@/lib/firebaseAdmin";
 import { sendFCMMessage } from "@/lib/firebaseMessaging";
 import { admin } from "@/lib/server/firestore";
@@ -104,10 +104,15 @@ export async function POST(req: NextRequest) {
       .where("active", "==", true)
       .get();
 
-    const tokens = snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return data.fcm_token;
-    }).filter((token): token is string => typeof token === "string");
+    const canonicalDevices = new Map<string, QueryDocumentSnapshot>();
+    const tokens = snapshot.docs.flatMap((doc) => {
+      const token = doc.get("fcm_token");
+      if (typeof token !== "string") return [];
+      if (doc.id === createHash("sha256").update(token).digest("hex")) {
+        canonicalDevices.set(token, doc);
+      }
+      return [token];
+    });
     requireOpenDailySlot(request.dailySlot);
 
     if (tokens.length === 0) {
@@ -142,7 +147,7 @@ export async function POST(req: NextRequest) {
       );
     });
 
-    await deleteInvalidTokens(db, result.invalidTokens);
+    await deleteInvalidTokens(canonicalDevices, result.invalidTokens);
 
     const data = {
       tokensCount: tokens.length,
@@ -393,17 +398,23 @@ async function recordNotificationResult(
   await batch.commit();
 }
 
-async function deleteInvalidTokens(db: Firestore, invalidTokens: string[]) {
+async function deleteInvalidTokens(
+  canonicalDevices: ReadonlyMap<string, QueryDocumentSnapshot>,
+  invalidTokens: string[],
+) {
   await Promise.all(
-    invalidTokens.map((token) =>
-      db
-        .collection("user_devices")
-        .doc(createHash("sha256").update(token).digest("hex"))
-        .delete()
-        .catch((error) => {
+    [...new Set(invalidTokens)].map(async (token) => {
+      const device = canonicalDevices.get(token);
+      if (!device) return;
+      try {
+        await device.ref.delete({ lastUpdateTime: device.updateTime });
+      } catch (error) {
+        // Firestore precondition mismatch means the device changed during this send.
+        if (!error || typeof error !== "object" || !("code" in error) || error.code !== 9) {
           console.error("[Notification API] Failed to delete invalid token", error);
-        }),
-    ),
+        }
+      }
+    }),
   );
 }
 

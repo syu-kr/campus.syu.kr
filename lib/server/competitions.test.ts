@@ -110,11 +110,42 @@ it.each([
   ["12월 1일 24:00까지", "2026-12-02T00:00:00+09:00"],
   ["2026.12.01 12:00부터", null],
   ["2026.12.01 12:00 ~ 미정", null],
+  ["2020년 10월 30일(금) - 참가 신청서 및 개요서 온라인 제출 마감", "2020-10-31T00:00:00+09:00"],
+  ["2026.12.01 18:00 - 접수 마감", "2026-12-01T18:00:00+09:00"],
+  ["2026.12.01 - 모집 종료일 미정", null],
+  ["2026.12.01 - 결과 제출 마감", null],
   ["2026.12.01 25:15", null],
 ])("reads the application deadline %s", async (deadline, expected) => {
   const { getCompetitionDeadline } = await import("./competition-deadline");
   expect(getCompetitionDeadline({ title: "공모전", date: "2026.11.21", aiSummary: { deadline } }, Date.parse("2026-12-01T00:00:00+09:00")))
     .toBe(expected === null ? null : Date.parse(expected));
+});
+
+it("closes a past contest with an annotated application deadline and preserves an ambiguous announcement", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2020-10-30T23:59:59.999+09:00"));
+  mocks.read.mockResolvedValue([
+    { id: "observed", title: "제5회 삼육토론대회", date: "2020.09.16", category: "academic" },
+    { id: "unclear", title: "공모전 안내", date: "2020.09.16", category: "academic" },
+  ]);
+  mocks.attach.mockImplementation(async items => (items as { id: string }[]).map(item => ({
+    ...item,
+    aiSummary: { deadline: item.id === "observed"
+      ? "2020년 10월 30일(금) - 참가 신청서 및 개요서 온라인 제출 마감"
+      : "2020.10.30 - 모집 종료일 미정" },
+  })));
+
+  const { getCompetitionPage } = await import("./competitions");
+  const before = await getCompetitionPage({ source: "academic", status: "open" });
+  expect(before.nextStatusChangeAt).toBe(Date.parse("2020-10-31T00:00:00+09:00"));
+  expect(before.items.map(item => item.id).sort()).toEqual(["observed", "unclear"]);
+
+  vi.setSystemTime(new Date("2020-10-31T00:00:00+09:00"));
+  const open = await getCompetitionPage({ source: "academic", status: "open" });
+  const closed = await getCompetitionPage({ source: "academic", status: "closed" });
+  expect(open.items).toMatchObject([{ id: "unclear", deadlineUnconfirmed: true }]);
+  expect(closed.items).toMatchObject([{ id: "observed", competitionStatus: "closed" }]);
+  expect(mocks.read).toHaveBeenCalledOnce();
 });
 
 it.each([
