@@ -12,6 +12,10 @@ on:
         required: true
         default: true
         type: boolean
+      slot_date:
+        description: Explicit Korean date (YYYY-MM-DD) required for live manual recovery in cloud mode
+        required: false
+        type: string
 
 jobs:
   send-notification:
@@ -50,6 +54,8 @@ jobs:
           PUSH_COPY_AI_ENABLED: ${{ vars.PUSH_COPY_AI_ENABLED }}
           PUSH_COPY_AI_TIMEOUT_MS: ${{ vars.PUSH_COPY_AI_TIMEOUT_MS }}
           PUSH_COPY_AI_MAX_RETRIES: ${{ vars.PUSH_COPY_AI_MAX_RETRIES }}
+          DAILY_PUSH_SCHEDULER_MODE: ${{ vars.DAILY_PUSH_SCHEDULER_MODE }}
+          DAILY_PUSH_SLOT_DATE: ${{ inputs.slot_date }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
         run: npm run send-daily-notification
 

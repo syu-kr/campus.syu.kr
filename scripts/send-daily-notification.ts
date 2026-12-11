@@ -1,20 +1,16 @@
 // scripts/send-daily-notification.ts
 import { createHash } from "crypto";
-import type { DailyCrawlDataFile } from "../lib/crawl-data-contract";
 import { readDailyCrawlDataJson } from "../lib/server/crawl-data";
+import { DAILY_PUSH_SOURCES, getDailyPushAnnouncementStats, type DailyPushAnnouncement } from "../lib/server/daily-push-announcements";
 import {
   buildDailyPushCopy,
   type AnnouncementStats,
   type DailyPushCopyResult,
 } from "../lib/server/daily-push-copy";
+import { createDailyPushSender, dailyPushDefaults, inspectDailyPushSources, PRODUCTION_DAILY_PUSH_ORIGIN, runScheduledDailyPush } from "../lib/server/daily-push-scheduled";
+import { dailyPushSlotForDate, dailyPushWindow, type DailyPushSlot } from "../lib/server/daily-push-slot";
+import { createDailyPushStore } from "../lib/server/daily-push-store";
 import { admin, initializeScriptFirestore } from "./firebase-admin";
-
-interface AnnouncementData {
-  title: string;
-  date: string;
-  category: string;
-  [key: string]: unknown;
-}
 
 interface DailyNotificationContext {
   dedupeKey: string;
@@ -26,53 +22,47 @@ interface KoreaDayWindow {
   dateKey: string;
 }
 
-const DAILY_ANNOUNCEMENT_SOURCES: Record<string, DailyCrawlDataFile> = {
-  academic: "announcements-academic.json",
-  scholarship: "announcements-scholarship.json",
-};
-
 async function getAnnouncementStats(
   targetWindow: KoreaDayWindow,
 ): Promise<AnnouncementStats[]> {
   return Promise.all(
-    Object.entries(DAILY_ANNOUNCEMENT_SOURCES).map(([category, filename]) =>
-      getAnnouncementStatsFromJSON(category, filename, targetWindow),
-    ),
+    Object.entries(DAILY_PUSH_SOURCES).map(async ([category, filename]) => {
+      try {
+        const announcements = await readDailyCrawlDataJson<DailyPushAnnouncement[]>(filename);
+        return getDailyPushAnnouncementStats(announcements, category, targetWindow.dateKey);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`${filename} 공지 JSON을 읽지 못했습니다: ${reason}`);
+      }
+    }),
   );
 }
 
-async function getAnnouncementStatsFromJSON(
-  category: string,
-  filename: DailyCrawlDataFile,
-  targetWindow: KoreaDayWindow,
-): Promise<AnnouncementStats> {
+function completeDeliveryCounts(data: { tokensCount?: unknown; successCount?: unknown; failureCount?: unknown } | undefined) {
+  const { tokensCount, successCount, failureCount } = data ?? {};
+  if (typeof tokensCount !== "number" || !Number.isSafeInteger(tokensCount) || tokensCount < 0
+    || successCount !== tokensCount || failureCount !== 0) return undefined;
+  return { tokensCount, successCount, failureCount };
+}
+
+async function hasConfirmedDelivery(dedupeKey: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const announcements =
-      await readDailyCrawlDataJson<AnnouncementData[]>(filename);
-
-    const filtered = announcements.filter((announcement) => {
-      return (
-        normalizeKoreaDateString(announcement.date) === targetWindow.dateKey
-      );
-    });
-
-    const items = filtered
-      .map((announcement) => ({
-        category,
-        title: readAnnouncementTitle(announcement.title),
-        date: normalizeKoreaDateString(announcement.date),
-      }))
-      .filter((item) => item.title);
-
-    return {
-      category,
-      count: filtered.length,
-      titles: items.map((item) => item.title).slice(0, 3),
-      items: items.slice(0, 8),
-    };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${filename} 공지 JSON을 읽지 못했습니다: ${reason}`);
+    const db = await initializeScriptFirestore();
+    const id = createHash("sha256").update(dedupeKey).digest("hex");
+    const snapshot = await Promise.race([
+      db.collection("notification_send_locks").doc(id).get(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Notification send lock read timed out")), 3_000);
+      }),
+    ]);
+    const lock = snapshot.data();
+    return lock?.status === "sent" && lock.dedupe_key === dedupeKey && !!completeDeliveryCounts(lock.data);
+  } catch {
+    console.warn("[daily-notification] Could not confirm prior delivery. Using the usual send API dedupe check.");
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -80,6 +70,7 @@ async function sendNotification(
   stats: AnnouncementStats[],
   context: DailyNotificationContext,
   copyResult: DailyPushCopyResult,
+  legacySlot?: DailyPushSlot,
 ) {
   const apiUrl = process.env.API_URL;
   const apiKey = process.env.PUSH_API_KEY;
@@ -128,6 +119,7 @@ async function sendNotification(
       category: "daily-summary",
       url: "/academic/announcements",
       dedupeKey: context.dedupeKey,
+      ...(legacySlot && dailyPushWindow(legacySlot, Date.now()) === "open" ? { legacyScheduledFor: legacySlot.koreaDate } : {}),
       timestamp: koreaTime,
       stats: {
         academic: academicCount,
@@ -162,14 +154,16 @@ async function sendNotification(
     }
 
     const result = await response.json();
-    console.log("✅ 알림 발송 성공:", JSON.stringify(result, null, 2));
-
-    // 실제 발송된 토큰 수 로깅
-    if (result.data) {
-      console.log(`   - 전체 토큰: ${result.data.tokensCount}`);
-      console.log(`   - 성공: ${result.data.successCount}`);
-      console.log(`   - 실패: ${result.data.failureCount}`);
+    const counts = result?.success === true ? completeDeliveryCounts(result.data) : undefined;
+    if (!counts) {
+      throw new Error("발송 API가 전체 처리 완료를 확인하지 못했습니다");
     }
+    const { tokensCount, successCount, failureCount } = counts;
+
+    console.log("✅ 알림 발송 성공:", JSON.stringify(result, null, 2));
+    console.log(`   - 전체 토큰: ${tokensCount}`);
+    console.log(`   - 성공: ${successCount}`);
+    console.log(`   - 실패: ${failureCount}`);
 
     return result;
   } catch (error) {
@@ -189,27 +183,33 @@ async function logNotificationRecord(
     new Date(Date.now() + 90 * 86400000),
   );
 
-  await db.collection("notifications_scheduled").doc(recordId).set({
-    type: "daily-summary",
-    dedupeKey: context.dedupeKey,
-    koreaDate: context.koreaDate,
-    targetDate: context.targetDate,
-    dataSource: "public-data-json",
-    timestamp: admin.firestore.Timestamp.now(),
-    expires_at: expiresAt,
-    stats: {
-      academic: stats.find((s) => s.category === "academic")?.count || 0,
-      scholarship: stats.find((s) => s.category === "scholarship")?.count || 0,
-    },
-    executedBy: "github-actions",
-    status: "success",
-    copySource: copyResult.source,
-    aiModel: copyResult.model,
-    promptVersion: copyResult.promptVersion,
-    copyFallbackReason: copyResult.reason,
+  const recordRef = db.collection("notifications_scheduled").doc(recordId);
+  const created = await db.runTransaction(async transaction => {
+    if ((await transaction.get(recordRef)).exists) return false;
+
+    transaction.create(recordRef, {
+      type: "daily-summary",
+      dedupeKey: context.dedupeKey,
+      koreaDate: context.koreaDate,
+      targetDate: context.targetDate,
+      dataSource: "public-data-json",
+      timestamp: admin.firestore.Timestamp.now(),
+      expires_at: expiresAt,
+      stats: {
+        academic: stats.find((s) => s.category === "academic")?.count || 0,
+        scholarship: stats.find((s) => s.category === "scholarship")?.count || 0,
+      },
+      executedBy: "github-actions",
+      status: "success",
+      copySource: copyResult.source,
+      aiModel: copyResult.model,
+      promptVersion: copyResult.promptVersion,
+      copyFallbackReason: copyResult.reason,
+    });
+    return true;
   });
 
-  console.log("📝 Firestore에 기록 저장됨");
+  console.log(created ? "📝 Firestore에 기록 저장됨" : "📝 기존 예약 기록 유지");
 }
 
 interface DailyNotificationJobOptions {
@@ -258,9 +258,60 @@ export async function runDailyNotificationJob(
   return { dryRun: false, stats, context, copyResult };
 }
 
+export async function runDailyNotificationEntry(env: Record<string, string | undefined> = process.env) {
+  if (env.DAILY_PUSH_SCHEDULER_MODE !== "cloud") {
+    const dryRun = env.DRY_RUN === "true";
+    const now = new Date();
+    if (env.GITHUB_EVENT_NAME === "schedule" && !dryRun) {
+      const { dedupeKey, koreaDate } = createDailyNotificationContext(now, createPreviousKoreaDayWindow(now));
+      if (await hasConfirmedDelivery(dedupeKey)) {
+        console.info("[daily-notification] Prior delivery confirmed", { slotDate: koreaDate });
+        return { status: "already-processed" };
+      }
+      const slot = dailyPushSlotForDate(koreaDate);
+      if (slot && dailyPushWindow(slot, now.getTime()) === "open" && env.GITHUB_ACTIONS === "true"
+        && env.GITHUB_REPOSITORY === "syu-kr/campus.syu.kr" && env.GITHUB_REF === "refs/heads/main") {
+        return runDailyNotificationJob({ now, send: (stats, context, copy) => sendNotification(stats, context, copy, slot) });
+      }
+    }
+    return runDailyNotificationJob({ dryRun, now });
+  }
+  if (env.GITHUB_EVENT_NAME === "schedule") {
+    console.info("[daily-notification] Cloud Scheduler owns live delivery");
+    return { status: "cloud-owned" };
+  }
+  if (env.DRY_RUN === "true" && !env.DAILY_PUSH_SLOT_DATE) return runDailyNotificationJob({ dryRun: true });
+
+  const slot = dailyPushSlotForDate(env.DAILY_PUSH_SLOT_DATE ?? "");
+  if (!slot) throw new Error("Cloud mode requires an explicit weekday KST slot date (YYYY-MM-DD)");
+  if (env.DRY_RUN === "true") {
+    const sources = await inspectDailyPushSources(slot, dailyPushDefaults);
+    console.info("[daily-notification] Manual source check", { slotDate: slot.koreaDate, ready: Boolean(sources) });
+    return { status: sources ? "shadow-ready" : "shadow-sources-unavailable" };
+  }
+  if (env.GITHUB_EVENT_NAME !== "workflow_dispatch" || env.GITHUB_ACTIONS !== "true"
+    || env.GITHUB_REPOSITORY !== "syu-kr/campus.syu.kr" || env.GITHUB_REF !== "refs/heads/main") {
+    throw new Error("Live cloud recovery requires a manual run on the production repository's main branch");
+  }
+  const window = dailyPushWindow(slot, dailyPushDefaults.now());
+  if (window !== "open") throw new Error(`Daily push slot ${slot.koreaDate} is ${window}`);
+
+  if (env.API_URL !== PRODUCTION_DAILY_PUSH_ORIGIN && env.API_URL !== `${PRODUCTION_DAILY_PUSH_ORIGIN}/`) {
+    throw new Error("Live cloud recovery requires the production notification origin");
+  }
+  const send = createDailyPushSender(env.API_URL, env.PUSH_API_KEY);
+  const db = await initializeScriptFirestore();
+  const status = await runScheduledDailyPush(slot, { ...dailyPushDefaults, store: createDailyPushStore(db, slot), send });
+  console.info("[daily-notification] Manual recovery outcome", { status, slotDate: slot.koreaDate });
+  if (status !== "sent" && status !== "already-processed" && status !== "no-recipients") {
+    throw new Error(`Daily push slot ${slot.koreaDate}: ${status}`);
+  }
+  return { status };
+}
+
 async function main() {
   try {
-    await runDailyNotificationJob();
+    await runDailyNotificationEntry();
   } catch (error) {
     console.error("\n❌ Job 실패:", error);
     process.exitCode = 1;
@@ -327,20 +378,6 @@ function startOfKoreaDate({
   return new Date(
     Date.UTC(Number(year), Number(month) - 1, Number(day)) - 9 * 60 * 60 * 1000,
   );
-}
-
-function normalizeKoreaDateString(value: string): string {
-  const match = value.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})$/);
-  if (!match) return "";
-
-  const [, year, month, day] = match;
-  if (!year || !month || !day) return "";
-
-  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-}
-
-function readAnnouncementTitle(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
 }
 
 if (typeof require !== "undefined" && require.main === module) {

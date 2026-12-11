@@ -412,7 +412,8 @@ export function ShuttleScheduleRecords({ data, selection, busy, onSelect, onRevi
       <time dateTime={request.createdAt} className="block text-sm">{formatKstTimestamp(request.createdAt)}</time>
       <small>요청 {request.id}</small>
       {request.error && <p className="text-sm">{request.error}</p>}
-      {request.state === "failed" && <>
+      {request.state === "queued" && request.dispatchRetryable && <p className="text-sm">자동 발행 요청 전달에 실패했습니다.</p>}
+      {(request.state === "failed" || request.state === "queued" && request.dispatchRetryable) && <>
         <Button variant="secondary" disabled={busy || !data.publishingEnabled} aria-describedby={data.publishingEnabled ? undefined : "shuttle-retry-disabled-" + request.id} onClick={() => onRetry(request.id)}>같은 요청 재시도</Button>
         {!data.publishingEnabled && <p id={"shuttle-retry-disabled-" + request.id} className="admin-shuttle-meta">이 환경에서는 발행이 비활성화되어 재시도할 수 없습니다.</p>}
       </>}
