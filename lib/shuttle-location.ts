@@ -3,6 +3,29 @@ import type { BusLocation } from "@/types";
 const VALID_SHUTTLE_STATUSES = new Set<BusLocation["status"]>([0, 1, 2]);
 const VALID_SHUTTLE_ROUTES = new Set<BusLocation["routeid"]>([1, 2, 3, 4]);
 
+export const SHUTTLE_LOCATION_MAX_AGE_MS = 90_000;
+export type ShuttleLocationDirection = Pick<BusLocation, "routeid" | "status">;
+
+export function hasCurrentShuttleMeasurement(bus: Pick<BusLocation, "measuredAt">, now: number) {
+  const { measuredAt } = bus;
+  return measuredAt === undefined ||
+    (Number.isSafeInteger(measuredAt) && measuredAt <= now && now - measuredAt < SHUTTLE_LOCATION_MAX_AGE_MS);
+}
+
+export function shuttleDelayedRouteIds(current: readonly Pick<BusLocation, "routeid">[], delayed: Iterable<number>): number[] {
+  const liveRoutes = new Set<number>(current.map(bus => bus.routeid));
+  return [...new Set(delayed)].filter(routeId => !liveRoutes.has(routeId)).sort((a, b) => a - b);
+}
+
+export function readBusLocation(item: unknown): { location: BusLocation } | { rejectedMeasurement: ShuttleLocationDirection } | null {
+  const location = toBusLocation(item);
+  if (!location) return null;
+  if (location.measuredAt === undefined && Object.hasOwn(item as object, "measuredAt")) {
+    return { rejectedMeasurement: { routeid: location.routeid, status: location.status } };
+  }
+  return { location };
+}
+
 export function toBusLocation(item: unknown): BusLocation | null {
   if (!item || typeof item !== "object") return null;
 

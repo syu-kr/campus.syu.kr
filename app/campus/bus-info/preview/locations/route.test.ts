@@ -73,6 +73,86 @@ it("withdraws positions that expire while the commit completes",async()=>{
   m.save.mockImplementationOnce(async()=>{vi.setSystemTime(+weekday+90_000);return "saved";});
   expect(await(await GET()).json()).toMatchObject({collection:"delayed",data:[],stale:true});
 });
+
+it.each(["invalid", "expired"])("keeps a valid sibling when another route's measurement is %s", async kind => {
+  const now = date("2026-11-03", "08:30");
+  vi.setSystemTime(now);
+  const fresh = { ...payload().data[0], id: "fresh", routeid: 3 };
+  const hwarangdae = { ...fresh, id: "hwarangdae", routeid: 1, status: 2 };
+  m.receiver.mockImplementation(() => Response.json({
+    ...payload(),
+    rejectedMeasurements: [{ routeid: 4, status: 1 }, ...(kind === "invalid" ? [{ routeid: 1, status: 2 }] : [])],
+    data: kind === "expired" ? [fresh, { ...hwarangdae, measuredAt: +now - 90_000 }] : [fresh],
+  }));
+
+  const { pilotPositions } = await import("@/lib/server/shuttle-pilot");
+  expect(await pilotPositions(false)).toMatchObject({ collection: "ready", stale: false, delayedRouteIds: [1], data: [{ id: "fresh" }] });
+  expect(m.save).not.toHaveBeenCalled();
+  expect(await (await GET()).json()).toMatchObject({ collection: "saved", stale: false, delayedRouteIds: [1], data: [{ id: "fresh" }] });
+  expect(m.save.mock.calls[0][0]).toEqual([expect.objectContaining({ routeId: 3 })]);
+});
+
+it("retains a scoped-only delay at the original receipt, then discards its scope when the whole frame expires", async () => {
+  const now = date("2026-11-03", "08:30");
+  vi.setSystemTime(now);
+  const timestamp = new Date(+now - 1_000).toISOString();
+  m.receiver.mockImplementation(() => Response.json({
+    ...payload(), timestamp, rejectedMeasurements: [{ routeid: 1, status: 2 }, { routeid: 1, status: 2 }], data: [],
+  }));
+  expect(await (await GET()).json()).toMatchObject({ collection: "delayed", stale: true, timestamp, delayedRouteIds: [1], data: [] });
+  expect((await POST(fieldRequest({ vehicleId: "test-vehicle", visitId: "seokgye-campus-departure", event: "departure", observedAt: +now }))).status).toBe(409);
+  vi.setSystemTime(+now + 89_000);
+  const expired = await (await GET()).json();
+  expect(expired).toMatchObject({ collection: "delayed", stale: true, data: [] });
+  expect(expired).not.toHaveProperty("delayedRouteIds");
+  expect(m.save).not.toHaveBeenCalled();
+});
+
+it("keeps normal empty frames eligible for storage when a rejected measurement is outside the active direction", async () => {
+  vi.setSystemTime(date("2026-12-16"));
+  const withOrigins = withOfficialShuttleOrigins(buses);
+  m.buses.mockReturnValue(withOrigins);
+  m.calendar.mockResolvedValue(shuttleCalendarForBuses(withOrigins, periods as ShuttleSpecialPeriods));
+  m.receiver.mockImplementation(() => Response.json({ ...payload(), data: [], rejectedMeasurements: [{ routeid: 1, status: 1 }] }));
+  const response = await (await GET()).json();
+  expect(response).toMatchObject({ collection: "empty", stale: false, data: [] });
+  expect(response).not.toHaveProperty("delayedRouteIds");
+  expect(m.save.mock.calls[0][0]).toEqual([]);
+});
+
+it("refilters a vehicle that expires during the storage check and saves only the still-current sibling", async () => {
+  const now = date("2026-11-03", "08:30");
+  vi.setSystemTime(now);
+  const position = payload().data[0];
+  m.receiver.mockImplementation(() => Response.json({ ...payload(), data: [
+    { ...position, id: "expiring", routeid: 1, status: 2, measuredAt: +now - 89_000 },
+    { ...position, id: "still-current", routeid: 3, status: 1 },
+  ] }));
+  m.save.mockImplementationOnce(async (_rows, _receipt, writeBlock) => {
+    vi.setSystemTime(+now + 1_000);
+    return writeBlock() ?? "saved";
+  });
+  expect(await (await GET()).json()).toMatchObject({ collection: "saved", delayedRouteIds: [1], data: [{ id: "still-current" }] });
+  expect(m.save.mock.calls.map(call => call[0].map((row: { routeId: number }) => row.routeId))).toEqual([[1, 3], [3]]);
+});
+
+it("drops an expired measurement after confirming a cached response without another receiver request", async () => {
+  const now = date("2026-11-03", "08:30");
+  vi.setSystemTime(now);
+  const position = payload().data[0];
+  m.receiver.mockImplementation(() => Response.json({ ...payload(), data: [
+    { ...position, id: "expiring", routeid: 1, status: 2, measuredAt: +now - 89_000 },
+  ] }));
+  expect(await (await GET()).json()).toMatchObject({ data: [{ id: "expiring" }] });
+  m.active.mockImplementationOnce(async () => {
+    vi.setSystemTime(+now + 1_000);
+    return { revision: 1 };
+  });
+  expect(await (await GET()).json()).toMatchObject({ collection: "delayed", stale: true, delayedRouteIds: [1], data: [] });
+  expect(m.receiver).toHaveBeenCalledOnce();
+  expect(m.save).toHaveBeenCalledOnce();
+});
+
 it("rejects stale/off-hours/local observations and clears ETA state on a fresh empty frame",async()=>{
   m.receiver.mockImplementationOnce(()=>Response.json({...payload(),stale:true}));
   expect((await (await POST(req)).json()).collection).toBe("delayed");

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import buses from "@/public/data/shuttle-bus-schedule.json";
 import type { BusLocation } from "@/types";
 import type { LiveDataResponse } from "@/types/live-data";
-import { receivedLocationState, serviceRoutes, serviceTimetable } from "./service-data";
+import { receivedLocationState, serviceRoutes, serviceTimetable, type ShuttleLocationResponse } from "./service-data";
 import { testServiceData } from "./service-test-data";
 const [hwarangdae,seokgye,byeollae]=serviceRoutes;
 const query=(date:string,route=seokgye,view:"auto"|"regular"|"special"="auto",data=testServiceData)=>serviceTimetable({route,date,view,data,now:new Date(data.nowISO)});
@@ -73,15 +73,34 @@ describe("received positions, not GPS measurement timestamps",()=>{
   const position:BusLocation={id:"test-bus",name:"test",lat:"37.62",lon:"127.08",status:1,routeid:2};
   const response:LiveDataResponse<BusLocation[]>={success:true,data:[position],timestamp:testServiceData.nowISO,source:"shuttle",stale:false,sourceStatus:"fresh"};
   it("keeps receipt metadata and received positions without manufacturing GPS time or ETA",()=>{
-    expect(receivedLocationState(response,false,new Date(testServiceData.nowISO))).toEqual({available:true,locations:[position],timestamp:response.timestamp,stale:false});
+    expect(receivedLocationState(response,false,new Date(testServiceData.nowISO))).toMatchObject({available:true,locations:[position],timestamp:response.timestamp,stale:false,delayedRouteIds:[]});
     expect(receivedLocationState({...response,data:[]},false,new Date(testServiceData.nowISO)).locations).toEqual([]);
     expect(receivedLocationState(response,true,new Date(testServiceData.nowISO)).stale).toBe(true);
   });
   it("marks ageing receipts and removes expired, invalid or far-future positions",()=>{
     const now=Date.parse(testServiceData.nowISO);
     expect(receivedLocationState(response,false,new Date(now+89999)).stale).toBe(false);
-    expect(receivedLocationState(response,false,new Date(now+90000))).toMatchObject({stale:true,available:true,locations:[position]});
+    expect(receivedLocationState(response,false,new Date(now+90000))).toMatchObject({stale:true,available:false,locations:[],globallyDelayed:true});
     for(const date of [new Date(now+600001),new Date(now-300001)]) expect(receivedLocationState(response,false,date).locations).toEqual([]);
     expect(receivedLocationState({...response,timestamp:"invalid"},false,new Date(now)).timestamp).toBeNull();
+  });
+
+  it("keeps only eligible delay IDs when other measurements in a current frame survive",()=>{
+    const now=new Date(testServiceData.nowISO);
+    const aged={...position,id:"aged",routeid:1 as const,measuredAt:+now-90_000};
+    const current={...position,measuredAt:+now-89_999};
+    expect(receivedLocationState({...response,data:[aged,current],delayedRouteIds:[1,1,2,4,99]},false,now))
+      .toMatchObject({locations:[current],delayedRouteIds:[1],globallyDelayed:false,stale:false});
+    expect(receivedLocationState({...response,data:[aged],delayedRouteIds:[]},false,now))
+      .toMatchObject({locations:[],delayedRouteIds:[1],globallyDelayed:false});
+  });
+
+  it("recognizes scoped-only delay without reusing the scope after a global error or expired receipt",()=>{
+    const now=new Date(testServiceData.nowISO);
+    const scoped:ShuttleLocationResponse={...response,collection:"delayed",sourceStatus:"stale",stale:true,data:[],delayedRouteIds:[1]};
+    expect(receivedLocationState(scoped,false,now)).toMatchObject({locations:[],delayedRouteIds:[1],globallyDelayed:false});
+    expect(receivedLocationState(scoped,true,now)).toMatchObject({locations:[],delayedRouteIds:[],stale:true});
+    expect(receivedLocationState(scoped,false,new Date(+now+90_000))).toMatchObject({locations:[],delayedRouteIds:[],globallyDelayed:true});
+    expect(receivedLocationState({...scoped,collection:"unknown"},false,now)).toMatchObject({locations:[],delayedRouteIds:[],globallyDelayed:true});
   });
 });

@@ -101,6 +101,38 @@ describe("GET /api/bus/shuttle", () => {
     expect(sent).toHaveLength(6);
   });
 
+  it("keeps only the route and direction of a rejected measurement in a private plan frame", async () => {
+    configureEndpoint("https://upstream.example.com");
+    const position = { id: "test-vehicle", name: "test", lat: 37.64, lon: 127.1, status: 2, routeid: 1 };
+    const body = JSON.stringify({ returnCode: "200", data: [
+      { ...position, measuredAt: "ambiguous" }, { ...position, id: "duplicate-direction", measuredAt: null },
+    ] });
+    const sent = mockUpstream(https, [
+      { status: 200, body: challengeHtml }, { status: 200, body },
+      { status: 200, body: challengeHtml }, { status: 200, body },
+    ]);
+    const { GET } = await import("./route");
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+    const confirmed = await (await getShuttleReceiverLocations("test-plan")).json();
+    expect(confirmed).toMatchObject({ success: true, data: [], rejectedMeasurements: [{ routeid: 1, status: 2 }] });
+    expect(JSON.stringify(confirmed)).not.toContain("test-vehicle");
+    expect(await (await getShuttleReceiverLocations("test-plan")).json()).toEqual(confirmed);
+    const legacy = await (await GET()).json();
+    expect(legacy).toMatchObject({ success: true, data: [{ id: "test-vehicle" }, { id: "duplicate-direction" }] });
+    expect(legacy).not.toHaveProperty("rejectedMeasurements");
+    expect(sent).toHaveLength(4);
+  });
+
+  it("fails a confirmed plan when the provider did not return a location array", async () => {
+    configureEndpoint("https://upstream.example.com");
+    mockUpstream(https, [{ status: 200, body: challengeHtml },
+      { status: 200, body: JSON.stringify({ returnCode: "200", data: null }) }]);
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+    const response = await getShuttleReceiverLocations("test-plan");
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ success: false, sourceStatus: "error" });
+  });
+
   beforeEach(() => {
     vi.resetModules();
     vi.spyOn(console, "error").mockImplementation(() => {});

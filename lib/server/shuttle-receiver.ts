@@ -3,7 +3,7 @@ import http from "node:http";
 import https from "node:https";
 import type { BusLocation } from "@/types";
 import { requireServerEnv } from "@/lib/server/env";
-import { toBusLocation } from "@/lib/shuttle-location";
+import { readBusLocation, toBusLocation, type ShuttleLocationDirection } from "@/lib/shuttle-location";
 import {
   createShuttleChallengeBody,
   MAX_SHUTTLE_RESPONSE_BYTES,
@@ -20,7 +20,9 @@ const MAX_SHUTTLE_ROWS = 100;
 const PUBLIC_CACHE_HEADERS = {
   "Cache-Control": "public, s-maxage=5, stale-while-revalidate=30",
 };
-type ReceiverFrame = { locations: BusLocation[]; timestamp: string; fetchedAt: number; expiresAt: number };
+type ReceiverPositions = { locations: BusLocation[]; rejectedMeasurements: ShuttleLocationDirection[] };
+type ReceiverFrame = ReceiverPositions & { timestamp: string; fetchedAt: number; expiresAt: number };
+type ReceiverPayload = LiveDataResponse<BusLocation[]> & { rejectedMeasurements?: ShuttleLocationDirection[] };
 type ReceiverCache = { latest?: ReceiverFrame; pending?: Promise<ReceiverFrame> };
 const rawCache: ReceiverCache = {};
 let collectorCache: { plan: string; cache: ReceiverCache } | undefined;
@@ -39,7 +41,7 @@ interface ShuttleLocationPayload {
   data?: unknown[];
 }
 
-async function fetchShuttleLocations(): Promise<BusLocation[]> {
+async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPositions> {
   if (Date.now() < upstreamBlockedUntil) {
     throw new Error("Shuttle location API cooldown is active");
   }
@@ -102,22 +104,33 @@ async function fetchShuttleLocations(): Promise<BusLocation[]> {
   if (payload.returnCode && payload.returnCode !== "200") {
     throw new Error(`Shuttle location API returned code ${payload.returnCode}`);
   }
+  if (confirmedPlan && !Array.isArray(payload.data)) {
+    throw new Error("Shuttle location API returned an invalid location list");
+  }
 
   const rows = Array.isArray(payload.data) ? payload.data : [];
   if (rows.length > MAX_SHUTTLE_ROWS) {
     throw new Error("Shuttle location API returned too many rows");
   }
 
-  const locations = rows
-    .map(toBusLocation)
-    .filter((item): item is BusLocation => item !== null)
-    .filter((bus) => bus.status !== 0);
+  const locations: BusLocation[] = [];
+  const rejected = new Map<string, ShuttleLocationDirection>();
+  for (const row of rows) {
+    const read = confirmedPlan ? readBusLocation(row) : null;
+    if (read && "rejectedMeasurement" in read) {
+      const rejectedMeasurement = read.rejectedMeasurement;
+      if (rejectedMeasurement.status !== 0) rejected.set(`${rejectedMeasurement.routeid}:${rejectedMeasurement.status}`, rejectedMeasurement);
+      continue;
+    }
+    const location = confirmedPlan ? read?.location : toBusLocation(row);
+    if (location && location.status !== 0) locations.push(location);
+  }
 
-  if (rows.length > 0 && locations.length === 0) {
+  if (rows.length > 0 && locations.length === 0 && rejected.size === 0) {
     throw new Error("Shuttle location API returned no valid locations");
   }
 
-  return locations;
+  return { locations, rejectedMeasurements: [...rejected.values()] };
 }
 
 function fetchTextFromUrl(
@@ -206,22 +219,22 @@ export async function getShuttleReceiverLocations(plan?: string) {
   const now = Date.now(), cache = cacheForPlan(plan);
   try {
     if (cache.latest && cache.latest.expiresAt > now) {
-      return shuttleJson(cache.latest.locations, cache.latest.timestamp);
+      return shuttleJson(cache.latest);
     }
 
-    cache.pending ??= fetchShuttleLocations().then(locations => {
+    cache.pending ??= fetchShuttleLocations(plan !== undefined).then(positions => {
       const fetchedAt = Date.now();
-      const frame = { locations, timestamp: new Date(fetchedAt).toISOString(), fetchedAt, expiresAt: fetchedAt + SHUTTLE_CACHE_TTL_MS };
+      const frame = { ...positions, timestamp: new Date(fetchedAt).toISOString(), fetchedAt, expiresAt: fetchedAt + SHUTTLE_CACHE_TTL_MS };
       cache.latest = frame;
       return frame;
     }).finally(() => { cache.pending = undefined; });
     const frame = await cache.pending;
-    return shuttleJson(frame.locations, frame.timestamp);
+    return shuttleJson(frame);
   } catch (error) {
     console.error("Failed to fetch shuttle bus locations:", error);
 
     if (cache.latest && cache.latest.fetchedAt + SHUTTLE_STALE_RETENTION_MS > now) {
-      return shuttleJson(cache.latest.locations, cache.latest.timestamp, true);
+      return shuttleJson(cache.latest, true);
     }
 
     return NextResponse.json(
@@ -242,11 +255,7 @@ export async function getShuttleReceiverLocations(plan?: string) {
   }
 }
 
-function shuttleJson(
-  locations: BusLocation[],
-  timestamp: string,
-  stale = false,
-) {
+function shuttleJson({ locations, timestamp, rejectedMeasurements }: ReceiverFrame, stale = false) {
   return NextResponse.json(
     {
       success: true,
@@ -255,7 +264,8 @@ function shuttleJson(
       timestamp,
       stale,
       sourceStatus: stale ? "stale" : "fresh",
-    } satisfies LiveDataResponse<BusLocation[]>,
+      ...(!stale && rejectedMeasurements.length ? { rejectedMeasurements } : {}),
+    } satisfies ReceiverPayload,
     {
       headers: {
         ...PUBLIC_CACHE_HEADERS,
