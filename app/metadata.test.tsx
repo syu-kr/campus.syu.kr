@@ -10,8 +10,9 @@ const announcement = vi.hoisted(() => ({
   aiSummary: { summary: "졸업 서류를 제출하세요.", target: "졸업 예정자", deadline: "unknown", requiredAction: "서류 제출", keywords: ["졸업"], importance: "normal" },
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-syu-locale": request.locale, "x-syu-pathname": request.pathname }) }));
-vi.mock("@/lib/server/announcements", () => ({ getAnnouncementById: vi.fn(async () => announcement) }));
+vi.mock("@/lib/server/announcements", () => ({ getAnnouncementById: vi.fn(async () => announcement), getAnnouncementCanonicalPath: vi.fn(async () => "/announcements/academic/example") }));
 vi.mock("@/lib/serviceNotices", () => ({ getAllServiceNotices: vi.fn(async () => []), getServiceNoticeBySlug: vi.fn(async () => ({ title: "서비스 변경", description: "변경 설명" })) }));
+vi.mock("./announcements/UispOriginal", () => ({ UispOriginal: () => null }));
 
 beforeEach(() => { request.locale = "ko"; request.pathname = "/"; });
 
@@ -68,7 +69,7 @@ describe("route metadata exports", () => {
     const props = { params: Promise.resolve({ category: "academic", id: "example" }) };
     const metadata = await route.generateMetadata(props);
     expect(metadata).toMatchObject({ alternates: { canonical: "/en/announcements/academic/example" }, openGraph: { type: "article", title: `${announcement.title} | SYU CAMPUS`, url: "https://campus.syu.kr/en/announcements/academic/example", images: [expect.any(Object)] }, twitter: { title: `${announcement.title} | SYU CAMPUS` } });
-    const element = route.default(props).props.children;
+    const element = (await route.default(props)).props.children;
     const document = new DOMParser().parseFromString(renderToStaticMarkup(<ClientLocaleProvider locale="en" dictionary={getDictionary("en")}>{await element.type(element.props)}</ClientLocaleProvider>), "text/html");
     expect(document.querySelector("h1")?.lang).toBe("ko");
     expect(document.querySelector("h1")?.textContent).toBe(announcement.title);
@@ -77,7 +78,38 @@ describe("route metadata exports", () => {
     expect(document.querySelector("h2")?.textContent).toBe(getDictionary("en").pages.announcements.aiInsightTitle);
     const schema = JSON.parse(document.querySelector('#announcement-article-schema')!.textContent!);
     expect(schema).toMatchObject({ inLanguage: "ko-KR", headline: announcement.title, isBasedOn: announcement.url });
+    expect(schema.url).toBe("https://campus.syu.kr" + metadata.alternates?.canonical);
     expect(document.querySelector(`a[href="${schema.isBasedOn}"]`)?.textContent).toBe(getDictionary("en").pages.announcements.originalLink);
     expect([...document.querySelectorAll("dd")].find(node => node.textContent === getDictionary("en").labels.aiSummaryDetails.empty)?.getAttribute("lang")).toBe("en");
   });
+
+  it.each([
+    ["ko", "uisp-40", "https://uisp.syu.ac.kr/bbs/board.php?bo_table=notice&wr_id=40"],
+    ["en", "uisp-40", "https://uisp.syu.ac.kr/bbs/board.php?bo_table=notice&wr_id=40"],
+    ["en", "invalid", undefined],
+  ] as const)("uses only the public UISP source in %s Article schema for %s", async (locale, id, source) => {
+    request.locale = locale;
+    const api = await import("@/lib/server/announcements");
+    const original = (await api.getAnnouncementById("academic", "example"))!;
+    const canonicalPath = "/announcements/uisp/representative";
+    vi.mocked(api.getAnnouncementById).mockResolvedValueOnce({ ...original, category: "uisp", id, url: "https://private.invalid/internal" });
+    vi.mocked(api.getAnnouncementCanonicalPath).mockResolvedValueOnce(canonicalPath);
+    const route = await import("./announcements/[category]/[id]/page");
+    const element = (await route.default({ params: Promise.resolve({ category: "uisp", id }) })).props.children;
+    const document = new DOMParser().parseFromString(renderToStaticMarkup(
+      <ClientLocaleProvider locale={locale} dictionary={getDictionary(locale)}>
+        {await element.type(element.props)}
+      </ClientLocaleProvider>,
+    ), "text/html");
+    const schema = JSON.parse(document.querySelector("#announcement-article-schema")!.textContent!);
+    expect(schema.isBasedOn).toBe(source);
+    expect(schema.url).toBe("https://campus.syu.kr" + (locale === "en" ? "/en" : "") + canonicalPath);
+    expect(document.querySelector("h1 a")?.getAttribute("href")).toBe(source);
+    expect(document.documentElement.outerHTML).not.toContain("private.invalid");
+  });
+});
+
+it("clears the canonical and positive indexing directives on the shared 404", async () => {
+  const { metadata } = await import("./not-found");
+  expect(metadata).toMatchObject({ alternates: null, robots: { index: false, googleBot: { index: false } } });
 });

@@ -3,18 +3,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { etaServiceDate, nextStopEtas, type EtaResponse } from "@/lib/shuttle-eta";
-import { shuttleRefreshDelay } from "@/lib/shuttle-polling";
+import { shuttleRefreshDelay, withShuttleRequestDeadline } from "@/lib/shuttle-polling";
 import { parseEtaResponse } from "./eta-response";
 
 export type ShuttleEtaEndpoint = "/api/bus/shuttle/eta" | "/campus/bus-info/preview/eta";
 export function useStopArrivals(now: Date, enabled: boolean, vehicleId?: string, polling = true, endpoint: ShuttleEtaEndpoint = "/campus/bus-info/preview/eta", expectedVersion?: string) {
   const query = useQuery({
     queryKey: ["shuttle-stop-arrivals", vehicleId ?? null, etaServiceDate(now.getTime()),endpoint,expectedVersion],
-    queryFn: async ({ signal }): Promise<EtaResponse> => {
-      const response = await fetch(`${endpoint}${vehicleId === undefined ? "" : `?vehicleId=${encodeURIComponent(vehicleId)}`}`, { cache: "no-store", signal });
+    queryFn: ({ signal }): Promise<EtaResponse> => withShuttleRequestDeadline(signal, async requestSignal => {
+      const response = await fetch(`${endpoint}${vehicleId === undefined ? "" : `?vehicleId=${encodeURIComponent(vehicleId)}`}`, { cache: "no-store", signal: requestSignal });
       if (!response.ok) throw new Error("Shuttle ETA unavailable");
       return parseEtaResponse(await response.json());
-    },
+    }),
     enabled, staleTime: polling ? 5_000 : 60_000, retry: false, refetchIntervalInBackground: false,
     refetchInterval: enabled && polling ? shuttleRefreshDelay : false,
   });

@@ -115,6 +115,31 @@ it("uses the health recorded on the pinned Firebase snapshot for the home summar
   expect(mocks.read).not.toHaveBeenCalledWith("announcements-academic.json");
 });
 
+it("indexes the first matching detail without sorting and refreshes it with the source", async () => {
+  const first = notice("shared-id", "2026.10.01");
+  const duplicate = notice("shared-id", "2026.10.05", { title: "duplicate", isPinned: true });
+  mocks.read.mockResolvedValue({ source: "github-pages", data: [first, duplicate] });
+  const { getAnnouncementById, getAnnouncementPage } = await import("./announcements");
+
+  const sorts = vi.spyOn(Array.prototype, "sort");
+  const dates = vi.spyOn(Date.prototype, "getTime");
+  try {
+    const detail = await getAnnouncementById("academic", "shared-id");
+    expect(sorts.mock.calls.length).toBe(0);
+    expect(dates.mock.calls.length).toBe(0);
+    expect(detail).toEqual(first);
+  } finally {
+    sorts.mockRestore();
+    dates.mockRestore();
+  }
+  expect((await getAnnouncementPage({ category: "academic" })).items).toEqual([duplicate, first]);
+
+  const updated = { ...first, content: "새 본문" };
+  mocks.read.mockResolvedValue({ source: "github-pages", data: [updated] });
+  vi.advanceTimersByTime(60_000);
+  expect(await getAnnouncementById("academic", "shared-id")).toEqual(updated);
+});
+
 it("preserves category priorities, global dates, stable ties and pagination while reusing sorted sources", async () => {
   mocks.read.mockImplementation(async (file: string) => ({
     source: "github-pages",

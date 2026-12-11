@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
@@ -10,9 +10,7 @@ import { AnnouncementDetailSkeleton } from "@/app/components/PageLoadingSkeleton
 import { StructuredDataScript } from "@/app/components/StructuredDataScript";
 import { AnnouncementDetailArticle } from "../../AnnouncementDetailArticle";
 import { UispOriginal } from "../../UispOriginal";
-import {
-  getAnnouncementById,
-} from "@/lib/server/announcements";
+import { getAnnouncementById, getAnnouncementCanonicalPath } from "@/lib/server/announcements";
 import {
   LOCALE_HEADER_NAME,
   createLocalizedAlternates,
@@ -22,8 +20,10 @@ import {
 } from "@/lib/i18n";
 import { createArticleSchema } from "@/lib/structured-data";
 import { createPageMetadata } from "@/lib/page-metadata";
-import { getAnnouncementDetailPath } from "@/lib/announcement-path";
-import type { AnnouncementCategory } from "@/types";
+import { getAnnouncementDetailPath, getPublicUispNoticeUrl } from "@/lib/announcement-path";
+import { getAnnouncementDescription } from "@/lib/announcement-description";
+import { hasAnnouncementEnglishAlternate } from "@/lib/announcement-search";
+import type { Announcement, AnnouncementCategory } from "@/types";
 
 interface AnnouncementDetailPageProps {
   params: Promise<{
@@ -53,30 +53,33 @@ async function getRequestContext() {
   };
 }
 
+const findAnnouncement = cache(async (category: string, id: string) => {
+  const normalized = normalizeAnnouncementCategory(category);
+  return normalized ? getAnnouncementById(normalized, id, true) : null;
+});
+const getDetailCanonicalPath = cache(getAnnouncementCanonicalPath);
+
 export async function generateMetadata({
   params,
 }: AnnouncementDetailPageProps): Promise<Metadata> {
   const { category, id } = await params;
   const locale = (await getRequestContext()).locale;
   const text = getDictionary(locale).pages.announcements;
-  const normalizedCategory = normalizeAnnouncementCategory(category);
-  const announcement = normalizedCategory
-    ? await getAnnouncementById(normalizedCategory, id)
-    : null;
+  const announcement = await findAnnouncement(category, id);
 
   if (!announcement) {
     return {
       title: text.detailFallbackTitle,
       description: text.detailFallbackDescription,
+      alternates: null,
+      robots: { index: false, follow: true, googleBot: { index: false, follow: true } },
     };
   }
 
-  const description =
-    announcement.aiSummary?.summary ||
-    announcement.content ||
-    text.detailFallbackDescription;
+  const description = getAnnouncementDescription(announcement);
   const detailPath = getAnnouncementDetailPath(announcement.category, announcement.id);
 
+  const canonicalPath = await getDetailCanonicalPath(announcement);
   return {
     ...createPageMetadata({
       title: `${announcement.title} | SYU CAMPUS`,
@@ -86,42 +89,34 @@ export async function generateMetadata({
       contentLocale: "ko",
       type: "article",
     }),
-    alternates: createLocalizedAlternates(detailPath, locale),
+    alternates: hasAnnouncementEnglishAlternate(canonicalPath)
+      ? createLocalizedAlternates(canonicalPath, locale)
+      : { canonical: canonicalPath },
   };
 }
 
-export default function AnnouncementDetailPage(
-  props: AnnouncementDetailPageProps,
-) {
+export default async function AnnouncementDetailPage({ params }: AnnouncementDetailPageProps) {
+  const { category, id } = await params;
+  const announcement = await findAnnouncement(category, id);
+  if (!announcement) notFound();
+
   return (
     <Suspense fallback={<AnnouncementDetailSkeleton />}>
-      <AnnouncementDetailContent {...props} />
+      <AnnouncementDetailContent announcement={announcement} />
     </Suspense>
   );
 }
 
-async function AnnouncementDetailContent({
-  params,
-}: AnnouncementDetailPageProps) {
-  const { category, id } = await params;
+async function AnnouncementDetailContent({ announcement }: { announcement: Announcement }) {
   const { locale, nonce } = await getRequestContext();
-  const normalizedCategory = normalizeAnnouncementCategory(category);
-
-  if (!normalizedCategory) notFound();
-
-  const announcement = await getAnnouncementById(normalizedCategory, id);
-  if (!announcement) notFound();
   const { url: originalUrl, ...publicFields } = announcement;
   const isUisp = announcement.category === "uisp";
 
   const dictionary = getDictionary(locale);
   const text = dictionary.pages.announcements;
-  const detailPath = getAnnouncementDetailPath(announcement.category, announcement.id);
-  const detailUrl = `${SITE_ORIGIN}${localizePath(detailPath, locale)}`;
-  const articleDescription =
-    announcement.aiSummary?.summary ||
-    announcement.content ||
-    text.detailFallbackDescription;
+  const canonicalPath = await getDetailCanonicalPath(announcement);
+  const detailUrl = `${SITE_ORIGIN}${localizePath(canonicalPath, hasAnnouncementEnglishAlternate(canonicalPath) ? locale : "ko")}`;
+  const articleDescription = getAnnouncementDescription(announcement);
   const uispOriginal = isUisp
     ? (
       <Suspense fallback={<p role="status" className="text-neutral-700">{dictionary.errorBoundary.loading}</p>}>
@@ -143,7 +138,7 @@ async function AnnouncementDetailContent({
           headline: announcement.title,
           inLanguage: "ko-KR",
           keywords: announcement.aiSummary?.keywords,
-          sourceUrl: isUisp ? undefined : originalUrl,
+          sourceUrl: isUisp ? getPublicUispNoticeUrl(announcement.id) : originalUrl,
           url: detailUrl,
         })}
       />

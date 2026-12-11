@@ -5,9 +5,11 @@ import { getPublicBanners } from "@/lib/server/public-managed-content";
 import { measureHomeTask, traceHomeData } from "@/lib/server/home-performance";
 import { getKoreaNow } from "@/lib/home";
 import { PageTranslationStatus } from "./components/ContentTranslation";
-import Script from "next/script";
+import { isPrivateAnalyticsPath } from "@/lib/analytics-privacy";
+import { parseCampusCampaigns } from "@/lib/campus-analytics";
 import { SEARCH_RETURN_BOOTSTRAP } from "@/lib/search-return-bootstrap";
 import { Header } from "./components/Header";
+import { CampusAnalytics } from "./components/CampusAnalytics";
 import { Footer } from "./components/Footer";
 import { BottomNav } from "./components/BottomNav";
 import { SiteContent } from "./components/SiteContent";
@@ -29,55 +31,6 @@ import { areRoommatesEnabled } from "@/lib/roommates";
 import "./fonts/pretendard-v1.3.9/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
-const GOOGLE_ANALYTICS_ID = "G-SD8QFQWFVQ";
-const GOOGLE_ANALYTICS_SCRIPT = `
-(function initializeGoogleAnalytics() {
-  if (window.location.hostname !== 'campus.syu.kr') return;
-  if (/^\\/(?:en\\/)?(?:campus\\/roommates(?:\\/|$)|more\\/meet\\/[^/]+(?:\\/|$))/.test(window.location.pathname)) {
-    window['ga-disable-${GOOGLE_ANALYTICS_ID}'] = true;
-  }
-  if (window['ga-disable-${GOOGLE_ANALYTICS_ID}']) return;
-
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function(){window.dataLayer.push(arguments);};
-  var pageReferrer = document.referrer.split('?')[0].split('#')[0];
-  if (pageReferrer) {
-    try {
-      var referrerUrl = new URL(pageReferrer);
-      if (/^\\/(?:en\\/)?more\\/meet\\/[^/]+(?:\\/|$)/.test(referrerUrl.pathname)) {
-        pageReferrer = referrerUrl.origin;
-      }
-    } catch {
-      pageReferrer = '';
-    }
-  }
-  window.gtag('js', new Date());
-  window.gtag('config', '${GOOGLE_ANALYTICS_ID}', {
-    page_location: window.location.origin + window.location.pathname,
-    page_referrer: pageReferrer
-  });
-
-  (function scheduleGoogleAnalytics() {
-    function loadGoogleAnalytics() {
-      if (window['ga-disable-${GOOGLE_ANALYTICS_ID}']) return;
-      var script = document.createElement('script');
-      script.async = true;
-      script.src = 'https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ANALYTICS_ID}';
-      document.head.appendChild(script);
-    }
-
-    function scheduleLoad() {
-      window.setTimeout(loadGoogleAnalytics, 4000);
-    }
-
-    if (document.readyState === 'complete') {
-      scheduleLoad();
-    } else {
-      window.addEventListener('load', scheduleLoad, { once: true });
-    }
-  })();
-})();
-`;
 const CSP_NONCE_HEADER_NAME = "x-csp-nonce";
 
 async function getRequestLocale(): Promise<Locale> {
@@ -155,7 +108,7 @@ export default async function RootLayout({
   const headerStore = await headers();
   const nonce = headerStore.get(CSP_NONCE_HEADER_NAME) || undefined;
   const pathname = await getRequestPathname();
-  const isPrivateAnalyticsPage = /^\/(?:en\/)?(?:campus\/roommates(?:\/|$)|more\/meet\/[^/]+(?:\/|$))/.test(pathname);
+  const isPrivateAnalyticsPage = isPrivateAnalyticsPath(pathname);
   const showSiteTopBanners = !isPrivateAnalyticsPage && !/^\/(?:en\/)?admin(?:\/|$)/.test(pathname);
   const bannerNow = getKoreaNow().getTime();
   // Resolve the bounded public snapshot before the first shell to avoid pushing visible content down.
@@ -190,14 +143,6 @@ export default async function RootLayout({
           content="black-translucent"
         />
 
-        {process.env.NODE_ENV === "production" && !isPrivateAnalyticsPage && <Script
-          id="google-analytics"
-          nonce={nonce}
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: GOOGLE_ANALYTICS_SCRIPT,
-          }}
-        />}
         <StructuredDataScript
           id="site-identity-schema"
           nonce={nonce}
@@ -205,6 +150,13 @@ export default async function RootLayout({
         />
       </head>
       <body className="m3-site">
+        {process.env.NODE_ENV === "production" && <CampusAnalytics
+          campaigns={parseCampusCampaigns(process.env.GA4_APPROVED_CAMPAIGNS)}
+          deploymentRevision={process.env.VERCEL_GIT_COMMIT_SHA}
+          manual={process.env.GA4_MANUAL_MEASUREMENT === "true"}
+          nonce={nonce}
+          webVitals={process.env.GA4_WEB_VITALS === "true"}
+        />}
         <a className="m3-skip-link" href="#main-content">{getDictionary(locale).labels.skipToContent}</a>
         <LocaleProvider locale={locale}>
           <Providers roommatesEnabled={areRoommatesEnabled()}>

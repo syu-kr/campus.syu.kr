@@ -1,8 +1,11 @@
-import type { Announcement, AnnouncementCategory, AnnouncementSourceStatus } from "@/types";
+import { announcementUrlKey, getAnnouncementCanonicalAliases, hasAnnouncementSearchContent, publicAnnouncementRecords } from "@/lib/announcement-search";
+import { getAnnouncementDetailPath } from "@/lib/announcement-path";
+import type { Announcement, AnnouncementAiSummary, AnnouncementCategory, AnnouncementSourceStatus } from "@/types";
 import type { DailyCrawlDataFile } from "@/lib/crawl-data-contract";
 import {
   attachAnnouncementAiSummaries,
   preloadAnnouncementAiMetadata,
+  getMatchingAnnouncementAiSummary,
 } from "./announcement-ai";
 import { readDailyCrawlDataSnapshot } from "./crawl-data";
 import { readFirebasePublicData, type ActivePublicData } from "./public-data-storage";
@@ -26,6 +29,7 @@ export interface AnnouncementPage {
 
 interface AnnouncementSource {
   items: Announcement[];
+  itemsById: ReadonlyMap<string, Announcement>;
   categorySortedItems: Announcement[];
   health: AnnouncementSourceStatus;
   latestDate: string;
@@ -138,11 +142,17 @@ export async function getAnnouncementSummaryWithSources(limit = 12, active?: Act
 export async function getAnnouncementById(
   category: AnnouncementCategory,
   id: string,
+  requireReliableSource = false,
 ) {
-  const { items } = await readAnnouncements(category);
-  const announcement = items.find((item) => item.id === id);
+  const { itemsById, health } = await readAnnouncements(category);
+  const announcement = itemsById.get(id);
 
-  if (!announcement) return null;
+  if (!announcement) {
+    if (requireReliableSource && (health.status === "bundled" || health.status === "stale")) {
+      throw new Error("Cannot verify that announcement is missing from an incomplete source");
+    }
+    return null;
+  }
 
   const [withAiSummary] = await attachAnnouncementAiSummaries([announcement]);
   return withAiSummary ?? announcement;
@@ -151,6 +161,39 @@ export async function getAnnouncementById(
 export async function hasUispAnnouncement(id: string) {
   const { items } = await readAnnouncements("uisp");
   return items.some((item) => item.category === "uisp" && item.id === id);
+}
+
+let searchCatalog: { sources: AnnouncementSource[]; records: Announcement[]; aliases: Map<string, string> } | undefined;
+
+async function getAnnouncementSearchCatalog() {
+  const sources = await Promise.all(CATEGORY_ORDER.map(readAnnouncements));
+  const previous = searchCatalog;
+  if (previous && sources.every((source, index) => source === previous.sources[index])) return previous;
+  const records = sources.flatMap(({ items }, i) => publicAnnouncementRecords(items, CATEGORY_ORDER[i]));
+  searchCatalog = { sources, records, aliases: getAnnouncementCanonicalAliases(records) };
+  return searchCatalog;
+}
+
+export async function getAnnouncementCanonicalPath(announcement: Announcement) {
+  const path = getAnnouncementDetailPath(announcement.category, announcement.id);
+  if (!announcementUrlKey(announcement.url)) return path;
+  return (await getAnnouncementSearchCatalog()).aliases.get(path) ?? path;
+}
+
+export async function getSearchableAnnouncementSitemapItems(): Promise<Pick<Announcement, "category" | "id">[]> {
+  const { records, aliases, sources } = await getAnnouncementSearchCatalog();
+  if (sources.some(({ health }) => health.status === "bundled")) throw new Error("Incomplete announcement search inventory");
+  const { data: metadata, source } = await readDailyCrawlDataSnapshot<{
+    version: number;
+    items: Record<string, AnnouncementAiSummary>;
+  }>("announcement-ai-metadata.json");
+  // A missing summary feed is not evidence that an archive entry has no summary.
+  if (source === "bundled-fallback" || metadata.version !== 1 || !metadata.items) {
+    throw new Error("Announcement search metadata unavailable");
+  }
+  return records.filter(item => !aliases.has(getAnnouncementDetailPath(item.category, item.id)) &&
+    (hasAnnouncementSearchContent(item) || Boolean(getMatchingAnnouncementAiSummary(item, metadata.items)?.summary?.trim())))
+    .map(({ category, id }) => ({ category, id }));
 }
 
 export async function getAnnouncementSitemapItems(): Promise<
@@ -201,14 +244,24 @@ async function readAnnouncementsFromSource(
     : await readDailyCrawlDataSnapshot<Announcement[]>(fileName);
   const bundled = snapshot.source === "bundled-fallback";
   const sourceHealth = bundled ? undefined : snapshot.sourceHealth;
-  const items = snapshot.data.map((item) => {
-    const announcement = { ...item, category: item.category || category };
-    announcementDates.set(announcement, parseAnnouncementDate(announcement.date));
-    return announcement;
-  });
+  const items = snapshot.data.map((item) => ({ ...item, category: item.category || category }));
+  let itemsById: Map<string, Announcement> | undefined;
+  let categorySortedItems: Announcement[] | undefined;
+
   return {
     items,
-    categorySortedItems: [...items].sort(sortAnnouncements),
+    get itemsById() {
+      if (!itemsById) {
+        itemsById = new Map();
+        for (const item of items) {
+          if (!itemsById.has(item.id)) itemsById.set(item.id, item);
+        }
+      }
+      return itemsById;
+    },
+    get categorySortedItems() {
+      return categorySortedItems ??= [...items].sort(sortAnnouncements);
+    },
     health: {
       category,
       status: bundled ? "bundled" : sourceHealth?.status ?? "unknown",
@@ -249,17 +302,6 @@ function matchesQuery(announcement: Announcement, query: string) {
     Boolean(announcement.content?.toLowerCase().includes(query));
 }
 
-function announcementUrlKey(value: string | undefined) {
-  const url = value ? URL.parse(value) : null;
-  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
-  url.hash = "";
-  for (const key of [...url.searchParams.keys()]) {
-    if (/^(utm_.+|fbclid|gclid|msclkid)$/i.test(key)) url.searchParams.delete(key);
-  }
-  url.searchParams.sort();
-  return url.href;
-}
-
 function sortAnnouncements(a: Announcement, b: Announcement) {
   if (a.isPinned && !b.isPinned) return -1;
   if (!a.isPinned && b.isPinned) return 1;
@@ -269,7 +311,16 @@ function sortAnnouncements(a: Announcement, b: Announcement) {
 }
 
 function sortAnnouncementsByDate(a: Announcement, b: Announcement) {
-  return announcementDates.get(b)! - announcementDates.get(a)!;
+  return getAnnouncementDate(b) - getAnnouncementDate(a);
+}
+
+function getAnnouncementDate(announcement: Announcement) {
+  let date = announcementDates.get(announcement);
+  if (date === undefined) {
+    date = parseAnnouncementDate(announcement.date);
+    announcementDates.set(announcement, date);
+  }
+  return date;
 }
 
 function parseAnnouncementDate(date: string) {

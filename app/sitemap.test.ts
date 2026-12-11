@@ -2,21 +2,21 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ notices: vi.fn(), announcements: vi.fn() }));
 vi.mock("@/lib/serviceNotices", () => ({ getAllServiceNotices: mocks.notices }));
-vi.mock("@/lib/server/announcements", () => ({ getAnnouncementSitemapItems: mocks.announcements }));
+vi.mock("@/lib/server/announcements", () => ({ getSearchableAnnouncementSitemapItems: mocks.announcements }));
 
 import sitemap from "./sitemap";
 
 beforeEach(() => {
   mocks.notices.mockResolvedValue([{ slug: "017-roommate-board", date: "2026-10-01" }]);
   mocks.announcements.mockResolvedValue([
-    { category: "academic", id: "notice / 한글" },
+    { category: "academic", id: "notice-1" },
     { category: "sw", id: "sw-1" },
   ]);
 });
 
 it("discovers localized announcement details with matching language alternates and no invented modification date", async () => {
   const entries = await sitemap();
-  const path = "/announcements/academic/notice%20%2F%20%ED%95%9C%EA%B8%80";
+  const path = "/announcements/academic/notice-1";
   const ko = `https://campus.syu.kr${path}`;
   const en = `https://campus.syu.kr/en${path}`;
   expect(entries.find((entry) => entry.url === ko)).toMatchObject({
@@ -50,4 +50,16 @@ it("uses a managed notice publication timestamp rather than its saved draft time
   mocks.notices.mockResolvedValue([{ slug: "managed", date: "2026-10-01", modifiedAt: "2026-10-26T09:00:00Z" }]);
   const entries = (await sitemap()).filter(entry => entry.url.endsWith("/service/notices/managed"));
   expect(entries).toHaveLength(2);expect(entries.every(entry => entry.lastModified === "2026-10-26T09:00:00Z")).toBe(true);
+});
+
+it("keeps the inspected untranslated pilot in Korean and preserves other English routes", async () => {
+  mocks.announcements.mockResolvedValue([
+    { category: "academic", id: "academic-cfdac08f4cac" },
+    { category: "academic", id: "academic-b29cdbe14033" },
+  ]);
+  const entries = await sitemap();
+  const pilot = "/announcements/academic/academic-cfdac08f4cac";
+  expect(entries.find(entry => new URL(entry.url).pathname === pilot)?.alternates).toBeUndefined();
+  expect(entries.some(entry => new URL(entry.url).pathname === "/en" + pilot)).toBe(false);
+  expect(entries.some(entry => new URL(entry.url).pathname === "/en/announcements/academic/academic-b29cdbe14033")).toBe(true);
 });

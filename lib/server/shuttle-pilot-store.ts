@@ -10,7 +10,7 @@ import { activePublicDataReference } from "./public-data-storage";
 type Cursor = ReturnType<typeof advancePilotObservation>["state"];
 type StoredState = LearningState & { cursors?: Cursor[]; lastFrameEmpty?: boolean; revision?: number };
 type Field = PilotFieldEvent & { vehicleKey: string };
-type WriteBlock = () => "closed" | "delayed" | "schedule-changed" | undefined;
+type WriteBlock = () => "closed" | "delayed" | "measurement-expired" | "schedule-changed" | undefined;
 const SAVE_INTERVAL_MS = 60_000;
 let pending: Promise<string> | undefined;
 let nextReceiptAt = -Infinity;

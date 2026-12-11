@@ -51,3 +51,8 @@ it("overrides only list alternates and search indexing while inheriting the layo
   expect(searchMetadata.robots).toEqual({ index: false, follow: true });
   expect(searchMetadata.alternates?.canonical).toBe("/en/announcements");
 });
+
+it("returns not-found for a page past the end of a healthy announcement feed", async () => {
+  vi.mocked(getAnnouncementPage).mockResolvedValue({ items: [], total: 20, page: 999999, limit: 10, totalPages: 2, fallbackSources: [], sources: [{ category: "academic", status: "fresh" }] });
+  await expect(AcademicAnnouncementsPage({ searchParams: Promise.resolve({ page: "999999" }) })).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+});

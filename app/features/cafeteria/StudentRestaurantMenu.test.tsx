@@ -1,10 +1,12 @@
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { StudentRestaurantMenu } from "./StudentRestaurantMenu";
+import type { StudentRestaurantInitialData } from "./useStudentRestaurantMenu";
 
 const publicUrl = "https://example.github.io/data/cafeteria/student-restaurant-1.json";
 const menu = {
@@ -24,12 +26,13 @@ function renderMenu(
   locale: Locale = "ko",
   firebaseDataEnabled = false,
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } }),
+  initial?: StudentRestaurantInitialData,
 ) {
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
       <LocaleProvider locale={locale}>
-        <StudentRestaurantMenu today={today} firebaseDataEnabled={firebaseDataEnabled} />
+        <StudentRestaurantMenu today={today} firebaseDataEnabled={firebaseDataEnabled} initial={initial} />
       </LocaleProvider>
     </QueryClientProvider>,
   );
@@ -51,6 +54,22 @@ afterEach(() => {
 });
 
 describe("Manna House menu", () => {
+  it.each(["ko", "en"] as const)("includes dated initial meals in %s server HTML without running fetch", (locale) => {
+    const client = new QueryClient();
+    const response = renderToString(
+      <QueryClientProvider client={client}>
+        <LocaleProvider locale={locale}>
+          <StudentRestaurantMenu today="2026-10-15" firebaseDataEnabled initial={{ menu, fetchedAt: Date.now() }} />
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+    expect(response).toContain("목요일 중식");
+    expect(response).toContain("2026-10-15");
+    expect(response).not.toContain(getDictionary(locale).pages.cafeteria.studentRestaurant.loading);
+    expect(fetch).not.toHaveBeenCalled();
+    client.clear();
+  });
+
   it.each(["2026-10-17", "2026-10-18"])("hides weekend meals even when published on %s", async today => {
     vi.stubGlobal("fetch", mockJson({ ...menu, days: [...menu.days,
       { date: today, breakfast: ["주말 조식"], lunch: ["주말 중식"], dinner: ["주말 석식"] }],
@@ -98,23 +117,23 @@ describe("Manna House menu", () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
   });
 
-  it("places the extraction notice first and labels historical official operating hours", async () => {
-    renderMenu();
-    const today = await screen.findByRole("region", { name: cafeteriaText.todayMenu });
-    const note = screen.getByText(text.extractionNote);
+  it.each(["ko", "en"] as const)("places the extraction notice first and displays the Haksik app's hours (%s)", async (locale) => {
+    const copy = getDictionary(locale).pages.cafeteria;
+    renderMenu("2026-10-15", locale);
+    const today = await screen.findByRole("region", { name: copy.todayMenu });
+    const note = screen.getByText(copy.studentRestaurant.extractionNote);
     expect(note.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByText(text.extractionNote)).toHaveLength(1);
-    for (const hours of ["07:40 ~ 08:50", "11:50 ~ 13:40", "17:00 ~ 18:30"]) {
+    expect(screen.getAllByText(copy.studentRestaurant.extractionNote)).toHaveLength(1);
+    for (const hours of ["07:40 ~ 08:50", "11:45 ~ 13:20", "16:50 ~ 18:20"]) {
       expect(screen.getByText(hours)).toBeInTheDocument();
     }
-    expect(screen.getByText(text.hoursReference)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: text.hoursSource })).toHaveAttribute("href", "https://www.syu.ac.kr/dorm/?p=93424");
-    expect(screen.getByText("아침")).toBeInTheDocument();
-    expect(screen.getByText("점심")).toBeInTheDocument();
-    expect(screen.getByText("저녁")).toBeInTheDocument();
+    expect(screen.getByText(copy.studentRestaurant.hoursReference)).toHaveTextContent("학식");
+    for (const meal of locale === "en" ? ["Breakfast", "Lunch", "Dinner"] : ["아침", "점심", "저녁"]) {
+      expect(screen.getByText(meal)).toBeInTheDocument();
+    }
     expect(screen.queryByText(/08:00/)).not.toBeInTheDocument();
-    expect(screen.getByText(text.allergyMessage)).toBeInTheDocument();
-    expect(within(today).getByRole("heading", { name: cafeteriaText.todayMenu })).toBeInTheDocument();
+    expect(screen.getByText(copy.studentRestaurant.allergyMessage)).toBeInTheDocument();
+    expect(within(today).getByRole("heading", { name: copy.todayMenu })).toBeInTheDocument();
   });
 
   it("shows the original ingredients beside the right meal without labelling them as allergens", async () => {
@@ -341,6 +360,26 @@ describe("Manna House menu", () => {
       expect(replies).toHaveBeenCalledTimes(2);
       expect(screen.getByText("목요일 중식")).toBeInTheDocument();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps early revalidation for the initial Firebase fallback", async () => {
+    const replies = mockJson(menu);
+    vi.stubGlobal("fetch", replies);
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    try {
+      renderMenu("2026-10-15", "ko", true, undefined, {
+        menu: { ...menu, firebaseFallback: true },
+        fetchedAt: Date.now(),
+      });
+      expect(screen.getByText("목요일 중식")).toBeInTheDocument();
+      expect(replies).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_100); });
+      expect(replies).toHaveBeenCalledTimes(1);
+    } finally {
+      focusManager.setFocused(undefined);
       vi.useRealTimers();
     }
   });

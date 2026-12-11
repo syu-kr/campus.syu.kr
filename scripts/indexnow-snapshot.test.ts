@@ -19,6 +19,38 @@ function files(): Record<string, SnapshotFile> {
 }
 
 describe("IndexNow content snapshots", () => {
+  it("retains the inspected Korean-only alternate without submitting it independently", () => {
+    const input = files();
+    input["public/data/announcements-academic.json"].data = [{ ...notice, id: "academic-cfdac08f4cac" }];
+    const path = "/announcements/academic/academic-cfdac08f4cac";
+    const retained: Record<string, string> = {};
+    const fingerprints = buildIndexNowSnapshot(input, retained);
+    expect(fingerprints[origin + path]).toBeDefined();
+    expect(fingerprints[origin + "/en" + path]).toBeUndefined();
+    expect(retained[origin + "/en" + path]).toBe(origin + path);
+  });
+
+  it("retires exact duplicates and empty archive records without pretending they were deleted", () => {
+    const input = files();
+    input["public/data/announcements-scholarship.json"].data = [
+      { ...notice, category: "scholarship", id: "alias" },
+      { ...notice, category: "scholarship", id: "thin", url: "https://www.syu.ac.kr/archive", content: "" },
+    ];
+    const retained: Record<string, string> = {};
+    const fingerprints = buildIndexNowSnapshot(input, retained);
+    expect(fingerprints[origin + "/announcements/academic/academic-abc"]).toBeDefined();
+    expect(fingerprints[origin + "/announcements/scholarship/alias"]).toBeUndefined();
+    expect(retained[origin + "/announcements/scholarship/alias"]).toBe(origin + "/announcements/academic/academic-abc");
+    expect(retained[origin + "/en/announcements/scholarship/thin"]).toBe(origin + "/en/announcements/scholarship/thin");
+  });
+
+  it("does not fingerprint the unrelated public-data API on announcement details", () => {
+    const before = files(), after = files();
+    before["app/api/public-data/[fileName]/route.ts"] = { hash: "before" };
+    after["app/api/public-data/[fileName]/route.ts"] = { hash: "after" };
+    expect(changedIndexNowUrls(buildIndexNowSnapshot(before), buildIndexNowSnapshot(after))).not.toContain(origin + "/announcements/academic/academic-abc");
+  });
+
   it("keeps every generated public URL compatible with the submission allowlist", () => {
     const input = files();
     const sources = {
@@ -27,7 +59,7 @@ describe("IndexNow content snapshots", () => {
       uisp: "announcements-uisp.json",
     } satisfies Record<AnnouncementCategory, string>;
     for (const [category, file] of Object.entries(sources)) {
-      input[`public/data/${file}`].data = [{ ...notice, category, id: `${category}-100` }];
+      input[`public/data/${file}`].data = [{ ...notice, category, id: `${category}-100`, url: notice.url + "/" + category }];
     }
     input["public/service-notices/001-test.md"] = { hash: "notice" };
     const snapshot = buildIndexNowSnapshot(input);

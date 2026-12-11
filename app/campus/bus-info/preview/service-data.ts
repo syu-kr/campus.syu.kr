@@ -5,6 +5,7 @@ import { koreaDateKey, shiftPreviewDate, sortedDepartures, upcomingDepartures, v
 import type { Point, PreviewRoute, PreviewScheduleType, StopName } from "./preview-data";
 import { shuttlePlaces } from "@/lib/shuttle-visits";
 import { projectLegacyShuttleBuses } from "@/lib/shuttle-regular";
+import { hasCurrentShuttleMeasurement, SHUTTLE_LOCATION_MAX_AGE_MS, shuttleDelayedRouteIds } from "@/lib/shuttle-location";
 
 export type ShuttleServiceData = {
   buses: ShuttleBusSchedule[]; specialPeriods: ShuttleSpecialPeriods; holidays: PublicHolidaySnapshot;
@@ -73,10 +74,37 @@ export function nextScheduledService({route,now,data}:{route:PreviewRoute;now:Da
 }
 
 const noLocations:BusLocation[]=[];
-export function receivedLocationState(response:LiveDataResponse<BusLocation[]>|undefined,failed:boolean,now:Date) {
-  const fetchedAt=response?Date.parse(response.timestamp):NaN;
-  const age=now.getTime()-fetchedAt;
-  const valid=!!response&&response.success&&Number.isFinite(fetchedAt)&&age>=-300_000&&age<=600_000;
-  return {available:valid,locations:valid?response.data:noLocations,stale:failed||!valid||response?.stale===true||response?.sourceStatus!=="fresh"||age>=90_000,
-    timestamp:valid?response.timestamp:null};
+const noDelayedRoutes:number[]=[];
+export type ShuttleLocationResponse=LiveDataResponse<BusLocation[]> & {collection?:string; delayedRouteIds?:number[]};
+
+export function receivedLocationState(response:ShuttleLocationResponse|undefined,failed:boolean,now:Date) {
+  const unavailable={available:false,locations:noLocations,stale:true,timestamp:null,delayedRouteIds:noDelayedRoutes,globallyDelayed:false};
+  if(failed||!response?.success||!Array.isArray(response.data)||response.sourceStatus==="error"||response.collection==="closed") return unavailable;
+
+  const receipt=Date.parse(response.timestamp);
+  const nowMs=now.getTime();
+  const age=nowMs-receipt;
+  if(!Number.isFinite(age)||age< -300_000||age>=SHUTTLE_LOCATION_MAX_AGE_MS) return {...unavailable,globallyDelayed:true};
+
+  const knownRoute=(id:number)=>serviceRoutes.some(route=>route.locationRouteId===id);
+  const declared=Array.isArray(response.delayedRouteIds)?response.delayedRouteIds.filter(knownRoute):noDelayedRoutes;
+  const current={...unavailable,available:true,stale:false,timestamp:response.timestamp};
+  if(response.stale||response.sourceStatus!=="fresh") {
+    if(response.stale&&response.sourceStatus==="stale"&&response.collection==="delayed"&&!response.data.length) {
+      const delayedRouteIds=shuttleDelayedRouteIds(noLocations,declared);
+      if(delayedRouteIds.length) return {...current,delayedRouteIds};
+    }
+    return {...unavailable,globallyDelayed:true};
+  }
+
+  const measurementClock=Math.max(nowMs,receipt);
+  const locations:BusLocation[]=[];
+  const expiredRouteIds:number[]=[];
+  for(const bus of response.data) {
+    const withinReceipt=bus.measuredAt===undefined||bus.measuredAt<=receipt;
+    if(withinReceipt&&hasCurrentShuttleMeasurement(bus,measurementClock)) locations.push(bus);
+    else if(knownRoute(bus.routeid)) expiredRouteIds.push(bus.routeid);
+  }
+  return {...current,locations:locations.length===response.data.length?response.data:locations,
+    delayedRouteIds:shuttleDelayedRouteIds(locations,[...declared,...expiredRouteIds])};
 }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { Icon } from "@/app/components/Icon";
+import { AnalyticsPrivacyControl } from "./AnalyticsPrivacyControl";
 import {
   useDictionary,
   useLocale,
@@ -235,6 +236,13 @@ export default function NotificationPrivacyPage() {
           <p className="mt-2 text-sm leading-6 text-neutral-600">
             {text.analyticsDescription}
           </p>
+          <AnalyticsPrivacyControl
+            label={text.analyticsSetting}
+            enabledLabel={text.analyticsEnabled}
+            disabledLabel={text.analyticsDisabled}
+            disableFailure={text.analyticsDisableFailure}
+            enableFailure={text.analyticsEnableFailure}
+          />
           <p className="mt-2 text-sm leading-6 text-neutral-600">
             {text.analyticsCookies}
           </p>
