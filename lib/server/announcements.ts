@@ -26,6 +26,7 @@ export interface AnnouncementPage {
 
 interface AnnouncementSource {
   items: Announcement[];
+  itemsById: ReadonlyMap<string, Announcement>;
   categorySortedItems: Announcement[];
   health: AnnouncementSourceStatus;
   latestDate: string;
@@ -139,8 +140,8 @@ export async function getAnnouncementById(
   category: AnnouncementCategory,
   id: string,
 ) {
-  const { items } = await readAnnouncements(category);
-  const announcement = items.find((item) => item.id === id);
+  const { itemsById } = await readAnnouncements(category);
+  const announcement = itemsById.get(id);
 
   if (!announcement) return null;
 
@@ -201,14 +202,24 @@ async function readAnnouncementsFromSource(
     : await readDailyCrawlDataSnapshot<Announcement[]>(fileName);
   const bundled = snapshot.source === "bundled-fallback";
   const sourceHealth = bundled ? undefined : snapshot.sourceHealth;
-  const items = snapshot.data.map((item) => {
-    const announcement = { ...item, category: item.category || category };
-    announcementDates.set(announcement, parseAnnouncementDate(announcement.date));
-    return announcement;
-  });
+  const items = snapshot.data.map((item) => ({ ...item, category: item.category || category }));
+  let itemsById: Map<string, Announcement> | undefined;
+  let categorySortedItems: Announcement[] | undefined;
+
   return {
     items,
-    categorySortedItems: [...items].sort(sortAnnouncements),
+    get itemsById() {
+      if (!itemsById) {
+        itemsById = new Map();
+        for (const item of items) {
+          if (!itemsById.has(item.id)) itemsById.set(item.id, item);
+        }
+      }
+      return itemsById;
+    },
+    get categorySortedItems() {
+      return categorySortedItems ??= [...items].sort(sortAnnouncements);
+    },
     health: {
       category,
       status: bundled ? "bundled" : sourceHealth?.status ?? "unknown",
@@ -269,7 +280,16 @@ function sortAnnouncements(a: Announcement, b: Announcement) {
 }
 
 function sortAnnouncementsByDate(a: Announcement, b: Announcement) {
-  return announcementDates.get(b)! - announcementDates.get(a)!;
+  return getAnnouncementDate(b) - getAnnouncementDate(a);
+}
+
+function getAnnouncementDate(announcement: Announcement) {
+  let date = announcementDates.get(announcement);
+  if (date === undefined) {
+    date = parseAnnouncementDate(announcement.date);
+    announcementDates.set(announcement, date);
+  }
+  return date;
 }
 
 function parseAnnouncementDate(date: string) {

@@ -1,10 +1,10 @@
 import { createElement, type ReactNode } from "react";
 import { getDictionary, type Locale } from "@/lib/i18n";
-import { readUispNotice } from "@/lib/server/uisp-notices";
 import type { UispContentNode } from "@/lib/server/uisp-notice-parser";
 
 export async function UispOriginal({ id, locale }: { id: string; locale: Locale }) {
   const text = getDictionary(locale).pages.announcements;
+  const { readUispNotice } = await import("@/lib/server/uisp-notices");
   const notice = await readUispNotice(id);
 
   if (!notice) {
