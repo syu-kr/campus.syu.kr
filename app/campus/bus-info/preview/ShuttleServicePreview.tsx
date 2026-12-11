@@ -10,13 +10,11 @@ import { useLocale } from "@/app/components/LocaleProvider";
 import { useStopArrivals } from "./use-stop-arrivals";
 import PilotDiagnostics from "./PilotDiagnostics";
 import { getKoreaDateTimeParts } from "@/lib/korea-time";
-import type { BusLocation } from "@/types";
-import type { LiveDataResponse } from "@/types/live-data";
 import { getShuttlePreviewCopy } from "@/lib/i18n/shuttle-preview";
 import { getShuttleServiceCopy } from "@/lib/i18n/shuttle-service-preview";
 import { localizePath } from "@/lib/i18n/routing";
 import { koreaDateKey } from "./preview-timetable";
-import { isShuttleReferenceOnly, receivedLocationState, serviceRoutes, serviceTimetable, type ShuttleServiceData } from "./service-data";
+import { isShuttleReferenceOnly, receivedLocationState, serviceRoutes, serviceTimetable, type ShuttleLocationResponse, type ShuttleServiceData } from "./service-data";
 import { demoDepartures, demoEventTime, demoLocations, demoProgress } from "./service-demo";
 import { defaultServiceRoute, receivedProgress } from "./service-visits";
 import ShuttlePreviewMap from "./ShuttlePreviewMap";
@@ -59,17 +57,19 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
   const positions=useQuery({queryKey:["shuttle-preview-locations",surface],queryFn:({signal})=>withShuttleRequestDeadline(signal,async requestSignal=>{
     const response=await fetch(`${apiBase}/locations`,{cache:"no-store",signal:requestSignal});
     if(!response.ok) throw new Error("Received positions unavailable");
-    return await response.json() as LiveDataResponse<BusLocation[]> & {collection?:string};
+    return await response.json() as ShuttleLocationResponse;
   }),enabled:receive,staleTime:5_000,refetchInterval:receive?shuttleRefreshDelay:false,refetchIntervalInBackground:false,
   retry:(failureCount,error)=>failureCount<1&&error.name!=="TimeoutError"});
   const state=receivedLocationState(receive?positions.data:undefined,receive&&positions.isError,now);
+  const eligible=useMemo(()=>pilotVehicleStatuses(new Date(clockMinute*60_000),data.buses,data.specialPeriods,data.holidays),[clockMinute,data]);
   const fleet=useMemo(()=>{
-    const eligible=pilotVehicleStatuses(new Date(clockMinute*60_000),data.buses,data.specialPeriods,data.holidays);
     const locations=operatingPreview?serviceRoutes.flatMap(item=>demoLocations(item,delayedAt??elapsed,nextAvailable,demoSchedules[item.id]))
       :state.locations.filter(bus=>eligible.get(bus.routeid)?.includes(bus.status));
     return {locations,stale:operatingPreview?delayed:state.stale};
-  },[operatingPreview,elapsed,nextAvailable,delayed,delayedAt,state.locations,state.stale,demoSchedules,clockMinute,data]);
+  },[operatingPreview,elapsed,nextAvailable,delayed,delayedAt,state.locations,state.stale,demoSchedules,eligible]);
   const received=useMemo(()=>({...fleet,locations:fleet.locations.filter(bus=>bus.routeid===route.locationRouteId)}),[fleet,route]);
+  const locationDelayed=receive&&eligible.has(route.locationRouteId)&&!received.locations.length&&
+    (state.globallyDelayed||state.delayedRouteIds.includes(route.locationRouteId));
   const today=serviceTimetable({route,date:koreaDateKey(now),now,data});
   const closed=!operatingPreview&&today.status==="closed";
   const pilotClosed=!collectionOpen||closed||positions.data?.collection==="closed";
@@ -130,6 +130,7 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
     <div className="shuttle-service-columns">
     <section aria-label={copy.routeDetails} className="shuttle-service-route space-y-3">
       <ShuttleStopTimeline route={route} locale={locale} labels={labels} selected={selected} onSelect={selectStop} delayedAt={delayedAt} sample={operatingPreview} closed={closed} arrivals={arrivals} progress={progress} expected={expected} onMapOpen={()=>setMapOpen(true)} />
+      {locationDelayed&&<p role="status" className="px-3 text-sm text-neutral-600">{live.expiredReceipt}</p>}
       {today.status==="unknown"&&<p className="px-3 text-sm text-neutral-600">{live.dateUnknown}</p>}
     </section>
     <ShuttleServiceSchedule key={koreaDateKey(now)} route={route} now={now} data={data} />

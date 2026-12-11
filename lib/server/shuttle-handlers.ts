@@ -1,17 +1,25 @@
-import { pilotPositions } from "./shuttle-pilot";
+import { currentShuttlePositions, pilotPositions } from "./shuttle-pilot";
 import { readShuttleEta } from "./shuttle-eta";
 import { calculateCandidateArrivals, nextStopEtas } from "../shuttle-eta";
+import { SHUTTLE_LOCATION_MAX_AGE_MS } from "../shuttle-location";
 
 const locationHeaders = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 
 export async function handleShuttleLocations(publicCache = false) {
   try {
-    const payload = await pilotPositions(true);
+    const received = await pilotPositions(true);
+    const now = Date.now();
+    const payload = currentShuttlePositions(received, now);
     let cache = locationHeaders["Cache-Control"];
     if (publicCache && payload.success && !payload.stale && payload.sourceStatus === "fresh" && payload.collection !== "closed") {
-      const now = Date.now(), receipt = Date.parse(payload.timestamp);
-      // Collection eligibility changes on minute boundaries; a cached receipt must also stay under 90 seconds.
-      const seconds = Math.min(5, Math.floor((60_000 - now % 60_000) / 1000), Math.floor((receipt + 90_000 - now) / 1000));
+      const receipt = Date.parse(payload.timestamp);
+      const oldest = payload.data.reduce((time, bus) => Math.min(time, bus.measuredAt ?? receipt), receipt);
+      // The cache must expire before the schedule can change or any emitted position ages out.
+      const seconds = Math.min(
+        5,
+        Math.floor((60_000 - now % 60_000) / 1000),
+        Math.floor((oldest + SHUTTLE_LOCATION_MAX_AGE_MS - now) / 1000),
+      );
       if (receipt <= now && seconds > 0) cache = `public, max-age=0, s-maxage=${seconds}, must-revalidate`;
     }
     return Response.json(payload, { headers: { ...locationHeaders, "Cache-Control": cache } });

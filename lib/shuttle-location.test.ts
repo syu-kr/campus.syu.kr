@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toBusLocation } from "./shuttle-location";
+import { hasCurrentShuttleMeasurement, readBusLocation, toBusLocation } from "./shuttle-location";
 
 describe("toBusLocation", () => {
   it("preserves an explicit source measurement time and rejects ambiguous or future times", () => {
@@ -10,6 +10,16 @@ describe("toBusLocation", () => {
     for(const value of ["12:30", "2026-01-01T12:30:00", Date.now()+60_000, NaN, -1]){
       expect(toBusLocation({...input,measuredAt:value})).not.toHaveProperty("measuredAt");
     }
+  });
+
+  it("separates explicitly rejected measurements from the receipt-time fallback", () => {
+    const input = { id: "test-vehicle", name: "test", lat: 37.64, lon: 127.1, status: 2, routeid: 1 };
+    expect(readBusLocation(input)).toMatchObject({ location: { id: input.id } });
+    expect(readBusLocation({ ...input, measuredAt: "unspecified local time" })).toEqual({ rejectedMeasurement: { routeid: 1, status: 2 } });
+    expect(readBusLocation({ ...input, measuredAt: Date.now() + 1_000 })).toEqual({ rejectedMeasurement: { routeid: 1, status: 2 } });
+    const now = Date.now();
+    expect(hasCurrentShuttleMeasurement({ measuredAt: now - 89_999 }, now)).toBe(true);
+    expect(hasCurrentShuttleMeasurement({ measuredAt: now - 90_000 }, now)).toBe(false);
   });
   it("normalizes a valid shuttle location", () => {
     expect(

@@ -2,13 +2,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import type { BusLocation } from "@/types";
-import type { LiveDataResponse } from "@/types/live-data";
 import type { EtaResponse } from "@/lib/shuttle-eta";
 import ShuttleServicePreview from "./ShuttleServicePreview";
 import { testServiceData } from "./service-test-data";
-import type { ShuttleServiceData } from "./service-data";
+import type { ShuttleLocationResponse, ShuttleServiceData } from "./service-data";
 import { pointAlongPath,serviceRoadPaths,serviceVisits } from "./service-visits";
-const positions=vi.hoisted(()=>({data:undefined as LiveDataResponse<BusLocation[]>|undefined,isError:false,isPending:false,isFetching:false,refetch:vi.fn()}));
+const positions=vi.hoisted(()=>({data:undefined as ShuttleLocationResponse|undefined,isError:false,isPending:false,isFetching:false,refetch:vi.fn()}));
 const published=vi.hoisted(()=>({data:undefined as ShuttleServiceData|undefined,isError:false}));
 const predictions=vi.hoisted(()=>({data:{status:"active",arrivals:[]} as EtaResponse,isError:false,isPending:false}));
 const navigation=vi.hoisted(()=>({refresh:vi.fn()}));
@@ -248,6 +247,37 @@ it("passes eligible vehicles from every route to the map without a separate flee
   expect(screen.queryByText(/수신 차량 3대|현재 표시할 차량 위치 없음/)).not.toBeInTheDocument();map();
   expect(JSON.parse(screen.getByTestId("received-map").getAttribute("data-positions")!).map((bus:BusLocation)=>bus.id)).toEqual(["1","2","3"]);
   expect(screen.queryByText(/internal-/)).not.toBeInTheDocument();
+});
+it("shows scoped delay only on its eligible route and hides all markers at the receipt deadline",()=>{
+  const nowISO="2026-10-30T12:15:00+09:00",now=Date.parse(nowISO);
+  const data={...testServiceData,nowISO,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO}};
+  const delayText="위치 자료가 오래되었거나 수신 시각을 확인할 수 없습니다.";
+  positions.data={...positions.data!,timestamp:nowISO,collection:"delayed",sourceStatus:"stale",stale:true,delayedRouteIds:[1]};
+  const view=render(<ShuttleServicePreview data={data}/>);
+  expect(screen.queryByText(delayText)).not.toBeInTheDocument();
+  expect(eta("seokgye-campus-departure")).toHaveTextContent("12:30 출발 예정");
+  fireEvent.click(screen.getByRole("button",{name:"화랑대역 학교행"}));
+  expect(screen.getByText(delayText)).toHaveAttribute("role","status");
+  seokgye();
+  expect(screen.queryByText(delayText)).not.toBeInTheDocument();
+
+  positions.data={...positions.data,collection:"ready",sourceStatus:"fresh",stale:false,
+    data:[{id:"current",name:"current",lat:"37.62",lon:"127.08",status:1,routeid:2,measuredAt:now}]};
+  view.rerender(<ShuttleServicePreview data={data}/>);
+  map();
+  const received=screen.getByTestId("received-map");
+  expect(received.getAttribute("data-positions")).toContain("current");
+  expect(received).toHaveAttribute("data-stale","false");
+  const tick=vi.mocked(setInterval).mock.calls.find(call=>call[1]===1000)![0] as ()=>void;
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime(new Date(now+90_000));
+    act(tick);
+  } finally {vi.useRealTimers();}
+  expect(received).toHaveAttribute("data-positions","[]");
+  expect(received).toHaveAttribute("data-stale","true");
+  expect(screen.getByText(delayText)).toBeVisible();
+  expect(eta("seokgye-campus-departure")).toHaveTextContent("12:30 출발 예정");
 });
 it("disables receiver polling and hides cached vehicles on a KST weekend",()=>{
   positions.data!.data=[{id:"last",name:"last",routeid:1,status:1,lat:"37.62",lon:"127.08"}];
