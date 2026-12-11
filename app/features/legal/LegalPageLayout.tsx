@@ -5,7 +5,7 @@ interface LegalPageHeaderProps {
   title: string;
   description: string;
   noticeTitle?: string;
-  notice: string;
+  notice?: string;
   noticeTone?: "blue" | "red";
 }
 
@@ -30,14 +30,14 @@ export function LegalPageHeader({
     <div className="mb-8">
       <h1 className="text-3xl font-bold text-neutral-900 mb-2">{title}</h1>
       <p className="text-neutral-600">{description}</p>
-      <div
+      {notice && <div
         className={`mt-4 p-4 border rounded-lg ${noticeToneClass[noticeTone]}`}
       >
         {noticeTitle && (
           <p className="text-sm font-semibold mb-2">{noticeTitle}</p>
         )}
         <p className="text-sm">{notice}</p>
-      </div>
+      </div>}
     </div>
   );
 }

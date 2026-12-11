@@ -59,25 +59,42 @@ async function getRequestLocale(): Promise<Locale> {
   return normalizeLocale(headerStore.get(LOCALE_HEADER_NAME));
 }
 
-function SubmissionRetentionNotice({ locale, effective }: { locale: Locale; effective: boolean }) {
+function SubmissionRetentionNotice({ locale }: { locale: Locale }) {
   const english = locale === "en";
   return (
     <aside aria-label={english ? "Submission retention amendment" : "문의·제보 보유기간 개정"} className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900">
       <p className="font-semibold">{english ? "Inquiry and suggestion retention amendment announced November 4, 2026" : "문의·제보 보유기간 개정 공지: 2026년 11월 4일"}</p>
       <p className="mt-2">
         {english
-          ? effective
-            ? "The amended purpose and retention below apply from 00:00 Korean time on December 5, 2026: keep originals and their AI classification results for one year after completion or rejection to refer to previous questions and suggestions, then manually delete them after recording only useful content with personal information removed."
-            : "From 00:00 Korean time on December 5, 2026, originals and their AI classification results will be kept for one year after completion or rejection to refer to previous questions and suggestions, then manually deleted after recording only useful content with personal information removed. Until then, the existing purpose and retention below remain applicable."
-          : effective
-            ? "아래의 문의·제보 처리 목적과 보유기간은 2026년 12월 5일 00:00(한국 시간)부터 적용됩니다. 어떤 질문·제보가 있었는지 참고하기 위해 완료·기각 후 원문과 포함된 AI 분류 결과를 1년 보관하고, 이후 필요한 내용만 개인정보를 제거해 기록한 뒤 원문과 AI 결과를 수동 파기합니다."
-            : "2026년 12월 5일 00:00(한국 시간)부터 어떤 질문·제보가 있었는지 참고하기 위해 완료·기각 후 원문과 포함된 AI 분류 결과를 1년 보관하고, 이후 필요한 내용만 개인정보를 제거해 기록한 뒤 원문과 AI 결과를 수동 파기합니다. 그 전까지 아래 본문의 기존 목적과 보유기간을 유지합니다."}
+          ? "From 00:00 Korean time on December 5, 2026, originals and their AI classification results will be kept for one year after completion or rejection to refer to previous questions and suggestions, then manually deleted after recording only useful content with personal information removed. Until then, the existing purpose and retention below remain applicable."
+          : "2026년 12월 5일 00:00(한국 시간)부터 어떤 질문·제보가 있었는지 참고하기 위해 완료·기각 후 원문과 포함된 AI 분류 결과를 1년 보관하고, 이후 필요한 내용만 개인정보를 제거해 기록한 뒤 원문과 AI 결과를 수동 파기합니다. 그 전까지 아래 본문의 기존 목적과 보유기간을 유지합니다."}
       </p>
       <p className="mt-2">{english ? "Dedicated contact and browser-information fields are manually cleared when completion/rejection review ends. This does not remove personal information embedded in the original. The notice alone does not authorize extending retention of existing submissions." : "완료·기각 검토가 끝나면 전용 연락처·브라우저 정보는 수동으로 정리합니다. 원문 안의 개인정보까지 제거되는 것은 아니며, 이 공지만으로 기존 자료의 보존을 연장하지 않습니다."}</p>
       <Link href={localizePath("/service/notices/022-submission-retention", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
         {english ? "Existing and amended purposes, retention, and deletion requests" : "기존·개정 목적과 보유기간, 삭제 요청 안내"}
       </Link>
     </aside>
+  );
+}
+
+function PrivacyRevisionHistory({ locale }: { locale: Locale }) {
+  const english = locale === "en";
+  return (
+    <div className="text-sm">
+      <h3 className="font-semibold">{english ? "Revision history" : "개정 이력"}</h3>
+      <ul>
+        <li>
+          <Link href={localizePath("/service/notices/022-submission-retention", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+            {english ? "December 5, 2026 inquiry and suggestion retention amendment" : "2026년 12월 5일 문의·제보 보유기간 개정 공지"}
+          </Link>
+        </li>
+        <li>
+          <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+            {english ? "Policy clarification notice and Terms amendment" : "설명 정정 및 이용약관 개정 공지"}
+          </Link>
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -256,11 +273,10 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
       <LegalPageHeader
         title="Privacy Policy"
         description="Privacy policy for the SYU CAMPUS service."
-        noticeTitle="Effective Date"
-        notice={`This English version is provided for convenience. If it differs from the Korean Privacy Policy, the Korean version applies. Effective March 23, 2026. Last updated ${lastUpdated}.`}
+        notice="This English version is provided for convenience. If it differs from the Korean Privacy Policy, the Korean version applies."
       />
 
-      <SubmissionRetentionNotice locale="en" effective={retentionEffective} />
+      {!retentionEffective && <SubmissionRetentionNotice locale="en" />}
       {analyticsRevisionDate && <AnalyticsPrivacyNotice locale="en" date={analyticsRevisionDate} />}
       <PrivacyContents english />
 
@@ -587,22 +603,7 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
               user rights are announced in advance or when legally required,
               and consent is obtained separately where required by law.
             </p>
-            <p className="text-sm text-neutral-600">
-              November 3, 2026 clarification: corrected who writes a suggestion
-              note and when edit/deletion tokens are sent, clarified analytics
-              cookies and refusal methods, and removed an unrelated hosting-plan
-              example. This clarification does not add collection or change
-              service retention periods.
-            </p>
-            <p className="text-sm">
-              <Link href={localizePath("/service/notices/021-policy-clarifications", "en")} className="inline-flex min-h-11 items-center text-primary-700 underline">
-                Policy clarification notice and Terms amendment
-              </Link>
-            </p>
-            <p className="text-sm">
-              November 4, 2026 advance notice: the inquiry and suggestion purpose and retention amendment takes effect at 00:00 Korean time on December 5, 2026.
-              {" "}<Link href={localizePath("/service/notices/022-submission-retention", "en")} className="inline-flex min-h-11 items-center text-primary-700 underline">Inquiry and suggestion retention amendment</Link>
-            </p>
+            <PrivacyRevisionHistory locale="en" />
             <div className="p-3 bg-neutral-50 border border-neutral-200 rounded">
               <p className="text-xs text-neutral-600">
                 <strong>Effective date</strong>: March 23, 2026
@@ -636,22 +637,15 @@ export default async function PrivacyPage() {
     return <EnglishPrivacyPage retentionEffective={retentionEffective} analyticsRevisionDate={analyticsRevisionDate} />;
   }
   const lastUpdated = analyticsRevisionDate ?? (retentionEffective ? "2026년 12월 5일" : "2026년 11월 3일");
-  const effectiveNotice = analyticsRevisionDate
-    ? `본 개인정보처리방침은 2026년 3월 23일부터 시행되었습니다. 최종 개정일은 ${lastUpdated}입니다.`
-    : retentionEffective
-      ? "본 개인정보처리방침은 2026년 3월 23일부터 시행되었습니다. 문의·제보 처리 목적과 보유기간 개정은 2026년 12월 5일부터 적용됩니다."
-      : "본 개인정보처리방침은 2026년 3월 23일부터 시행되었으며, 2026년 11월 3일 기존 동작에 맞춰 설명을 정정했습니다. 수집 범위와 서비스 보유기간은 변경하지 않았습니다.";
 
   return (
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title="개인정보처리방침"
         description="SYU CAMPUS 서비스 개인정보처리방침입니다."
-        noticeTitle="시행일"
-        notice={effectiveNotice}
       />
 
-      <SubmissionRetentionNotice locale="ko" effective={retentionEffective} />
+      {!retentionEffective && <SubmissionRetentionNotice locale="ko" />}
       {analyticsRevisionDate && <AnalyticsPrivacyNotice locale="ko" date={analyticsRevisionDate} />}
       <PrivacyContents />
 
@@ -1492,21 +1486,7 @@ export default async function PrivacyPage() {
               변경 사항은 본 페이지에 공시되며, 중대한 변경의 경우 사전 공지를
               통해 알려드립니다.
             </p>
-            <p className="text-sm text-neutral-600">
-              2026년 11월 3일 설명 정정: 제보 메모의 작성자와 편집·삭제 토큰의
-              전송 시점, 분석 쿠키와 거부 방법을 명확히 하고 관련 없는 호스팅
-              요금제 예시를 삭제했습니다. 수집 항목을 추가하거나 서비스의
-              보유기간을 변경하는 정정은 아닙니다.
-            </p>
-            <p className="text-sm">
-              <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
-                설명 정정 및 이용약관 개정 공지
-              </Link>
-            </p>
-            <p className="text-sm">
-              2026년 11월 4일 사전 공지: 문의·제보 처리 목적과 보유기간 개정은 2026년 12월 5일 00:00(한국 시간)부터 시행합니다.
-              {" "}<Link href={localizePath("/service/notices/022-submission-retention", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">문의·제보 보유기간 개정 공지</Link>
-            </p>
+            <PrivacyRevisionHistory locale={locale} />
             <div className="p-3 bg-neutral-50 border border-neutral-200 rounded mt-3">
               <p className="text-xs text-neutral-600">
                 <strong>시행일</strong>: 2026년 3월 23일
