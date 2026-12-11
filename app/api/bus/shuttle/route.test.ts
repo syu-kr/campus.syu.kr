@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import http from "node:http";
 import https from "node:https";
+import net from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const challengeHtml = `window.BUS_CHALLENGE = {
@@ -46,6 +47,7 @@ function mockUpstream(
         if (!next) throw new Error("Unexpected upstream request");
         const response = new EventEmitter() as http.IncomingMessage;
         response.statusCode = next.status;
+        response.destroy = () => response;
         callback(response);
         response.emit("data", Buffer.from(next.body));
         response.emit("end");
@@ -66,6 +68,32 @@ function configureEndpoint(origin: string) {
   vi.stubEnv("SHUTTLE_USER_AGENT", "test-shuttle-client");
   vi.stubEnv("SHUTTLE_CHALLENGE_SALT", "test-salt");
   vi.stubEnv("SHUTTLE_TRACE_HEADER_COMPAT_HOST", "upstream.example.com");
+}
+
+async function withLoopback(server: net.Server, run: (port: number) => Promise<void>) {
+  const sockets = new Set<net.Socket>();
+  server.on("connection", socket => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
+  });
+  const listening = once(server, "listening");
+  server.listen(0, "127.0.0.1");
+  await listening;
+  try {
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing loopback port");
+    await run(address.port);
+  } finally {
+    const closed = once(server, "close");
+    server.close();
+    for (const socket of sockets) socket.destroy();
+    await closed;
+  }
+}
+
+function phaseWarnings() {
+  return vi.mocked(console.warn).mock.calls.filter(([tag]) => tag === "[shuttle-phase]")
+    .map(([, details]) => JSON.parse(String(details)));
 }
 
 describe("GET /api/bus/shuttle", () => {
@@ -136,6 +164,7 @@ describe("GET /api/bus/shuttle", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -236,4 +265,124 @@ describe("GET /api/bus/shuttle", () => {
     expect((await GET()).status).toBe(502);
     expect(sent).toHaveLength(method === "GET" ? 1 : 2);
   });
+
+  it.each(["socket", "dns", "connect", "headers"] as const)("classifies a timeout while waiting for %s", async waitStage => {
+    configureEndpoint("http://upstream.example.com");
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+    const request = new EventEmitter() as http.ClientRequest;
+    request.reusedSocket = waitStage === "headers";
+    const socket = Object.assign(new EventEmitter(), { connecting: !request.reusedSocket });
+    request.removeHeader = () => {};
+    request.setTimeout = () => request;
+    request.end = (() => {
+      queueMicrotask(() => {
+        if (waitStage !== "socket") request.emit("socket", socket);
+        if (waitStage === "connect") socket.emit("lookup", null, "127.0.0.1", 4, "upstream.example.com");
+        deadline.abort(new DOMException("Timed out", "TimeoutError"));
+        request.emit("error", new Error("Aborted while waiting"));
+        request.emit("close");
+      });
+      return request;
+    }) as typeof request.end;
+    const open = vi.spyOn(http, "request").mockReturnValue(request);
+    const { GET } = await import("./route");
+
+    expect((await GET()).status).toBe(502);
+    expect(timeout).toHaveBeenCalledWith(3500);
+    expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ signal: deadline.signal }), expect.any(Function));
+    expect(phaseWarnings()).toMatchObject([{ phase: "html", outcome: "timeout", waitStage, durationMs: expect.any(Number) }]);
+    expect(socket.eventNames()).toEqual([]);
+  });
+
+  it.each(["tls", "headers"] as const)("identifies a real upstream HTML stall at %s", async waitStage => {
+    let connections = 0;
+    const server = waitStage === "tls" ? net.createServer() : http.createServer(() => {});
+    server.on("connection", () => { connections++; });
+    await withLoopback(server, async port => {
+      configureEndpoint(`${waitStage === "tls" ? "https" : "http"}://127.0.0.1:${port}`);
+      const { GET } = await import("./route");
+
+      expect((await GET()).status).toBe(502);
+      expect(connections).toBe(1);
+      const warnings = phaseWarnings();
+      expect(warnings).toMatchObject([{ phase: "html", outcome: "timeout", waitStage, durationMs: expect.any(Number) }]);
+      expect(warnings[0].durationMs).toBeGreaterThanOrEqual(3400);
+      expect(warnings[0].durationMs).toBeLessThan(6000);
+    });
+  }, 10_000);
+
+  it("bounds a continuously trickling positions response and lets the next lookup recover", async () => {
+    const methods: (string | undefined)[] = [];
+    const locationsJson = JSON.stringify({ returnCode: "200", data: [] });
+    let chunks = 0;
+    const server = http.createServer((request, response) => {
+      methods.push(request.method);
+      if (request.method === "GET") {
+        response.end(challengeHtml);
+        return;
+      }
+      if (methods.length !== 2) {
+        response.end(locationsJson);
+        return;
+      }
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.write(" ");
+      const trickle = setInterval(() => {
+        chunks++;
+        if (chunks === 25) {
+          response.end(locationsJson);
+          clearInterval(trickle);
+        } else {
+          response.write(" ");
+        }
+      }, 200);
+      response.once("close", () => clearInterval(trickle));
+    });
+    await withLoopback(server, async port => {
+      configureEndpoint(`http://127.0.0.1:${port}`);
+      const { GET } = await import("./route");
+
+      const stalled = await GET();
+      expect(stalled.status).toBe(502);
+      expect(await stalled.json()).toMatchObject({ success: false, sourceStatus: "error" });
+      expect(chunks).toBeGreaterThan(2);
+      expect(chunks).toBeLessThan(25);
+      const warnings = phaseWarnings();
+      expect(warnings).toMatchObject([{ phase: "positions", outcome: "timeout", waitStage: "body", durationMs: expect.any(Number) }]);
+      expect(warnings[0].durationMs).toBeGreaterThanOrEqual(3400);
+      expect(warnings[0].durationMs).toBeLessThan(6000);
+
+      const recovered = await GET();
+      expect(recovered.status).toBe(200);
+      expect(await recovered.json()).toMatchObject({ success: true, data: [], stale: false });
+      expect(methods).toEqual(["GET", "POST", "GET", "POST"]);
+    });
+  }, 10_000);
+
+  it("reports a 403 at the headers and applies cooldown while the positions body is still open", async () => {
+    const methods: (string | undefined)[] = [];
+    const server = http.createServer((request, response) => {
+      methods.push(request.method);
+      if (request.method === "GET") {
+        response.end(challengeHtml);
+      } else {
+        response.writeHead(403, { "Content-Type": "text/plain" });
+        response.flushHeaders();
+      }
+    });
+    await withLoopback(server, async port => {
+      configureEndpoint(`http://127.0.0.1:${port}`);
+      const { GET } = await import("./route");
+
+      const blocked = await GET();
+      expect(blocked.status).toBe(502);
+      expect(await blocked.json()).toMatchObject({ success: false, sourceStatus: "error" });
+      const warnings = phaseWarnings();
+      expect(warnings).toMatchObject([{ phase: "positions", outcome: "upstream", status: 403, durationMs: expect.any(Number) }]);
+      expect(warnings[0].durationMs).toBeLessThan(2000);
+      expect((await GET()).status).toBe(502);
+      expect(methods).toEqual(["GET", "POST"]);
+    });
+  }, 10_000);
 });
