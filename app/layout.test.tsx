@@ -37,6 +37,8 @@ function runAnalyticsBootstrap(
 ) {
   const analyticsWindow = {
     location: new URL(href),
+    history: { pushState: vi.fn(), replaceState: vi.fn() },
+    localStorage: { getItem: vi.fn(() => null) },
     dataLayer: undefined as IArguments[] | undefined,
     gtag: undefined as ((...args: unknown[]) => void) | undefined,
     [ANALYTICS_DISABLE_KEY]: disabled,
@@ -50,7 +52,12 @@ function runAnalyticsBootstrap(
     createElement: vi.fn(() => ({})),
   };
   new Function("window", "document", script)(analyticsWindow, analyticsDocument);
-  return { analyticsWindow, analyticsDocument };
+  const dispatchWindowLoad = () => {
+    const listener = analyticsWindow.addEventListener.mock.calls.find(([event]) => event === "load");
+    expect(listener).toBeDefined();
+    listener![1]();
+  };
+  return { analyticsWindow, analyticsDocument, dispatchWindowLoad };
 }
 
 async function getAnalyticsScript() {
@@ -120,7 +127,7 @@ describe("search engine ownership verification", () => {
   });
 });
 
-describe("Meet invitation analytics privacy", () => {
+describe("Site analytics privacy", () => {
   it.each(["http://127.0.0.1:4180/", "https://campus-preview.example/", "https://campus.syu.kr.attacker.test/"])("does not initialize analytics outside the production host (%s)", async (href) => {
     const { analyticsWindow, analyticsDocument } = runAnalyticsBootstrap(await getAnalyticsScript(), href);
     expect(analyticsWindow.dataLayer).toBeUndefined();
@@ -186,7 +193,7 @@ describe("Meet invitation analytics privacy", () => {
   });
 
   it.each(["/", "/en"])("waits for window load and the delay before loading the public tag (%s)", async (pathname) => {
-    const { analyticsWindow, analyticsDocument } = runAnalyticsBootstrap(
+    const { analyticsWindow, analyticsDocument, dispatchWindowLoad } = runAnalyticsBootstrap(
       await getAnalyticsScript(), `https://campus.syu.kr${pathname}`, "", false, "loading",
     );
     expect(analyticsWindow.gtag).toEqual(expect.any(Function));
@@ -194,8 +201,7 @@ describe("Meet invitation analytics privacy", () => {
     expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
     expect(analyticsWindow.addEventListener).toHaveBeenCalledWith("load", expect.any(Function), { once: true });
 
-    const scheduleLoad = analyticsWindow.addEventListener.mock.calls[0][1];
-    scheduleLoad();
+    dispatchWindowLoad();
     expect(analyticsWindow.setTimeout).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 4000);
     expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
 
@@ -207,20 +213,25 @@ describe("Meet invitation analytics privacy", () => {
   });
 
   it("honors a privacy lock enabled while waiting for window load", async () => {
-    const { analyticsWindow, analyticsDocument } = runAnalyticsBootstrap(
+    const { analyticsWindow, analyticsDocument, dispatchWindowLoad } = runAnalyticsBootstrap(
       await getAnalyticsScript(), "https://campus.syu.kr/more", "", false, "loading",
     );
     analyticsWindow[ANALYTICS_DISABLE_KEY] = true;
-    analyticsWindow.addEventListener.mock.calls[0][1]();
+    dispatchWindowLoad();
     analyticsWindow.setTimeout.mock.calls[0][0]();
 
     expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
   });
 
-  it.each(["/more/meet/dummy-private-invite", "/en/more/meet/dummy-private-invite/"])(
-    "removes the previous invitation from a public document's referrer (%s)", async (pathname) => {
+  it.each([
+    "/more/meet/dummy-private-invite",
+    "/en/more/meet/dummy-private-invite/",
+    "/campus/roommates/verify/finish",
+    "/en/campus/roommates/verify/finish",
+  ])(
+    "removes the previous sensitive path from a public document's referrer (%s)", async (pathname) => {
       const { analyticsWindow } = runAnalyticsBootstrap(
-        await getAnalyticsScript(), "https://campus.syu.kr/more?filter=value#section",
+        await getAnalyticsScript(), "https://campus.syu.kr/more",
         `https://campus.syu.kr${pathname}?private=query#fragment`,
       );
       const commands = analyticsWindow.dataLayer?.map((args) => Array.from(args));
@@ -228,13 +239,13 @@ describe("Meet invitation analytics privacy", () => {
         "config", "G-SD8QFQWFVQ",
         { page_location: "https://campus.syu.kr/more", page_referrer: "https://campus.syu.kr" },
       ]);
-      expect(JSON.stringify(commands)).not.toContain("dummy-private-invite");
+      expect(JSON.stringify(commands)).not.toContain(pathname);
     },
   );
 
   it("preserves the public queue, global gtag, and query/hash removal", async () => {
     const { analyticsWindow, analyticsDocument } = runAnalyticsBootstrap(
-      await getAnalyticsScript(), "https://campus.syu.kr/more/meet?private=query#fragment",
+      await getAnalyticsScript(), "https://campus.syu.kr/more/meet",
       "https://example.test/public?private=query#fragment",
     );
     const commands = analyticsWindow.dataLayer?.map((args) => Array.from(args));

@@ -13,10 +13,7 @@ import { createPageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 
 const SUBMISSION_RETENTION_EFFECTIVE_AT = Date.parse("2026-12-05T00:00:00+09:00");
-
-function submissionRetentionIsEffective() {
-  return Date.now() >= SUBMISSION_RETENTION_EFFECTIVE_AT;
-}
+const ANALYTICS_PRIVACY_EFFECTIVE_AT = Date.parse("2026-12-11T00:00:00+09:00");
 
 const policySections = [
   ["개인정보의 처리 목적", "Purposes of Processing"],
@@ -79,6 +76,23 @@ function SubmissionRetentionNotice({ locale, effective }: { locale: Locale; effe
       <p className="mt-2">{english ? "Dedicated contact and browser-information fields are manually cleared when completion/rejection review ends. This does not remove personal information embedded in the original. The notice alone does not authorize extending retention of existing submissions." : "완료·기각 검토가 끝나면 전용 연락처·브라우저 정보는 수동으로 정리합니다. 원문 안의 개인정보까지 제거되는 것은 아니며, 이 공지만으로 기존 자료의 보존을 연장하지 않습니다."}</p>
       <Link href={localizePath("/service/notices/022-submission-retention", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
         {english ? "Existing and amended purposes, retention, and deletion requests" : "기존·개정 목적과 보유기간, 삭제 요청 안내"}
+      </Link>
+    </aside>
+  );
+}
+
+function AnalyticsPrivacyNotice({ locale, date }: { locale: Locale; date: string }) {
+  const english = locale === "en";
+  return (
+    <aside aria-label={english ? "Analytics privacy amendment" : "분석 수집 및 쿠키 안내 개정"} className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900">
+      <p className="font-semibold">{english ? `Analytics privacy amendment effective ${date} (Korean time)` : `분석 수집 및 쿠키 안내 개정 시행일: ${date}(한국 시간)`}</p>
+      <p className="mt-2">
+        {english
+          ? "Google Analytics is on by default. You can turn off future collection in this browser. If browser storage cannot save your opt-out, a first-party cookie remembers it for up to 365 days."
+          : "Google Analytics는 기본으로 켜져 있으며 이 브라우저의 향후 분석 수집을 끌 수 있습니다. 브라우저 저장소에 거부 선택을 저장할 수 없으면 자사 쿠키로 최대 365일간 기억합니다."}
+      </p>
+      <Link href={localizePath("/more/privacy", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+        {english ? "Open analytics settings" : "분석 수집 설정 열기"}
       </Link>
     </aside>
   );
@@ -232,17 +246,22 @@ function RoommateOverseasProcessing({ english = false }: { english?: boolean }) 
   );
 }
 
-function EnglishPrivacyPage({ retentionEffective }: { retentionEffective: boolean }) {
+function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
+  retentionEffective: boolean;
+  analyticsRevisionDate: string | null;
+}) {
+  const lastUpdated = analyticsRevisionDate ?? (retentionEffective ? "December 5, 2026" : "November 3, 2026");
   return (
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title="Privacy Policy"
         description="Privacy policy for the SYU CAMPUS service."
         noticeTitle="Effective Date"
-        notice={`This English version is provided for convenience. If it differs from the Korean Privacy Policy, the Korean version applies. Effective March 23, 2026. Last updated ${retentionEffective ? "December 5, 2026" : "November 3, 2026"}.`}
+        notice={`This English version is provided for convenience. If it differs from the Korean Privacy Policy, the Korean version applies. Effective March 23, 2026. Last updated ${lastUpdated}.`}
       />
 
       <SubmissionRetentionNotice locale="en" effective={retentionEffective} />
+      {analyticsRevisionDate && <AnalyticsPrivacyNotice locale="en" date={analyticsRevisionDate} />}
       <PrivacyContents english />
 
       <div className="mb-8 space-y-6 [&_li]:leading-relaxed [&_p]:leading-relaxed">
@@ -442,6 +461,10 @@ function EnglishPrivacyPage({ retentionEffective }: { retentionEffective: boolea
               email storage and removal are explained in Article 2.
             </p>
             <p className="text-sm text-neutral-600">
+              The language preference cookie remembers your choice of Korean or
+              English for up to 365 days.
+            </p>
+            <p className="text-sm text-neutral-600">
               Google Analytics uses first-party cookies: _ga distinguishes
               visitors, and _ga_&lt;id&gt; maintains session state. Cookie expiry
               and Analytics event retention are separate settings. Blocking
@@ -449,6 +472,15 @@ function EnglishPrivacyPage({ retentionEffective }: { retentionEffective: boolea
               cookies, and clearing cookies alone does not stop all analytics
               requests. Blocking this site&apos;s cookies can also prevent roommate
               sign-in; blocking third-party cookies may limit map features.
+            </p>
+            <p className="text-sm text-neutral-600">
+              Google Analytics is enabled by default. Turn off future collection
+              in this browser under{" "}
+              <Link href="/en/more/privacy" className="text-primary-700 underline">Notifications and Privacy</Link>.
+              If browser storage cannot save your choice, this site uses a
+              first-party opt-out cookie for up to 365 days. If neither is
+              available, the setting applies to the current page only. Existing
+              cookies and previously collected data follow their own retention settings.
             </p>
             <p className="text-sm text-neutral-600">
               On supported desktop browsers, Google&apos;s{" "}
@@ -575,7 +607,7 @@ function EnglishPrivacyPage({ retentionEffective }: { retentionEffective: boolea
               <p className="text-xs text-neutral-600">
                 <strong>Effective date</strong>: March 23, 2026
                 <br />
-                <strong>Last updated</strong>: {retentionEffective ? "December 5, 2026" : "November 3, 2026"}
+                <strong>Last updated</strong>: {lastUpdated}
               </p>
             </div>
           </div>
@@ -585,13 +617,30 @@ function EnglishPrivacyPage({ retentionEffective }: { retentionEffective: boolea
   );
 }
 
-export default async function PrivacyPage() {
+async function getPrivacyPageContext() {
   const locale = await getRequestLocale();
-  const retentionEffective = submissionRetentionIsEffective();
+  return { locale, now: Date.now() };
+}
+
+export default async function PrivacyPage() {
+  const { locale, now } = await getPrivacyPageContext();
+  const retentionEffective = now >= SUBMISSION_RETENTION_EFFECTIVE_AT;
+  const analyticsRevisionDate = now >= ANALYTICS_PRIVACY_EFFECTIVE_AT
+    ? new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ko-KR", {
+      dateStyle: "long",
+      timeZone: "Asia/Seoul",
+    }).format(ANALYTICS_PRIVACY_EFFECTIVE_AT)
+    : null;
 
   if (locale === "en") {
-    return <EnglishPrivacyPage retentionEffective={retentionEffective} />;
+    return <EnglishPrivacyPage retentionEffective={retentionEffective} analyticsRevisionDate={analyticsRevisionDate} />;
   }
+  const lastUpdated = analyticsRevisionDate ?? (retentionEffective ? "2026년 12월 5일" : "2026년 11월 3일");
+  const effectiveNotice = analyticsRevisionDate
+    ? `본 개인정보처리방침은 2026년 3월 23일부터 시행되었습니다. 최종 개정일은 ${lastUpdated}입니다.`
+    : retentionEffective
+      ? "본 개인정보처리방침은 2026년 3월 23일부터 시행되었습니다. 문의·제보 처리 목적과 보유기간 개정은 2026년 12월 5일부터 적용됩니다."
+      : "본 개인정보처리방침은 2026년 3월 23일부터 시행되었으며, 2026년 11월 3일 기존 동작에 맞춰 설명을 정정했습니다. 수집 범위와 서비스 보유기간은 변경하지 않았습니다.";
 
   return (
     <Container className="py-6 sm:py-8">
@@ -599,10 +648,11 @@ export default async function PrivacyPage() {
         title="개인정보처리방침"
         description="SYU CAMPUS 서비스 개인정보처리방침입니다."
         noticeTitle="시행일"
-        notice={retentionEffective ? "본 개인정보처리방침은 2026년 3월 23일부터 시행되었습니다. 문의·제보 처리 목적과 보유기간 개정은 2026년 12월 5일부터 적용됩니다." : "본 개인정보처리방침은 2026년 3월 23일부터 시행되었으며, 2026년 11월 3일 기존 동작에 맞춰 설명을 정정했습니다. 수집 범위와 서비스 보유기간은 변경하지 않았습니다."}
+        notice={effectiveNotice}
       />
 
       <SubmissionRetentionNotice locale="ko" effective={retentionEffective} />
+      {analyticsRevisionDate && <AnalyticsPrivacyNotice locale="ko" date={analyticsRevisionDate} />}
       <PrivacyContents />
 
       <div className="mb-8 space-y-6 [&_li]:leading-relaxed [&_p]:leading-relaxed">
@@ -1077,9 +1127,21 @@ export default async function PrivacyPage() {
                 인증 대기 이메일의 브라우저 저장·삭제 기준은 제2조에 따릅니다.
               </p>
               <p className="text-sm text-neutral-600 mb-3">
+                언어 설정 쿠키는 선택한 한국어 또는 영어를 최대 365일 기억합니다.
+              </p>
+              <p className="text-sm text-neutral-600 mb-3">
                 Google Analytics는 이용자 구분을 위한 자사 쿠키 _ga와 세션
                 상태 유지를 위한 _ga_&lt;id&gt;를 사용합니다. 쿠키 만료와 분석
                 이벤트 보유기간은 별도 설정입니다.
+              </p>
+              <p className="text-sm text-neutral-600 mb-3">
+                Google Analytics는 기본으로 켜져 있습니다.{" "}
+                <Link href="/more/privacy" className="text-primary-700 underline">알림 및 개인정보</Link>
+                에서 이 브라우저의 향후 분석 수집을 끌 수 있습니다. 브라우저
+                저장소에 선택을 저장할 수 없으면 이 사이트의 분석 거부 쿠키로
+                최대 365일간 기억합니다. 두 곳에 모두 저장할 수 없으면 현재
+                페이지에만 적용됩니다. 기존 쿠키와 이미 수집한 데이터는 각각의
+                보존 설정에 따릅니다.
               </p>
               <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded border border-gray-200">
                 <p>
@@ -1449,7 +1511,7 @@ export default async function PrivacyPage() {
               <p className="text-xs text-neutral-600">
                 <strong>시행일</strong>: 2026년 3월 23일
                 <br />
-                <strong>최종 개정일</strong>: {retentionEffective ? "2026년 12월 5일" : "2026년 11월 3일"}
+                <strong>최종 개정일</strong>: {lastUpdated}
               </p>
             </div>
           </div>

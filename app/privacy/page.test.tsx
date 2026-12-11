@@ -16,6 +16,46 @@ beforeEach(() => {
 });
 
 describe.each(["ko", "en"])("privacy policy (%s)", (locale) => {
+  it("documents the language cookie and links to the browser analytics choice", async () => {
+    request.locale = locale;
+    render(await PrivacyPage());
+    expect(screen.getByText(locale === "en"
+      ? /language preference cookie.*365 days/
+      : /언어 설정 쿠키는.*365일/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: locale === "en" ? "Notifications and Privacy" : "알림 및 개인정보" }))
+      .toHaveAttribute("href", locale === "en" ? "/en/more/privacy" : "/more/privacy");
+  });
+
+  it.each([
+    ["2026-12-10T23:59:59.999+09:00", false],
+    ["2026-12-11T00:00:00+09:00", true],
+  ] as const)("changes the analytics notice and revision date at the Korean-time boundary: %s", async (now, effective) => {
+    request.locale = locale;
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+    const { container } = render(await PrivacyPage());
+    const english = locale === "en";
+    const originalDate = english ? "March 23, 2026" : "2026년 3월 23일";
+    const retentionDate = english ? "December 5, 2026" : "2026년 12월 5일";
+    const analyticsDate = english ? "December 11, 2026" : "2026년 12월 11일";
+    const changes = container.querySelector("#privacy-article-11") as HTMLElement;
+    const updatedLabel = english ? "Last updated" : "최종 개정일";
+    expect(within(changes).getByText(updatedLabel).parentElement)
+      .toHaveTextContent(`${updatedLabel}: ${effective ? analyticsDate : retentionDate}`);
+    expect(changes).toHaveTextContent(originalDate);
+    const retentionNotice = screen.getByRole("complementary", { name: english ? "Submission retention amendment" : "문의·제보 보유기간 개정" });
+    expect(retentionNotice).toHaveTextContent(retentionDate);
+    const analyticsNotice = screen.queryByRole("complementary", { name: english ? "Analytics privacy amendment" : "분석 수집 및 쿠키 안내 개정" });
+    if (!effective) {
+      expect(analyticsNotice).not.toBeInTheDocument();
+      return;
+    }
+    expect(analyticsNotice).toHaveTextContent(analyticsDate);
+    expect(analyticsNotice).toHaveTextContent(english ? "on by default" : "기본으로 켜져");
+    expect(analyticsNotice).toHaveTextContent(english ? "365 days" : "365일");
+    expect(within(analyticsNotice as HTMLElement).getByRole("link", { name: english ? "Open analytics settings" : "분석 수집 설정 열기" }))
+      .toHaveAttribute("href", english ? "/en/more/privacy" : "/more/privacy");
+  });
+
   it("links the contents to all eleven articles in their existing order", async () => {
     request.locale = locale;
     const { container } = render(await PrivacyPage());

@@ -1,5 +1,22 @@
 import type { Breadcrumb, Event } from "@sentry/nextjs";
 
+// Sentry can receive encoded static segments while retaining the original URL spelling.
+function encodedPath(path: string) {
+  return path.replace(/[a-z0-9-]/g, (character) => {
+    const hex = character.charCodeAt(0).toString(16).replace(/[a-f]/g, (digit) => `[${digit}${digit.toUpperCase()}]`);
+    return `(?:${character}|%${hex})`;
+  });
+}
+
+const optionalLocale = `(?:${encodedPath("/en")})?`;
+const roommatePage = `${optionalLocale}${encodedPath("/campus/roommates/")}`;
+const identifier = "([^/\\s]+)";
+const privateAuthPath = new RegExp(`${roommatePage}${encodedPath("verify/finish")}(?:[/?#]|$)`);
+const meetIdentifierPath = new RegExp(`(${optionalLocale}${encodedPath("/more/meet/")}|${encodedPath("/api/meet/rooms/")})${identifier}`, "g");
+const timetableIdentifierPath = new RegExp(`(${encodedPath("/api/lecture/timetable/shares/")})${identifier}`, "g");
+const roommateIdentifierPath = new RegExp(`(${roommatePage}|${encodedPath("/api/roommates/posts/")})${identifier}`, "g");
+const firebaseRegistrationPath = new RegExp(`(https://fcmregistrations\\.googleapis\\.com${encodedPath("/v1/projects/")}${identifier}${encodedPath("/registrations/")})${identifier}`, "gi");
+
 export function scrubSentryEvent<T extends Event>(event: T): T {
   delete event.user;
   if (event.transaction) event.transaction = scrubUrl(event.transaction);
@@ -17,7 +34,10 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
     delete event.request.query_string;
   }
 
-  event.breadcrumbs = event.breadcrumbs?.map(scrubSentryBreadcrumb);
+  event.breadcrumbs = event.breadcrumbs?.flatMap((breadcrumb) => {
+    const scrubbed = scrubSentryBreadcrumb(breadcrumb);
+    return scrubbed ? [scrubbed] : [];
+  });
   event.spans = event.spans?.map((span) => ({
     ...span,
     description: span.description ? scrubUrl(span.description) : span.description,
@@ -29,12 +49,14 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
 }
 
 export function isPrivateRoommateAuthEvent(event: Event) {
-  const pathPattern = /\/(?:en\/)?campus\/roommates\/verify\/finish(?:[/?#]|$)/;
-  return pathPattern.test(event.request?.url ?? "") || pathPattern.test(event.transaction ?? "") ||
-    (typeof window !== "undefined" && pathPattern.test(window.location.pathname));
+  return [event.request?.url, event.transaction, event.contexts?.nextjs?.request_path,
+    typeof window === "undefined" ? undefined : window.location.pathname]
+    .some((path) => typeof path === "string" && privateAuthPath.test(path.split(/[?#]/, 1)[0]));
 }
 
 export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb) {
+  // Console messages and arguments can contain private URLs and arbitrary data.
+  if (breadcrumb.category === "console") return null;
   if (!breadcrumb.data) return breadcrumb;
 
   return {
@@ -53,11 +75,36 @@ export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb) {
 function scrubUrl(value: string) {
   return value.split(/[?#]/, 1)[0]
     .replace(
-      /(\/(?:(?:en\/)?more\/meet|api\/meet\/rooms)\/)(?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+(?=\/|\s|$)/g,
-      "$1[Filtered]",
+      meetIdentifierPath,
+      (path, prefix: string, segment: string) =>
+        decodePathSegment(segment) === "[roomId]" ? path : `${prefix}[Filtered]`,
     )
     .replace(
-      /(https:\/\/fcmregistrations\.googleapis\.com\/v1\/projects\/[^/\s]+\/registrations\/)[^/\s]+/gi,
+      timetableIdentifierPath,
+      (path, prefix: string, segment: string) =>
+        decodePathSegment(segment) === "[shareId]" ? path : `${prefix}[Filtered]`,
+    )
+    .replace(
+      roommateIdentifierPath,
+      (path, prefix: string, segment: string) => {
+        const route = decodePathSegment(segment);
+        const isStatic = route === "me" || (
+          decodePathSegment(prefix)?.endsWith("/campus/roommates/") && (route === "new" || route === "verify")
+        );
+        return route === "[postId]" || isStatic ? path : `${prefix}[Filtered]`;
+      },
+    )
+    .replace(
+      firebaseRegistrationPath,
       "$1[Filtered]",
     );
+}
+
+function decodePathSegment(segment: string) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    // Rejected input can still appear in a fetch breadcrumb.
+    return undefined;
+  }
 }

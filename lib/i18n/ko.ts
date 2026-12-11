@@ -1759,7 +1759,12 @@ export const koDictionary = {
           "브라우저에서 알림을 허용했습니다. ‘알림 켜기’를 눌러 설정을 마무리해주세요.",
         analyticsTitle: "분석 도구 사용",
         analyticsDescription:
-          "서비스 품질 개선과 오류 파악을 위해 Google Analytics가 사용됩니다. 분석 데이터는 개인정보처리방침의 목적과 범위 안에서 다룹니다.",
+          "서비스 품질 개선에 Google Analytics를 사용합니다. 이 브라우저에서 분석 수집을 끌 수 있으며, 별도로 선택하지 않으면 기본으로 켜져 있습니다. 분석을 다시 켜면 이미 열린 다른 탭의 일반 공개 화면에는 새로고침 후 적용됩니다.",
+        analyticsSetting: "Google Analytics 허용",
+        analyticsEnabled: "켜짐",
+        analyticsDisabled: "꺼짐",
+        analyticsDisableFailure: "이 페이지에서만 분석을 껐습니다. 브라우저에 설정을 저장하지 못했습니다.",
+        analyticsEnableFailure: "브라우저에 변경을 저장하지 못했습니다. 이 페이지의 분석은 계속 꺼져 있습니다.",
         analyticsCookies:
           "Google Analytics는 이용자 구분과 세션 유지를 위해 자사 쿠키 _ga와 _ga_<id>를 사용합니다. 제3자 쿠키 차단이나 쿠키 삭제만으로 모든 분석 요청이 중단되지는 않습니다.",
         analyticsRefusal:

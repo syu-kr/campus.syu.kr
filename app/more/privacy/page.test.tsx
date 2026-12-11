@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import NotificationPrivacyPage from "./page";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
+import { setAnalyticsEnabled } from "@/lib/analytics-privacy";
 import { dictionaries, type Locale } from "@/lib/i18n";
 import {
   disablePushNotifications,
@@ -55,6 +56,57 @@ describe("NotificationPrivacyPage", () => {
     expect(screen.getByRole("link", { name: text.privacyPolicyLink })).toHaveAttribute("href", locale === "en" ? "/en/privacy" : "/privacy");
     expect(enablePushNotifications).not.toHaveBeenCalled();
     expect(disablePushNotifications).not.toHaveBeenCalled();
+  });
+
+  it("defaults analytics on and persists an explicit off choice without changing push", () => {
+    renderPage("en");
+    const control = screen.getByRole("button", { name: "Allow Google Analytics" });
+    expect(control).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(control);
+    expect(control).toHaveAttribute("aria-pressed", "false");
+    expect(localStorage.getItem("syu_analytics_disabled")).toBe("true");
+    expect(enablePushNotifications).not.toHaveBeenCalled();
+    expect(disablePushNotifications).not.toHaveBeenCalled();
+  });
+
+  it.each(["ko", "en"] as const)("announces that %s refusal applies to this page when both stores reject writes", (locale) => {
+    const text = dictionaries[locale].pages.notificationPrivacy;
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("fixture quota", "QuotaExceededError");
+    });
+    const cookie = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    try {
+      renderPage(locale);
+      const control = screen.getByRole("button", { name: text.analyticsSetting });
+      fireEvent.click(control);
+      expect(control).toHaveAttribute("aria-pressed", "false");
+      const notice = screen.getByText(text.analyticsDisableFailure);
+      expect(notice).toHaveAttribute("role", "status");
+      expect(control).toHaveAttribute("aria-describedby", notice.id);
+      expect(localStorage.getItem("syu_analytics_disabled")).toBeNull();
+      expect(disablePushNotifications).not.toHaveBeenCalled();
+    } finally {
+      storage.mockRestore();
+      cookie.mockRestore();
+      setAnalyticsEnabled(true);
+    }
+  });
+
+  it("keeps analytics off if the browser refuses to remove the opt-out cookie", () => {
+    const text = dictionaries.en.pages.notificationPrivacy;
+    const read = vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-syu_analytics_disabled=true");
+    const write = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    try {
+      renderPage("en");
+      const control = screen.getByRole("button", { name: text.analyticsSetting });
+      expect(control).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(control);
+      expect(control).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText(text.analyticsEnableFailure)).toHaveAttribute("role", "status");
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
   });
 
   it.each(["ko", "en"] as const)("shows simple %s registration labels and progress", async (locale) => {
