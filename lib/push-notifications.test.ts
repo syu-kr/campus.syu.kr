@@ -1372,7 +1372,7 @@ describe("push notifications", () => {
 
     await expect(push.enablePushNotifications()).rejects.toBe(tokenError);
 
-    expect(captureException).toHaveBeenCalledWith(tokenError, {
+    expect(captureException).toHaveBeenCalledWith(new Error("알림 토큰을 발급하지 못했습니다."), {
       tags: {
         feature: "push-notifications",
         step: "requesting-fcm-token",
@@ -1380,6 +1380,7 @@ describe("push notifications", () => {
         trigger: "manual",
         firebase_error_code: "messaging/token-subscribe-failed",
       },
+      fingerprint: ["{{ default }}", "requesting-fcm-token", "messaging/token-subscribe-failed"],
     });
     expect(JSON.stringify(captureException.mock.calls)).not.toContain(
       "fcm_token",
