@@ -16,6 +16,7 @@ import { PhoneCallButton } from "./PhoneCallButton";
 import { getPhoneDisplayText } from "@/lib/phone";
 import { useContentTranslation } from "./ContentTranslation";
 import { announcementTranslationFields, splitPublicContentText } from "@/lib/content-translation";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 
 interface SearchResultCardProps {
   item: SearchCategoryItem;
@@ -37,6 +38,7 @@ function ScheduleSearchResultCard({ item, query }: { item: AcademicSchedule; que
   return (
       <Link
         data-search-result-id={`schedule:${item.id}`}
+        onClick={() => trackCampusAnalytics("site_search_result_click", "schedule")}
         href={{
           pathname: localizePath("/academic/schedule", locale),
           query: query ? { search: query } : undefined,
@@ -86,6 +88,10 @@ function AnnouncementSearchResultCard({ announcement, query }: { announcement: A
       {href && (
         <Link
           data-search-result-id={internal ? `announcement:${announcement.category}:${announcement.id}` : undefined}
+          onClick={() => {
+            trackCampusAnalytics("site_search_result_click", "announcement");
+            if (!internal) trackCampusAnalytics("notice_source_open", announcement.category);
+          }}
           href={href}
           prefetch={false}
           target={internal ? undefined : "_blank"}

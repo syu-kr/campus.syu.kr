@@ -13,6 +13,7 @@ import { getKoreaDateTimeParts } from "@/lib/korea-time";
 import { getShuttlePreviewCopy } from "@/lib/i18n/shuttle-preview";
 import { getShuttleServiceCopy } from "@/lib/i18n/shuttle-service-preview";
 import { localizePath } from "@/lib/i18n/routing";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 import { koreaDateKey } from "./preview-timetable";
 import { isShuttleReferenceOnly, receivedLocationState, serviceRoutes, serviceTimetable, type ShuttleLocationResponse, type ShuttleServiceData } from "./service-data";
 import { demoDepartures, demoEventTime, demoLocations, demoProgress } from "./service-demo";
@@ -116,6 +117,7 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
   function selectRoute(id:string) {
     setChosenRouteId(id);
     if(id!==routeId) setSelected(null);
+    if (id !== routeId && surface === "production") trackCampusAnalytics("shuttle_schedule_view", "route");
   }
   function selectStop(index:number) {
     setChosenRouteId(routeId);

@@ -5,10 +5,11 @@ import { getPublicBanners } from "@/lib/server/public-managed-content";
 import { measureHomeTask, traceHomeData } from "@/lib/server/home-performance";
 import { getKoreaNow } from "@/lib/home";
 import { PageTranslationStatus } from "./components/ContentTranslation";
-import Script from "next/script";
-import { GOOGLE_ANALYTICS_SCRIPT, isPrivateAnalyticsPath } from "@/lib/analytics-privacy";
+import { isPrivateAnalyticsPath } from "@/lib/analytics-privacy";
+import { parseCampusCampaigns } from "@/lib/campus-analytics";
 import { SEARCH_RETURN_BOOTSTRAP } from "@/lib/search-return-bootstrap";
 import { Header } from "./components/Header";
+import { CampusAnalytics } from "./components/CampusAnalytics";
 import { Footer } from "./components/Footer";
 import { BottomNav } from "./components/BottomNav";
 import { SiteContent } from "./components/SiteContent";
@@ -142,14 +143,6 @@ export default async function RootLayout({
           content="black-translucent"
         />
 
-        {process.env.NODE_ENV === "production" && !isPrivateAnalyticsPage && <Script
-          id="google-analytics"
-          nonce={nonce}
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: GOOGLE_ANALYTICS_SCRIPT,
-          }}
-        />}
         <StructuredDataScript
           id="site-identity-schema"
           nonce={nonce}
@@ -157,6 +150,13 @@ export default async function RootLayout({
         />
       </head>
       <body className="m3-site">
+        {process.env.NODE_ENV === "production" && <CampusAnalytics
+          campaigns={parseCampusCampaigns(process.env.GA4_APPROVED_CAMPAIGNS)}
+          deploymentRevision={process.env.VERCEL_GIT_COMMIT_SHA}
+          manual={process.env.GA4_MANUAL_MEASUREMENT === "true"}
+          nonce={nonce}
+          webVitals={process.env.GA4_WEB_VITALS === "true"}
+        />}
         <a className="m3-skip-link" href="#main-content">{getDictionary(locale).labels.skipToContent}</a>
         <LocaleProvider locale={locale}>
           <Providers roommatesEnabled={areRoommatesEnabled()}>

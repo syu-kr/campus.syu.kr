@@ -16,6 +16,7 @@ import { localizePath } from "@/lib/i18n";
 import { AnnouncementAiSummary } from "./AnnouncementAiSummary";
 import { useContentTranslation } from "./ContentTranslation";
 import { announcementTranslationFields } from "@/lib/content-translation";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 
 interface AnnouncementCardProps {
   announcement: Announcement;
@@ -53,6 +54,7 @@ function AnnouncementCardComponent({
         (opensNewTab ? (
           <a
             href={href}
+            onClick={() => trackCampusAnalytics("notice_source_open", announcement.category)}
             target="_blank"
             rel="noopener noreferrer"
             className={overlayClassName}

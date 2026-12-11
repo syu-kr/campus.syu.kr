@@ -281,6 +281,14 @@ python scripts/crawl_announcements.py
 | Firebase service worker CDN | service worker가 직접 `importScripts`로 로드 |
 | Firebase Web App `NEXT_PUBLIC_*` config | 클라이언트 SDK 초기화에 필요 |
 
+### GA4 수동 측정 전환
+
+- 운영 웹 스트림에서 브라우저 방문 기록에 따른 페이지뷰와 자동 사이트 검색을 끕니다. 외부 클릭·다운로드·양식의 자동 수집 항목에 원문 ID나 임의 쿼리가 포함되면 해당 기능도 끕니다. Google 태그 초기화의 `send_page_view: false`는 스트림의 방문 기록 측정을 끄지 않습니다.
+- `GA4_MANUAL_MEASUREMENT=true`로 전환하면 첫 공개 진입, 공개 경로 전환, 주요 기능 이용 이벤트를 앱에서 기록합니다. 기본 모드는 쿼리나 해시가 있는 주소와 비공개 경로에서 자동 측정을 차단합니다. 차단된 주소를 방문하면 Google 태그의 자동 방문 기록에 직전 주소가 포함되지 않도록 새 문서를 로드할 때까지 수집을 멈춥니다. 두 모드 모두 사용자의 분석 수집 거부를 적용합니다.
+- `GA4_APPROVED_CAMPAIGNS`에는 승인된 캠페인을 JSON 배열로 설정합니다. 각 항목에는 `source`, `medium`, `name`을 지정합니다. 신규 세션의 수집 요청과 처리 보고서에서 캠페인 값을 확인합니다.
+- 수동 측정 전환 후 서버 환경 변수 `GA4_WEB_VITALS=true`를 설정하면 홈, 식당, 셔틀, 공개 공지 상세 페이지 최초 방문의 10%에서 LCP, INP, CLS를 수집합니다. 이벤트에는 고정된 경로 그룹과 Vercel 빌드의 전체 커밋 SHA가 제공될 때 `deployment_revision`이 담깁니다.
+- 운영 전환 전에 격리된 테스트 속성에서 최초 진입, 내부 이동, 뒤로가기, 쿼리 전환, 비공개 경로, 수정 키 클릭, 다른 탭의 수집 거부를 검증합니다. 설정과 빌드 전환을 한 단위로 진행하고 되돌릴 때도 두 상태를 함께 확인합니다.
+
 ## Build tools and private source maps
 
 `vercel.json` pins install/build to the repository's existing `npm@10.9.4`, matching CI. It removes only unsupported `npm_config_cache_dir` / `NPM_CONFIG_CACHE_DIR` names from those subprocesses; npm's supported cache configuration is preserved. Review dependency lifecycle scripts through the lockfile and package source rather than granting a blanket `allowScripts` exception.

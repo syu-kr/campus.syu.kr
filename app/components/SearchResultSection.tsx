@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import type { CategorizedSearchResults } from "@/lib/home";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 import { useDictionary } from "@/app/components/LocaleProvider";
 import { SearchResultCard } from "./SearchResultCard";
 
@@ -32,6 +33,7 @@ export function SearchResultSection({
               </h2>
               <Link
                 data-search-result-id={`category:${key}`}
+                onClick={() => trackCampusAnalytics("site_search_result_click", "category")}
                 href={{
                   pathname: category.linkPath,
                   query: { search: searchQuery },
@@ -61,6 +63,7 @@ export function SearchResultSection({
               <Link
                 key={key}
                 data-search-result-id={`category:${key}`}
+                onClick={() => trackCampusAnalytics("site_search_result_click", "category")}
                 href={{ pathname: category.linkPath, query: { search: searchQuery } }}
                 className="rounded-lg border border-neutral-200 px-3 py-2 text-xs text-neutral-700 hover:border-primary-300 hover:text-primary-700"
               >

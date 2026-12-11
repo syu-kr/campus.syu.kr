@@ -18,7 +18,7 @@ const CACHE_SETTLE_MS = 6 * 60 * 1000;
 const git = promisify(execFile);
 type State = { schemaVersion: 1; sourceSha: string; version: string; fingerprints: IndexNowSnapshot; submittedAt: Record<string, string> };
 type Report = { mode: string; sourceSha: string; version: string; tracked: number; changed: string[]; probes: string[]; accepted: number; pendingValidation: number; error?: string };
-type Dependencies = { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: () => number; observedAt?: number; pagesChanged?: boolean };
+type Dependencies = { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: () => number; observedAt?: number; pagesChanged?: boolean; retainedCanonicals?: Record<string, string> };
 
 export function parseIndexNowState(value: unknown): State {
   if (!value || typeof value !== "object") throw new Error("Invalid IndexNow state");
@@ -62,7 +62,7 @@ export async function assertIndexNowTarget(sourceSha: string, version: string, f
 
 export async function verifyIndexNowProduction(
   sourceSha: string, manifest: CrawlDataManifest, urls: string[], next: IndexNowSnapshot, key: string,
-  { fetchImpl = fetch, sleep = delay, now = Date.now, observedAt = now(), pagesChanged = true }: Dependencies = {},
+  { fetchImpl = fetch, sleep = delay, now = Date.now, observedAt = now(), pagesChanged = true, retainedCanonicals = {} }: Dependencies = {},
 ) {
   const request = (url: string) => fetchImpl(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15_000), headers: { "User-Agent": "SYU-CAMPUS-IndexNow/1.0" } });
   const markerUrl = `${INDEXNOW_ORIGIN}/indexnow-deployment.json?source=${sourceSha}`;
@@ -98,7 +98,7 @@ export async function verifyIndexNowProduction(
   const probes = new Map<string, string>();
   for (const url of urls) {
     const key = new URL(url).pathname.replace(/\/announcements\/(academic|campus|scholarship|sw|uisp)\/[^/]+$/, "/announcements/$1/[id]")
-      .replace(/\/service\/notices\/[^/]+$/, "/service/notices/[slug]") + (next[url] ? ":present" : ":removed");
+      .replace(/\/service\/notices\/[^/]+$/, "/service/notices/[slug]") + (next[url] ? ":present" : retainedCanonicals[url] ? ":retained" : ":removed");
     if (!probes.has(key)) probes.set(key, url);
   }
   for (const url of probes.values()) {
@@ -110,7 +110,11 @@ export async function verifyIndexNowProduction(
     const canonical = html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/)?.[1];
     // Next metadata renders the homepage canonical without the root slash.
     const canonicalMatches = canonical === url || (url === `${INDEXNOW_ORIGIN}/` && canonical === INDEXNOW_ORIGIN);
-    if (removed ? !gone : response.status !== 200 || !canonicalMatches || noindex) {
+    const retained = retainedCanonicals[url];
+    const matched = retained
+      ? response.status === 200 && canonical === retained && !noindex
+      : removed ? gone : response.status === 200 && canonicalMatches && !noindex;
+    if (!matched) {
       throw new Error(`Production page does not reflect the expected change (status=${response.status}, canonicalMatches=${canonicalMatches}, noindex=${noindex})`);
     }
   }
@@ -130,6 +134,7 @@ async function collectFiles(fetchImpl: typeof fetch, send: boolean) {
     files[file] = { hash };
     if (/^public\/data\/[^/]+\.json$/.test(file)) files[file].data = JSON.parse(await readFile(file, "utf8"));
   }
+  const retainedCanonicals: Record<string, string> = {};
   if (publicDataFirebaseEnabled() || process.env.SERVICE_NOTICES_SOURCE === "database") files[SERVICE_NOTICE_SNAPSHOT_KEY] = await collectServiceNoticeSnapshot(fetchImpl);
   if (publicDataFirebaseEnabled()) {
     const active = await getActivePublicData(), store = firebasePublicDataStore();
@@ -137,7 +142,7 @@ async function collectFiles(fetchImpl: typeof fetch, send: boolean) {
       const data = await readPublicSnapshotFile(store, active.manifest, file);
       files[file === "student-restaurant-1.json" ? `public/cafeteria/${file}` : `public/data/${file}`] = { hash: entry.sha256, data, stale: active.manifest.sourceHealth[file as keyof typeof active.manifest.sourceHealth]?.status === "stale" };
     }
-    return { sourceSha: source.trim(), manifest: asDailyCrawlManifest(active.manifest), observedAt: Date.now(), fingerprints: buildIndexNowSnapshot(files) };
+    return { sourceSha: source.trim(), manifest: asDailyCrawlManifest(active.manifest), observedAt: Date.now(), fingerprints: buildIndexNowSnapshot(files, retainedCanonicals), retainedCanonicals };
   }
   const response = await fetchImpl(`${PAGES}/current.json?indexnow=snapshot`, { cache: "no-store", signal: AbortSignal.timeout(15_000), redirect: "error" });
   if (!response.ok) throw new Error(`Pages manifest HTTP ${response.status}`);
@@ -161,7 +166,7 @@ async function collectFiles(fetchImpl: typeof fetch, send: boolean) {
     const menu = parseStudentRestaurantMenu(JSON.parse(new TextDecoder().decode(bytes)));
     files["public/cafeteria/student-restaurant-1.json"] = { hash: createHash("sha256").update(bytes).digest("hex"), data: menu };
   } else if (student.status !== 404) throw new Error("Manna menu is unavailable; IndexNow snapshot not advanced");
-  return { sourceSha: source.trim(), manifest, observedAt, fingerprints: buildIndexNowSnapshot(files) };
+  return { sourceSha: source.trim(), manifest, observedAt, fingerprints: buildIndexNowSnapshot(files, retainedCanonicals), retainedCanonicals };
 }
 
 export async function processIndexNowSnapshot(
@@ -225,7 +230,7 @@ async function main() {
     report = { ...report, sourceSha: target.sourceSha, version: target.manifest.version, changed };
     report = await processIndexNowSnapshot(target, previous, { send: options.send, key, saveState: (state) => saveJson(options.stateFile, state),
       assertCurrent: () => assertIndexNowTarget(target.sourceSha, target.manifest.version), onProgress: (progress) => { report = progress; },
-      verify: () => verifyIndexNowProduction(target.sourceSha, target.manifest, changed, target.fingerprints, key, { observedAt: target.observedAt, pagesChanged: previous?.version !== target.manifest.version }) });
+      verify: () => verifyIndexNowProduction(target.sourceSha, target.manifest, changed, target.fingerprints, key, { observedAt: target.observedAt, pagesChanged: previous?.version !== target.manifest.version, retainedCanonicals: target.retainedCanonicals }) });
     console.info(`[IndexNow] ${report.mode}: ${report.tracked} tracked, ${changed.length} changed URL(s), ${report.accepted} accepted, ${report.pendingValidation} pending key validation. This does not confirm indexing.`);
   } catch (error) {
     report.error = error instanceof Error ? error.message : String(error);

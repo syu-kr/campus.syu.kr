@@ -3,6 +3,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { isCampusAnalyticsPrivatePath, pauseCampusAnalytics } from "@/lib/campus-analytics";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { WeatherWidget } from "./WeatherWidget";
@@ -204,6 +205,7 @@ function DesktopNavigation() {
             <span className="m3-menu-label"><Icon name={icon} size={20} className="m3-menu-icon" /><span>{label}</span></span><span aria-hidden="true">↗</span>
           </a> :
           <Link key={path} href={localizePath(path, locale)} prefetch={false}
+            onNavigate={isCampusAnalyticsPrivatePath(path) ? pauseCampusAnalytics : undefined}
             aria-current={clean === path ? "page" : undefined} onClick={() => setOpen(null)}>
             <span className="m3-menu-label"><Icon name={icon} size={20} className="m3-menu-icon" /><span>{label}</span></span>
           </Link>)}

@@ -4,12 +4,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { fetchCafeteriaSnapshot } from "@/lib/api";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 import { toCafeteriaMenus, type CafeteriaSnapshot } from "@/lib/cafeteria";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import type { CafeteriaMenu } from "@/types";
 import { CafeteriaPageClient } from "./CafeteriaPageClient";
 
 vi.mock("@/lib/api", () => ({ fetchCafeteriaSnapshot: vi.fn() }));
+vi.mock("@/lib/campus-analytics", () => ({ trackCampusAnalytics: vi.fn() }));
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(new Date(initialNowIso));
   vi.mocked(fetchCafeteriaSnapshot).mockReset().mockResolvedValue(snapshot);
+  vi.mocked(trackCampusAnalytics).mockClear();
 });
 afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
@@ -248,6 +251,9 @@ describe("cafeteria selection and weekly menu", () => {
 
     expect(manna).toHaveAttribute("aria-pressed", "true");
     expect(manna).toHaveAttribute("aria-controls", "cafeteria-panel");
+    expect(trackCampusAnalytics).toHaveBeenCalledExactlyOnceWith("cafeteria_restaurant_select", "manna");
+    fireEvent.click(manna);
+    expect(trackCampusAnalytics).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("manna-menu")).toHaveTextContent("Manna menu for 2026-10-15");
     expect(screen.queryByText("오늘의 SU 메뉴")).not.toBeInTheDocument();
     expect(screen.queryByText(text.operationHours)).not.toBeInTheDocument();
@@ -258,6 +264,7 @@ describe("cafeteria selection and weekly menu", () => {
     const suLounge = within(selector).getByRole("button", { name: "SU-Lounge" });
     expect(suLounge).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(suLounge);
+    expect(trackCampusAnalytics).toHaveBeenNthCalledWith(2, "cafeteria_restaurant_select", "su-lounge");
     expect(suLounge).toHaveAttribute("aria-pressed", "true");
     expect(manna).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("오늘의 SU 메뉴")).toBeInTheDocument();

@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { getAnnouncementCanonicalAliases, hasAnnouncementEnglishAlternate, hasAnnouncementSearchContent, publicAnnouncementRecords } from "../lib/announcement-search";
+import { getAnnouncementDetailPath } from "../lib/announcement-path";
 import { PUBLIC_ROUTES } from "../lib/public-routes";
 import { getMatchingAnnouncementAiSummary } from "../lib/server/announcement-ai";
 import { getCompetitionMatch, toCompetitionCandidate } from "../lib/server/competitions";
-import type { Announcement, AnnouncementAiSummary, CompetitionSourceCategory } from "../types";
+import type { Announcement, AnnouncementAiSummary, AnnouncementCategory, CompetitionSourceCategory } from "../types";
 
 export type SnapshotFile = { hash: string; data?: unknown; stale?: boolean };
 export type IndexNowSnapshot = Record<string, string>;
@@ -46,7 +48,7 @@ const VOLATILE = new Set([
 ]);
 
 // Keep the production baseline's ordering regardless of the host locale.
-export function buildIndexNowSnapshot(files: Record<string, SnapshotFile>): IndexNowSnapshot {
+export function buildIndexNowSnapshot(files: Record<string, SnapshotFile>, retainedCanonicals: Record<string, string> = {}): IndexNowSnapshot {
   const result: IndexNowSnapshot = {};
   const data = (name: string) => files[`public/data/${name}`]?.data ?? null;
   const codes = new Map<string, string>();
@@ -60,25 +62,37 @@ export function buildIndexNowSnapshot(files: Record<string, SnapshotFile>): Inde
     }
     return codes.get(template)!;
   };
-  const put = (route: string, content: unknown) => {
+  const put = (route: string, content: unknown, includeEnglish = true) => {
     const hash = digest([code(route), semantic(content)]);
     result[`${ORIGIN}${route}`] = hash;
-    result[`${ORIGIN}${route === "/" ? "/en" : `/en${route}`}`] = hash;
+    if (includeEnglish) result[ORIGIN + (route === "/" ? "/en" : "/en" + route)] = hash;
   };
   const contentByRoute: Record<string, unknown> = {};
   const aiData = data("announcement-ai-metadata.json") as { items?: Record<string, AnnouncementAiSummary> } | null;
   const allAnnouncements: ReturnType<typeof visibleAnnouncement>[] = [];
+  const detailAnnouncements: Announcement[] = [];
   for (const [category, file] of Object.entries(SOURCES)) {
     const source = data(file);
     if (!Array.isArray(source)) throw new Error(`Missing IndexNow source: ${file}`);
-    const items = (source as Announcement[]).filter((item) => item.category === category &&
-      /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(item.id));
-    const visible = items.map((item) => visibleAnnouncement({
-      ...item, aiSummary: getMatchingAnnouncementAiSummary(item, aiData?.items ?? {}) ?? item.aiSummary,
-    }));
+    const items = publicAnnouncementRecords(source as Announcement[], category as AnnouncementCategory)
+      .map(item => ({ ...item, aiSummary: getMatchingAnnouncementAiSummary(item, aiData?.items ?? {}) ?? item.aiSummary }));
+    detailAnnouncements.push(...items);
+    const visible = items.map(visibleAnnouncement);
     contentByRoute[COLLECTIONS[category as keyof typeof COLLECTIONS]] = visible;
     allAnnouncements.push(...visible);
-    for (const item of visible) put(`/announcements/${category}/${encodeURIComponent(item.id)}`, item);
+  }
+  const aliases = getAnnouncementCanonicalAliases(detailAnnouncements);
+  for (const item of detailAnnouncements) {
+    const route = getAnnouncementDetailPath(item.category, item.id);
+    const canonical = aliases.get(route);
+    if (canonical || (aiData?.items && !hasAnnouncementSearchContent(item))) {
+      retainedCanonicals[ORIGIN + route] = ORIGIN + (canonical ?? route);
+      retainedCanonicals[ORIGIN + "/en" + route] = ORIGIN + (hasAnnouncementEnglishAlternate(canonical ?? route) ? "/en" : "") + (canonical ?? route);
+    } else {
+      const includeEnglish = hasAnnouncementEnglishAlternate(route);
+      put(route, visibleAnnouncement(item), includeEnglish);
+      if (!includeEnglish) retainedCanonicals[ORIGIN + "/en" + route] = ORIGIN + route;
+    }
   }
   contentByRoute["/announcements"] = allAnnouncements;
   contentByRoute["/academic/competitions"] = Object.entries({
@@ -167,7 +181,8 @@ function isRouteCode(file: string, route: string) {
   if ((announcementList || route === "/academic/competitions") && /^lib\/use-(debounced-value|url-search)\./.test(file)) return true;
   const dataRoute = ["/", "/announcements", ...Object.values(COLLECTIONS), "/academic/competitions", "/academic/schedule", "/campus/bus-info", "/campus/cafeteria", "/campus/phone", "/campus/library", "/campus/campus-tips"].includes(route);
   if (dataRoute && /^lib\/(api\.|fetch-json)/.test(file)) return true;
-  if ((dataRoute || route.startsWith("/announcements/")) && /^(lib\/(server\/(crawl-data|home-data|public-data|read-response-bytes)|crawl-data-contract|public-data-snapshot)|app\/api\/(crawl-data|public-data)\/)/.test(file)) return true;
+  if ((dataRoute || route.startsWith("/announcements/")) && /^lib\/(server\/(crawl-data|home-data|public-data|read-response-bytes)|crawl-data-contract|public-data-snapshot)/.test(file)) return true;
+  if (dataRoute && /^app\/api\/(crawl-data|public-data)\//.test(file)) return true;
   if ((announcementList || route === "/") && /^app\/api\/announcements\//.test(file)) return true;
   if (route === "/academic/competitions" && /^lib\/server\/announcement-ai\./.test(file)) return true;
   if (["/", "/campus/bus-info", "/campus/cafeteria"].includes(route) && /^lib\/(cafeteria|shuttle)/.test(file)) return true;

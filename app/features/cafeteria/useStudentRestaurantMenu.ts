@@ -5,6 +5,7 @@ import { useQuery, type Query } from "@tanstack/react-query";
 import { parseStudentRestaurantMenu, parseStudentRestaurantPublicUrl, type StudentRestaurantMenu } from "@/lib/student-restaurant";
 
 type MenuQueryData = StudentRestaurantMenu & { firebaseFallback?: true };
+export type StudentRestaurantInitialData = { menu: MenuQueryData; fetchedAt: number };
 const MENU_REFRESH_MS = 30 * 60 * 1000;
 const FALLBACK_REFRESH_MS = 60_000;
 
@@ -34,13 +35,15 @@ async function fetchStudentRestaurantMenu(jsonUrl: string, firebaseDataEnabled: 
   }
 }
 
-export function useStudentRestaurantMenu(firebaseDataEnabled = false) {
+export function useStudentRestaurantMenu(firebaseDataEnabled = false, initial?: StudentRestaurantInitialData) {
   const jsonUrl = process.env.NEXT_PUBLIC_CAFETERIA_JSON_URL?.trim() ?? "";
   const isConfigured = firebaseDataEnabled || Boolean(jsonUrl);
   const query = useQuery({
     queryKey: ["student-restaurant", firebaseDataEnabled ? "firebase" : jsonUrl],
     queryFn: () => fetchStudentRestaurantMenu(jsonUrl, firebaseDataEnabled),
     enabled: isConfigured,
+    initialData: initial?.menu,
+    initialDataUpdatedAt: initial?.fetchedAt,
     select: ({ updatedAt, weekStart, days }) => ({ updatedAt, weekStart, days }),
     staleTime: menuRefreshInterval,
     refetchInterval: menuRefreshInterval,

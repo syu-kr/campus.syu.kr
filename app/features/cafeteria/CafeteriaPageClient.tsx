@@ -11,6 +11,7 @@ import { useDictionary } from "@/app/components/LocaleProvider";
 import { Skeleton } from "@/app/components/Skeleton";
 import { StateCard } from "@/app/components/StateCard";
 import { StudentRestaurantMenu } from "@/app/features/cafeteria/StudentRestaurantMenu";
+import type { StudentRestaurantInitialData } from "@/app/features/cafeteria/useStudentRestaurantMenu";
 import {
   CafeteriaClosedCard,
   CafeteriaInfoCards,
@@ -19,6 +20,7 @@ import {
   WeeklyMenuCard,
 } from "@/app/features/cafeteria/CafeteriaMenuCards";
 import { fetchCafeteriaSnapshot } from "@/lib/api";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 import {
   getCafeteriaWeekMenus,
   isCafeteriaClosedDay,
@@ -31,12 +33,14 @@ interface CafeteriaPageClientProps {
   initialSnapshot: CafeteriaSnapshot;
   initialNowIso: string;
   firebaseDataEnabled?: boolean;
+  initialStudentRestaurant?: StudentRestaurantInitialData;
 }
 
 export function CafeteriaPageClient({
   initialSnapshot,
   initialNowIso,
   firebaseDataEnabled = false,
+  initialStudentRestaurant,
 }: CafeteriaPageClientProps) {
   const dictionary = useDictionary();
   const text = dictionary.pages.cafeteria;
@@ -47,6 +51,7 @@ export function CafeteriaPageClient({
     const params = new URLSearchParams(searchParams.toString());
     params.set("restaurant", restaurant);
     window.history.replaceState(null, "", `${pathname}?${params}${window.location.hash}`);
+    if (activeRestaurant !== restaurant) trackCampusAnalytics("cafeteria_restaurant_select", restaurant);
   };
   const [now, setNow] = useState(() => new Date(initialNowIso));
 
@@ -108,7 +113,7 @@ export function CafeteriaPageClient({
 
         <div id="cafeteria-panel" role="region" aria-label={activeRestaurant === "su-lounge" ? text.suLoungeTitle : text.mannaTab}>
           {activeRestaurant === "manna" ? (
-            <StudentRestaurantMenu today={todayInfo.dateStringDash} firebaseDataEnabled={firebaseDataEnabled} />
+            <StudentRestaurantMenu today={todayInfo.dateStringDash} firebaseDataEnabled={firebaseDataEnabled} initial={initialStudentRestaurant} />
           ) : (
             <>
               <section id="today-menu" className="scroll-mt-24 md:scroll-mt-40">
