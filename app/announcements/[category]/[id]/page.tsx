@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
@@ -10,9 +10,7 @@ import { AnnouncementDetailSkeleton } from "@/app/components/PageLoadingSkeleton
 import { StructuredDataScript } from "@/app/components/StructuredDataScript";
 import { AnnouncementDetailArticle } from "../../AnnouncementDetailArticle";
 import { UispOriginal } from "../../UispOriginal";
-import {
-  getAnnouncementById,
-} from "@/lib/server/announcements";
+import { getAnnouncementById } from "@/lib/server/announcements";
 import {
   LOCALE_HEADER_NAME,
   createLocalizedAlternates,
@@ -33,6 +31,8 @@ interface AnnouncementDetailPageProps {
 }
 
 export const runtime = "nodejs";
+
+const getDetailAnnouncement = cache(getAnnouncementById);
 
 const CSP_NONCE_HEADER_NAME = "x-csp-nonce";
 const SITE_ORIGIN = "https://campus.syu.kr";
@@ -61,7 +61,7 @@ export async function generateMetadata({
   const text = getDictionary(locale).pages.announcements;
   const normalizedCategory = normalizeAnnouncementCategory(category);
   const announcement = normalizedCategory
-    ? await getAnnouncementById(normalizedCategory, id)
+    ? await getDetailAnnouncement(normalizedCategory, id)
     : null;
 
   if (!announcement) {
@@ -109,7 +109,7 @@ async function AnnouncementDetailContent({
 
   if (!normalizedCategory) notFound();
 
-  const announcement = await getAnnouncementById(normalizedCategory, id);
+  const announcement = await getDetailAnnouncement(normalizedCategory, id);
   if (!announcement) notFound();
   const { url: originalUrl, ...publicFields } = announcement;
   const isUisp = announcement.category === "uisp";
