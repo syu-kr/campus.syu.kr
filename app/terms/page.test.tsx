@@ -70,6 +70,35 @@ describe.each(["ko", "en"])("Terms effective dates (%s)", (locale) => {
     expect(screen.getByRole("link", { name: english ? "November 4, 2026 revision and previous Terms" : "2026년 11월 4일 개정 및 이전 약관" }))
       .toHaveAttribute("href", `${english ? "/en" : ""}/service/notices/017-roommate-board`);
   });
+
+  it.each([
+    ["2026-12-14T09:59:59.999+09:00", false, false],
+    ["2026-12-14T10:00:00+09:00", true, false],
+    ["2026-12-22T23:59:59.999+09:00", true, false],
+    ["2026-12-23T00:00:00+09:00", false, true],
+  ])("shows the applicable Terms and notice at %s", async (time, upcoming, effective) => {
+    request.locale = locale;
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(time));
+    render(await TermsPage());
+    const english = locale === "en";
+    const noticePath = `${english ? "/en" : ""}/service/notices/terms-access-20261214`;
+    const notice = screen.queryByRole("link", { name: english
+      ? "Amendment reason, previous wording, and effective date"
+      : "개정 사유·기존 및 시행 예정 문안·시행일 확인" });
+    const history = screen.queryByRole("link", { name: english
+      ? "December 23, 2026 revision"
+      : "2026년 12월 23일 개정" });
+    const scope = screen.queryByText(english
+      ? /Anyone can view public information such as academic schedules.*after verifying an @syuin.ac.kr email address/
+      : /공개 정보는 누구나 볼 수 있습니다.*@syuin.ac.kr 이메일을 인증한 뒤/);
+    const currentPurpose = screen.queryByText(english
+      ? /a web platform for Sahmyook University students/
+      : /이 약관은 삼육대학교 학생들을 위해 제공되는/);
+    expect(notice?.getAttribute("href") ?? null).toBe(upcoming ? noticePath : null);
+    expect(history?.getAttribute("href") ?? null).toBe(effective ? noticePath : null);
+    expect(Boolean(scope)).toBe(effective);
+    expect(Boolean(currentPurpose)).toBe(!effective);
+  });
 });
 
 it("preserves the previously published bilingual Terms notice byte content", () => {
