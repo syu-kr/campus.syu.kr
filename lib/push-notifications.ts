@@ -19,6 +19,7 @@ const DISABLED_REVISION_KEY = "notification_disabled_revision";
 const TOKEN_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const MAX_RETRY_MS = 60 * 60 * 1000;
 const FIREBASE_INIT_ERROR = "알림 서비스를 초기화하지 못했습니다.";
+const FIREBASE_TOKEN_ERROR = "알림 토큰을 발급하지 못했습니다.";
 
 type FirebaseInitPhase =
   | "messaging-import"
@@ -43,6 +44,20 @@ const firebaseInitErrorCodes = new Set([
 const firebaseInitErrorTypes = new Set([
   "ChunkLoadError", "DOMException", "FirebaseError", "NetworkError",
   "SecurityError", "SyntaxError", "TypeError",
+]);
+const firebaseTokenErrorCodes = new Set([
+  "messaging/only-available-in-window",
+  "messaging/permission-blocked",
+  "messaging/invalid-sw-registration",
+  "messaging/token-subscribe-failed",
+  "messaging/token-subscribe-no-token",
+  "messaging/token-update-failed",
+  "messaging/token-update-no-token",
+  "installations/app-offline",
+  "installations/installation-not-found",
+  "installations/missing-app-config-values",
+  "installations/not-registered",
+  "installations/request-failed",
 ]);
 
 export type NotificationPreference = "enabled" | "disabled";
@@ -188,6 +203,7 @@ async function registerPushNotifications(
 
   let currentStatus: PushNotificationStatus = "requesting-permission";
   let permissionDeclined = false;
+  let requestingFirebaseToken = false;
   let firebasePhase: FirebaseInitPhase | undefined;
   let firebasePhaseStart = 0;
   let firebaseFailure: FirebaseInitFailure = "sdk-error";
@@ -273,6 +289,7 @@ async function registerPushNotifications(
     }
 
     updateStatus("requesting-fcm-token");
+    requestingFirebaseToken = true;
     const token = await withPushTimeout(
       // The mutating SDK call can outlive its UI timeout. Keep its actual
       // settlement ahead of any later unsubscribe or replacement registration.
@@ -280,12 +297,13 @@ async function registerPushNotifications(
         () => cancelled() ? Promise.resolve(null) : getToken(messaging, { serviceWorkerRegistration: swRegistration, vapidKey }),
         "browser",
       ),
-      "알림 토큰을 발급하지 못했습니다.",
+      FIREBASE_TOKEN_ERROR,
     );
+    requestingFirebaseToken = false;
 
     if (!token) {
       if (cancelled()) return null;
-      throw new Error("알림 토큰을 발급하지 못했습니다.");
+      throw new Error(FIREBASE_TOKEN_ERROR);
     }
     if (Notification.permission !== "granted") {
       await unregisterPushNotifications(beginPushOptOut());
@@ -397,9 +415,12 @@ async function registerPushNotifications(
       const original = phase && firebaseFailure === "sdk-error"
         ? describeFirebaseInitError(messagingFailure ? messagingFailure.error : error)
         : undefined;
-      const errorCode = phase ? original?.code : readErrorCode(error);
+      const rawCode = phase ? original?.code : readErrorCode(error);
+      const errorCode = requestingFirebaseToken && rawCode && !firebaseTokenErrorCodes.has(rawCode)
+        ? undefined : rawCode;
+      const telemetryMessage = original ? FIREBASE_INIT_ERROR : requestingFirebaseToken ? FIREBASE_TOKEN_ERROR : undefined;
       // Sentry follows Error.cause, so keep the raw SDK exception out of the event.
-      Sentry.captureException(original ? new Error(FIREBASE_INIT_ERROR) : error, {
+      Sentry.captureException(telemetryMessage ? new Error(telemetryMessage) : error, {
         tags: {
           feature: "push-notifications",
           step: currentStatus,
@@ -417,6 +438,10 @@ async function registerPushNotifications(
               ? { firebase_error_code: errorCode }
               : {}),
         },
+        ...(requestingFirebaseToken && errorCode && {
+          // Redacted token errors share a stack and message, and Dedupe ignores tags.
+          fingerprint: ["{{ default }}", "requesting-fcm-token", errorCode],
+        }),
         ...(phase && {
           // Dedupe ignores tags, so include the sanitized SDK identity.
           fingerprint: ["{{ default }}", phase, firebaseFailure, ...(original ? [original.code ?? original.type] : [])],
