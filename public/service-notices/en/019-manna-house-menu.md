@@ -38,6 +38,6 @@ Thank you.
 - The [home page](/en) shows today's Manna House breakfast, lunch, and dinner below the cafeteria section.
 - Use the **SU-Lounge / Manna House** buttons on the [cafeteria page](/en/campus/cafeteria) to choose a restaurant. Today's meals appear first, followed by the current week's menu. Future weeks remain hidden until their week begins.
 - The menu is extracted from an image using AI. Unreadable meals or meals with unclear availability appear as **“Menu unavailable.”** Recognition errors may remain.
-- The [Manna House menu](/en/campus/cafeteria?restaurant=manna) lists serving hours for breakfast, lunch, and dinner. Ingredients printed in the source are shown for reference, but a separate allergen list is not provided. The ingredient list may not identify every allergen. If you have food allergies, check directly with the cafeteria before eating.
+- Serving times are currently **unknown**. Ingredients printed in the source are shown for reference, but a separate allergen list is not provided. The ingredient list may not identify every allergen. If you have food allergies, check directly with the cafeteria before eating.
 
 Menus may change on site. Please use **Contact** at the bottom of the page to report incorrect information or problems.
