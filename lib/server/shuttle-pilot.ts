@@ -8,7 +8,7 @@ import { shuttleVehicleKey } from "./shuttle-vehicle";
 import { pilotVisits, type PilotFieldEvent, type PilotObservation } from "../shuttle-observations";
 import { savePilotSample } from "./shuttle-pilot-store";
 import { ApiError } from "./http";
-import { recordShuttleMetric } from "./shuttle-metrics";
+import { measureShuttlePhase, recordShuttleMetric } from "./shuttle-metrics";
 
 type ShuttlePositions = {
   success: boolean; source: string; data: BusLocation[]; timestamp: string; stale: boolean;
@@ -92,10 +92,10 @@ export async function pilotPositions(save: boolean, field?: PilotFieldEvent) {
   if (refresh?.key === key) {
     const entry = refresh;
     recordShuttleMetric("collection.refresh", { cacheHits: 1 });
-    const { payload, service, planKeys } = await entry.promise;
+    const { payload, service, planKeys } = await measureShuttlePhase("shared-refresh", () => entry.promise);
     const current = currentShuttlePositions(payload);
     if (!service || (current.collection === "delayed" && !current.delayedRouteIds?.length)) return current;
-    const latest = await confirmShuttleData(service);
+    const latest = await measureShuttlePhase("schedule-cache-recheck", () => confirmShuttleData(service));
     if (!latest) return empty("closed");
     const open = shuttlePlans(latest, new Date()).filter(plan => plan.collectionOpen).map(receiverPlanKey);
     if (planKeys?.length === open.length && planKeys.every(plan => open.includes(plan))) return currentShuttlePositions(current);
@@ -113,7 +113,7 @@ export async function pilotPositions(save: boolean, field?: PilotFieldEvent) {
 
 async function receivePositions(save: boolean, field?: PilotFieldEvent): Promise<ReceiverResult> {
   if (pilotWeekend(new Date())) return { payload: empty("closed") };
-  const initial = await confirmShuttleData();
+  const initial = await measureShuttlePhase("schedule-before-fetch", () => confirmShuttleData());
   if (!initial) return { payload: empty("closed") };
   const initialPlans = shuttlePlans(initial, new Date()).filter(plan => plan.collectionOpen);
   if (!initialPlans.length) return { payload: empty("closed") };
@@ -145,7 +145,7 @@ async function receivePositions(save: boolean, field?: PilotFieldEvent): Promise
   const day = etaServiceDate(receipt);
   let service = initial;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const current = await confirmShuttleData(service);
+    const current = await measureShuttlePhase("schedule-before-save", () => confirmShuttleData(service));
     if (!current) return { payload: empty("closed") };
     service = current;
     const now = Date.now();
@@ -202,11 +202,11 @@ async function receivePositions(save: boolean, field?: PilotFieldEvent): Promise
       const clock = Date.now();
       return scheduleBlock(clock) ?? (data.some(bus => !hasCurrentShuttleMeasurement(bus, clock)) ? "measurement-expired" as const : undefined);
     };
-    const collection = await savePilotSample(rows, receipt, writeBlock, selected, current.activeRevision);
+    const collection = await measureShuttlePhase("save", () => savePilotSample(rows, receipt, writeBlock, selected, current.activeRevision));
     if (collection === "schedule-changed" || (collection === "measurement-expired" && attempt === 0)) continue;
     if (collection === "closed" || collection === "delayed") return { payload: empty(collection) };
     if (collection === "measurement-expired" && field) throw new ApiError("현재 수신된 차량을 다시 선택해 주세요", 409);
-    const latest = await confirmShuttleData(current);
+    const latest = await measureShuttlePhase("schedule-after-save", () => confirmShuttleData(current));
     if (latest?.activeRevision !== current.activeRevision) continue;
     const finalNow = Date.now();
     const blocked = scheduleBlock(finalNow);

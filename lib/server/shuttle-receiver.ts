@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import http from "node:http";
 import https from "node:https";
+import { isIP } from "node:net";
 import type { BusLocation } from "@/types";
 import { requireServerEnv } from "@/lib/server/env";
+import { measureShuttlePhase, ShuttleTransportTimeout, type ShuttleWaitStage } from "@/lib/server/shuttle-metrics";
 import { readBusLocation, toBusLocation, type ShuttleLocationDirection } from "@/lib/shuttle-location";
 import {
   createShuttleChallengeBody,
@@ -46,16 +48,18 @@ async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPo
     throw new Error("Shuttle location API cooldown is active");
   }
 
-  const { url, referer, pageUrl } = validateShuttleEndpoint(
-    requireServerEnv("SHUTTLE_LOCATION_URL"),
-    requireServerEnv("SHUTTLE_REFERER"),
-    requireServerEnv("SHUTTLE_PAGE_URL"),
-  );
-  const userAgent = requireServerEnv("SHUTTLE_USER_AGENT");
-  let payload: ShuttleLocationPayload;
+  const { url, referer, pageUrl, userAgent } = await measureShuttlePhase("configuration", () => ({
+    ...validateShuttleEndpoint(
+      requireServerEnv("SHUTTLE_LOCATION_URL"),
+      requireServerEnv("SHUTTLE_REFERER"),
+      requireServerEnv("SHUTTLE_PAGE_URL"),
+    ),
+    userAgent: requireServerEnv("SHUTTLE_USER_AGENT"),
+  }));
+  let responseBody: string;
 
   try {
-    const challengeHtml = await fetchTextFromUrl(pageUrl, {
+    const challengeHtml = await measureShuttlePhase("html", () => fetchTextFromUrl(pageUrl, {
       headers: {
         Accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -65,12 +69,12 @@ async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPo
         "Upgrade-Insecure-Requests": "1",
         "User-Agent": userAgent,
       },
-    });
-    const body = createShuttleChallengeBody(
+    }));
+    const body = await measureShuttlePhase("challenge", () => createShuttleChallengeBody(
       challengeHtml,
       requireServerEnv("SHUTTLE_CHALLENGE_SALT"),
-    );
-    const responseBody = await fetchTextFromUrl(url, {
+    ));
+    responseBody = await measureShuttlePhase("positions", () => fetchTextFromUrl(url, {
       method: "POST",
       body,
       headers: {
@@ -85,13 +89,7 @@ async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPo
         "User-Agent": userAgent,
         "X-Requested-With": "XMLHttpRequest",
       },
-    });
-
-    try {
-      payload = JSON.parse(responseBody) as ShuttleLocationPayload;
-    } catch {
-      throw new Error("Shuttle location API returned invalid JSON");
-    }
+    }));
   } catch (error) {
     if (getUpstreamStatusCode(error) === 403) {
       upstreamBlockedUntil = Date.now() + SHUTTLE_FORBIDDEN_COOLDOWN_MS;
@@ -99,6 +97,16 @@ async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPo
     throw error;
   }
 
+  return measureShuttlePhase("parse", () => parseShuttleLocations(responseBody, confirmedPlan));
+}
+
+function parseShuttleLocations(responseBody: string, confirmedPlan: boolean): ReceiverPositions {
+  let payload: ShuttleLocationPayload;
+  try {
+    payload = JSON.parse(responseBody) as ShuttleLocationPayload;
+  } catch {
+    throw new Error("Shuttle location API returned invalid JSON");
+  }
   upstreamBlockedUntil = 0;
 
   if (payload.returnCode && payload.returnCode !== "200") {
@@ -142,17 +150,34 @@ function fetchTextFromUrl(
   },
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    const transport = url.protocol === "https:" ? https : http;
+    const secure = url.protocol === "https:";
+    const transport = secure ? https : http;
+    const deadline = AbortSignal.timeout(SHUTTLE_REQUEST_TIMEOUT_MS);
+    let waitStage: ShuttleWaitStage = "socket";
+    const rejectRequest = (error: Error) => {
+      reject(deadline.aborted ? new ShuttleTransportTimeout(waitStage) : error);
+    };
     const request = transport.request(
       {
         protocol: url.protocol,
         hostname: url.hostname,
-        port: url.port || (url.protocol === "https:" ? 443 : 80),
+        port: url.port || (secure ? 443 : 80),
         path: `${url.pathname}${url.search}`,
         method: options.method ?? "GET",
         headers: options.headers,
+        signal: deadline,
       },
       (response) => {
+        waitStage = "body";
+        const statusCode = response.statusCode ?? 0;
+        if (statusCode < 200 || statusCode >= 300) {
+          const error = new Error(`Shuttle location API ${options.method ?? "GET"} ${url.pathname} returned ${statusCode}`) as Error & { statusCode: number };
+          error.statusCode = statusCode;
+          reject(error);
+          response.destroy();
+          return;
+        }
+
         const chunks: Buffer[] = [];
         let receivedBytes = 0;
         let responseRejected = false;
@@ -173,23 +198,10 @@ function fetchTextFromUrl(
 
         response.on("end", () => {
           if (responseRejected) return;
-
-          const statusCode = response.statusCode ?? 0;
-          const body = Buffer.concat(chunks).toString("utf8");
-
-          if (statusCode < 200 || statusCode >= 300) {
-            const error = new Error(
-              `Shuttle location API ${options.method ?? "GET"} ${url.pathname} returned ${statusCode}`,
-            ) as Error & { statusCode: number };
-            error.statusCode = statusCode;
-            reject(error);
-            return;
-          }
-
-          resolve(body);
+          resolve(Buffer.concat(chunks).toString("utf8"));
         });
         response.on("error", (error) => {
-          if (!responseRejected) reject(error);
+          if (!responseRejected) rejectRequest(error);
         });
       },
     );
@@ -200,10 +212,30 @@ function fetchTextFromUrl(
       request.removeHeader("x-invocation-id");
     }
 
-    request.setTimeout(SHUTTLE_REQUEST_TIMEOUT_MS, () => {
-      request.destroy(new Error("Shuttle location API request timed out"));
+    request.once("socket", socket => {
+      if (request.reusedSocket) {
+        waitStage = "headers";
+        return;
+      }
+
+      const onLookup = (error: Error | null) => { if (!error) waitStage = "connect"; };
+      const onConnect = () => { waitStage = secure ? "tls" : "headers"; };
+      const onSecureConnect = () => { waitStage = "headers"; };
+      if (socket.connecting) {
+        waitStage = isIP(url.hostname) ? "connect" : "dns";
+        if (waitStage === "dns") socket.once("lookup", onLookup);
+        socket.once("connect", onConnect);
+      } else {
+        onConnect();
+      }
+      if (secure) socket.once("secureConnect", onSecureConnect);
+      request.once("close", () => {
+        socket.off("lookup", onLookup);
+        socket.off("connect", onConnect);
+        socket.off("secureConnect", onSecureConnect);
+      });
     });
-    request.on("error", reject);
+    request.on("error", rejectRequest);
     if (options.body) request.write(options.body);
     request.end();
   });
