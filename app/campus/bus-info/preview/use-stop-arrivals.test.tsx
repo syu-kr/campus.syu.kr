@@ -113,6 +113,40 @@ it("takes one final forecast at collection closure and stops repeating requests 
   }finally{unmount();client.clear();}
 });
 
+it.each(["headers", "body"])("polls again after a request stalls while reading %s", async phase => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-03T15:00:00+09:00"));
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  let firstSignal: AbortSignal | undefined;
+  const fetchMock = vi.fn((_url: string, { signal }: RequestInit) => {
+    if (fetchMock.mock.calls.length > 1) return Promise.resolve(Response.json({ status: "learning", arrivals: [] }));
+    firstSignal = signal ?? undefined;
+    const untilAbort = () => new Promise<never>((_, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+    return phase === "headers" ? untilAbort() : Promise.resolve({ ok: true, json: untilAbort });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result, unmount } = renderHook(() => useStopArrivals(new Date(), true), { wrapper });
+  try {
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_999); });
+    expect(firstSignal?.aborted).toBe(false);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2); });
+    expect(firstSignal?.reason?.name).toBe("TimeoutError");
+    expect(result.current.status).toBe("error");
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_100); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe("learning");
+  } finally {
+    unmount();
+    client.clear();
+    vi.restoreAllMocks();
+  }
+});
+
 
 it("drops an observed ETA when its confirmed schedule coverage expires first", async () => {
   const t=Date.parse("2026-11-03T15:00:00+09:00"),visitId="seokgye-taereung-7";

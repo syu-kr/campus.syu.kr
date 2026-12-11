@@ -23,7 +23,7 @@ import ShuttlePreviewMap from "./ShuttlePreviewMap";
 import ShuttleServiceSchedule from "./ShuttleServiceSchedule";
 import ShuttleStopTimeline from "./ShuttleStopTimeline";
 import { stopArrivalLabels } from "./service-arrival-labels";
-import { shuttleRefreshDelay } from "@/lib/shuttle-polling";
+import { shuttleRefreshDelay, withShuttleRequestDeadline } from "@/lib/shuttle-polling";
 import { pilotRoutes, pilotVehicleStatuses } from "@/lib/shuttle-service-window";
 import { estimatedProgress } from "./service-estimated-progress";
 import { publicShuttleScheduleQuery } from "./public-schedule-query";
@@ -56,11 +56,12 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
   const demoSchedules=useMemo(()=>Object.fromEntries(serviceRoutes.map(item=>[item.id,demoDepartures(item,data)])),[data]);
   const route=serviceRoutes.find(item=>item.id===routeId)!;
   const labels=useMemo(()=>route.stops.map((stop,index)=>`${copy[stop.name]}${stop.exit?` (${locale==="ko"?`${stop.exit}${copy.exit}`:`${copy.exit} ${stop.exit}`})`:!route.oneWay?` · ${index===0?copy.schoolDeparture:copy.schoolArrival}`:""}`),[route,copy,locale]);
-  const positions=useQuery({queryKey:["shuttle-preview-locations",surface],queryFn:async({signal})=>{
-    const response=await fetch(`${apiBase}/locations`,{cache:"no-store",signal});
+  const positions=useQuery({queryKey:["shuttle-preview-locations",surface],queryFn:({signal})=>withShuttleRequestDeadline(signal,async requestSignal=>{
+    const response=await fetch(`${apiBase}/locations`,{cache:"no-store",signal:requestSignal});
     if(!response.ok) throw new Error("Received positions unavailable");
     return await response.json() as LiveDataResponse<BusLocation[]> & {collection?:string};
-  },enabled:receive,staleTime:5_000,refetchInterval:receive?shuttleRefreshDelay:false,refetchIntervalInBackground:false,retry:1});
+  }),enabled:receive,staleTime:5_000,refetchInterval:receive?shuttleRefreshDelay:false,refetchIntervalInBackground:false,
+  retry:(failureCount,error)=>failureCount<1&&error.name!=="TimeoutError"});
   const state=receivedLocationState(receive?positions.data:undefined,receive&&positions.isError,now);
   const fleet=useMemo(()=>{
     const eligible=pilotVehicleStatuses(new Date(clockMinute*60_000),data.buses,data.specialPeriods,data.holidays);
