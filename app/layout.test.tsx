@@ -1,17 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RootLayout, { generateMetadata } from "./layout";
+import type { CampusAnalyticsOptions } from "@/lib/campus-analytics";
 
 const request = vi.hoisted(() => ({ pathname: "/", locale: "ko" }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-syu-pathname": request.pathname, "x-syu-locale": request.locale }),
 }));
-vi.mock("next/script", () => ({
-  default: ({ id, dangerouslySetInnerHTML }: {
-    id: string;
-    dangerouslySetInnerHTML?: { __html: string };
-  }) => <script id={id} dangerouslySetInnerHTML={dangerouslySetInnerHTML} />,
-}));
+const analytics = vi.hoisted(() => vi.fn<(options: CampusAnalyticsOptions) => null>(() => null));
+vi.mock("./components/CampusAnalytics", () => ({ CampusAnalytics: analytics }));
 vi.mock("./components/Header", () => ({ Header: () => null }));
 vi.mock("./components/Footer", () => ({ Footer: () => null }));
 vi.mock("./components/BottomNav", () => ({ BottomNav: () => null }));
@@ -26,48 +23,15 @@ async function renderDocument() {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
-const ANALYTICS_DISABLE_KEY = "ga-disable-G-SD8QFQWFVQ";
-
-function runAnalyticsBootstrap(
-  script: string,
-  href: string,
-  referrer = "",
-  disabled = false,
-  readyState: DocumentReadyState = "complete",
-) {
-  const analyticsWindow = {
-    location: new URL(href),
-    history: { pushState: vi.fn(), replaceState: vi.fn() },
-    localStorage: { getItem: vi.fn(() => null) },
-    dataLayer: undefined as IArguments[] | undefined,
-    gtag: undefined as ((...args: unknown[]) => void) | undefined,
-    [ANALYTICS_DISABLE_KEY]: disabled,
-    setTimeout: vi.fn(),
-    addEventListener: vi.fn(),
-  };
-  const analyticsDocument = {
-    referrer,
-    readyState,
-    head: { appendChild: vi.fn() },
-    createElement: vi.fn(() => ({})),
-  };
-  new Function("window", "document", script)(analyticsWindow, analyticsDocument);
-  const dispatchWindowLoad = () => {
-    const listener = analyticsWindow.addEventListener.mock.calls.find(([event]) => event === "load");
-    expect(listener).toBeDefined();
-    listener![1]();
-  };
-  return { analyticsWindow, analyticsDocument, dispatchWindowLoad };
-}
-
-async function getAnalyticsScript() {
-  const document = await renderDocument();
-  const script = document.querySelector("#google-analytics")?.textContent;
-  expect(script).toBeTruthy();
-  return script!;
-}
-
-beforeEach(() => { request.pathname = "/"; request.locale = "ko"; vi.stubEnv("NODE_ENV", "production"); });
+beforeEach(() => {
+  request.pathname = "/";
+  request.locale = "ko";
+  analytics.mockClear();
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("GA4_MANUAL_MEASUREMENT", "");
+  vi.stubEnv("GA4_WEB_VITALS", "");
+  vi.stubEnv("GA4_APPROVED_CAMPAIGNS", "");
+});
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("search engine ownership verification", () => {
@@ -114,7 +78,7 @@ describe("search engine ownership verification", () => {
       .toBeNull();
   });
 
-  it("allows independent verification and preserves roommate analytics suppression", async () => {
+  it("preserves verification settings on a private route", async () => {
     vi.stubEnv("NAVER_SITE_VERIFICATION", "test-naver-token");
     vi.stubEnv("BING_SITE_VERIFICATION", "");
     request.pathname = "/en/campus/roommates";
@@ -127,145 +91,29 @@ describe("search engine ownership verification", () => {
   });
 });
 
-describe("Site analytics privacy", () => {
-  it.each(["http://127.0.0.1:4180/", "https://campus-preview.example/", "https://campus.syu.kr.attacker.test/"])("does not initialize analytics outside the production host (%s)", async (href) => {
-    const { analyticsWindow, analyticsDocument } = runAnalyticsBootstrap(await getAnalyticsScript(), href);
-    expect(analyticsWindow.dataLayer).toBeUndefined();
-    expect(analyticsWindow.gtag).toBeUndefined();
-    expect(analyticsWindow.setTimeout).not.toHaveBeenCalled();
-    expect(analyticsWindow.addEventListener).not.toHaveBeenCalled();
-    expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
+describe("Site analytics flags", () => {
+  it("binds only the default legacy mode when flags are off", async () => {
+    await renderDocument();
+    expect(analytics).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      manual: false, webVitals: false, campaigns: [],
+    }), undefined);
   });
 
-  it.each(["http://127.0.0.1:4180", "http://localhost:3000", "https://campus-preview.vercel.app"])("does not collect local or preview traffic from %s", async (origin) => {
-    const script = await getAnalyticsScript();
-    const { analyticsWindow } = runAnalyticsBootstrap(script, origin);
-    expect(analyticsWindow.gtag).toBeUndefined();
-    expect(analyticsWindow.setTimeout).not.toHaveBeenCalled();
+  it("passes explicit manual measurement flags, the approved campaigns, and the Vercel revision", async () => {
+    vi.stubEnv("GA4_MANUAL_MEASUREMENT", "true");
+    vi.stubEnv("GA4_WEB_VITALS", "true");
+    vi.stubEnv("GA4_APPROVED_CAMPAIGNS", '[{"source":"club","medium":"qr","name":"welcome"}]');
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "049ce5b8");
+    await renderDocument();
+    expect(analytics).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      manual: true, webVitals: true, deploymentRevision: "049ce5b8",
+      campaigns: [{ source: "club", medium: "qr", name: "welcome" }],
+    }), undefined);
   });
-  it("does not send local development traffic to analytics", async () => {
+
+  it("omits analytics initialization from local development", async () => {
     vi.stubEnv("NODE_ENV", "development");
-    expect((await renderDocument()).querySelector("#google-analytics")).toBeNull();
-  });
-  it.each([
-    "/more/meet/dummy-private-invite",
-    "/en/more/meet/dummy-private-invite/",
-    "/campus/roommates",
-    "/campus/roommates/verify/finish",
-    "/en/campus/roommates",
-    "/en/campus/roommates/verify/finish",
-  ])("omits the analytics script from private initial HTML (%s)", async (pathname) => {
-    request.pathname = pathname;
-    expect((await renderDocument()).querySelector("#google-analytics")).toBeNull();
-  });
-
-  it.each(["/more/meet", "/en/more/meet", "/more/meeting"])(
-    "keeps ordinary public analytics (%s)", async (pathname) => {
-      request.pathname = pathname;
-      expect((await renderDocument()).querySelector("#google-analytics")).not.toBeNull();
-    },
-  );
-
-  it.each([
-    "/more/meet/dummy-private-invite",
-    "/en/more/meet/dummy-private-invite",
-    "/campus/roommates",
-    "/campus/roommates/verify/finish",
-    "/en/campus/roommates",
-    "/en/campus/roommates/verify/finish",
-  ])("stops a delayed bootstrap before any private config is queued (%s)", async (pathname) => {
-    const { analyticsWindow, analyticsDocument } = runAnalyticsBootstrap(
-      await getAnalyticsScript(), `https://campus.syu.kr${pathname}?private=query#fragment`,
-    );
-    expect(analyticsWindow[ANALYTICS_DISABLE_KEY]).toBe(true);
-    expect(analyticsWindow.dataLayer).toBeUndefined();
-    expect(analyticsWindow.gtag).toBeUndefined();
-    expect(analyticsWindow.setTimeout).not.toHaveBeenCalled();
-    expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
-  });
-
-  it("keeps analytics disabled after returning to a public route in the same document", async () => {
-    const { analyticsWindow } = runAnalyticsBootstrap(
-      await getAnalyticsScript(), "https://campus.syu.kr/more", "", true,
-    );
-    expect(analyticsWindow.dataLayer).toBeUndefined();
-    expect(analyticsWindow.setTimeout).not.toHaveBeenCalled();
-  });
-
-  it.each(["/", "/en"])("waits for window load and the delay before loading the public tag (%s)", async (pathname) => {
-    const { analyticsWindow, analyticsDocument, dispatchWindowLoad } = runAnalyticsBootstrap(
-      await getAnalyticsScript(), `https://campus.syu.kr${pathname}`, "", false, "loading",
-    );
-    expect(analyticsWindow.gtag).toEqual(expect.any(Function));
-    expect(analyticsWindow.setTimeout).not.toHaveBeenCalled();
-    expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
-    expect(analyticsWindow.addEventListener).toHaveBeenCalledWith("load", expect.any(Function), { once: true });
-
-    dispatchWindowLoad();
-    expect(analyticsWindow.setTimeout).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 4000);
-    expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
-
-    analyticsWindow.setTimeout.mock.calls[0][0]();
-    expect(analyticsDocument.head.appendChild).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      async: true,
-      src: "https://www.googletagmanager.com/gtag/js?id=G-SD8QFQWFVQ",
-    }));
-  });
-
-  it("honors a privacy lock enabled while waiting for window load", async () => {
-    const { analyticsWindow, analyticsDocument, dispatchWindowLoad } = runAnalyticsBootstrap(
-      await getAnalyticsScript(), "https://campus.syu.kr/more", "", false, "loading",
-    );
-    analyticsWindow[ANALYTICS_DISABLE_KEY] = true;
-    dispatchWindowLoad();
-    analyticsWindow.setTimeout.mock.calls[0][0]();
-
-    expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    "/more/meet/dummy-private-invite",
-    "/en/more/meet/dummy-private-invite/",
-    "/campus/roommates/verify/finish",
-    "/en/campus/roommates/verify/finish",
-  ])(
-    "removes the previous sensitive path from a public document's referrer (%s)", async (pathname) => {
-      const { analyticsWindow } = runAnalyticsBootstrap(
-        await getAnalyticsScript(), "https://campus.syu.kr/more",
-        `https://campus.syu.kr${pathname}?private=query#fragment`,
-      );
-      const commands = analyticsWindow.dataLayer?.map((args) => Array.from(args));
-      expect(commands?.find(([command]) => command === "config")).toEqual([
-        "config", "G-SD8QFQWFVQ",
-        { page_location: "https://campus.syu.kr/more", page_referrer: "https://campus.syu.kr" },
-      ]);
-      expect(JSON.stringify(commands)).not.toContain(pathname);
-    },
-  );
-
-  it("preserves the public queue, global gtag, and query/hash removal", async () => {
-    const { analyticsWindow, analyticsDocument } = runAnalyticsBootstrap(
-      await getAnalyticsScript(), "https://campus.syu.kr/more/meet",
-      "https://example.test/public?private=query#fragment",
-    );
-    const commands = analyticsWindow.dataLayer?.map((args) => Array.from(args));
-    expect(commands?.find(([command]) => command === "config")).toEqual([
-      "config", "G-SD8QFQWFVQ",
-      { page_location: "https://campus.syu.kr/more/meet", page_referrer: "https://example.test/public" },
-    ]);
-    analyticsWindow.gtag!("event", "public-event");
-    expect(Array.from(analyticsWindow.dataLayer!.at(-1)!)).toEqual(["event", "public-event"]);
-    expect(analyticsWindow.setTimeout).toHaveBeenCalledWith(expect.any(Function), 4000);
-
-    const loadAnalytics = analyticsWindow.setTimeout.mock.calls[0][0];
-    loadAnalytics();
-    expect(analyticsDocument.head.appendChild).toHaveBeenCalledWith(expect.objectContaining({
-      async: true,
-      src: "https://www.googletagmanager.com/gtag/js?id=G-SD8QFQWFVQ",
-    }));
-    analyticsDocument.head.appendChild.mockClear();
-    analyticsWindow[ANALYTICS_DISABLE_KEY] = true;
-    loadAnalytics();
-    expect(analyticsDocument.head.appendChild).not.toHaveBeenCalled();
+    await renderDocument();
+    expect(analytics).not.toHaveBeenCalled();
   });
 });

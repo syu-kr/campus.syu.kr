@@ -1,169 +1,152 @@
-// @vitest-environment node
-import { runInNewContext } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
-import { GOOGLE_ANALYTICS_SCRIPT } from "./analytics-privacy";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ANALYTICS_PREFERENCE_EVENT, GA_DISABLE_FLAG, getAnalyticsEnabled, setAnalyticsEnabled, watchAnalyticsOptOut } from "./analytics-privacy";
 
-const disableFlag = "ga-disable-G-SD8QFQWFVQ";
+const storageKey = "syu_analytics_disabled";
+const disableCookie = "__Host-syu_analytics_disabled=true";
 
-function runAnalytics(referrer = "", pathname = "/academic", optedOut = false, {
-  cookie = "",
-  localStorageError = false,
-} = {}) {
-  const listeners = new Map<string, (event?: unknown) => void>();
-  const appendScript = vi.fn();
-  const timers: (() => void)[] = [];
+function preferenceBrowser({ storageBlocked = false, cookieBlocked = false, initialCookie = "" } = {}) {
+  let cookie = initialCookie;
+  const storage = new Map<string, string>();
   const channels: TestChannel[] = [];
   class TestChannel {
     onmessage?: () => void;
     close = vi.fn();
-    constructor() { channels.push(this); }
+    postMessage = vi.fn();
+    constructor(readonly name: string) { channels.push(this); }
   }
-  const window = {
-    [disableFlag]: undefined as boolean | undefined,
-    dataLayer: [] as IArguments[],
-    location: new URL("https://campus.syu.kr" + pathname),
-    localStorage: { getItem: () => {
-      if (localStorageError) throw new Error("browser storage unavailable");
-      return optedOut ? "true" : "granted";
-    } },
-    BroadcastChannel: TestChannel,
-    dispatchEvent: vi.fn(),
-    history: { pushState: vi.fn(), replaceState: vi.fn() },
-    addEventListener: (type: string, callback: (event?: unknown) => void) => {
-      const previous = listeners.get(type);
-      listeners.set(type, (event) => { previous?.(event); callback(event); });
+  const browserDocument = {
+    get cookie() {
+      if (cookieBlocked) throw new Error("cookie access blocked");
+      return cookie;
     },
-    setTimeout: (callback: () => void) => timers.push(callback),
+    set cookie(value: string) {
+      if (cookieBlocked) throw new Error("cookie access blocked");
+      cookie = value.includes("Max-Age=0") ? "" : value.split(";")[0];
+    },
   };
-  const pushState = window.history.pushState;
-  const replaceState = window.history.replaceState;
-  const document = {
-    cookie,
-    referrer,
-    readyState: "complete",
-    createElement: vi.fn(() => ({})),
-    head: { appendChild: appendScript },
+  const browser = Object.assign(new EventTarget(), {
+    document: browserDocument,
+    BroadcastChannel: TestChannel,
+    get localStorage() {
+      return {
+        getItem: (key: string) => {
+          if (storageBlocked) throw new Error("local storage blocked");
+          return storage.get(key) ?? null;
+        },
+        setItem: (key: string, value: string) => {
+          if (storageBlocked) throw new Error("local storage blocked");
+          storage.set(key, value);
+        },
+        removeItem: (key: string) => {
+          if (storageBlocked) throw new Error("local storage blocked");
+          storage.delete(key);
+        },
+      };
+    },
+  }) as unknown as Window & { [GA_DISABLE_FLAG]?: boolean };
+  vi.stubGlobal("window", browser);
+  vi.stubGlobal("document", browserDocument);
+  return {
+    browser,
+    browserDocument,
+    channels,
+    storage,
+    updateRestrictions: (blocked: boolean) => {
+      storageBlocked = blocked;
+      cookieBlocked = blocked;
+    },
   };
-  runInNewContext(GOOGLE_ANALYTICS_SCRIPT, { window, document, URL, Event });
-  return { window, document, listeners, channels, appendScript, timers, pushState, replaceState };
 }
 
-describe("analytics bootstrap", () => {
-  it.each([
-    "/campus/roommates/verify/finish",
-    "/en/campus/roommates/private-user",
-    "/en/more/meet/private-room",
-    "/en/campus/%72oommates/private-user",
-    "/academic/timetable?share=private-timetable",
-  ])("keeps sensitive referrers origin-only for %s", (pathname) => {
-    const referrer = new URL(pathname, "https://campus.syu.kr");
-    referrer.searchParams.set("secret", "private-token");
-    referrer.hash = "private-fragment";
-    const { window, appendScript, timers } = runAnalytics(referrer.href);
-    expect(Array.from(window.dataLayer[1])).toEqual([
-      "config", "G-SD8QFQWFVQ", {
-        page_location: "https://campus.syu.kr/academic",
-        page_referrer: "https://campus.syu.kr",
-      },
-    ]);
-    timers[0]();
-    expect(appendScript).toHaveBeenCalledOnce();
+afterEach(() => vi.unstubAllGlobals());
+
+describe("analytics opt-out preference", () => {
+  it("uses local storage and leaves cookies alone when allowed", () => {
+    const { browser, browserDocument, storage } = preferenceBrowser();
+    expect(getAnalyticsEnabled()).toBe(true);
+    expect(setAnalyticsEnabled(false)).toBe(true);
+    expect(browser[GA_DISABLE_FLAG]).toBe(true);
+    expect(storage.get(storageKey)).toBe("true");
+    expect(browserDocument.cookie).toBe("");
+    expect(getAnalyticsEnabled()).toBe(false);
+    expect(setAnalyticsEnabled(true)).toBe(true);
+    expect(getAnalyticsEnabled()).toBe(true);
+    expect(browser[GA_DISABLE_FLAG]).toBe(true);
   });
 
-  it("keeps the public referrer path without its query or fragment", () => {
-    const data = runAnalytics("https://campus.syu.kr/academic?s=private-query#tab");
-    expect(data.window.dataLayer[1][2].page_referrer).toBe("https://campus.syu.kr/academic");
+  it("recognizes a cookie and clears it via re-enable when storage is blocked", () => {
+    const { browserDocument, channels } = preferenceBrowser({ storageBlocked: true });
+    expect(setAnalyticsEnabled(false)).toBe(true);
+    expect(browserDocument.cookie).toBe(disableCookie);
+    expect(getAnalyticsEnabled()).toBe(false);
+    expect(channels[0].name).toBe(ANALYTICS_PREFERENCE_EVENT);
+    expect(channels[0].postMessage).toHaveBeenCalledWith(null);
+    expect(channels[0].close).toHaveBeenCalledOnce();
+    expect(setAnalyticsEnabled(true)).toBe(true);
+    expect(browserDocument.cookie).toBe("");
+    expect(channels[1].postMessage).toHaveBeenCalledWith(null);
+    expect(getAnalyticsEnabled()).toBe(true);
   });
 
-  it("does not queue or load analytics on a parameterized or private entry or stored opt-out", () => {
-    const privateEntry = runAnalytics("", "/en/campus/roommates/verify");
-    const sharedTimetable = runAnalytics("", "/en/academic/%74imetable/?%73hare=private-timetable#tab");
-    const publicSearch = runAnalytics("", "/en/academic/announcements?search=private-query");
-    const publicFragment = runAnalytics("", "/en/academic/graduation#private-fragment");
-    const explicitOptOut = runAnalytics("", "/academic", true);
-    for (const test of [privateEntry, sharedTimetable, publicSearch, publicFragment, explicitOptOut]) {
-      expect(test.window[disableFlag]).toBe(true);
-      expect(test.window.dataLayer).toHaveLength(0);
-      expect(test.timers).toHaveLength(0);
-      expect(test.appendScript).not.toHaveBeenCalled();
+  it("stops the document and reports a write failure when both stores are blocked", () => {
+    const { browser, updateRestrictions } = preferenceBrowser({ storageBlocked: true, cookieBlocked: true });
+    try {
+      expect(setAnalyticsEnabled(false)).toBe(false);
+      expect(browser[GA_DISABLE_FLAG]).toBe(true);
+      expect(getAnalyticsEnabled()).toBe(false);
+      expect(setAnalyticsEnabled(true)).toBe(false);
+      expect(getAnalyticsEnabled()).toBe(false);
+    } finally {
+      updateRestrictions(false);
+      setAnalyticsEnabled(true);
     }
   });
 
-  it("still starts analytics for a timetable without a share identifier", () => {
-    const data = runAnalytics("", "/academic/timetable");
-    expect(data.window[disableFlag]).not.toBe(true);
-    data.timers[0]();
-    expect(data.appendScript).toHaveBeenCalledOnce();
+  it.each([false, true])("honors the cookie when local storage blocked = %s", (storageBlocked) => {
+    const { browser } = preferenceBrowser({ storageBlocked, initialCookie: `other=x; ${disableCookie}; locale=en` });
+    const optOut = vi.fn();
+    watchAnalyticsOptOut(browser, optOut);
+    expect(getAnalyticsEnabled()).toBe(false);
+    expect(optOut).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ["pushState", "/en/campus/roommates/private-detail?token=synthetic"],
-    ["pushState", "/academic/timetable?share=private-timetable"],
-    ["replaceState", "/en/campus/roommates/private-detail?token=synthetic"],
-    ["replaceState", "/en/academic/timetable?share=private-timetable"],
-    ["pushState", "/en/academic/uisp-notices?returnTo=%2Facademic%2Ftimetable%3Fshare%3Dprivate-timetable"],
-    ["replaceState", "/en/academic/announcements?search=private-query"],
-  ] as const)("disables before a sensitive %s to %s and skips a queued script load", (method, href) => {
-    const data = runAnalytics();
-    data[method].mockImplementation(() => expect(data.window[disableFlag]).toBe(true));
-    data.window.history[method]({}, "", href);
-    expect(data[method]).toHaveBeenCalledOnce();
-    data.timers[0]();
-    expect(data.appendScript).not.toHaveBeenCalled();
+  it("stops on a local storage change from another tab", () => {
+    const { browser } = preferenceBrowser();
+    const optOut = vi.fn();
+    watchAnalyticsOptOut(browser, optOut);
+    browser.dispatchEvent(new StorageEvent("storage", { key: storageKey, newValue: "true" }));
+    expect(optOut).toHaveBeenCalledOnce();
   });
 
-  it("disables when the browser enters a fragment after the tag has loaded", () => {
-    const data = runAnalytics();
-    data.timers[0]();
-    expect(data.appendScript).toHaveBeenCalledOnce();
-    data.window.location.hash = "private-fragment";
-    data.listeners.get("hashchange")?.();
-    expect(data.window[disableFlag]).toBe(true);
+  it("rechecks cookie updates across tabs and restores synchronization on pageshow", () => {
+    const { browser, browserDocument, channels } = preferenceBrowser({
+      storageBlocked: true,
+      initialCookie: `unrelated_${disableCookie}`,
+    });
+    const optOut = vi.fn();
+    const preferenceChanged = vi.fn();
+    browser.addEventListener(ANALYTICS_PREFERENCE_EVENT, preferenceChanged);
+    watchAnalyticsOptOut(browser, optOut);
+    channels[0].onmessage?.();
+    expect(optOut).not.toHaveBeenCalled();
+    browserDocument.cookie = disableCookie;
+    channels[0].onmessage?.();
+    expect(optOut).toHaveBeenCalled();
+    expect(preferenceChanged).toHaveBeenCalledTimes(2);
+    browser.dispatchEvent(new Event("pagehide"));
+    expect(channels[0].close).toHaveBeenCalledOnce();
+    optOut.mockClear();
+    browser.dispatchEvent(new Event("pageshow"));
+    expect(channels).toHaveLength(2);
+    expect(optOut).toHaveBeenCalledOnce();
   });
 
-  it("remains disabled when browser history returns from a sensitive page", () => {
-    const data = runAnalytics();
-    data.window.location.href = "https://campus.syu.kr/en/academic/timetable?share=private-timetable";
-    data.listeners.get("popstate")?.();
-    data.window.location.href = "https://campus.syu.kr/academic";
-    data.listeners.get("popstate")?.();
-    expect(data.window[disableFlag]).toBe(true);
-    data.timers[0]();
-    expect(data.appendScript).not.toHaveBeenCalled();
-  });
-
-  it("honors explicit opt-out from another tab before a queued loader runs", () => {
-    const data = runAnalytics();
-    data.listeners.get("storage")?.({ key: "syu_analytics_disabled", newValue: "true" });
-    expect(data.window[disableFlag]).toBe(true);
-    data.timers[0]();
-    expect(data.appendScript).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])("keeps both analytics queues empty for the opt-out cookie when storage access fails = %s", (localStorageError) => {
-    const data = runAnalytics("", "/academic", false, { cookie: "other=x; __Host-syu_analytics_disabled=true; locale=en", localStorageError });
-    expect(data.window[disableFlag]).toBe(true);
-    expect(data.window.dataLayer).toHaveLength(0);
-    expect(data.timers).toHaveLength(0);
-  });
-
-  it("rechecks the cookie after a tab message and during document restoration", () => {
-    const data = runAnalytics("", "/academic", false, { cookie: "unrelated___Host-syu_analytics_disabled=true" });
-    data.channels[0].onmessage?.();
-    expect(data.window[disableFlag]).not.toBe(true);
-    data.document.cookie = "__Host-syu_analytics_disabled=true";
-    data.channels[0].onmessage?.();
-    expect(data.window[disableFlag]).toBe(true);
-    expect(data.window.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "syu-analytics-preference" }));
-    data.timers[0]();
-    expect(data.appendScript).not.toHaveBeenCalled();
-
-    const restored = runAnalytics();
-    restored.listeners.get("pagehide")?.();
-    expect(restored.channels[0].close).toHaveBeenCalledOnce();
-    restored.document.cookie = data.document.cookie;
-    restored.listeners.get("pageshow")?.();
-    expect(restored.channels).toHaveLength(2);
-    expect(restored.window[disableFlag]).toBe(true);
+  it.each(["focus", "visibilitychange"] as const)("checks preferences again on %s", (event) => {
+    const { browser, browserDocument } = preferenceBrowser();
+    const optOut = vi.fn();
+    watchAnalyticsOptOut(browser, optOut);
+    browserDocument.cookie = disableCookie;
+    browser.dispatchEvent(new Event(event));
+    expect(optOut).toHaveBeenCalledOnce();
   });
 });

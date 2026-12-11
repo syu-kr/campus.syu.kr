@@ -1,10 +1,12 @@
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { StudentRestaurantMenu } from "./StudentRestaurantMenu";
+import type { StudentRestaurantInitialData } from "./useStudentRestaurantMenu";
 
 const publicUrl = "https://example.github.io/data/cafeteria/student-restaurant-1.json";
 const menu = {
@@ -24,12 +26,13 @@ function renderMenu(
   locale: Locale = "ko",
   firebaseDataEnabled = false,
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } }),
+  initial?: StudentRestaurantInitialData,
 ) {
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
       <LocaleProvider locale={locale}>
-        <StudentRestaurantMenu today={today} firebaseDataEnabled={firebaseDataEnabled} />
+        <StudentRestaurantMenu today={today} firebaseDataEnabled={firebaseDataEnabled} initial={initial} />
       </LocaleProvider>
     </QueryClientProvider>,
   );
@@ -51,6 +54,22 @@ afterEach(() => {
 });
 
 describe("Manna House menu", () => {
+  it.each(["ko", "en"] as const)("includes dated initial meals in %s server HTML without running fetch", (locale) => {
+    const client = new QueryClient();
+    const response = renderToString(
+      <QueryClientProvider client={client}>
+        <LocaleProvider locale={locale}>
+          <StudentRestaurantMenu today="2026-10-15" firebaseDataEnabled initial={{ menu, fetchedAt: Date.now() }} />
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+    expect(response).toContain("목요일 중식");
+    expect(response).toContain("2026-10-15");
+    expect(response).not.toContain(getDictionary(locale).pages.cafeteria.studentRestaurant.loading);
+    expect(fetch).not.toHaveBeenCalled();
+    client.clear();
+  });
+
   it.each(["2026-10-17", "2026-10-18"])("hides weekend meals even when published on %s", async today => {
     vi.stubGlobal("fetch", mockJson({ ...menu, days: [...menu.days,
       { date: today, breakfast: ["주말 조식"], lunch: ["주말 중식"], dinner: ["주말 석식"] }],
@@ -341,6 +360,26 @@ describe("Manna House menu", () => {
       expect(replies).toHaveBeenCalledTimes(2);
       expect(screen.getByText("목요일 중식")).toBeInTheDocument();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps early revalidation for the initial Firebase fallback", async () => {
+    const replies = mockJson(menu);
+    vi.stubGlobal("fetch", replies);
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    try {
+      renderMenu("2026-10-15", "ko", true, undefined, {
+        menu: { ...menu, firebaseFallback: true },
+        fetchedAt: Date.now(),
+      });
+      expect(screen.getByText("목요일 중식")).toBeInTheDocument();
+      expect(replies).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_100); });
+      expect(replies).toHaveBeenCalledTimes(1);
+    } finally {
+      focusManager.setFocused(undefined);
       vi.useRealTimers();
     }
   });

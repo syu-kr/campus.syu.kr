@@ -97,7 +97,7 @@ const lineAllowList = [
     reason: "Transit arrival status comes from the upstream Korean API.",
   },
   {
-    file: "app/campus/library/page.tsx",
+    file: "app/campus/library/LibraryPageClient.tsx",
     pattern: /room\.schedule\["(월-목|금|일)"\]|"휴관"|1\/3|2\/3/,
     reason: "Library schedule keys and closed status come from source data.",
   },

@@ -5,6 +5,7 @@ import { Badge } from "@/app/components/Badge";
 import { useDictionary } from "@/app/components/LocaleProvider";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 import { getPublicUispNoticeUrl } from "@/lib/announcement-path";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 import { announcementTranslationFields, splitPublicContentText } from "@/lib/content-translation";
 import { formatDateWithYear, getCategoryColor, getCategoryLabel } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/routing";
@@ -46,6 +47,7 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
                 {uispOriginalUrl ? (
                   <a
                     href={uispOriginalUrl}
+                    onClick={() => trackCampusAnalytics("notice_source_open", "uisp")}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="rounded text-primary-700 underline underline-offset-4 hover:text-primary-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"

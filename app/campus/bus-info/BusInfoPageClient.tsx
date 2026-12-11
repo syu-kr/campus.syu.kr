@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { Container } from "@/app/components/Container";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { trackCampusAnalytics } from "@/lib/campus-analytics";
 import PublicTransitSection from "./PublicTransitSection";
 import ShuttleSection from "./ShuttleSection";
 import type { ShuttleInitialData } from "./ShuttleSection";
@@ -22,6 +23,7 @@ export default function BusInfoPageClient({ initialData, shuttleContent }: {
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", tab);
     window.history.replaceState(null, "", `${pathname}?${params}${window.location.hash}`);
+    if (activeTab !== tab && tab === "shuttle") trackCampusAnalytics("shuttle_schedule_view", "tab");
   };
 
   return (

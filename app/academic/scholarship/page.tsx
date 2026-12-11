@@ -1,14 +1,14 @@
 import { headers } from "next/headers";
 import { AnnouncementListPage } from "@/app/components/AnnouncementListPage";
 import { LOCALE_HEADER_NAME, getDictionary, normalizeLocale } from "@/lib/i18n";
-import { getAnnouncementPage } from "@/lib/server/announcements";
-import { getAnnouncementListMetadata, getAnnouncementListQuery, type AnnouncementListSearchParams } from "@/lib/announcement-list-query";
+import { getAnnouncementListRouteMetadata, getAnnouncementListRoutePage } from "@/lib/server/announcement-list-page";
+import { getAnnouncementListQuery, type AnnouncementListSearchParams } from "@/lib/announcement-list-query";
 
 export async function generateMetadata({
   searchParams = Promise.resolve({}),
 }: { searchParams?: Promise<AnnouncementListSearchParams> } = {}) {
   const [params, headerStore] = await Promise.all([searchParams, headers()]);
-  return getAnnouncementListMetadata("/academic/scholarship", params, normalizeLocale(headerStore.get(LOCALE_HEADER_NAME)));
+  return getAnnouncementListRouteMetadata("/academic/scholarship", "scholarship", params, normalizeLocale(headerStore.get(LOCALE_HEADER_NAME)));
 }
 
 export default async function ScholarshipPage({
@@ -17,9 +17,9 @@ export default async function ScholarshipPage({
   searchParams?: Promise<AnnouncementListSearchParams>;
 } = {}) {
   const listQuery = getAnnouncementListQuery(await searchParams);
-  const [headerStore, initialPage] = await Promise.all([
+  const [headerStore, { result: initialPage }] = await Promise.all([
     headers(),
-    getAnnouncementPage({ category: "scholarship", ...listQuery }),
+    getAnnouncementListRoutePage("scholarship", listQuery.query, listQuery.page),
   ]);
   const dictionary = getDictionary(normalizeLocale(headerStore.get(LOCALE_HEADER_NAME)));
 

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import { getDictionary } from "@/lib/i18n";
@@ -81,6 +82,17 @@ describe("finals library hours notice", () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it.each(["ko", "en"] as const)("includes the %s notice in server HTML only during the published KST window", (locale) => {
+    const title = getDictionary(locale).pages.library.finalsHours.title;
+    const response = () => renderToString(<LocaleProvider locale={locale}><LibraryPage /></LocaleProvider>);
+    vi.setSystemTime(new Date("2026-11-30T17:59:59+09:00"));
+    expect(response()).not.toContain(title);
+    vi.setSystemTime(new Date("2026-11-30T18:00:00+09:00"));
+    expect(response()).toContain(title);
+    vi.setSystemTime(new Date("2026-12-14T17:00:00+09:00"));
+    expect(response()).not.toContain(title);
+  });
 
   it("shows the notice at the published KST start and opens the Korean announcement on demand", () => {
     vi.setSystemTime(new Date("2026-11-30T17:59:59+09:00"));

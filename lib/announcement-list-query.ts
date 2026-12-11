@@ -12,7 +12,7 @@ export function getAnnouncementListQuery(params: AnnouncementListSearchParams) {
 
   return {
     query: search ?? "",
-    page: Number.isFinite(requestedPage) && requestedPage >= 1 ? Math.floor(requestedPage) : 1,
+    page: Number.isSafeInteger(Math.floor(requestedPage)) && requestedPage >= 1 ? Math.floor(requestedPage) : 1,
   };
 }
 

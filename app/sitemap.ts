@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { PUBLIC_ROUTES } from "@/lib/public-routes";
 import { getAllServiceNotices } from "@/lib/serviceNotices";
-import { localizePath } from "@/lib/i18n";
+import { localizePath, type Locale } from "@/lib/i18n";
+import { hasAnnouncementEnglishAlternate } from "@/lib/announcement-search";
 import { getAnnouncementDetailPath } from "@/lib/announcement-path";
-import { getAnnouncementSitemapItems } from "@/lib/server/announcements";
+import { getSearchableAnnouncementSitemapItems } from "@/lib/server/announcements";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ type PublicRoute = (typeof PUBLIC_ROUTES)[number];
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [serviceNotices, announcements] = await Promise.all([
     getAllServiceNotices(),
-    getAnnouncementSitemapItems(),
+    getSearchableAnnouncementSitemapItems(),
   ]);
   const staticRoutes: MetadataRoute.Sitemap = PUBLIC_ROUTES.map((route) =>
     createSitemapEntry(route, "ko"),
@@ -45,11 +46,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const announcementRoutes: MetadataRoute.Sitemap = announcements.flatMap(
     ({ category, id }) => {
       const route = getAnnouncementDetailPath(category, id);
-      return (["ko", "en"] as const).map((locale) => ({
-        url: `${BASE_URL}${localizePath(route, locale)}`,
+      const alternates = hasAnnouncementEnglishAlternate(route) ? createAlternates(route) : undefined;
+      const locales: Locale[] = alternates ? ["ko", "en"] : ["ko"];
+      return locales.map(locale => ({
+        url: BASE_URL + localizePath(route, locale),
         changeFrequency: "daily" as const,
         priority: locale === "ko" ? 0.7 : 0.6,
-        alternates: createAlternates(route),
+        alternates,
       }));
     },
   );

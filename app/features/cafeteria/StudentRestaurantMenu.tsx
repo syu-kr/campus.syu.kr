@@ -8,7 +8,7 @@ import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Skeleton } from "@/app/components/Skeleton";
 import { StateCard } from "@/app/components/StateCard";
 import { CafeteriaInfoCards, MealItemCard, TodayMenuCardFrame } from "@/app/features/cafeteria/CafeteriaMenuCards";
-import { useStudentRestaurantMenu } from "@/app/features/cafeteria/useStudentRestaurantMenu";
+import { useStudentRestaurantMenu, type StudentRestaurantInitialData } from "@/app/features/cafeteria/useStudentRestaurantMenu";
 import { getCafeteriaWeekMenus } from "@/lib/cafeteria";
 import { type StudentRestaurantMenu as StudentRestaurantData } from "@/lib/student-restaurant";
 
@@ -51,12 +51,16 @@ function StudentRestaurantMeals({ day }: { day: StudentRestaurantData["days"][nu
   );
 }
 
-export function StudentRestaurantMenu({ today, firebaseDataEnabled = false }: { today: string; firebaseDataEnabled?: boolean }) {
+export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, initial }: {
+  today: string;
+  firebaseDataEnabled?: boolean;
+  initial?: StudentRestaurantInitialData;
+}) {
   const dictionary = useDictionary();
   const cafeteriaText = dictionary.pages.cafeteria;
   const text = cafeteriaText.studentRestaurant;
   const locale = useLocale();
-  const { data, isPending, isError, refetch, isFetching, isConfigured } = useStudentRestaurantMenu(firebaseDataEnabled);
+  const { data, isPending, isError, refetch, isFetching, isConfigured } = useStudentRestaurantMenu(firebaseDataEnabled, initial);
   const weeklyMenus = getCafeteriaWeekMenus(data?.days, today);
   const dayOfWeek = new Date(`${today}T00:00:00Z`).getUTCDay();
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
