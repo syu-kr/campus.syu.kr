@@ -65,6 +65,12 @@ describe("Campus map marker lifecycle", () => {
     const visibleClinic = clinics[mobile ? 1 : 0];
     await waitFor(() => expect(visibleClinic).toHaveFocus());
     expect(visibleClinic).toHaveAccessibleDescription("2층");
+    const floor = visibleClinic.closest(".map-floor-content")!;
+    const floorHeading = document.getElementById(visibleClinic.getAttribute("aria-describedby")!)!;
+    const facilityName = document.getElementById(visibleClinic.getAttribute("aria-labelledby")!)!;
+    expect(floorHeading.closest("button")).toHaveAttribute("aria-controls", floor.id);
+    expect(floorHeading).not.toHaveClass("map-floor-content");
+    expect(facilityName).not.toHaveClass("map-floor-content");
     const mobilePanel = container.querySelector("#facility-info") as HTMLElement;
     expect(within(mobilePanel).getByRole("group", { name: "보건소" })).toBe(clinics[1]);
     expect(new Set([...container.querySelectorAll("[id]")].map(item => item.id)).size).toBe(container.querySelectorAll("[id]").length);

@@ -143,7 +143,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
               {isExpanded && (
                 <div
                   id={panelId}
-                  className="border-t border-neutral-200 bg-neutral-50 p-4 space-y-3"
+                  className="map-floor-content border-t border-neutral-200 bg-neutral-50 p-4 space-y-3"
                 >
                   {floor.facilities.length === 0 ? (
                     <p lang={translation.lang} className="text-neutral-600 text-sm italic">
@@ -171,8 +171,8 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                           }}
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p id={labelId} lang={translation.lang} className="font-semibold text-neutral-900 text-sm">
+                          <div className="flex items-start gap-2">
+                            <p id={labelId} lang={translation.lang} className="min-w-0 wrap-anywhere font-semibold text-neutral-900 text-sm leading-6">
                               {translation.text(`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name)}
                             </p>
                             <Badge
@@ -192,6 +192,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                                             : "gray"
                               }
                               size="sm"
+                              className="shrink-0 whitespace-nowrap"
                             >
                               {getFacilityCategoryLabel(facility.category, text)}
                             </Badge>

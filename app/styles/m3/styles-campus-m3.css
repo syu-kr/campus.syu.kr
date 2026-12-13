@@ -174,7 +174,7 @@
 .m3-content[data-site-route="/campus/map"] .top-14 button{min-height:64px;border-radius:12px;}
 .m3-content[data-site-route="/campus/map"] .rounded-card:has(>button[aria-controls]){padding:0;border-radius:16px;}
 .m3-content[data-site-route="/campus/map"] button[aria-controls]{min-height:58px;padding:18px 20px;}
-.m3-content[data-site-route="/campus/map"] [id*="-floor-"]{padding:20px;background:var(--cm-low);border-color:var(--cm-outline);}
+.m3-content[data-site-route="/campus/map"] .map-floor-content{padding:20px;background:var(--cm-low);border-color:var(--cm-outline);}
 
 @media(min-width:1280px){
   .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel:not(:has(>section[aria-label])),
