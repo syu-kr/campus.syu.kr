@@ -15,6 +15,7 @@ import { Modal } from "@/app/components/Modal";
 import { M3Select } from "@/app/components/M3Select";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Skeleton } from "@/app/components/Skeleton";
+import { SlidingIndicator } from "@/app/components/SlidingIndicator";
 import { StateCard } from "@/app/components/StateCard";
 import { PublicContentTranslation, useContentTranslation } from "@/app/components/ContentTranslation";
 import { fetchJson } from "@/lib/fetch-json";
@@ -1621,11 +1622,15 @@ function DesktopWorkspaceSidebar({
   return (
     <aside className="sticky top-[96px] h-[calc(100vh-7rem)] self-start overflow-y-auto pr-1">
       <div
-        className="m3-timetable-view-switch sticky top-0 z-20 mb-3 grid grid-cols-2 rounded-lg border border-neutral-200 bg-white p-1 shadow-sm" role="group"
+        className="m3-timetable-view-switch m3-selection-track sticky top-0 z-20 mb-3 grid grid-cols-2 rounded-lg border border-neutral-200 bg-white p-1 shadow-sm"
+        data-selection-tone="tonal"
+        role="group"
         aria-label={text.desktopPanelLabel}
       >
+        <SlidingIndicator value={activeView} />
         <button
           type="button"
+          data-selection-value="courses"
           aria-pressed={activeView === "courses"}
           onClick={() => onViewChange("courses")}
           className={clsx(
@@ -1639,6 +1644,7 @@ function DesktopWorkspaceSidebar({
         </button>
         <button
           type="button"
+          data-selection-value="selected"
           aria-pressed={activeView === "selected"}
           onClick={() => onViewChange("selected")}
           className={clsx(
