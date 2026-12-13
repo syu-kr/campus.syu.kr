@@ -88,6 +88,32 @@ describe("timetable recovery and mobile editing", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it("moves the same sidebar indicator both ways without losing the course search", () => {
+    resizeViewport(1440);
+    render(<TimetableBuilderClient />);
+    const text = getDictionary("ko").pages.timetable;
+    const track = screen.getByRole("group", { name: text.desktopPanelLabel });
+    const add = within(track).getByRole("button", { name: text.addCourse });
+    const selected = within(track).getByRole("button", { name: text.selectedCourses });
+    const marker = track.querySelector(".m3-sliding-indicator");
+    for (const [index, button] of [add, selected].entries()) {
+      Object.defineProperties(button, {
+        offsetLeft: { value: 4 + index * 160 }, offsetTop: { value: 4 },
+        offsetWidth: { value: 160 }, offsetHeight: { value: 48 }, offsetParent: { value: track },
+      });
+    }
+    fireEvent(window, new Event("resize"));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "테스트" } });
+    fireEvent.click(selected);
+    expect(marker).toHaveAttribute("data-animate", "true");
+    expect(marker).toHaveStyle({ transform: "translate(164px, 4px)" });
+    expect(selected).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(add);
+    expect(track.querySelector(".m3-sliding-indicator")).toBe(marker);
+    expect(marker).toHaveStyle({ transform: "translate(4px, 4px)" });
+    expect(screen.getByRole("searchbox")).toHaveValue("테스트");
+  });
+
   it.each(["ko", "en"] as const)("announces loading instead of leaving an unexplained empty surface in %s", (locale) => {
     responses.loading = true;
     responses.timetable = { success: true, data: { courses: [] } };
