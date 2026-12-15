@@ -254,18 +254,18 @@ export default function SchedulePageClient({
           </div>
           {isHoliday && (
             <span data-kind="holiday" className="m3-calendar-marker mt-0.5 max-w-full whitespace-nowrap rounded bg-red-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-red-700 sm:text-[10px]">
-              {holidayText.label}
+              <span>{holidayText.label}</span>
             </span>
           )}
           {hasEvent && (
             <div className="mt-0.5 flex min-w-0 shrink-0 justify-center sm:mt-1">
               {hasExam ? (
                 <span data-kind="exam" className="m3-calendar-marker max-w-full whitespace-nowrap rounded bg-red-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-red-700 sm:text-[10px]">
-                  {text.exam}
+                  <span>{text.exam}</span>
                 </span>
               ) : (
                 <span data-kind="schedule" className="m3-calendar-marker max-w-full whitespace-nowrap rounded bg-blue-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-blue-700 sm:text-[10px]">
-                  {text.schedule}
+                  <span>{text.schedule}</span>
                 </span>
               )}
             </div>
@@ -370,14 +370,15 @@ export default function SchedulePageClient({
             {renderCalendar()}
             <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-neutral-600">
               <div className="flex items-center gap-2">
-                <span data-kind="holiday" className="m3-calendar-marker rounded bg-red-50 px-1 py-0.5 font-semibold text-red-700">{holidayText.label}</span>
+                <span aria-hidden="true" data-kind="holiday" className="m3-calendar-key" />
+                <span>{holidayText.label}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                <span aria-hidden="true" data-kind="exam" className="m3-calendar-key" />
                 <span>{text.exam}</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                <span aria-hidden="true" data-kind="schedule" className="m3-calendar-key" />
                 <span>{text.event}</span>
               </div>
             </div>

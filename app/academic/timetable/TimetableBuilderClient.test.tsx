@@ -242,7 +242,10 @@ describe("timetable recovery and mobile editing", () => {
     setManyCourses();
     render(<TimetableBuilderClient />);
     expect(screen.queryAllByRole("article")).toHaveLength(0);
-    fireEvent.click(screen.getAllByRole("button", { name: "강의 추가" }).at(-1)!);
+    const add = screen.getByRole("button", { name: "강의 추가" });
+    expect(add).toHaveAttribute("aria-haspopup", "dialog");
+    expect(add).not.toHaveClass("fixed");
+    fireEvent.click(add);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByRole("article")).toHaveLength(300);
     const filters = dialog.querySelector("details")!;

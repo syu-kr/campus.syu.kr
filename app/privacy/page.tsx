@@ -43,7 +43,7 @@ function PrivacyContents({ english = false }: { english?: boolean }) {
                 href={`#privacy-article-${index + 1}`}
                 className="inline-flex min-h-11 items-center gap-2 py-2 text-sm text-neutral-700 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
               >
-                <span className="shrink-0 text-neutral-500">{index + 1}.</span>
+                <span className="shrink-0 text-neutral-600">{index + 1}.</span>
                 {english ? englishTitle : korean}
               </a>
             </li>
@@ -383,8 +383,13 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
           <h2 className="mb-4 text-xl font-bold text-neutral-900">4. Sharing, Processors, and Overseas Processing</h2>
           <div className="mt-4 space-y-3 text-sm text-neutral-700">
             <RoommateSharing english />
-            <h3 className="border-t border-neutral-200 pt-4 text-base font-semibold text-neutral-900">Processing entrusted to service providers</h3>
-            <div className="overflow-x-auto">
+            <h3 id="privacy-service-providers" className="border-t border-neutral-200 pt-4 text-base font-semibold text-neutral-900">Processing entrusted to service providers</h3>
+            <div
+              role="region"
+              aria-labelledby="privacy-service-providers"
+              tabIndex={0}
+              className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+            >
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-gray-100">
