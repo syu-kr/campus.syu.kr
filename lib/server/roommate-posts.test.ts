@@ -66,6 +66,7 @@ vi.mock("@/lib/server/firestore", async () => {
   return { getFirestore: () => db, admin: { firestore: { Timestamp, FieldPath } } };
 });
 
+import { getFirestore } from "./firestore";
 import { createRoommatePost, decodeRoommateCursor, encodeRoommateCursor, getMyRoommatePost, getRoommatePost, listRoommatePosts, mutateRoommatePost, reportRoommatePost, type RoommatePostDocument } from "@/lib/server/roommate-posts";
 import { DAY_MS, koreaDate } from "@/lib/roommates";
 
@@ -79,6 +80,21 @@ function owner(key: string) { return fixture.store.get(`roommate_owner_state/${k
 beforeEach(() => { fixture.store.clear(); fixture.sequence = 0; fixture.queue = Promise.resolve(); fixture.listingQueries.length = 0; });
 
 describe("roommate post transactions", () => {
+  it("does not block other owners and releases a failed registration before the next request", async () => {
+    let fail!: (error: Error) => void;
+    const stalled = new Promise<never>((_, reject) => { fail = reject; });
+    const transaction = vi.spyOn(getFirestore(), "runTransaction").mockReturnValueOnce(stalled);
+    const first = createRoommatePost("owner", input(), now);
+    const next = createRoommatePost("owner", input(), now);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    await expect(createRoommatePost("other", input(), now)).resolves.toMatchObject({ isOwner: true });
+    expect(transaction).toHaveBeenCalledTimes(2);
+    fail(new Error("temporary failure"));
+    await expect(first).rejects.toThrow("temporary failure");
+    await expect(next).resolves.toMatchObject({ isOwner: true });
+    expect(transaction).toHaveBeenCalledTimes(3);
+  });
+
   it("records server-side disclosure consent on each write without exposing it in student responses", async () => {
     const missing = { ...input(), disclosureConsent: undefined };
     await expect(createRoommatePost("owner", missing, now)).rejects.toMatchObject({ status: 400, field: "disclosureConsent" });
@@ -188,6 +204,24 @@ describe("roommate post transactions", () => {
     }
     await expect(createRoommatePost("owner", input(), now + 100)).rejects.toMatchObject({ status: 429 });
     await expect(createRoommatePost("owner", input(now + DAY_MS), now + DAY_MS)).resolves.toMatchObject({ status: "recruiting" });
+  });
+
+  it("serializes a reporter's allowance across posts, releases failures and keeps other reporters independent", async () => {
+    const firstPost = await createRoommatePost("author", input(), now);
+    const otherPost = await createRoommatePost("other", input(), now);
+    let fail!: (error: Error) => void;
+    const stalled = new Promise<never>((_, reject) => { fail = reject; });
+    const transaction = vi.spyOn(getFirestore(), "runTransaction").mockClear().mockReturnValueOnce(stalled);
+    const first = reportRoommatePost("reporter", firstPost.id, { reason: "spam" }, now);
+    const second = reportRoommatePost("reporter", otherPost.id, { reason: "privacy" }, now);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    await reportRoommatePost("another", firstPost.id, { reason: "spam" }, now);
+    expect(transaction).toHaveBeenCalledTimes(2);
+    fail(new Error("temporary failure"));
+    await expect(first).rejects.toThrow("temporary failure");
+    await expect(second).resolves.toBeUndefined();
+    expect(transaction).toHaveBeenCalledTimes(3);
+    transaction.mockRestore();
   });
 
   it("atomically deduplicates reports and retains evidence despite later edits", async () => {

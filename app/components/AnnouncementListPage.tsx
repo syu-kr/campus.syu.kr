@@ -50,6 +50,8 @@ export function AnnouncementListPage({
   const [inputQuery, setInputQuery] = useState(urlQuery);
   const searchQuery = useDebouncedValue(inputQuery);
   const [currentPage, setCurrentPage] = useState(urlPage);
+  const pendingPage = useRef<number | null>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const [pageLoadingHeight, setPageLoadingHeight] = useState(0);
   const [pinnedExpanded, setPinnedExpanded] = useState(false);
@@ -70,11 +72,13 @@ export function AnnouncementListPage({
     return `${pathname}${params.size ? `?${params}` : ""}`;
   };
   const changePage = (page: number) => {
+    pendingPage.current = page;
     setPageLoadingHeight(resultsRef.current?.getBoundingClientRect().height ?? 0);
     setCurrentPage(page);
     startNavigation(() => router.push(`${pageHref(page)}${window.location.hash}`, { scroll: false }));
   };
   const changeSearch = (query: string) => {
+    pendingPage.current = null;
     setPageLoadingHeight(0);
     setInputQuery(query);
     setCurrentPage(1);
@@ -123,6 +127,17 @@ export function AnnouncementListPage({
   const keepingPageHeight = pageLoadingHeight > 0 && inputQuery === searchQuery && !isError &&
     (showingPreviousPage || isNavigating);
 
+  // Only a pagination action moves focus. Let history navigation restore its scroll.
+  useEffect(() => {
+    if (showLoading || pendingPage.current === null) return;
+    const requested = pendingPage.current;
+    pendingPage.current = null;
+    if (requested !== currentPage) return;
+    const target = summaryRef.current ?? resultsRef.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }, [currentPage, showLoading]);
+
   return (
     <Container className="py-6 sm:py-8">
       <div className="mb-8">
@@ -142,7 +157,7 @@ export function AnnouncementListPage({
       />
 
       {(!showLoading || keepingPageHeight) && !isError && (
-        <div className="mb-4 text-sm text-neutral-600">
+        <div ref={summaryRef} tabIndex={-1} className="mb-4 scroll-mt-24 text-sm text-neutral-600 md:scroll-mt-40">
           {localeAwareResultCount(total, dictionary.pages.announcements.foundItems)}
           {searchQuery &&
             ` (${dictionary.pages.announcements.searchQuery}: "${searchQuery}")`}
@@ -150,7 +165,7 @@ export function AnnouncementListPage({
       )}
 
       <div className="notice-workspace-layout">
-      <div ref={resultsRef} className="notice-workspace-list mb-6 space-y-3"
+      <div ref={resultsRef} tabIndex={-1} className="notice-workspace-list mb-6 scroll-mt-24 space-y-3 md:scroll-mt-40"
         style={keepingPageHeight ? { minHeight: pageLoadingHeight } : undefined}>
         {showLoading && <Skeleton count={5} />}
         {!showLoading && (isError || announcements.length === 0) && (

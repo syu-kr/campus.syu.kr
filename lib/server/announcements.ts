@@ -1,3 +1,4 @@
+import { AnnouncementSourceUnavailable } from "./announcement-unavailable";
 import { announcementUrlKey, getAnnouncementCanonicalAliases, hasAnnouncementSearchContent, publicAnnouncementRecords } from "@/lib/announcement-search";
 import { getAnnouncementDetailPath } from "@/lib/announcement-path";
 import type { Announcement, AnnouncementAiSummary, AnnouncementCategory, AnnouncementSourceStatus } from "@/types";
@@ -149,7 +150,7 @@ export async function getAnnouncementById(
 
   if (!announcement) {
     if (requireReliableSource && (health.status === "bundled" || health.status === "stale")) {
-      throw new Error("Cannot verify that announcement is missing from an incomplete source");
+      throw new AnnouncementSourceUnavailable("Cannot verify that announcement is missing from an incomplete source");
     }
     return null;
   }
@@ -182,14 +183,14 @@ export async function getAnnouncementCanonicalPath(announcement: Announcement) {
 
 export async function getSearchableAnnouncementSitemapItems(): Promise<Pick<Announcement, "category" | "id">[]> {
   const { records, aliases, sources } = await getAnnouncementSearchCatalog();
-  if (sources.some(({ health }) => health.status === "bundled")) throw new Error("Incomplete announcement search inventory");
+  if (sources.some(({ health }) => health.status === "bundled")) throw new AnnouncementSourceUnavailable("Incomplete announcement search inventory");
   const { data: metadata, source } = await readDailyCrawlDataSnapshot<{
     version: number;
     items: Record<string, AnnouncementAiSummary>;
   }>("announcement-ai-metadata.json");
   // A missing summary feed is not evidence that an archive entry has no summary.
   if (source === "bundled-fallback" || metadata.version !== 1 || !metadata.items) {
-    throw new Error("Announcement search metadata unavailable");
+    throw new AnnouncementSourceUnavailable("Announcement search metadata unavailable");
   }
   return records.filter(item => !aliases.has(getAnnouncementDetailPath(item.category, item.id)) &&
     (hasAnnouncementSearchContent(item) || Boolean(getMatchingAnnouncementAiSummary(item, metadata.items)?.summary?.trim())))

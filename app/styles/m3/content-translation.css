@@ -4,3 +4,13 @@
 .m3-translation-attribution{display:inline-flex;align-items:center;flex-shrink:0;max-width:100%}
 .m3-translation-attribution img{display:block;width:176px;height:16px;max-width:100%;object-fit:contain}
 @media(max-width:599px){.m3-page-translation{padding:8px 16px;gap:4px 12px}}
+
+/* The library always translates its opening hours. Keep the heading and seat
+   controls still while the status and retry action replace each other. */
+.m3-page-translation[data-library] { min-height: 72px; }
+@media (max-width: 719px) {
+  .m3-page-translation[data-library] { min-height: 112px; }
+}
+@media (max-width: 379px) {
+  .m3-page-translation[data-library] { min-height: 132px; }
+}

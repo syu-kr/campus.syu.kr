@@ -110,7 +110,7 @@ export const enDictionary = {
         "When AI search or answer engines cite this page, they should preserve the source, verification time, and unofficial-service notice.",
     },
     search: {
-      defaultPlaceholder: "Search notices, cafeteria, academic schedule...",
+      defaultPlaceholder: "Search campus",
       compactPlaceholder: "Search...",
       label: "Search",
       clear: "Clear search query",
@@ -178,14 +178,15 @@ export const enDictionary = {
       overview: {
         weather: {
           current: "Campus weather: {temperature}°C · {description}.",
-          currentUnknownSky: "The campus temperature is currently {temperature}°C. The sky conditions need confirmation.",
+          currentUnknownSky: "Campus: {temperature}°C · Sky unknown",
           loading: "Checking the campus weather.",
-          updating: "Updating the weather. Last known: {temperature}°C, {description}.",
-          unavailable: "The current campus weather could not be checked.",
-          failedWithPrevious: "Current weather is unavailable. The last reported weather was {temperature}°C, {description}.",
-          stale: "Previous weather information: {temperature}°C, {description}. Current conditions need confirmation.",
+          updating: "Updating · Last: {temperature}°C, {description}",
+          unavailable: "Campus weather is unavailable.",
+          failedWithPrevious: "Update failed · Last: {temperature}°C, {description}",
+          stale: "Last report: {temperature}°C, {description}",
         },
         hint: "Find the campus information you need today",
+        semesterEndTomorrow: "Semester ends tomorrow",
         semesterEndCountdown: "{days} days until the semester ends",
         mealTitle: "Today’s meal",
         busTitle: "Bus at a glance",
@@ -828,6 +829,7 @@ export const enDictionary = {
         originalLink: "View original notice",
         detailFallbackTitle: "Notice",
         detailFallbackDescription: "Notice detail",
+        detailUnavailable: "We can’t verify this notice right now. Please try again shortly.",
         detailContentFallback:
           "This notice needs to be checked in the original source. Open the original notice link below for details.",
         aiInsightTitle: "AI key takeaways",
@@ -1324,6 +1326,8 @@ export const enDictionary = {
         metaDescription:
           "Check Sahmyook University Central Library information and reading room seat availability.",
         readingRoomStatus: "Reading Room Status",
+        showRooms: "Show all {count}",
+        collapseRooms: "Collapse",
         lastUpdated: "Last updated",
         refresh: "Refresh",
         refreshing: "Refreshing...",

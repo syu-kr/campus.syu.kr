@@ -74,7 +74,7 @@ export async function GET() {
       {
         status: 502,
         headers: {
-          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+          "Cache-Control": "no-store",
         },
       },
     );
@@ -84,7 +84,7 @@ export async function GET() {
 async function fetchReadingRooms(): Promise<ReadingRoom[]> {
   const response = await fetch(requireServerEnv("LIBRARY_READING_ROOMS_URL"), {
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(5_000),
   });
 
   if (!response.ok) {

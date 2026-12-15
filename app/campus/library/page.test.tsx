@@ -26,6 +26,11 @@ it("hides unused rooms from both lists and preserves the eighth room's seat-moda
   const text = getDictionary("ko").pages.library;
   expect(screen.queryByText("채움실")).not.toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: text.viewSeats })).toHaveLength(7);
+  const expand = screen.getByRole("button", { name: text.showRooms.replace("{count}", "7") });
+  fireEvent.click(expand);
+  expect(expand).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(screen.getByRole("button", { name: text.collapseRooms }));
+  expect(expand).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(screen.getByRole("button", { name: text.semester }));
   expect(screen.queryByText("채움실")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: text.vacation }));
@@ -142,4 +147,29 @@ describe("finals library hours notice", () => {
     expect(trigger).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Operating Hours" })).toHaveFocus();
   });
+});
+
+it("keeps one named reading-room region through loading, error, retry and successful refresh", () => {
+  const text = getDictionary("ko").pages.library;
+  const refetch = vi.fn();
+  function setResponse(isFetching: boolean, isError: boolean, available = false) {
+    vi.mocked(useQuery).mockReturnValue({
+      isLoading: isFetching && !available, isFetching, isError, refetch,
+      data: available ? { data: [{ strRoomNm: "1층 집중실", strUseSeat: 12, strTotalSeat: 40 }] } : undefined,
+    } as unknown as ReturnType<typeof useQuery>);
+  }
+  setResponse(true, false);
+  const { rerender } = render(<LibraryPage />);
+  const region = screen.getByRole("region", { name: text.readingRoomStatus });
+  expect(region).toHaveAttribute("aria-busy", "true");
+  setResponse(false, true);
+  rerender(<LibraryPage />);
+  expect(region).toHaveAttribute("aria-busy", "false");
+  expect(within(region).getByText(text.loadError)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: text.refresh }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  setResponse(false, false, true);
+  rerender(<LibraryPage />);
+  expect(within(region).getByText("1층 집중실")).toBeInTheDocument();
+  expect(region).toHaveAttribute("tabindex", "0");
 });

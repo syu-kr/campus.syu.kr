@@ -213,8 +213,28 @@ async function dailyAllowance(transaction: Transaction, ownerKey: string, scope:
   return { ref, data: { count: count + 1, reset_at: expiry, expires_at: expiry } };
 }
 
+// Only requests sharing a daily allowance compete locally. Firestore still
+// checks uniqueness and quota atomically, including across server processes.
+const pendingCreates = new Map<string, Promise<RoommatePost>>();
+const pendingReports = new Map<string, Promise<void>>();
+
+async function serializeByOwner<T>(queue: Map<string, Promise<T>>, ownerKey: string, commit: () => Promise<T>): Promise<T> {
+  const previous = queue.get(ownerKey);
+  const pending = previous ? previous.then(commit, commit) : commit();
+  queue.set(ownerKey, pending);
+  try {
+    return await pending;
+  } finally {
+    if (queue.get(ownerKey) === pending) queue.delete(ownerKey);
+  }
+}
+
 export async function createRoommatePost(ownerKey: string, value: unknown, now = Date.now()): Promise<RoommatePost> {
   const input = normalizeRoommatePostInput(value, { now });
+  return serializeByOwner(pendingCreates, ownerKey, () => commitRoommatePost(ownerKey, input, now));
+}
+
+async function commitRoommatePost(ownerKey: string, input: ReturnType<typeof normalizeRoommatePostInput>, now: number) {
   const db = getFirestore();
   const postRef = db.collection(ROOMMATE_COLLECTIONS.posts).doc();
   const ownerRef = db.collection(ROOMMATE_COLLECTIONS.owners).doc(ownerKey);
@@ -281,6 +301,10 @@ export async function mutateRoommatePost(ownerKey: string, id: string, action: "
 export async function reportRoommatePost(ownerKey: string, id: string, value: unknown, now = Date.now()): Promise<void> {
   assertRoommatePostId(id);
   const input = normalizeRoommateReportInput(value);
+  return serializeByOwner(pendingReports, ownerKey, () => commitRoommateReport(ownerKey, id, input, now));
+}
+
+async function commitRoommateReport(ownerKey: string, id: string, input: ReturnType<typeof normalizeRoommateReportInput>, now: number) {
   const db = getFirestore();
   const postRef = db.collection(ROOMMATE_COLLECTIONS.posts).doc(id);
   const reportRef = db.collection(ROOMMATE_COLLECTIONS.reports).doc(createHash("sha256").update(`${id}:${ownerKey}`).digest("hex"));

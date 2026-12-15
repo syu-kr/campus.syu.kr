@@ -152,7 +152,7 @@ UI 문구는 기존 한국어·영어 사전에 추가한다. 영어에서도 `�
 | 다국어 | [한국어](../../lib/i18n/ko.ts), [영어](../../lib/i18n/en.ts), [경로 도우미](../../lib/i18n/routing.ts) | 문구·접근성 이름·언어별 경로 |
 | 언어 컨텍스트 | [LocaleContext](../../app/components/LocaleContext.tsx) | 클라이언트는 여기의 훅 사용. 서버 래퍼를 클라이언트에 값으로 가져오지 않음 |
 | 스타일 | [캠퍼스 스타일](../../app/styles/m3/styles-campus-m3.css), [UI 가이드](../UI_DESIGN_GUIDE.md) | 경로별 적용 규칙을 확인하고 필요한 스타일만 추가 |
-| 메타데이터·검색 노출 | [메타데이터 도우미](../../lib/page-metadata.ts), [공개 경로](../../lib/public-routes.ts), [사이트맵](../../app/sitemap.ts) | 공개 시 한국어·영어 canonical과 사이트맵 반영 |
+| 메타데이터·검색 노출 | [메타데이터 도우미](../../lib/page-metadata.ts), [공개 경로](../../lib/public-routes.ts), [사이트맵](../../app/sitemap.xml/entries.ts) | 공개 시 한국어·영어 canonical과 사이트맵 반영 |
 
 정적 좌석 데이터와 SVG를 사용하며 조회마다 데이터베이스·외부 지도 API·좌석 조회 API를 호출하지 않는다. 상호작용과 저장소 접근만 클라이언트에 둔다. 저장소의 설치된 Next.js 문서에서 서버·클라이언트 경계를 확인하고 신규 의존성 없이 시작한다. 정적 데이터 방식만으로 오프라인 재접속이나 특정 기기의 성능을 보장하지 않는다.
 

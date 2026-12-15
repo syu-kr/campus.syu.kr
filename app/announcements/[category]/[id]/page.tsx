@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 
+import { AnnouncementSourceUnavailable } from "@/lib/server/announcement-unavailable";
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { AnnouncementDetailSkeleton } from "@/app/components/PageLoadingSkeletons";
@@ -55,7 +56,13 @@ async function getRequestContext() {
 
 const findAnnouncement = cache(async (category: string, id: string) => {
   const normalized = normalizeAnnouncementCategory(category);
-  return normalized ? getAnnouncementById(normalized, id, true) : null;
+  if (!normalized) return null;
+  try {
+    return await getAnnouncementById(normalized, id, true);
+  } catch (error) {
+    if (error instanceof AnnouncementSourceUnavailable) return undefined;
+    throw error;
+  }
 });
 const getDetailCanonicalPath = cache(getAnnouncementCanonicalPath);
 
@@ -98,7 +105,23 @@ export async function generateMetadata({
 export default async function AnnouncementDetailPage({ params }: AnnouncementDetailPageProps) {
   const { category, id } = await params;
   const announcement = await findAnnouncement(category, id);
-  if (!announcement) notFound();
+  if (announcement === null) notFound();
+  if (announcement === undefined) {
+    const { locale } = await getRequestContext();
+    const dictionary = getDictionary(locale);
+    const text = dictionary.pages.announcements;
+    const retryPath = localizePath(getAnnouncementDetailPath(normalizeAnnouncementCategory(category)!, id), locale);
+    return (
+      <Container className="py-8">
+        <h1 className="mb-4 text-2xl font-bold">{text.detailFallbackTitle}</h1>
+        <p role="status">{text.detailUnavailable}</p>
+        <div className="mt-4 flex flex-wrap gap-4">
+          <a className="underline" href={retryPath}>{dictionary.home.dashboard.retry}</a>
+          <Link className="underline" href={localizePath("/announcements", locale)}>{text.backToList}</Link>
+        </div>
+      </Container>
+    );
+  }
 
   return (
     <Suspense fallback={<AnnouncementDetailSkeleton />}>

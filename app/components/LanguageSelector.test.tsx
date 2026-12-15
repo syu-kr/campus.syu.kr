@@ -5,10 +5,10 @@ import { LOCALE_COOKIE_NAME, localeLabels, type Locale } from "@/lib/i18n";
 import { LanguageSelector } from "./LanguageSelector";
 import { LocaleProvider } from "./LocaleProvider";
 
-const route = vi.hoisted(() => ({ pathname: "/campus/bus-info", query: "" }));
+const route = vi.hoisted(() => ({ pathname: "/campus/bus-info" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
-  useSearchParams: () => new URLSearchParams(route.query),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const navigate = vi.fn();
@@ -16,7 +16,6 @@ let cookieAtNavigation = "";
 
 beforeEach(() => {
   route.pathname = "/campus/bus-info";
-  route.query = "";
   cookieAtNavigation = "";
   document.cookie = `${LOCALE_COOKIE_NAME}=; path=/; max-age=0`;
   window.history.replaceState(null, "", "/campus/bus-info#shuttle-map");
@@ -25,7 +24,7 @@ beforeEach(() => {
   vi.stubGlobal("window", new Proxy(window, {
     get(target, key) {
       return key === "location"
-        ? { origin: target.location.origin, hash: target.location.hash, assign: navigate }
+        ? { origin: target.location.origin, search: target.location.search, hash: target.location.hash, assign: navigate }
         : Reflect.get(target, key, target);
     },
   }));
@@ -46,6 +45,14 @@ async function chooseLocale(trigger: HTMLElement, locale: Locale) {
 }
 
 describe("language document navigation", () => {
+  it("keeps the active bus tab when history changes before the router rerenders", async () => {
+    const trigger = renderSelector("ko");
+    const path = "/campus/bus-info?stop=humun-down&tab=public-transit#departures";
+    window.history.replaceState(null, "", path);
+    await chooseLocale(trigger, "en");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`${window.location.origin}/en${path}`);
+  });
+
   it.each([
     ["ko", "/campus/bus-info", "en", "/en/campus/bus-info"],
     ["en", "/en/campus/bus-info", "ko", "/campus/bus-info"],
@@ -53,7 +60,7 @@ describe("language document navigation", () => {
     ["en", "/en", "ko", "/"],
   ] as const)("switches %s to %s with the cookie, query and anchor intact", async (locale, pathname, nextLocale, destination) => {
     route.pathname = pathname;
-    route.query = "search=notice&mode=full";
+    window.history.replaceState(null, "", `${pathname}?search=notice&mode=full#shuttle-map`);
     await chooseLocale(renderSelector(locale), nextLocale);
 
     expect(navigate).toHaveBeenCalledExactlyOnceWith(`${window.location.origin}${destination}?search=notice&mode=full#shuttle-map`);
@@ -68,8 +75,7 @@ describe("language document navigation", () => {
     "/\\other.example/escape",
   ])("keeps an unsafe pathname %s on the current origin", async (pathname) => {
     route.pathname = pathname;
-    route.query = "redirect=javascript%3Aalert%281%29";
-    window.history.replaceState(null, "", "/en/campus/bus-info#javascript:alert(1)");
+    window.history.replaceState(null, "", "/en/campus/bus-info?redirect=javascript%3Aalert%281%29#javascript:alert(1)");
     await chooseLocale(renderSelector("en"), "ko");
 
     expect(navigate).toHaveBeenCalledOnce();

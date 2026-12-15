@@ -223,6 +223,12 @@ describe("timetable recovery and mobile editing", () => {
     expect(screen.queryAllByRole("searchbox")).toHaveLength(width < 1024 ? 0 : 1);
   });
 
+  it.each(["ko", "en"] as const)("omits the semester note when the term is unknown (%s)", locale => {
+    responses.timetable = { success: false, data: { year: "", semester: "", courses: [] } };
+    render(<LocaleProvider locale={locale}><TimetableBuilderClient /></LocaleProvider>);
+    expect(screen.queryByText(getDictionary(locale).pages.timetable.semesterBase)).not.toBeInTheDocument();
+  });
+
   it("formats the public semester label without displaying the source update date", () => {
     const data = { year: "2026", semester: "2학기 정규", updatedAt: "'26.09.10.(목)", courses: [] };
     responses.timetable = { success: true, data };

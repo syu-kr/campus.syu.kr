@@ -222,6 +222,7 @@ describe("roommates using real local Auth and Firestore emulators", () => {
     const reader = await signIn("student-b@syuin.ac.kr");
     const racing = await Promise.all([postsRoute.POST(request("/api/roommates/posts", { cookie: author.cookie, body: postInput() })), postsRoute.POST(request("/api/roommates/posts", { cookie: author.cookie, body: postInput() }))]);
     expect(racing.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(await racing.find(response => response.status === 409)!.json()).toMatchObject({ code: "ACTIVE_POST_EXISTS" });
     const post = (await racing.find((response) => response.status === 201)!.json()).post as RoommatePost;
     expect((await db().collection("roommate_posts").get()).size).toBe(1);
     await createPost(reader.cookie, { ...postInput("다른 학생"), dorm: "sion", roomSize: 3 });
@@ -263,7 +264,10 @@ describe("roommates using real local Auth and Firestore emulators", () => {
     const previousRateIds = new Set((await db().collection("api_rate_limits").get()).docs.map((doc) => doc.id));
     const responses = await Promise.all(["spam", "privacy"].map((reason) => reportsRoute.POST(request(`/api/roommates/posts/${post.id}/reports`, { cookie: reporter.cookie, body: { reason, description: "동시 신고" } }), context(post.id))));
     expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
-    for (const response of responses) await responseData(response, response.status);
+    for (const response of responses) {
+      const body = await responseData(response, response.status);
+      if (response.status === 409) expect(body).toMatchObject({ code: "ALREADY_REPORTED" });
+    }
     const reports = await db().collection("roommate_reports").get();
     expect(reports.size).toBe(1);
     expect(reports.docs[0].get("evidence")).toMatchObject({ postId: post.id, version: 1, nickname: post.nickname, description: post.description });
@@ -441,13 +445,18 @@ describe("roommates using real local Auth and Firestore emulators", () => {
         ? deleteOldTokens(target, now)
         : deleteExpiredDocuments(target, collectionName, now);
 
-      await expect(cleanup(racingDatabase)).rejects.toMatchObject({ code: 9 });
+      if (collectionName === "user_devices") {
+        await expect(cleanup(racingDatabase)).rejects.toMatchObject({ code: 9 });
+        expect((await expired.get()).exists).toBe(true);
+        expect(await cleanup(database)).toBe(1);
+      } else {
+        // Expiry cleanup re-reads the batch on FAILED_PRECONDITION.
+        expect(await cleanup(racingDatabase)).toBe(1);
+      }
       expect(raced).toBe(true);
       expect((await renewed.get()).get(field).isEqual(future)).toBe(true);
-      expect((await expired.get()).exists).toBe(true);
-      expect(await cleanup(database)).toBe(1);
-      expect((await renewed.get()).exists).toBe(true);
       expect((await expired.get()).exists).toBe(false);
+      expect(await cleanup(database)).toBe(0);
     }
   });
 

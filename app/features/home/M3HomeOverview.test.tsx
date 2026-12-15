@@ -25,7 +25,7 @@ const fetchTransit = vi.hoisted(() => vi.fn());
 const fetchMenu = vi.fn();
 const fetchShuttleSchedule = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => api);
-vi.mock("@/lib/fetch-json", () => ({ fetchJson: fetchTransit }));
+vi.mock(import("@/lib/fetch-json"), async importOriginal => ({ ...await importOriginal(), fetchJson: fetchTransit }));
 vi.mock("@/app/campus/bus-info/preview/public-schedule-query", async importOriginal => ({
   publicShuttleScheduleQuery: { ...(await importOriginal<typeof import("@/app/campus/bus-info/preview/public-schedule-query")>()).publicShuttleScheduleQuery, queryFn: fetchShuttleSchedule },
 }));
@@ -408,6 +408,12 @@ it.each(["ko", "en"] as const)("shows only the semester countdown linked to the 
   expect(link.querySelector("time")).toBeNull();
 });
 
+it.each(["ko", "en"] as const)("uses the singular countdown on the day before the semester ends in %s", locale => {
+  render(view(locale, initial, new Date("2026-12-14T00:00:00Z"), schedules as AcademicSchedule[]));
+  expect(screen.getByRole("link", { name: locale === "ko" ? "종강까지 D-1" : "Semester ends tomorrow" }))
+    .toHaveAttribute("href", locale === "ko" ? "/academic/schedule" : "/en/academic/schedule");
+});
+
 it.each(["2026-03-02", "2026-12-15"])("falls back to the home hint outside the semester on %s", date => {
   render(view("ko", initial, new Date(`${date}T00:00:00Z`), schedules as AcademicSchedule[]));
   expect(screen.getByText(text.hint)).toBeInTheDocument();
@@ -432,12 +438,29 @@ it.each([
   else expect(within(bus).getByText(exception ? text.noMoreDepartures : text.shuttleNextNone)).toBeInTheDocument();
 });
 
+it.each(["ko", "en"] as const)("keeps malformed stops out of the shared %s transit cache and recovers on retry", async locale => {
+  const dictionary = getDictionary(locale);
+  const key = ["public-transit-arrivals", locale];
+  fetchTransit.mockResolvedValueOnce({ success: true, data: [{}] }).mockResolvedValueOnce({
+    success: true, data: [], stopStatuses: { "jungmun-up": { status: "fresh" } },
+  });
+  render(view(locale));
+  fireEvent.click(screen.getByRole("button", { name: dictionary.home.overview.publicTransit }));
+  expect(await screen.findByText(dictionary.pages.busInfo.transitLoadFailed)).toBeInTheDocument();
+  expect(client.getQueryData(key)).toBeUndefined();
+  expect(fetchTransit).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: dictionary.home.dashboard.retry }));
+  expect(await screen.findByText(dictionary.home.overview.noArrivals)).toBeInTheDocument();
+  expect(fetchTransit).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(key)).toMatchObject({ success: true, data: [] });
+});
+
 it.each([60, 61])("limits transit previews to one hour (%s minutes)", async minutes => {
   fetchTransit.mockResolvedValue({
     success: true, source: "public-transit-arrivals", timestamp: now.toISOString(), stale: false, sourceStatus: "fresh",
     stopStatuses: { "jungmun-up": { status: "fresh" } },
     data: [{ stop: { id: "jungmun-up", direction: "up" }, lastUpdated: now.toISOString(),
-      arrivals: [{ routeName: "Test transit", predictTime1: minutes, arrivalMsg1: `${minutes}분 후` }] }],
+      arrivals: [{ routeId: "test", routeName: "Test transit", predictTime1: minutes, arrivalMsg1: `${minutes}분 후` }] }],
   });
   render(view());
   fireEvent.click(screen.getByRole("button", { name: text.publicTransit }));
@@ -459,7 +482,7 @@ it.each([
     success: true, source: "public-transit-arrivals", timestamp: now.toISOString(), stale: false, sourceStatus: "partial",
     stopStatuses: status ? { "jungmun-up": { status } } : undefined,
     data: hasArrival ? [{ stop: { id: "jungmun-up", direction: "up" }, lastUpdated: now.toISOString(),
-      arrivals: [{ routeName: "200", predictTime1: 5, arrivalMsg1: "5분 후" }] }] : [],
+      arrivals: [{ routeId: "route-200", routeName: "200", predictTime1: 5, arrivalMsg1: "5분 후" }] }] : [],
   });
   render(view());
   fireEvent.click(screen.getByRole("button", { name: text.publicTransit }));

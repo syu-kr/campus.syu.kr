@@ -105,6 +105,7 @@ it("keeps the same pagination DOM for a pending page of the same query while the
   await act(async () => resolvePage({ ...initialPage, page: 2, total: 21, totalPages: 3,
     items: [{ ...initialPage.items[0], id: "second", title: "새 페이지 공지" }] }));
   await screen.findByText("새 페이지 공지");
+  expect(document.activeElement).toHaveTextContent("21");
   expect(results.style.minHeight).toBe("");
   expect(container.querySelector(".m3-sliding-indicator")).toBe(marker);
   expect(screen.getByText("2 / 3")).toBeInTheDocument();
