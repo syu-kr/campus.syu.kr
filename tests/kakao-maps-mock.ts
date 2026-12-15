@@ -17,11 +17,25 @@ export function mockKakaoMaps() {
   const map = {
     relayout: vi.fn(), setCenter: vi.fn(), setLevel: vi.fn(),
     panTo: vi.fn(), setBounds: vi.fn(),
+    getProjection: vi.fn(() => ({
+      containerPointFromCoords(position: KakaoLatLng) {
+        const { lat, lng } = position as { lat: number; lng: number };
+        return { x: lng * 1_000_000, y: lat * -1_000_000 };
+      },
+    })),
   };
   const event = { addListener: vi.fn(), removeListener: vi.fn() };
   window.kakao = { maps: {
     Map: class { constructor() { return map; } },
     LatLng: class { constructor(public lat: number, public lng: number) {} },
+    CustomOverlay: class {
+      constructor(readonly options: { content: HTMLElement }) {
+        document.body.append(options.content);
+      }
+      setMap(map: KakaoMap | null) {
+        if (!map) this.options.content.remove();
+      }
+    },
     Marker: class {
       constructor({ position }: { position: KakaoLatLng }) {
         const marker = { setMap: vi.fn(), getPosition: vi.fn(() => position) };
