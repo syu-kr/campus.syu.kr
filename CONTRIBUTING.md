@@ -24,7 +24,7 @@ npm run dev
 
 ## SEO And Accessibility
 
-새 공개 페이지를 추가할 때 metadata, 내부 링크, `app/sitemap.ts`, 빈 상태, 오류 상태를 확인합니다. 이미지에는 의미 있는 대체 텍스트를 제공하고 아이콘 버튼에는 `aria-label` 또는 `title`을 지정합니다.
+새 공개 페이지를 추가할 때 metadata, 내부 링크, `app/sitemap.xml/entries.ts`, 빈 상태, 오류 상태를 확인합니다. 이미지에는 의미 있는 대체 텍스트를 제공하고 아이콘 버튼에는 `aria-label` 또는 `title`을 지정합니다.
 
 ## Repository Rules
 

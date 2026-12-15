@@ -4,7 +4,9 @@ const mocks = vi.hoisted(() => ({ notices: vi.fn(), announcements: vi.fn() }));
 vi.mock("@/lib/serviceNotices", () => ({ getAllServiceNotices: mocks.notices }));
 vi.mock("@/lib/server/announcements", () => ({ getSearchableAnnouncementSitemapItems: mocks.announcements }));
 
-import sitemap from "./sitemap";
+import { AnnouncementSourceUnavailable } from "@/lib/server/announcement-unavailable";
+import sitemap from "./sitemap.xml/entries";
+import { GET } from "./sitemap.xml/route";
 
 beforeEach(() => {
   mocks.notices.mockResolvedValue([{ slug: "017-roommate-board", date: "2026-10-01" }]);
@@ -62,4 +64,28 @@ it("keeps the inspected untranslated pilot in Korean and preserves other English
   expect(entries.find(entry => new URL(entry.url).pathname === pilot)?.alternates).toBeUndefined();
   expect(entries.some(entry => new URL(entry.url).pathname === "/en" + pilot)).toBe(false);
   expect(entries.some(entry => new URL(entry.url).pathname === "/en/announcements/academic/academic-b29cdbe14033")).toBe(true);
+});
+
+it("serves complete escaped XML with language alternates and publication dates", async () => {
+  mocks.notices.mockResolvedValue([{ slug: "a&b", date: "2026-10-01" }]);
+  const response = await GET();
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Type")).toContain("application/xml");
+  const xml = new DOMParser().parseFromString(await response.text(), "application/xml");
+  expect(xml.querySelector("parsererror")).toBeNull();
+  expect(xml.querySelectorAll("loc")).toHaveLength((await sitemap()).length);
+  const notice = Array.from(xml.querySelectorAll("url")).find(entry =>
+    entry.querySelector("loc")?.textContent === "https://campus.syu.kr/service/notices/a&b");
+  expect(notice?.querySelector("lastmod")?.textContent).toBe("2026-10-01");
+  expect(notice?.querySelector('[hreflang="en"]')?.getAttribute("href")).toBe("https://campus.syu.kr/en/service/notices/a&b");
+});
+
+it("asks crawlers to retry instead of publishing a partial inventory", async () => {
+  mocks.announcements.mockRejectedValueOnce(new AnnouncementSourceUnavailable());
+  const response = await GET();
+  expect(response.status).toBe(503);
+  expect(response.headers.get("Retry-After")).toBe("300");
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(await response.text()).toBe("");
+  expect((await GET()).status).toBe(200);
 });

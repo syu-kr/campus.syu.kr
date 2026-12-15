@@ -63,6 +63,21 @@ describe("route metadata exports", () => {
     expect(suggestion).toMatchObject({ robots: { index: false, follow: true }, openGraph: { images: [expect.any(Object)] } });
   });
 
+  it.each(["ko", "en"] as const)("offers retry for an unverified missing detail (%s)", async locale => {
+    request.locale = locale;
+    const api = await import("@/lib/server/announcements");
+    const { AnnouncementSourceUnavailable } = await import("@/lib/server/announcement-unavailable");
+    const route = await import("./announcements/[category]/[id]/page");
+    const props = { params: Promise.resolve({ category: "academic", id: "example" }) };
+    vi.mocked(api.getAnnouncementById).mockRejectedValueOnce(new AnnouncementSourceUnavailable());
+    expect(await route.generateMetadata(props)).toMatchObject({ robots: { index: false } });
+    vi.mocked(api.getAnnouncementById).mockRejectedValueOnce(new AnnouncementSourceUnavailable());
+    const html = renderToStaticMarkup(await route.default(props));
+    expect(html).toContain(getDictionary(locale).pages.announcements.detailUnavailable);
+    expect(html).toContain('href="' + (locale === "en" ? "/en" : "") + '/announcements/academic/example"');
+    expect(html).not.toContain("announcement-article-schema");
+  });
+
   it("keeps Korean announcement source text and schema independent of English UI", async () => {
     request.locale = "en";
     const route = await import("./announcements/[category]/[id]/page");

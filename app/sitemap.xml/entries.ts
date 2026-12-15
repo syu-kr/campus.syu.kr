@@ -6,8 +6,6 @@ import { hasAnnouncementEnglishAlternate } from "@/lib/announcement-search";
 import { getAnnouncementDetailPath } from "@/lib/announcement-path";
 import { getSearchableAnnouncementSitemapItems } from "@/lib/server/announcements";
 
-export const dynamic = "force-dynamic";
-
 const BASE_URL = "https://campus.syu.kr";
 
 type PublicRoute = (typeof PUBLIC_ROUTES)[number];

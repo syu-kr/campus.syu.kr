@@ -816,6 +816,7 @@ export const koDictionary = {
         originalLink: "원문 공지 보기",
         detailFallbackTitle: "공지사항",
         detailFallbackDescription: "공지사항 상세",
+        detailUnavailable: "공지 원본을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
         detailContentFallback:
           "이 공지는 원문 내용을 직접 확인해야 합니다. 아래 원문 공지 링크에서 상세 내용을 확인하세요.",
         aiInsightTitle: "AI 핵심 정리",

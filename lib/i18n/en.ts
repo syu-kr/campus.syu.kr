@@ -828,6 +828,7 @@ export const enDictionary = {
         originalLink: "View original notice",
         detailFallbackTitle: "Notice",
         detailFallbackDescription: "Notice detail",
+        detailUnavailable: "We can’t verify this notice right now. Please try again shortly.",
         detailContentFallback:
           "This notice needs to be checked in the original source. Open the original notice link below for details.",
         aiInsightTitle: "AI key takeaways",

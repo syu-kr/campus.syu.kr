@@ -4,6 +4,10 @@ This guide keeps the SEO, AEO, and GEO work verifiable after deployment.
 
 ## Indexing Model
 
+- The sitemap handler uses the full public inventory and preserves localized alternates. When the announcement inventory or summary feed is incomplete, it returns HTTP 503 with a 300-second retry interval and disables caching. Check that the next successful response includes all localized entries.
+- A detail missing from bundled or stale data shows a localized retry link and suppresses indexing of the temporary page. Only a confirmed absence returns 404. Verify both paths when changing the feed.
+
+
 - Korean is the default canonical surface: `https://campus.syu.kr/...`
 - English is a separate localized surface: `https://campus.syu.kr/en/...`
 - `x-default` points to the Korean route.
