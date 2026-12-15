@@ -1,5 +1,6 @@
 .m3-schedule-page .m3-calendar-day {
   min-width: 0;
+  container: calendar-day / inline-size;
   border-radius: var(--shape-small, 8px);
   background: var(--sys-surface-lowest);
   color: var(--sys-on-surface);
@@ -23,6 +24,49 @@
 .m3-schedule-page .m3-calendar-marker:is([data-kind="exam"], [data-kind="holiday"]) {
   background: var(--sys-error-container);
   color: var(--sys-on-error-container);
+}
+
+/* The calendar also appears in a narrow desktop column. Match the legend
+   to the space in each day and keep the full label on the date button. */
+.m3-schedule-page [data-kind="holiday"] {
+  --calendar-mark: var(--sys-error);
+  --calendar-radius: 1px;
+}
+
+.m3-schedule-page [data-kind="schedule"] {
+  --calendar-width: 14px;
+  --calendar-radius: 4px;
+}
+
+.m3-schedule-page [data-kind="exam"] {
+  --calendar-mark: var(--sys-error);
+  --calendar-radius: 50%;
+}
+
+.m3-schedule-page .m3-calendar-key {
+  width: var(--calendar-width, 8px);
+  height: 8px;
+  border-radius: var(--calendar-radius, 50%);
+  background: var(--calendar-mark, var(--sys-primary));
+}
+
+@container calendar-day (width < 5rem) {
+  .m3-schedule-page .m3-calendar-marker > span {
+    display: none;
+  }
+
+  .m3-schedule-page .m3-calendar-day .m3-calendar-marker {
+    display: block;
+    width: var(--calendar-width, 8px);
+    height: 8px;
+    padding: 0;
+    border-radius: var(--calendar-radius, 50%);
+    background: var(--calendar-mark, var(--sys-primary));
+  }
+
+  .m3-schedule-page .m3-calendar-day[aria-pressed="true"] .m3-calendar-marker {
+    background: var(--sys-on-primary);
+  }
 }
 
 .m3-schedule-page .m3-schedule-selected {

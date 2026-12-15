@@ -32,14 +32,22 @@ declare global {
     LatLngBounds: new () => KakaoLatLngBounds;
     Size: new (width: number, height: number) => KakaoSize;
     Point: new (x: number, y: number) => KakaoPoint;
+    CustomOverlay: new (options: {
+      map: KakaoMap;
+      position: KakaoLatLng;
+      content: HTMLElement;
+      clickable: boolean;
+      yAnchor: number;
+      zIndex: number;
+    }) => { setMap: (map: KakaoMap | null) => void };
     event: {
       addListener: (
-        target: KakaoMarker,
+        target: KakaoMarker | KakaoMap,
         type: string,
         handler: () => void,
       ) => void;
       removeListener: (
-        target: KakaoMarker,
+        target: KakaoMarker | KakaoMap,
         type: string,
         handler: () => void,
       ) => void;
@@ -55,6 +63,9 @@ declare global {
   interface KakaoMarkerImage {}
 
   interface KakaoMap {
+    getProjection: () => {
+      containerPointFromCoords: (position: KakaoLatLng) => { x: number; y: number };
+    };
     relayout: () => void;
     setCenter: (latLng: KakaoLatLng) => void;
     panTo: (latLng: KakaoLatLng) => void;

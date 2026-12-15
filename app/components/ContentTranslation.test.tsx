@@ -17,7 +17,7 @@ describe("automatic page translation", () => {
   it.each(["/campus/library", "/en/campus/library"])("reserves the English translation status on %s before seat data arrives", path => {
     vi.mocked(usePathname).mockReturnValue(path);
     const { container } = render(<LocaleProvider locale="en"><PageTranslationStatus /></LocaleProvider>);
-    expect(container.querySelector("aside[data-library]")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector("aside[data-reserved]")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("reserves the English home status slot without exposing an idle message or adding other-page space", () => {
@@ -26,6 +26,7 @@ describe("automatic page translation", () => {
     vi.mocked(usePathname).mockReturnValue("/en");
     rerender(<LocaleProvider locale="en"><PageTranslationStatus /></LocaleProvider>);
     const slot = container.querySelector("aside")!;
+    expect(slot).toHaveAttribute("data-reserved");
     expect(slot).toHaveStyle({ visibility: "hidden" });
     expect(slot).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

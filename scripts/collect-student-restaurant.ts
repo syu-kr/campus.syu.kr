@@ -1,16 +1,16 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { analyzeStudentRestaurantImage, STUDENT_RESTAURANT_MODEL } from "./student-restaurant-openai";
-import { collectStudentRestaurant, parseStudentRestaurantApiUrl, parseStudentRestaurantReview, reviewedStudentRestaurantMenu } from "./student-restaurant";
+import { collectStudentRestaurant, parseStudentRestaurantApiUrl, parseStudentRestaurantDispatch, reviewedStudentRestaurantMenu } from "./student-restaurant";
 import { formatStudentRestaurantFailure, studentRestaurantStage } from "./student-restaurant-diagnostics";
 
 async function main() {
   const startedAt = performance.now();
   try {
-    const review = process.env.GITHUB_EVENT_NAME === "workflow_dispatch"
+    const { review, forceAnalysis } = process.env.GITHUB_EVENT_NAME === "workflow_dispatch"
       ? await studentRestaurantStage("review_input", async () =>
-        parseStudentRestaurantReview(JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH ?? "", "utf8"))))
-      : undefined;
+        parseStudentRestaurantDispatch(JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH ?? "", "utf8"))))
+      : { review: undefined, forceAnalysis: false };
     const required = review ? ["HAKSIK_API_URL"] : ["HAKSIK_API_URL", "OPENAI_API_KEY"];
     const missing = required.filter((name) => !process.env[name]?.trim());
     if (missing.length) {
@@ -24,7 +24,7 @@ async function main() {
       outputPath: path.join(process.cwd(), "public/cafeteria/student-restaurant-1.json"),
       statePath: path.join(process.cwd(), ".cache/student-restaurant/state.json"),
       analysisContext: model,
-      forceAnalysis: Boolean(review),
+      forceAnalysis,
       analyze: (image) => review
         ? studentRestaurantStage("review_validation", () => reviewedStudentRestaurantMenu(review, image))
         : analyzeStudentRestaurantImage(image, { apiKey: process.env.OPENAI_API_KEY!.trim(), model }),

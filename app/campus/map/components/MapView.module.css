@@ -1,0 +1,6 @@
+/* Give only the SDK's scale bar and distance label a solid backdrop.
+   Avoid covering the map's attribution or relying on child order. */
+.canvas div[style*="font-size: 10px"]:has(> div[style*="border-style: none solid solid"]) {
+  background-color: white;
+  border-radius: 3px;
+}

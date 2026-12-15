@@ -35,7 +35,7 @@ describe("page translation queue", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenLastCalledWith({ status: "idle", fields: { title: "Public text" } }); stopAgain();
   });
-  it("stops remaining queued work at the daily limit and retries only on explicit page recovery", async () => {
+  it("stops remaining queued work on an HTTP rate limit and retries only on explicit page recovery", async () => {
     const fetcher = vi.fn(async () => Response.json({}, { status: 429 })); vi.stubGlobal("fetch", fetcher);
     const { watchContentTranslation, getPageTranslationSnapshot, retryPageTranslation } = await import("./content-translation-client");
     const stops = Array.from({ length: 25 }, (_, i) => watchContentTranslation(source(String(i)), { title: "공개 문구" }, vi.fn()));
@@ -43,6 +43,32 @@ describe("page translation queue", () => {
     expect(fetcher).toHaveBeenCalledTimes(1); expect(getPageTranslationSnapshot().error).toBe("limited");
     retryPageTranslation(); await vi.advanceTimersByTimeAsync(200);
     expect(fetcher).toHaveBeenCalledTimes(2); stops.forEach(stop => stop());
+  });
+  it("continues to cached sources after an individual daily limit and forgets the failure at UTC midnight", async () => {
+    vi.setSystemTime(new Date("2026-12-15T23:59:59Z"));
+    const fetcher = vi.fn(async (_url, options) => {
+      const requests = JSON.parse(options.body).requests;
+      const body = await success(requests).json();
+      if (requests[0].source.id === "0" && Date.now() < Date.parse("2026-12-16T00:00:00Z")) {
+        body.results[0] = { ok: false, status: 429, code: "TRANSLATION_DAILY_LIMIT" };
+      }
+      return Response.json(body);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const { watchContentTranslation, getPageTranslationSnapshot } = await import("./content-translation-client");
+    const callbacks = Array.from({ length: 13 }, () => vi.fn());
+    const stops = callbacks.map((listener, index) => watchContentTranslation(source(String(index)), { title: "공개 문구" }, listener));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(getPageTranslationSnapshot()).toMatchObject({ error: "dailyLimit", translated: true });
+    expect(callbacks[12]).toHaveBeenLastCalledWith({ status: "idle", fields: { title: "Public text" } });
+    stops.forEach(stop => stop());
+    await vi.advanceTimersByTimeAsync(800);
+    const stop = watchContentTranslation(source("0"), { title: "공개 문구" }, callbacks[0]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(callbacks[0]).toHaveBeenLastCalledWith({ status: "idle", fields: { title: "Public text" } });
+    stop();
   });
   it("splits field groups at 40 fields while retaining all outputs", async () => {
     const fetcher = vi.fn(async (_url, options) => success(JSON.parse(options.body).requests)); vi.stubGlobal("fetch", fetcher);

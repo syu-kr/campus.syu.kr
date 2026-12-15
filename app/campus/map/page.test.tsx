@@ -38,7 +38,7 @@ describe("Campus map marker lifecycle", () => {
     expect(sdk.markers).toHaveLength(buildings.length);
     expect(sdk.windows[0].open).toHaveBeenLastCalledWith(sdk.map, sdk.markers[0]);
     expect(sdk.windows[0].close).not.toHaveBeenCalled();
-    const firstMarkerClick = sdk.event.addListener.mock.calls[0][2] as () => void;
+    const firstMarkerClick = sdk.event.addListener.mock.calls.find(([target]) => target === sdk.markers[0])![2] as () => void;
     input.focus();
     act(() => firstMarkerClick());
     act(() => sdk.flushFrames());
@@ -48,7 +48,10 @@ describe("Campus map marker lifecycle", () => {
     unmount();
     sdk.markers.forEach((marker) => expect(marker.setMap).toHaveBeenLastCalledWith(null));
     sdk.windows.forEach((infoWindow) => expect(infoWindow.close).toHaveBeenCalled());
-    expect(sdk.event.removeListener.mock.calls).toEqual(sdk.event.addListener.mock.calls);
+    expect(sdk.event.removeListener.mock.calls).toHaveLength(sdk.event.addListener.mock.calls.length);
+    for (const args of sdk.event.addListener.mock.calls) {
+      expect(sdk.event.removeListener).toHaveBeenCalledWith(...args);
+    }
     expect(sdk.pendingFrames()).toBe(0);
   });
 

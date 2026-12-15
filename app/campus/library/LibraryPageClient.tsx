@@ -143,7 +143,9 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
     refetchInterval: 5 * 60 * 1000,
   });
   const rooms = getVisibleReadingRooms(readingRoomStatus.data);
-  const showAllRooms = expanded && rooms.length > 3;
+  // Show two complete rows at either column count. Keep the loading space
+  // reserved, but let long names and translated controls grow naturally.
+  const previewRooms = expanded ? rooms : rooms.slice(0, 4);
 
   useEffect(() => {
     setSelectedSeason(defaultSeason);
@@ -190,8 +192,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
           role="region"
           aria-labelledby="reading-room-heading"
           aria-busy={isFetching}
-          tabIndex={rooms.length && !showAllRooms ? 0 : undefined}
-          className={showAllRooms ? "min-h-56 sm:min-h-60" : "h-56 overflow-y-auto [scrollbar-gutter:stable] sm:h-60"}
+          className="min-h-64"
         >
           {!isLoading && (
             <LiveDataStatusBadge
@@ -209,7 +210,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
             <StateCard type={isError ? "error" : "info"} message={isError ? text.loadError : text.emptySeats} />
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
-              {rooms.map(({ room, sourceIndex, seatMapUrl: roomSeatMapUrl }) => {
+              {previewRooms.map(({ room, sourceIndex, seatMapUrl: roomSeatMapUrl }, index) => {
                 const hasValidSeatTotal = room.strTotalSeat > 0;
                 const usagePercent = hasValidSeatTotal
                   ? Math.min(
@@ -221,7 +222,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
                     )
                   : 0;
                 return (
-                  <div key={sourceIndex}>
+                  <div key={sourceIndex} className={!expanded && index >= 2 ? "hidden lg:block" : undefined}>
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <strong className="text-neutral-900">
@@ -270,12 +271,12 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
             <p>• {text.legendOrange}</p>
             <p>• {text.legendRed}</p>
           </div>
-          {rooms.length > 3 && (
+          {rooms.length > 2 && (
             <button
               type="button"
               aria-expanded={expanded}
               aria-controls="reading-rooms"
-              className={buttonStyles("ghost", "shrink-0")}
+              className={buttonStyles("ghost", rooms.length <= 4 ? "shrink-0 lg:hidden" : "shrink-0")}
               onClick={() => setExpanded(value => !value)}
             >
               {expanded ? text.collapseRooms : text.showRooms.replace("{count}", String(rooms.length))}

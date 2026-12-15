@@ -1,10 +1,14 @@
 "use client";
 
-import { buildings } from "../lib/mapData";
+import { buildings, type Building } from "../lib/mapData";
+import { groupBuildings, markerSize } from "../lib/markerGroups";
 import { BuildingMarker } from "./BuildingMarker";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { loadKakaoMapsSdk } from "@/lib/kakao-maps-loader";
 import { Button } from "@/app/components/Button";
+import { Modal } from "@/app/components/Modal";
+import { PublicContentTranslation } from "@/app/components/ContentTranslation";
+import styles from "./MapView.module.css";
 import {
   useDictionary,
   useLocale,
@@ -26,6 +30,8 @@ export function MapView({
   const text = dictionary.pages.map;
   const mapContainer = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<KakaoMap | null>(null);
+  const [groups, setGroups] = useState<Building[][]>([]);
+  const [choices, setChoices] = useState<Building[]>([]);
   const [sdkReady, setSdkReady] = useState(false);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const retryStatusRef = useRef<HTMLParagraphElement>(null);
@@ -101,6 +107,20 @@ export function MapView({
     }
   }, [selectedBuilding, map]);
 
+  useEffect(() => {
+    const maps = window.kakao?.maps;
+    if (!map || !maps) return;
+    const regroup = () => {
+      const projection = map.getProjection();
+      setGroups(groupBuildings(buildings, building => projection.containerPointFromCoords(
+        new maps.LatLng(Number(building.lat), Number(building.lng)),
+      ), selectedBuilding ?? highlightedBuilding));
+    };
+    regroup();
+    maps.event.addListener(map, "zoom_changed", regroup);
+    return () => maps.event.removeListener(map, "zoom_changed", regroup);
+  }, [map, selectedBuilding, highlightedBuilding]);
+
   const handleInfoWindowOpen = useCallback((infoWindow: KakaoInfoWindow) => {
     if (currentInfoWindowRef.current !== infoWindow) {
       currentInfoWindowRef.current?.close();
@@ -115,7 +135,7 @@ export function MapView({
         <MapUnavailableState onRetry={() => { retryStatusRef.current?.focus({ preventScroll: true });setSdkReady(false);setLoadState("loading");setRetryAttempt(value => value + 1); }} />
       ) : (
         <div className="relative h-[min(60vh,600px)] min-h-[360px] w-full">
-          <div ref={mapContainer} className="h-full w-full" />
+          <div ref={mapContainer} className={`${styles.canvas} h-full w-full`} />
           {loadState === "loading" && (
             <div className="absolute inset-0 flex items-center justify-center bg-neutral-50">
               <div className="w-full max-w-[18rem] px-4 text-center sm:max-w-sm">
@@ -130,24 +150,95 @@ export function MapView({
           )}
         </div>
       )}
-      {map &&
-        buildings.map((building) => (
-          <BuildingMarker
-            key={building.id}
-            building={building}
-            isHighlighted={
-              highlightedBuilding === building.id ||
-              selectedBuilding === building.id
-            }
-            map={map}
-            onClick={onBuildingSelect}
-            onInfoWindowOpen={handleInfoWindowOpen}
-            locale={locale}
-            labels={text}
-          />
+      {map && groups.map(group => {
+        const building = group[0];
+        return (
+          <Fragment key={building.id}>
+            <BuildingMarker
+              building={building}
+              isHighlighted={
+                highlightedBuilding === building.id ||
+                selectedBuilding === building.id
+              }
+              map={map}
+              onClick={onBuildingSelect}
+              onInfoWindowOpen={handleInfoWindowOpen}
+              locale={locale}
+              labels={text}
+            />
+            {group.length > 1 && (
+              <BuildingGroupButton map={map} group={group} onOpen={setChoices} />
+            )}
+          </Fragment>
+        );
+      })}
+      <Modal
+        isOpen={choices.length > 0}
+        title={text.buildingGroup.replace("{count}", String(choices.length))}
+        description={text.selectBuilding}
+        onClose={() => setChoices([])}
+        size="sm"
+      >
+        {choices.map(building => (
+          <PublicContentTranslation key={building.id} source={{ kind: "map", id: building.id }} content={{ name: building.name }}>
+            {translation => (
+              <button
+                type="button"
+                lang={translation.lang}
+                className="min-h-12 w-full rounded-lg px-3 py-2 text-left font-medium text-neutral-900 hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-primary-500"
+                onClick={() => {
+                  setChoices([]);
+                  onBuildingSelect?.(building.id);
+                }}
+              >
+                {translation.text("name", building.name)}
+              </button>
+            )}
+          </PublicContentTranslation>
         ))}
+      </Modal>
     </>
   );
+}
+
+function BuildingGroupButton({ map, group, onOpen }: {
+  map: KakaoMap;
+  group: Building[];
+  onOpen: (buildings: Building[]) => void;
+}) {
+  const label = useDictionary().pages.map.buildingGroup.replace("{count}", String(group.length));
+  useEffect(() => {
+    const maps = window.kakao?.maps;
+    if (!maps) return;
+    // Preserve the pin tip and its info window. The button covers the full pin.
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-label", label + " · " + group.map(b => b.name).join(", "));
+    button.title = label;
+    button.className = "flex cursor-pointer justify-center rounded-full pt-1 focus-visible:outline-2 focus-visible:outline-neutral-900";
+    button.style.width = markerSize.width + "px";
+    button.style.height = markerSize.height + "px";
+    const count = document.createElement("span");
+    count.className = "grid size-8 place-items-center rounded-full border-2 border-white bg-primary-700 text-base font-bold text-white";
+    count.textContent = String(group.length);
+    button.append(count);
+    button.onclick = () => onOpen(group);
+    const anchor = group[0];
+    const overlay = new maps.CustomOverlay({
+      map,
+      position: new maps.LatLng(Number(anchor.lat), Number(anchor.lng)),
+      content: button,
+      clickable: true,
+      yAnchor: 1,
+      zIndex: 2,
+    });
+    return () => {
+      button.onclick = null;
+      overlay.setMap(null);
+    };
+  }, [map, group, label, onOpen]);
+  return null;
 }
 
 function MapUnavailableState({ onRetry }: { onRetry: () => void }) {

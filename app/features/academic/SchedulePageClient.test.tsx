@@ -175,6 +175,19 @@ describe("academic schedule content and sources", () => {
   });
 });
 
+it("keeps full English calendar labels when the day uses a compact marker", () => {
+  render(<LocaleProvider locale="en"><SchedulePageClient
+    initialDateStringDot="2026.10.09" initialNowIso="2026-10-09T03:00:00Z"
+    initialPublicHolidays={holidaySnapshot({ holidays: [{ date: "2026-10-09", names: ["한글날"] }] })}
+    initialSchedules={[{ id: "event", title: "행사", startDate: "2026.10.09", endDate: "2026.10.09", category: "event" }]}
+  /></LocaleProvider>);
+  const day = screen.getByRole("button", { name: /Public holiday: Hangeul Day, Schedule/ });
+  expect(day.querySelector('[data-kind="holiday"]')).toHaveTextContent("Public holiday");
+  expect(day.querySelector('[data-kind="schedule"]')).toHaveTextContent("Schedule");
+  fireEvent.click(day);
+  expect(day).toHaveAttribute("aria-pressed", "true");
+});
+
 it("uses fixed English holiday names in list and calendar labels without changing Korean search matching", () => {
   const text = getDictionary("en").pages.academicSchedule;
   render(<LocaleProvider locale="en"><SchedulePageClient initialDateStringDot="2026.10.09" initialNowIso="2026-10-09T03:00:00Z" initialSchedules={[]} initialPublicHolidays={holidaySnapshot({ holidays: [

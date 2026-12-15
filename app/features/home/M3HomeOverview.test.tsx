@@ -72,6 +72,9 @@ it("renders the same default choices on the server even when saved choices diffe
   const read = vi.spyOn(Storage.prototype, "getItem");
   const html = renderToString(view());
   expect(html).toContain('aria-pressed="true">SU-Lounge');
+  const server = document.createElement("div");
+  server.innerHTML = html;
+  expect(server.querySelectorAll(".m3-home-picker button:disabled")).toHaveLength(4);
   expect(html).not.toContain("<select");
   expect(read).not.toHaveBeenCalled();
   expect(fetchTransit).not.toHaveBeenCalled();
@@ -89,6 +92,7 @@ it("restores allowed choices after mounting without re-fetching fresh server sna
   expect(screen.getByRole("link", { name: /버스 정보/ })).toHaveAttribute("href", "/campus/bus-info?tab=public-transit&stop=humun-down");
   const transit = client.getQueryCache().find({ queryKey: ["public-transit-arrivals", "ko"] });
   expect(transit?.getObserversCount()).toBe(1);
+  expect(screen.getByRole("button", { name: text.shuttle })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: text.shuttle }));
   await act(async () => {});
   expect(transit?.getObserversCount()).toBe(0);
@@ -335,6 +339,11 @@ it.each(["fresh", "missing", "loading"] as const)("does not offer forced refresh
   expect(screen.queryByRole("button", { name: getDictionary("ko").home.dashboard.retry })).not.toBeInTheDocument();
   if (state === "loading") expect(screen.getByText(text.mealLoading)).toBeInTheDocument();
   else expect(fetchMenu).not.toHaveBeenCalled();
+  if (state === "missing") {
+    const copy = getDictionary("ko").pages.cafeteria;
+    expect(screen.getByText(copy.staleMenuTitle)).toBeInTheDocument();
+    expect(screen.queryByText(copy.missingToday)).not.toBeInTheDocument();
+  }
 });
 
 it("retains Manna error recovery and removes retry after a successful response", async () => {

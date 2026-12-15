@@ -4,6 +4,7 @@ import { Building } from "../lib/mapData";
 import { useEffect, useRef } from "react";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatMapCountSummary } from "../lib/mapI18n";
+import { markerSize } from "../lib/markerGroups";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 
 function escapeHtml(value: string) {
@@ -67,8 +68,8 @@ export function BuildingMarker({
 
       const markerImage = new kakaoMaps.MarkerImage(
         `data:image/svg+xml;base64,${btoa(svgMarker)}`,
-        new kakaoMaps.Size(40, 48),
-        { offset: new kakaoMaps.Point(20, 48) },
+        new kakaoMaps.Size(markerSize.width, markerSize.height),
+        { offset: new kakaoMaps.Point(markerSize.width / 2, markerSize.height) },
       );
 
       const marker = new kakaoMaps.Marker({

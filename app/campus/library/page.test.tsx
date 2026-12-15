@@ -25,12 +25,16 @@ it("hides unused rooms from both lists and preserves the eighth room's seat-moda
   render(<LibraryPage />);
   const text = getDictionary("ko").pages.library;
   expect(screen.queryByText("채움실")).not.toBeInTheDocument();
-  expect(screen.getAllByRole("button", { name: text.viewSeats })).toHaveLength(7);
+  expect(screen.getAllByRole("button", { name: text.viewSeats })).toHaveLength(4);
+  expect(screen.queryByText("1층 집중실")).not.toBeInTheDocument();
   const expand = screen.getByRole("button", { name: text.showRooms.replace("{count}", "7") });
   fireEvent.click(expand);
   expect(expand).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getAllByRole("button", { name: text.viewSeats })).toHaveLength(7);
   fireEvent.click(screen.getByRole("button", { name: text.collapseRooms }));
   expect(expand).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("1층 집중실")).not.toBeInTheDocument();
+  fireEvent.click(expand);
   fireEvent.click(screen.getByRole("button", { name: text.semester }));
   expect(screen.queryByText("채움실")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: text.vacation }));
@@ -51,6 +55,8 @@ it("shows only English seat-room aliases and retains their original seat-map des
   const text = getDictionary("en").pages.library;
   render(<LocaleProvider locale="en"><LibraryPage /></LocaleProvider>);
   const seats = screen.getByRole("heading", { name: text.readingRoomStatus }).closest(".rounded-card")!;
+  expect(within(seats as HTMLElement).queryByText("1F Focus Room")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: text.showRooms.replace("{count}", "7") }));
   for (const name of names.filter(name => name !== "채움실")) {
     expect(within(seats as HTMLElement).getByText(getPublicContentAlias(name, "en"), { exact: true })).toBeInTheDocument();expect(within(seats as HTMLElement).queryByText(name, { exact: true })).not.toBeInTheDocument();
   }
@@ -171,5 +177,7 @@ it("keeps one named reading-room region through loading, error, retry and succes
   setResponse(false, false, true);
   rerender(<LibraryPage />);
   expect(within(region).getByText("1층 집중실")).toBeInTheDocument();
-  expect(region).toHaveAttribute("tabindex", "0");
+  expect(region).not.toHaveAttribute("tabindex");
+  expect(within(region).getByRole("button", { name: text.viewSeats })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: text.showRooms.replace("{count}", "1") })).not.toBeInTheDocument();
 });

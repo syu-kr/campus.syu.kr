@@ -171,6 +171,46 @@ describe("Manna House menu", () => {
     expect(screen.queryByRole("heading", { name: /2026-10-/ })).not.toBeInTheDocument();
   });
 
+  it.each(["ko", "en"] as const)("lets users check the last available date, call or retry and recover without a reload (%s)", async (locale) => {
+    const copy = getDictionary(locale);
+    const replies = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", replies);
+    renderMenu("2026-10-19", locale, true, undefined, { menu, fetchedAt: Date.now() });
+    expect(screen.getByText("2026-10-15")).toHaveAttribute("datetime", "2026-10-15");
+    expect(screen.getByRole("link", { name: /02-3399-3416/ })).toHaveAttribute("href", "tel:0233993416");
+    fireEvent.click(screen.getByRole("button", { name: copy.home.overview.refresh }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(copy.pages.cafeteria.studentRestaurant.errorMessage);
+    expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
+    replies.mockResolvedValue(Response.json({
+      ...menu, days: [{ ...menu.days[0], date: "2026-10-19", lunch: ["Fresh lunch"] }],
+    }));
+    fireEvent.click(screen.getByRole("button", { name: copy.home.dashboard.retry }));
+    expect(await screen.findByText("Fresh lunch")).toBeInTheDocument();
+    expect(screen.queryByText(copy.pages.cafeteria.studentRestaurant.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /02-3399-3416/ })).not.toBeInTheDocument();
+  });
+
+  it("rechecks the expired production week in five minutes, then restores the normal interval", async () => {
+    const stale = { ...menu, weekStart: "2026-10-05", days: [{ ...menu.days[1], date: "2026-10-09" }] };
+    const replies = mockJson(menu);
+    vi.stubGlobal("fetch", replies);
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    try {
+      renderMenu("2026-10-15", "ko", true, undefined, { menu: stale, fetchedAt: Date.now() });
+      expect(screen.getByText(text.staleTitle)).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(299_999); });
+      expect(replies).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(101); });
+      expect(screen.getByText("목요일 중식")).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+      expect(replies).toHaveBeenCalledTimes(1);
+    } finally {
+      focusManager.setFocused(undefined);
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps earlier days from this week visible when today's menu is missing", async () => {
     renderMenu("2026-10-16");
     expect(await screen.findByText("월요일 조식")).toBeInTheDocument();

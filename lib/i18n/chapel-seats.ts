@@ -39,7 +39,7 @@ export type ChapelSeatsText = { [Key in keyof typeof koChapelSeats]: string };
 export const enChapelSeats: ChapelSeatsText = {
   title: "Chapel seat finder", description: "Find your auditorium seat by section and number.",
   scope: "Auditorium · Floor 1 · 가 / 나 / 다 / 라",
-  section: "Section", sectionPlaceholder: "Choose a section", seatNumber: "Seat number", numberPlaceholder: "e.g. 53", find: "Find seat",
+  section: "Section", sectionPlaceholder: "Select", seatNumber: "Seat number", numberPlaceholder: "e.g. 53", find: "Find seat",
   initialHint: "Enter the section and seat number provided by the university.",
   seatHeading: "Search result", seatLabel: "{section} · Seat {number}", rowLabel: "Row {row}", rowNumber: "Row {row}",
   resultSummary: "{section} · Seat {number} · Row {row}",

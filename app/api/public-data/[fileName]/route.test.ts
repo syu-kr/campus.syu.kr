@@ -5,7 +5,7 @@ const read = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/public-data", () => ({ readPublicDataBundle: read }));
 import { GET } from "./route";
 beforeEach(() => { read.mockReset().mockResolvedValue({ data: { "phone-numbers.json": [{ department: "Office", phone: "123" }] }, source: "firebase-storage", version: "test-version" }); });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 const params = (fileName: string) => ({ params: Promise.resolve({ fileName }) });
 it("rejects unknown or private paths before reading storage", async () => {
   for (const file of ["../private.json", "secrets.json", "manifest.json"]) expect((await GET(new Request("https://campus.syu.kr/api/public-data/x"), params(file))).status).toBe(404);
@@ -32,9 +32,11 @@ it.each([
   { file: "student-restaurant-1.json", backend: "pages", source: "bundled-fallback", cache: "public, max-age=60, stale-while-revalidate=300" },
   { file: "phone-numbers.json", backend: "firebase", source: "bundled-fallback", cache: "public, max-age=60, stale-while-revalidate=300" },
 ])("limits no-store to the Firebase Manna fallback for $file ($backend, $source)", async ({ file, backend, source, cache }) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-26T09:00:00+09:00"));
   vi.stubEnv("PUBLIC_DATA_BACKEND", backend);
   const data = file === "student-restaurant-1.json"
-    ? { updatedAt: "2026-10-26T00:00:00Z", weekStart: "2026-10-26", days: [] }
+    ? { updatedAt: "2026-10-26T00:00:00Z", weekStart: "2026-10-26", days: [{ date: "2026-10-26", breakfast: [], lunch: ["Lunch"], dinner: null }] }
     : [{ department: "Office", phone: "123" }];
   read.mockResolvedValue({ data: { [file]: data }, source, version: "test-version" });
   const request = new Request("https://campus.syu.kr/api/public-data/" + file);
@@ -47,6 +49,31 @@ it.each([
   const revalidated = await GET(new Request(request, { headers: { "If-None-Match": response.headers.get("etag")! } }), params(file));
   expect(revalidated.status).toBe(304);
   expect(revalidated.headers.get("cache-control")).toBe(cache);
+});
+
+it("revalidates an expired Manna week even on 304 and restores normal caching after recovery", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.stubEnv("PUBLIC_DATA_BACKEND", "firebase");
+  const file = "student-restaurant-1.json";
+  const request = new Request("https://campus.syu.kr/api/public-data/" + file);
+  function publish(date: string) {
+    const data = { weekStart: date, updatedAt: date + "T00:00:00Z", days: [{ date, breakfast: [], lunch: ["Lunch"], dinner: null }] };
+    read.mockResolvedValue({ data: { [file]: data }, source: "firebase-storage", version: date });
+  }
+  publish("2026-12-07");
+  vi.setSystemTime(new Date("2026-12-13T12:00:00+09:00"));
+  const first = await GET(request, params(file));
+  const normalCache = "public, max-age=60, stale-while-revalidate=300";
+  expect(first.headers.get("cache-control")).toBe(normalCache);
+  vi.setSystemTime(new Date("2026-12-14T00:00:00+09:00"));
+  const conditional = new Request(request, { headers: { "If-None-Match": first.headers.get("etag")! } });
+  const stale = await GET(conditional, params(file));
+  expect(stale.status).toBe(304);
+  expect(stale.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=30, must-revalidate");
+  publish("2026-12-14");
+  const fresh = await GET(conditional, params(file));
+  expect(fresh.status).toBe(200);
+  expect(fresh.headers.get("cache-control")).toBe(normalCache);
 });
 
 it("projects the same four legacy arrays at KST midnight and changes the ETag without changing the snapshot", async () => {

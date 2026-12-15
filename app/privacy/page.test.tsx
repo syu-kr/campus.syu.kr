@@ -76,6 +76,11 @@ describe.each(["ko", "en"])("privacy policy (%s)", (locale) => {
 
     const sharing = container.querySelector("#privacy-article-4") as HTMLElement;
     const groups = within(sharing).getAllByRole("heading", { level: 3 });
+    if (locale === "en") {
+      const providers = within(sharing).getByRole("region", { name: "Processing entrusted to service providers" });
+      expect(providers).toHaveAttribute("tabindex", "0");
+      expect(within(providers).getByRole("table")).toBeInTheDocument();
+    }
     expect(groups.map((heading) => heading.textContent)).toEqual(locale === "en" ? [
       "Sharing recruitment listings",
       "Processing entrusted to service providers",

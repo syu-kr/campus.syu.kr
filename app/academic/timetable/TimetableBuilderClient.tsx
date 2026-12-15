@@ -1105,6 +1105,14 @@ export function TimetableBuilderClient() {
         />
       ) : (
         <div className="space-y-6">
+          <button
+            type="button"
+            onClick={() => setIsPickerOpen(true)}
+            aria-haspopup="dialog"
+            className={buttonStyles("primary", "w-full py-3 lg:hidden")}
+          >
+            {text.addCourse}
+          </button>
           <section className="m3-timetable-workspace grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_440px]">
             <div className="min-w-0">
               {timetableWorkspace.isCompareMode ? (
@@ -1289,14 +1297,6 @@ export function TimetableBuilderClient() {
               />
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => setIsPickerOpen(true)}
-            className={buttonStyles("primary", "fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-4 right-4 z-30 max-w-[calc(100vw-2rem)] py-3 shadow-lg lg:hidden")}
-          >
-            {text.addCourse}
-          </button>
 
           {pickerLayout === "mobile" && isPickerOpen && (
             <MobileCoursePickerSheet onClose={() => setIsPickerOpen(false)}>
