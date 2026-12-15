@@ -1326,6 +1326,8 @@ export const enDictionary = {
         metaDescription:
           "Check Sahmyook University Central Library information and reading room seat availability.",
         readingRoomStatus: "Reading Room Status",
+        showRooms: "Show all {count}",
+        collapseRooms: "Collapse",
         lastUpdated: "Last updated",
         refresh: "Refresh",
         refreshing: "Refreshing...",

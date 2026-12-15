@@ -49,6 +49,7 @@ describe("library reading room route", () => {
 
     const response = await GET();
     expect(response.status).toBe(502);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect((await response.json()).success).toBe(false);
   });
 });

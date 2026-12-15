@@ -1308,6 +1308,8 @@ export const koDictionary = {
         description: "삼육대학교 중앙도서관 정보 및 열람실 현황",
         metaDescription: "삼육대학교 중앙도서관 정보와 열람실 좌석 현황을 확인하세요.",
         readingRoomStatus: "열람실 현황",
+        showRooms: "{count}개 모두 보기",
+        collapseRooms: "접기",
         lastUpdated: "마지막 업데이트",
         refresh: "새로고침",
         refreshing: "새로고침...",

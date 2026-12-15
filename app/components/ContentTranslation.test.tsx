@@ -14,6 +14,12 @@ function view(content = { title: "공개 공지" }, id = String(++sequence), loc
   return <LocaleProvider locale={locale}><PageTranslationStatus /><PublicContentTranslation source={{ kind: "announcement", id, category: "academic" }} content={content}>{translation => <h2 lang={translation.lang}>{translation.text("title", content.title)}</h2>}</PublicContentTranslation></LocaleProvider>;
 }
 describe("automatic page translation", () => {
+  it.each(["/campus/library", "/en/campus/library"])("reserves the English translation status on %s before seat data arrives", path => {
+    vi.mocked(usePathname).mockReturnValue(path);
+    const { container } = render(<LocaleProvider locale="en"><PageTranslationStatus /></LocaleProvider>);
+    expect(container.querySelector("aside[data-library]")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("reserves the English home status slot without exposing an idle message or adding other-page space", () => {
     const { container, rerender } = render(<LocaleProvider locale="en"><PageTranslationStatus /></LocaleProvider>);
     expect(container.querySelector("aside")).toBeNull();

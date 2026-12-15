@@ -5,12 +5,12 @@ import { Container } from "@/app/components/Container";
 import { LiveDataStatusBadge } from "@/app/components/LiveDataStatusBadge";
 import { StateCard } from "@/app/components/StateCard";
 import { useQuery } from "@tanstack/react-query";
-import { fetchJson } from "@/lib/fetch-json";
+import { publicTransitQuery } from "@/lib/public-transit-query";
 import { isPublicTransitStopId, readPublicTransitStopStatus } from "@/lib/public-transit-status";
-import type { BusArrivalsAtStop, BusArrival, PublicTransitResponse } from "@/types";
+import type { BusArrival, PublicTransitResponse } from "@/types";
 import { useEffect, useState, useMemo, type KeyboardEvent } from "react";
 import clsx from "clsx";
-import { usePathname, useSearchParams } from "next/navigation";
+import { replaceBusQuery, useBusQuery } from "./useBusQuery";
 import BusDetailModal from "./BusDetailModal";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import type { Dictionary } from "@/lib/i18n";
@@ -21,14 +21,8 @@ interface EnrichedBusArrival extends BusArrival {
 
 type BusInfoDictionary = Dictionary["pages"]["busInfo"];
 type TransitStopLabelKey = keyof BusInfoDictionary["stopLabels"];
-type SerializedBusArrivalsAtStop = Omit<BusArrivalsAtStop, "lastUpdated"> & {
-  lastUpdated: string;
-};
-type TransitStatusPayload = PublicTransitResponse;
-type SerializedTransitStatusPayload =
-  PublicTransitResponse<SerializedBusArrivalsAtStop[]>;
 
-const EMPTY_TRANSIT_STATUS: TransitStatusPayload = {
+const EMPTY_TRANSIT_STATUS: PublicTransitResponse = {
   success: false,
   source: "public-transit-arrivals",
   data: [],
@@ -51,15 +45,9 @@ export default function PublicTransitSection() {
   const dictionary = useDictionary();
   const locale = useLocale();
   const text = dictionary.pages.busInfo;
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const searchParams = useBusQuery();
   const stopParam = searchParams.get("stop");
   const selectedStopId = stopParam && isPublicTransitStopId(stopParam) ? stopParam : "jungmun-up";
-  const setSelectedStopId = (stop: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("stop", stop);
-    window.history.replaceState(null, "", `${pathname}?${params}${window.location.hash}`);
-  };
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
 
   // 10초마다 자동 갱신
@@ -69,36 +57,7 @@ export default function PublicTransitSection() {
     isFetching,
     error,
     refetch,
-  } = useQuery({
-    queryKey: ["public-transit-arrivals", locale],
-    queryFn: async () => {
-      const json = await fetchJson<SerializedTransitStatusPayload>(
-        "/api/bus/public-transit",
-        {
-          fallback: {
-            ...EMPTY_TRANSIT_STATUS,
-            data: [],
-          },
-        },
-      );
-
-      if (!json.success) {
-        throw new Error(json.error ?? text.transitLoadFailed);
-      }
-
-      return {
-        ...json,
-        data: (json.data || []).map((item) => ({
-          ...item,
-          lastUpdated: new Date(item.lastUpdated),
-        })),
-      };
-    },
-    staleTime: 10000,
-    gcTime: 60 * 1000,
-    refetchInterval: 10000,
-    refetchIntervalInBackground: false,
-  });
+  } = useQuery(publicTransitQuery(locale, text.transitLoadFailed));
   const arrivals = transitStatus.data;
   const selectedMetadata = readPublicTransitStopStatus(transitStatus, selectedStopId);
   const selectedStatus = selectedMetadata?.status;
@@ -107,19 +66,7 @@ export default function PublicTransitSection() {
     : selectedStatus === "partial" ? text.transitPartialUnavailableMessage : undefined;
 
   const selectedStop = useMemo(
-    () =>
-      arrivals.find((s) => {
-        const stopId = s.stop.id;
-        return selectedStopId === "jungmun-up"
-          ? stopId.includes("jungmun") && s.stop.direction === "up"
-          : selectedStopId === "jungmun-down"
-            ? stopId.includes("jungmun") && s.stop.direction === "down"
-            : selectedStopId === "humun-up"
-              ? stopId.includes("humun") && s.stop.direction === "up"
-              : selectedStopId === "humun-down"
-                ? stopId.includes("humun") && s.stop.direction === "down"
-                : false;
-      }),
+    () => arrivals.find(({ stop }) => stop.id === selectedStopId),
     [arrivals, selectedStopId],
   );
   const selectedBus =
@@ -219,6 +166,7 @@ export default function PublicTransitSection() {
           action={
             <button
               type="button"
+              disabled={isFetching}
               onClick={() => refetch()}
               className="ui-button ui-button-danger px-3 py-1 bg-red-600 text-white rounded text-xs hover:bg-red-700 transition"
             >
@@ -236,7 +184,7 @@ export default function PublicTransitSection() {
                 key={stop.id}
                 type="button"
                 aria-pressed={selectedStopId === stop.id}
-                onClick={() => setSelectedStopId(stop.id)}
+                onClick={() => replaceBusQuery("stop", stop.id)}
                 className={clsx(
                   "min-h-11 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all",
                   selectedStopId === stop.id

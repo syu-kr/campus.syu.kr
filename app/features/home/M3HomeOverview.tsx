@@ -14,11 +14,11 @@ import { fetchCafeteriaSnapshot } from "@/lib/api";
 import { publicShuttleScheduleQuery } from "@/app/campus/bus-info/preview/public-schedule-query";
 import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
 import { shuttleKoreaDate } from "@/lib/shuttle-regular";
-import { fetchJson } from "@/lib/fetch-json";
+import { publicTransitQuery } from "@/lib/public-transit-query";
 import { readPublicTransitStopStatus } from "@/lib/public-transit-status";
 import { readSessionValue, writeSessionValue } from "@/lib/browser-storage";
 import { useStudentRestaurantMenu } from "@/app/features/cafeteria/useStudentRestaurantMenu";
-import type { AcademicSchedule, BusArrivalsAtStop, PublicTransitResponse } from "@/types";
+import type { AcademicSchedule } from "@/types";
 import { HomeWeatherLine } from "./HomeWeatherLine";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 import { getPublicContentAlias } from "@/lib/public-content-aliases";
@@ -189,23 +189,10 @@ function ShuttleSummary({ now, initial }: { now: Date | null; initial: HomeOverv
   </>;
 }
 
-type SerializedStop = Omit<BusArrivalsAtStop, "lastUpdated"> & { lastUpdated: string };
 function TransitSummary({ stop, onStop }: { stop: StopId; onStop: (value: StopId) => void }) {
   const locale = useLocale(), dictionary = useDictionary(), text = dictionary.pages.busInfo, overview = dictionary.home.overview;
-  const query = useQuery({
-    queryKey: ["public-transit-arrivals", locale],
-    queryFn: async ({ signal }) => {
-      const json = await fetchJson<PublicTransitResponse<SerializedStop[]>>("/api/bus/public-transit", {
-        fallback: { success: false, source: "public-transit-arrivals", data: [], timestamp: "", stale: false, sourceStatus: "error" },
-        throwOnError: true, signal,
-      });
-      if (!json.success) throw new Error(json.error || text.transitLoadFailed);
-      return { ...json, data: json.data.map((item) => ({ ...item, lastUpdated: new Date(item.lastUpdated) })) };
-    },
-    staleTime: 10_000, gcTime: 60_000, refetchInterval: 10_000, refetchIntervalInBackground: false,
-  });
-  const [area, direction] = stop.split("-");
-  const selected = query.data?.data.find((item) => item.stop.id.includes(area) && item.stop.direction === direction);
+  const query = useQuery(publicTransitQuery(locale, text.transitLoadFailed));
+  const selected = query.data?.data.find((item) => item.stop.id === stop);
   const arrivals = (selected?.arrivals ?? []).filter((item) => typeof item.predictTime1 === "number" &&
     item.predictTime1 > 0 && item.predictTime1 <= BUS_PREVIEW_MINUTES)
     .sort((a, b) => (a.predictTime1 ?? Infinity) - (b.predictTime1 ?? Infinity));

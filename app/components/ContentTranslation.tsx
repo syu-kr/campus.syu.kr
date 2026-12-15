@@ -40,7 +40,8 @@ export function PublicContentTranslation({ source, content, children }: { source
 export function PageTranslationStatus({ translation }: { translation?: ReturnType<typeof useContentTranslation> } = {}) {
   const statusRef = useRef<HTMLParagraphElement>(null);
   const pathname = usePathname();
-  const reserveSpace = !translation && (pathname === "/" || pathname === "/en" || pathname === "/en/");
+  const library = !translation && /^\/(?:en\/)?campus\/library\/?$/.test(pathname);
+  const reserveSpace = !translation && (library || pathname === "/" || pathname === "/en" || pathname === "/en/");
   const locale = useLocale(), dictionary = useDictionary().contentTranslation;
   const pageState = useSyncExternalStore(subscribePageTranslation, getPageTranslationSnapshot, getServerTranslationSnapshot);
   const state = translation ? {
@@ -49,7 +50,7 @@ export function PageTranslationStatus({ translation }: { translation?: ReturnTyp
   } : pageState;
   const active = state.loading || state.translated || Boolean(state.error);
   if (locale !== "en" || (!active && !reserveSpace)) return null;
-  return <aside className="m3-page-translation" aria-label={dictionary.pageLabel} aria-hidden={!active || undefined} style={{ visibility: active ? undefined : "hidden" }}>
+  return <aside className="m3-page-translation" data-library={library || undefined} aria-label={dictionary.pageLabel} aria-hidden={!active || undefined} style={{ visibility: active ? undefined : "hidden" }}>
     <a className="m3-translation-attribution" href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">
       <Image src="/brand/google-translate/powered-by-google-translate.png" width={176} height={16} unoptimized alt="Powered by Google Translate" />
     </a>

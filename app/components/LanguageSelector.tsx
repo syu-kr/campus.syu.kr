@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import {
   LOCALE_COOKIE_NAME,
@@ -18,7 +18,6 @@ const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export function LanguageSelector() {
   const pathname = usePathname() || "/";
-  const searchParams = useSearchParams();
   const locale = useLocale();
   const dictionary = useDictionary();
 
@@ -27,7 +26,8 @@ export function LanguageSelector() {
 
     const destination = new URL(window.location.origin);
     destination.pathname = localizePath(pathname, nextLocale);
-    destination.search = searchParams.toString();
+    // Tab and stop changes can reach browser history before the router rerenders.
+    destination.search = window.location.search;
     destination.hash = window.location.hash;
 
     document.cookie = [

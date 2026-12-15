@@ -281,7 +281,7 @@ export async function getShuttleReceiverLocations(plan?: string) {
       } satisfies LiveDataResponse<BusLocation[]>,
       {
         status: 502,
-        headers: PUBLIC_CACHE_HEADERS,
+        headers: { "Cache-Control": "no-store" },
       },
     );
   }

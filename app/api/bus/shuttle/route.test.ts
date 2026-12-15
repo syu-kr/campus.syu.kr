@@ -158,6 +158,7 @@ describe("GET /api/bus/shuttle", () => {
     const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
     const response = await getShuttleReceiverLocations("test-plan");
     expect(response.status).toBe(502);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.json()).toMatchObject({ success: false, sourceStatus: "error" });
   });
 

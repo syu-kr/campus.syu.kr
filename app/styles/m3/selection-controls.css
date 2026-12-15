@@ -23,7 +23,15 @@
   transition: transform 200ms cubic-bezier(.2, 0, 0, 1);
 }
 .m3-segmented[data-selected-index="1"]::before { transform: translateX(100%); }
-.m3-root .m3-site .m3-segmented > button {
+.m3-bus-tabs > a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  text-decoration: none;
+}
+.m3-root .m3-site .m3-segmented > button,
+.m3-root .m3-site .m3-segmented > a.m3-segmented-option {
   position: relative;
   z-index: 1;
   min-width: 0;
@@ -37,7 +45,8 @@
   font-size: var(--type-label-size);
   line-height: 1.5;
 }
-.m3-root .m3-site .m3-segmented > button[aria-pressed="true"] {
+.m3-root .m3-site .m3-segmented > button[aria-pressed="true"],
+.m3-root .m3-site .m3-segmented > a[aria-current="page"] {
   background: transparent;
   color: var(--sys-on-surface);
   box-shadow: none;

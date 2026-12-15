@@ -6,7 +6,10 @@ import { getDictionary } from "@/lib/i18n";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import PublicTransitSection from "./PublicTransitSection";
 
-vi.mock("@/lib/fetch-json", () => ({ fetchJson: vi.fn() }));
+vi.mock(import("@/lib/fetch-json"), async (importOriginal) => ({
+  ...await importOriginal(),
+  fetchJson: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/campus/bus-info",
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -60,6 +63,30 @@ async function openBusDetail() {
 }
 
 describe("public transit details", () => {
+  const validStop = transitPayload(5).data[0];
+  it.each([
+    ["absent list", undefined],
+    ["non-array", {}],
+    ["missing stop", [{}]],
+    ["missing stop ID", [{ ...validStop, stop: { direction: "up" } }]],
+    ["invalid arrivals", [{ ...validStop, arrivals: {} }]],
+    ["missing arrival", [{ ...validStop, arrivals: [null] }]],
+    ["invalid route name", [{ ...validStop, arrivals: [{ ...validStop.arrivals[0], routeName: {} }] }]],
+  ] as const)("keeps the transit error local without retrying %s", async (_, data) => {
+    vi.mocked(fetchJson)
+      .mockResolvedValueOnce({ ...transitPayload(5), data })
+      .mockResolvedValueOnce(transitPayload(6));
+    render(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    const text = getDictionary("ko").pages.busInfo;
+    expect(fetchJson).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(text.infoUnavailableMessage);
+    fireEvent.click(screen.getByRole("button", { name: text.retry }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(screen.getByRole("button", { name: /^200 / })).toBeInTheDocument();
+    expect(fetchJson).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps manual refresh focus and avoids duplicate requests during and after polling", async () => {
     let resolvePoll!: (payload: ReturnType<typeof transitPayload>) => void;
     vi.mocked(fetchJson)
