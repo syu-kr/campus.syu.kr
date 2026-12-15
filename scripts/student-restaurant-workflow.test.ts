@@ -37,6 +37,7 @@ describe("student restaurant workflow security", () => {
   it("keeps manual validation out of publishing, checkpoints, and search notifications", async () => {
     const workflow = await readFile(path.join(process.cwd(), ".github/workflows/student-restaurant.yml"), "utf8");
     expect(workflow).toMatch(/validate_only:\s+description: [^\n]+\s+type: boolean\s+default: false/);
+    expect(workflow).toMatch(/reanalyze_image:\s+description: [^\n]+\s+type: boolean\s+default: false/);
     expect(workflow).toContain("inputs.validate_only && 'Manna House validation only'");
     const steps = workflow.split(/\n      - name: /);
     for (const name of [

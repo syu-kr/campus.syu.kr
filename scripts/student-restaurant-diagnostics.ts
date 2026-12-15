@@ -14,6 +14,7 @@ const STAGE_FAILURES = {
   model_result: ANALYSIS_FAILED,
   model_date: ANALYSIS_FAILED,
   model_validation: ANALYSIS_FAILED,
+  cached_menu_validation: ANALYSIS_FAILED,
   menu_validation: ANALYSIS_FAILED,
   local_read: "STUDENT_RESTAURANT_READ_FAILED",
   local_write: "STUDENT_RESTAURANT_WRITE_FAILED",

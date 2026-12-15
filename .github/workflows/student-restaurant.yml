@@ -14,6 +14,10 @@ on:
         description: "Validate collection without publishing data or saving the image checkpoint."
         type: boolean
         default: false
+      reanalyze_image:
+        description: "Run paid OCR even on a previously analyzed image. Use when dates were missed. Leave reviewed fields empty."
+        type: boolean
+        default: false
       reviewed_menu_json:
         description: "Optional public menu JSON verified against the source image; requires its SHA-256."
         required: false

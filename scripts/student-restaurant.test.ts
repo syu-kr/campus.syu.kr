@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { collectStudentRestaurant, downloadStudentRestaurantImage, parseStudentRestaurantApiUrl, parseStudentRestaurantReview, reviewedStudentRestaurantMenu, studentRestaurantHash, studentRestaurantImageUrl, type StudentRestaurantImage } from "./student-restaurant";
+import { collectStudentRestaurant, downloadStudentRestaurantImage, parseStudentRestaurantApiUrl, parseStudentRestaurantDispatch, parseStudentRestaurantReview, reviewedStudentRestaurantMenu, studentRestaurantHash, studentRestaurantImageUrl, type StudentRestaurantImage } from "./student-restaurant";
 
 const apiUrl = new URL("https://source.invalid/mobileapp/shop/165");
 const source = (uploadFileName = "/uploadimages/sikdan/fixture.png") => ({
@@ -50,6 +50,9 @@ describe("Manna House source security", () => {
     const request = requests();
     await downloadStudentRestaurantImage(apiUrl, request);
     expect(request).toHaveBeenCalledTimes(2);
+    for (const [, options] of request.mock.calls) {
+      expect(options?.headers).toMatchObject({ "Cache-Control": "no-cache, no-store" });
+    }
     expect(request.mock.calls[0][1]).toMatchObject({ redirect: "error", cache: "no-store", signal: expect.any(AbortSignal) });
     expect(parseStudentRestaurantApiUrl("http://source.invalid/menu").protocol).toBe("http:");
   });
@@ -94,6 +97,16 @@ describe("Manna House source-bound review", () => {
     inputs: { reviewed_menu_json: JSON.stringify(menu), reviewed_image_sha256: studentRestaurantHash(image) },
   };
   const header = "Sun, 11 Oct 2026 22:39:00 GMT";
+
+  it("requires explicit paid reanalysis and rejects ambiguous review inputs", () => {
+    for (const value of [undefined, false, "false", true, "true"]) {
+      const result = parseStudentRestaurantDispatch({ inputs: { reanalyze_image: value } });
+      expect(result).toEqual({ review: undefined, forceAnalysis: value === true || value === "true" });
+    }
+    expect(parseStudentRestaurantDispatch(reviewEvent)).toMatchObject({ forceAnalysis: true, review: { menu } });
+    expect(() => parseStudentRestaurantDispatch({ inputs: { reanalyze_image: "yes" } })).toThrow("INVALID_STUDENT_RESTAURANT_REVIEW");
+    expect(() => parseStudentRestaurantDispatch({ inputs: { ...reviewEvent.inputs, reanalyze_image: "true" } })).toThrow("INVALID_STUDENT_RESTAURANT_REVIEW");
+  });
 
   it("accepts no review for ordinary manual runs and parses only the two explicit review inputs", () => {
     for (const event of [{}, { inputs: {} }, { inputs: { reviewed_menu_json: " ", reviewed_image_sha256: " " } }]) {
@@ -235,13 +248,32 @@ describe("Manna House collection", () => {
       failure: "STUDENT_RESTAURANT_STALE_MENU",
       diagnostic: { stage: "menu_validation", elapsedMs: expect.any(Number) },
     };
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).rejects.toMatchObject(stale);
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).rejects.toMatchObject({
+      failure: stale.failure, diagnostic: { stage: "cached_menu_validation" },
+    });
     expect(analyze).toHaveBeenCalledTimes(1);
     const changed = Buffer.concat([image, Buffer.from([2])]);
     await expect(collectStudentRestaurant({ ...options, request: requests(changed) })).rejects.toMatchObject(stale);
     expect(analyze).toHaveBeenCalledTimes(2);
     expect(await readFile(outputPath, "utf8")).toBe(published);
     expect(await readFile(statePath, "utf8")).toBe(state);
+  });
+
+  it("recovers missed dates on the same source only after a validated manual reanalysis", async () => {
+    const next = { ...menu, days: [...menu.days, { ...menu.days[0], date: "2026-10-19", lunch: ["새 식단"] }] };
+    const analyze = vi.fn().mockResolvedValueOnce(menu).mockResolvedValueOnce(menu).mockResolvedValueOnce(next);
+    const options = { apiUrl, outputPath, statePath, analyze };
+    const manual = parseStudentRestaurantDispatch({ inputs: { reanalyze_image: "true" } });
+    await collectStudentRestaurant({ ...options, request: requests() });
+    const previous = await readFile(statePath, "utf8");
+    vi.setSystemTime(new Date("2026-10-18T15:00:00Z"));
+    await expect(collectStudentRestaurant({ ...options, ...manual, request: requests() })).rejects.toThrow("STUDENT_RESTAURANT_STALE_MENU");
+    expect(await readFile(statePath, "utf8")).toBe(previous);
+    expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(menu);
+    await expect(collectStudentRestaurant({ ...options, ...manual, request: requests() })).resolves.toBe("updated");
+    expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(next);
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("unchanged");
+    expect(analyze).toHaveBeenCalledTimes(3);
   });
 
   it("accepts a weekend preview of next week's explicitly closed days", async () => {

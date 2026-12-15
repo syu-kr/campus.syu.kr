@@ -19,7 +19,7 @@ import { readPublicTransitStopStatus } from "@/lib/public-transit-status";
 import { readSessionValue, writeSessionValue } from "@/lib/browser-storage";
 import { useStudentRestaurantMenu } from "@/app/features/cafeteria/useStudentRestaurantMenu";
 import type { AcademicSchedule } from "@/types";
-import { HomeWeatherLine } from "./HomeWeatherLine";
+import { HomeWeatherLine, useHomeHydrated } from "./HomeWeatherLine";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 import { getPublicContentAlias } from "@/lib/public-content-aliases";
 
@@ -114,12 +114,13 @@ function SuMeal({ now, initial }: { now: Date | null; initial: HomeOverviewData 
 
 function MannaMeal({ today, isWeekend, firebaseDataEnabled }: { today: string; isWeekend: boolean; firebaseDataEnabled?: boolean }) {
   const dictionary = useDictionary(), text = dictionary.pages.cafeteria, overview = dictionary.home.overview;
-  const query = useStudentRestaurantMenu(firebaseDataEnabled);
+  const query = useStudentRestaurantMenu(today, firebaseDataEnabled);
   const day = query.data?.days.find((item) => item.date === today), lunch = day?.lunch;
   const missingDay = Boolean(query.data && !day);
   const message = isWeekend ? text.weekendMessage : !query.isConfigured ? text.studentRestaurant.notConfigured :
     query.isPending ? overview.mealLoading : query.isError ? text.studentRestaurant.errorTitle :
-      !day ? text.missingToday : lunch === null ? text.studentRestaurant.unknownMeal :
+      !day ? (getCafeteriaWeekMenus(query.data?.days, today).length ? text.missingToday : text.staleMenuTitle) :
+        lunch === null ? text.studentRestaurant.unknownMeal :
         !lunch?.length ? text.closedMeal : null;
   return <>
     <p className="m3-home-context">{overview.mannaLunch}</p>
@@ -233,6 +234,7 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
   const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ko-KR", {
     year: "numeric", month: "long", day: "numeric", weekday: "long", timeZone: "Asia/Seoul",
   }), [locale]);
+  const hydrated = useHomeHydrated();
   const [restaurant, setRestaurant] = useHomeChoice("campus-m3-home-restaurant", "su-lounge", RESTAURANTS);
   const [busMode, setBusMode] = useHomeChoice("campus-m3-home-transport", "shuttle", TRANSPORTS);
   const [stop, setStop] = useHomeChoice("campus-m3-home-stop", "jungmun-up", STOP_IDS);
@@ -255,7 +257,7 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
           </Link>
         </header>
         <div className="m3-home-picker m3-segmented" data-selected-index={restaurant === "manna" ? 1 : 0} role="group" aria-label={text.restaurant}>
-          {RESTAURANTS.map((value) => <button type="button" key={value} aria-pressed={restaurant === value} onClick={() => setRestaurant(value)}>
+          {RESTAURANTS.map((value) => <button type="button" key={value} disabled={!hydrated} aria-pressed={restaurant === value} onClick={() => setRestaurant(value)}>
             {value === "su-lounge" ? dictionary.pages.cafeteria.suLoungeTitle : dictionary.pages.cafeteria.mannaTab}
           </button>)}
         </div>
@@ -270,7 +272,7 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
           </Link>
         </header>
         <div className="m3-home-picker m3-segmented" data-selected-index={busMode === "transit" ? 1 : 0} role="group" aria-label={text.transport}>
-          {TRANSPORTS.map((value) => <button type="button" key={value} aria-pressed={busMode === value} onClick={() => setBusMode(value)}>
+          {TRANSPORTS.map((value) => <button type="button" key={value} disabled={!hydrated} aria-pressed={busMode === value} onClick={() => setBusMode(value)}>
             {value === "shuttle" ? text.shuttle : text.publicTransit}
           </button>)}
         </div>

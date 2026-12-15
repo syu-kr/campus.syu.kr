@@ -60,7 +60,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
   const cafeteriaText = dictionary.pages.cafeteria;
   const text = cafeteriaText.studentRestaurant;
   const locale = useLocale();
-  const { data, isPending, isError, refetch, isFetching, isConfigured } = useStudentRestaurantMenu(firebaseDataEnabled, initial);
+  const { data, isPending, isError, refetch, isFetching, isConfigured } = useStudentRestaurantMenu(today, firebaseDataEnabled, initial);
   const weeklyMenus = getCafeteriaWeekMenus(data?.days, today);
   const dayOfWeek = new Date(`${today}T00:00:00Z`).getUTCDay();
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
@@ -68,13 +68,28 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
   const hasOtherWeek = Boolean(data?.days.length && weeklyMenus.length === 0);
   const latestDate = data?.days.at(-1)?.date;
   const isPreviousWeek = Boolean(latestDate && latestDate < today);
+  const recovery = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      {isError && <p role="alert" className="w-full text-red-800">{text.errorMessage}</p>}
+      {isPreviousWeek && (
+        <p className="w-full text-neutral-700">{text.lastMenuDate} <time dateTime={latestDate}>{latestDate}</time></p>
+      )}
+      <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
+        {isFetching ? dictionary.home.overview.status.loading : isError ? dictionary.home.dashboard.retry : dictionary.home.overview.refresh}
+      </Button>
+      <a className="inline-flex min-h-11 flex-wrap items-center gap-x-1 font-medium text-primary-800 underline" href="tel:0233993416">
+        {text.contact} <span>02-3399-3416</span>
+      </a>
+    </div>
+  );
   const weekNotice = hasOtherWeek ? (
     <StateCard
       type="warning"
       title={isPreviousWeek ? text.staleTitle : text.upcomingTitle}
       message={isPreviousWeek ? text.staleMessage : text.upcomingMessage}
+      action={recovery}
     />
-  ) : data?.days.length === 0 ? <StateCard type="info" message={text.empty} /> : null;
+  ) : data?.days.length === 0 ? <StateCard type="info" message={text.empty} action={recovery} /> : null;
   const dateFormatter = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     weekday: "long", timeZone: "UTC",
   });
@@ -92,7 +107,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
             <p className="sr-only">{text.loading}</p>
           </div>
         )}
-        {!isWeekend && isError && (
+        {!isWeekend && isError && !weekNotice && (
           <StateCard
             type="error"
             className="mb-8"
@@ -116,7 +131,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
 
       <section hidden={!isWeekend && !!weekNotice} className="mb-8" aria-labelledby="manna-weekly-heading">
         <h2 id="manna-weekly-heading" className="mb-4 text-lg font-bold text-neutral-900">{cafeteriaText.weeklyMenu}</h2>
-        {isWeekend && isError && <StateCard type="error" message={text.errorMessage}
+        {isWeekend && isError && !weekNotice && <StateCard type="error" message={text.errorMessage}
           action={<Button onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>} />}
         {isConfigured && isPending && <Skeleton count={3} height="200px" />}
         {isWeekend && weekNotice}

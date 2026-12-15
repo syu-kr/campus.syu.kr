@@ -10,8 +10,12 @@ const subscribeHydration = () => () => {};
 const hydratedSnapshot = () => true;
 const serverHydratedSnapshot = () => false;
 
+export function useHomeHydrated() {
+  return useSyncExternalStore(subscribeHydration, hydratedSnapshot, serverHydratedSnapshot);
+}
+
 export function HomeWeatherLine() {
-  const hydrated = useSyncExternalStore(subscribeHydration, hydratedSnapshot, serverHydratedSnapshot);
+  const hydrated = useHomeHydrated();
   const dictionary = useDictionary(), text = dictionary.home.overview.weather;
   const query = useQuery({
     queryKey: ["weather"],

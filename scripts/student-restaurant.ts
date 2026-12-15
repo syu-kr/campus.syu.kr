@@ -38,6 +38,17 @@ export function parseStudentRestaurantReview(event: unknown): StudentRestaurantR
   } catch { throw new StudentRestaurantCollectionError("INVALID_STUDENT_RESTAURANT_REVIEW"); }
 }
 
+export function parseStudentRestaurantDispatch(event: unknown) {
+  const review = parseStudentRestaurantReview(event);
+  // GitHub serializes boolean workflow_dispatch inputs as strings in the event.
+  const input = (event as { inputs?: Record<string, unknown> }).inputs?.reanalyze_image;
+  const reanalyze = input === "true" || input === true;
+  if ((reanalyze && review) || (!reanalyze && input !== undefined && input !== "false" && input !== false)) {
+    throw new StudentRestaurantCollectionError("INVALID_STUDENT_RESTAURANT_REVIEW");
+  }
+  return { review, forceAnalysis: reanalyze || Boolean(review) };
+}
+
 export function reviewedStudentRestaurantMenu(
   review: StudentRestaurantReview,
   image: StudentRestaurantImage,
@@ -78,7 +89,10 @@ export function studentRestaurantImageUrl(value: unknown, apiUrl: URL): URL {
 
 async function boundedDownload(stage: "source_index_fetch" | "image_download", url: URL, maxBytes: number, allowedTypes: string[], request: typeof fetch) {
   return studentRestaurantStage(stage, async () => {
-    const response = await request(url, { redirect: "error", signal: AbortSignal.timeout(20_000), cache: "no-store", headers: { Accept: allowedTypes.join(", ") } });
+    const response = await request(url, {
+      redirect: "error", signal: AbortSignal.timeout(20_000), cache: "no-store",
+      headers: { Accept: allowedTypes.join(", "), "Cache-Control": "no-cache, no-store" },
+    });
     const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
     if (!response.ok || !allowedTypes.includes(contentType) || !response.body || Number(response.headers.get("content-length")) > maxBytes) throw new Error();
     const reader = response.body.getReader();
@@ -161,7 +175,7 @@ export async function collectStudentRestaurant(options: {
       }
     } catch { /* A missing or invalid checkpoint must never suppress analysis. */ }
     if (cachedMenu) {
-      await studentRestaurantStage("menu_validation", () => assertCurrentMenu(cachedMenu));
+      await studentRestaurantStage("cached_menu_validation", () => assertCurrentMenu(cachedMenu));
       return "unchanged";
     }
   }
