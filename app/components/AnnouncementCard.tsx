@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import Link from "next/link";
 import { Announcement } from "@/types";
 import { Card } from "./Card";
@@ -15,7 +15,7 @@ import { getAnnouncementDetailPath, getPublicUispNoticeUrl } from "@/lib/announc
 import { localizePath } from "@/lib/i18n";
 import { AnnouncementAiSummary } from "./AnnouncementAiSummary";
 import { useContentTranslation } from "./ContentTranslation";
-import { announcementTranslationFields } from "@/lib/content-translation";
+import { announcementTranslationFields, type PublicContentFields } from "@/lib/content-translation";
 import { trackCampusAnalytics } from "@/lib/campus-analytics";
 
 interface AnnouncementCardProps {
@@ -40,7 +40,22 @@ function AnnouncementCardComponent({
     ? uispUrl ?? localizePath(getAnnouncementDetailPath(announcement.category, announcement.id), locale)
     : originalHref;
   const opensNewTab = isUisp ? Boolean(uispUrl) : external;
-  const translation = useContentTranslation({ kind: "announcement", id: announcement.id, category: announcement.category }, announcementTranslationFields(announcement));
+  const source = { kind: "announcement" as const, id: announcement.id, category: announcement.category };
+  const [expanded, setExpanded] = useState(false);
+  const preview = aiSummaryMode === "preview";
+  const visible: PublicContentFields = {}, details: PublicContentFields = {};
+  for (const [field, value] of Object.entries(announcementTranslationFields(announcement))) {
+    if (field === "title" && preview) continue;
+    const hidden = field === "aiSummary.target" || field.startsWith("aiSummary.keywords.") ||
+      (preview && field === "aiSummary.requiredAction");
+    if (hidden) details[field] = value;
+    else visible[field] = value;
+  }
+  // Keep cached home headlines readable even if a new summary exceeds the daily budget.
+  const headline = useContentTranslation(source, preview ? { title: announcement.title } : {});
+  const summary = useContentTranslation(source, visible);
+  const extra = useContentTranslation(source, expanded ? details : {});
+  const translation = preview ? headline : summary;
   const overlayLabel = `${translation.text("title", announcement.title)} ${dictionary.labels.notice}`;
   const overlayClassName =
     "absolute inset-0 z-10 rounded-card focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2";
@@ -97,15 +112,14 @@ function AnnouncementCardComponent({
         <h3 lang={translation.lang} className="font-semibold text-neutral-900 line-clamp-2">
           {translation.text("title", announcement.title)}
         </h3>
-        {announcement.aiSummary?.summary && aiSummaryMode === "preview" && (
+        {announcement.aiSummary?.summary && (
           <AnnouncementAiSummary
             aiSummary={announcement.aiSummary}
-            variant="preview"
-            translation={translation}
+            variant={aiSummaryMode}
+            translation={summary}
+            detailTranslation={extra}
+            onExpandedChange={setExpanded}
           />
-        )}
-        {announcement.aiSummary?.summary && aiSummaryMode === "action" && (
-          <AnnouncementAiSummary aiSummary={announcement.aiSummary} translation={translation} />
         )}
         <div className="flex items-center justify-between text-xs text-neutral-500 pt-2 border-t border-neutral-100">
           <span>{formatDateWithYear(announcement.date)}</span>

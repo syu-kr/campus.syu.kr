@@ -1,6 +1,6 @@
 import type { ContentTranslationSource, PublicContentFields } from "./content-translation";
 
-type TranslationStatus = "idle" | "loading" | "error" | "unavailable" | "limited" | "changed";
+type TranslationStatus = "idle" | "loading" | "error" | "unavailable" | "limited" | "dailyLimit" | "changed";
 export interface TranslationSnapshot { status: TranslationStatus; fields: PublicContentFields | null }
 interface Entry {
   source: ContentTranslationSource; original: PublicContentFields;
@@ -31,6 +31,10 @@ function publish() {
 }
 function update(entry: Entry, snapshot: TranslationSnapshot) {
   entry.snapshot = snapshot;
+  if (snapshot.status === "dailyLimit") {
+    // Do not pin yesterday's failure in the 30-minute browser cache after the UTC reset.
+    entry.expires = Math.min(entry.expires, (Math.floor(Date.now() / 86_400_000) + 1) * 86_400_000 - 1);
+  }
   entry.listeners.forEach(listener => listener(snapshot));
   publish();
 }
@@ -78,7 +82,11 @@ async function flush() {
       const entry = batch[index];
       if (!item || typeof item !== "object" || !("ok" in item)) { update(entry, { status: "error", fields: null }); return; }
       if (!item.ok) {
-        const status = "status" in item && item.status === 429 ? "limited" : "status" in item && item.status === 503 ? "unavailable" : "error";
+        // A single source can exceed the remaining daily budget while subsequent
+        // sources are already cached. Only back off the queue on transient limits.
+        const status = "status" in item && item.status === 429
+          ? "code" in item && item.code === "TRANSLATION_DAILY_LIMIT" ? "dailyLimit" : "limited"
+          : "status" in item && item.status === 503 ? "unavailable" : "error";
         update(entry, { status, fields: null }); return;
       }
       const result = "result" in item ? item.result : null;

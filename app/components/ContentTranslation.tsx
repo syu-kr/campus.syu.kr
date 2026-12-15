@@ -50,11 +50,11 @@ export function PageTranslationStatus({ translation }: { translation?: ReturnTyp
   } : pageState;
   const active = state.loading || state.translated || Boolean(state.error);
   if (locale !== "en" || (!active && !reserveSpace)) return null;
-  return <aside className="m3-page-translation" data-library={library || undefined} aria-label={dictionary.pageLabel} aria-hidden={!active || undefined} style={{ visibility: active ? undefined : "hidden" }}>
+  return <aside className="m3-page-translation" data-reserved={reserveSpace || undefined} aria-label={dictionary.pageLabel} aria-hidden={!active || undefined} style={{ visibility: active ? undefined : "hidden" }}>
     <a className="m3-translation-attribution" href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">
       <Image src="/brand/google-translate/powered-by-google-translate.png" width={176} height={16} unoptimized alt="Powered by Google Translate" />
     </a>
-    <p ref={statusRef} role="status" tabIndex={-1} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">{state.error ? dictionary[state.error as "error" | "unavailable" | "limited" | "changed"] : state.loading || !active ? dictionary.pageLoading : dictionary.machineTranslated}</p>
+    <p ref={statusRef} role="status" tabIndex={-1} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">{state.error ? dictionary[state.error as "error" | "unavailable" | "limited" | "dailyLimit" | "changed"] : state.loading || !active ? dictionary.pageLoading : dictionary.machineTranslated}</p>
     {state.error && state.error !== "changed" && <button type="button" className={buttonStyles("ghost")} onClick={() => { statusRef.current?.focus({ preventScroll: true }); if (translation) translation.retry(); else retryPageTranslation(); }}>{dictionary.retry}</button>}
   </aside>;
 }

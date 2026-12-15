@@ -10,11 +10,13 @@ interface AnnouncementAiSummaryProps {
   compact?: boolean;
   variant?: "action" | "preview";
   translation?: ReturnType<typeof useContentTranslation>;
+  detailTranslation?: ReturnType<typeof useContentTranslation>;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 const importanceBadgeColor = { high: "red", normal: "yellow", low: "gray" } as const;
 
-export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "action", translation }: AnnouncementAiSummaryProps) {
+export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "action", translation, detailTranslation = translation, onExpandedChange }: AnnouncementAiSummaryProps) {
   const dictionary = useDictionary();
   const locale = useLocale();
   const labels = dictionary.labels.aiSummaryDetails;
@@ -23,9 +25,10 @@ export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "a
   const actionFields = preview ? (hasDeadline ? ["deadline"] as const : []) : ["deadline", "requiredAction"] as const;
   const detail = (field: "summary" | "deadline" | "requiredAction" | "target") => {
     const original = formatAiDetail(aiSummary[field], labels.empty);
-    return original === labels.empty ? original : translation?.text(`aiSummary.${field}`, original) ?? original;
+    const source = field === "target" || (preview && field === "requiredAction") ? detailTranslation : translation;
+    return original === labels.empty ? original : source?.text(`aiSummary.${field}`, original) ?? original;
   };
-  const detailLang = (value: string) => value === labels.empty ? locale : translation?.lang ?? "ko";
+  const detailLang = (value: string, source = translation) => value === labels.empty ? locale : source?.lang ?? "ko";
 
   return (
     <div className={"notice-inline-summary pointer-events-auto" + (compact ? " notice-inline-summary-compact" : "") + (preview ? " notice-inline-summary-preview" : "")} data-notice-inline-summary>
@@ -45,17 +48,17 @@ export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "a
           </div>
         ))}
       </dl>}
-      <details className="notice-inline-summary-more">
+      <details className="notice-inline-summary-more" onToggle={event => onExpandedChange?.(event.currentTarget.open)}>
         <summary className="m3-disclosure-trigger">{preview ? labels.previewMore : labels.more}</summary>
         <div className="notice-inline-summary-extra">
           <dl className="notice-inline-summary-audience">
-            {preview && <div><dt>{labels.fields.requiredAction}</dt><dd lang={detailLang(detail("requiredAction"))}>{detail("requiredAction")}</dd></div>}
-            <div><dt>{labels.fields.target}</dt><dd lang={detailLang(detail("target"))}>{detail("target")}</dd></div>
+            {preview && <div><dt>{labels.fields.requiredAction}</dt><dd lang={detailLang(detail("requiredAction"), detailTranslation)}>{detail("requiredAction")}</dd></div>}
+            <div><dt>{labels.fields.target}</dt><dd lang={detailLang(detail("target"), detailTranslation)}>{detail("target")}</dd></div>
           </dl>
           <p className="notice-inline-summary-confidence">{labels.confidence[aiSummary.confidence]}</p>
           {aiSummary.keywords.length > 0 && (
             <ul className="notice-inline-summary-keywords" aria-label={labels.fields.keywords}>
-              {aiSummary.keywords.map((keyword, index) => <li lang={translation?.lang ?? "ko"} key={keyword + "-" + index}>{translation?.text(`aiSummary.keywords.${index}`, keyword) ?? keyword}</li>)}
+              {aiSummary.keywords.map((keyword, index) => <li lang={detailTranslation?.lang ?? "ko"} key={keyword + "-" + index}>{detailTranslation?.text(`aiSummary.keywords.${index}`, keyword) ?? keyword}</li>)}
             </ul>
           )}
           <p className="notice-inline-summary-source">{dictionary.pages.announcements.sourceNotice}</p>

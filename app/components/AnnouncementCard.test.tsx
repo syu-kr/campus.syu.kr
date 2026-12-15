@@ -1,11 +1,16 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Announcement } from "@/types";
 import { getDictionary } from "@/lib/i18n";
 import { AnnouncementCard } from "./AnnouncementCard";
 import { HomeNoticeCard } from "./HomeNoticeCard";
 import { LocaleProvider } from "./LocaleProvider";
 import { ClientLocaleProvider } from "./LocaleContext";
+import { PageTranslationStatus } from "./ContentTranslation";
+import { announcementTranslationFields } from "@/lib/content-translation";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/en" }));
+afterEach(() => vi.unstubAllGlobals());
 
 const announcement: Announcement = {
   id: "notice/123",
@@ -123,4 +128,31 @@ it("preserves the English inline viewer on home announcement previews", () => {
   expect(screen.getByText("신청서 제출")).toBeVisible();
   expect(screen.getByText(labels.previewMore)).toHaveClass("m3-disclosure-trigger");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("keeps cached headlines, retries only blocked text and translates hidden preview fields on expansion", async () => {
+  const item = { ...summarizedAnnouncement, id: "daily-limit-preview" };
+  const originals = announcementTranslationFields(item);
+  const calls: string[][][] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url, options) => {
+    const requests: { fields: string[] }[] = JSON.parse(options.body).requests;
+    calls.push(requests.map(request => request.fields));
+    return Response.json({ results: requests.map(({ fields }) =>
+      calls.length === 1 && fields.includes("aiSummary.summary")
+        ? { ok: false, status: 429, code: "TRANSLATION_DAILY_LIMIT" }
+        : { ok: true, result: { target: "en", provider: "google", originals,
+          translations: Object.fromEntries(fields.map(field => [field, "English " + field])) } }) });
+  }));
+  render(<LocaleProvider locale="en"><PageTranslationStatus /><HomeNoticeCard notice={{ type: "announcement", data: item }} /></LocaleProvider>);
+  expect(await screen.findByRole("heading", { name: "English title" })).toHaveAttribute("lang", "en-x-mtfrom-ko");
+  expect(screen.getByText("테스트 요약 내용")).toHaveAttribute("lang", "ko");
+  expect(screen.getByRole("status")).toHaveTextContent("9 AM KST");
+  expect(calls).toEqual([[["title"], ["aiSummary.summary"]]]);
+  fireEvent.click(screen.getByRole("button", { name: "Retry translation" }));
+  expect(await screen.findByText("English aiSummary.summary")).toHaveAttribute("lang", "en-x-mtfrom-ko");
+  expect(calls[1]).toEqual([["aiSummary.summary"]]);
+  expect(screen.getByRole("status")).toHaveTextContent("Automatic translation");
+  fireEvent.click(screen.getByText(getDictionary("en").labels.aiSummaryDetails.previewMore));
+  await waitFor(() => expect(screen.getByText("English aiSummary.requiredAction")).toBeVisible());
+  expect(calls[2]).toEqual([["aiSummary.keywords.0", "aiSummary.requiredAction", "aiSummary.target"]]);
 });
