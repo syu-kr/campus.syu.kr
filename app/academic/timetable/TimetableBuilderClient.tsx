@@ -888,9 +888,7 @@ export function TimetableBuilderClient() {
             <h1 className="mb-2 text-2xl font-bold text-neutral-900 sm:text-3xl">
               {text.title}
             </h1>
-            <p className="text-sm text-neutral-600 sm:text-base">
-              {semesterBaseLabel}
-            </p>
+            {semesterBaseLabel && <p className="text-sm text-neutral-600 sm:text-base">{semesterBaseLabel}</p>}
           </div>
           <button
             type="button"
@@ -1560,9 +1558,7 @@ function TimetableExportSurface({
           <p className="text-sm font-bold text-primary-700">SYU Campus</p>
           <h1 className="mt-1 text-2xl font-bold">{text.weeklyTimetable}</h1>
         </div>
-        <p className="text-sm font-medium text-neutral-500">
-          {semesterBaseLabel}
-        </p>
+        {semesterBaseLabel && <p className="text-sm font-medium text-neutral-500">{semesterBaseLabel}</p>}
       </div>
       <div
         className={clsx(
@@ -2510,6 +2506,7 @@ function formatSemesterBaseLabel(
 ) {
   const normalizedYear = year?.trim() ?? "";
   const normalizedSemester = semester?.trim() ?? "";
+  if (!normalizedYear && !normalizedSemester) return "";
 
   if (locale === "ko") {
     return `${normalizedYear ? `${normalizedYear}년` : ""} ${
@@ -2526,9 +2523,7 @@ function formatSemesterBaseLabel(
     .filter(Boolean)
     .join(" ");
 
-  return sourceLabel
-    ? `Based on ${sourceLabel} ${text.semesterBase}.`
-    : text.semesterBase;
+  return `Based on ${sourceLabel} ${text.semesterBase}.`;
 }
 
 function getDayLabel(day: LectureDay, text: TimetableDictionary) {

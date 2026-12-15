@@ -408,6 +408,12 @@ it.each(["ko", "en"] as const)("shows only the semester countdown linked to the 
   expect(link.querySelector("time")).toBeNull();
 });
 
+it.each(["ko", "en"] as const)("uses the singular countdown on the day before the semester ends in %s", locale => {
+  render(view(locale, initial, new Date("2026-12-14T00:00:00Z"), schedules as AcademicSchedule[]));
+  expect(screen.getByRole("link", { name: locale === "ko" ? "종강까지 D-1" : "Semester ends tomorrow" }))
+    .toHaveAttribute("href", locale === "ko" ? "/academic/schedule" : "/en/academic/schedule");
+});
+
 it.each(["2026-03-02", "2026-12-15"])("falls back to the home hint outside the semester on %s", date => {
   render(view("ko", initial, new Date(`${date}T00:00:00Z`), schedules as AcademicSchedule[]));
   expect(screen.getByText(text.hint)).toBeInTheDocument();

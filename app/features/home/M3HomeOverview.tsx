@@ -256,7 +256,7 @@ export function M3HomeOverview({ now, initial, children, banner, schedules = [] 
       <p className="m3-home-date">{now ? <time dateTime={now.toISOString()}>{dateFormatter.format(now)}</time> : ""}</p>
       <h1><HomeWeatherLine /></h1>
     </div><span className={semesterEnd ? "m3-home-academic-countdown" : undefined}>{semesterEnd ? <Link href={link("/academic/schedule")}>
-      {text.semesterEndCountdown.replace("{days}", String(semesterEnd.days))}
+      {semesterEnd.days === 1 ? text.semesterEndTomorrow : text.semesterEndCountdown.replace("{days}", String(semesterEnd.days))}
     </Link> : text.hint}</span></header>
     {banner}
     <div className="m3-home-essentials">

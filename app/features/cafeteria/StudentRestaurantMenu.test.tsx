@@ -163,8 +163,9 @@ describe("Manna House menu", () => {
   it("hides a previous week's stored menus and warns instead of substituting them for today", async () => {
     renderMenu("2026-10-19");
     expect(await screen.findByText(text.staleTitle)).toBeInTheDocument();
-    expect(screen.getByText(text.staleMessage)).toBeInTheDocument();
-    expect(screen.getByText(cafeteriaText.missingToday)).toBeInTheDocument();
+    const today = screen.getByRole("region", { name: cafeteriaText.todayMenu });
+    expect(within(today).getByText(text.staleMessage)).toBeInTheDocument();
+    expect(screen.queryByText(cafeteriaText.missingToday)).not.toBeInTheDocument();
     expect(screen.queryByText("월요일 조식")).not.toBeInTheDocument();
     expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /2026-10-/ })).not.toBeInTheDocument();
@@ -183,8 +184,9 @@ describe("Manna House menu", () => {
   it("hides a future week's stored menus until that week starts", async () => {
     renderMenu("2026-10-09");
     expect(await screen.findByText(text.upcomingTitle)).toBeInTheDocument();
-    expect(screen.getByText(text.upcomingMessage)).toBeInTheDocument();
-    expect(screen.getByText(cafeteriaText.missingToday)).toBeInTheDocument();
+    const today = screen.getByRole("region", { name: cafeteriaText.todayMenu });
+    expect(within(today).getByText(text.upcomingMessage)).toBeInTheDocument();
+    expect(screen.queryByText(cafeteriaText.missingToday)).not.toBeInTheDocument();
     expect(screen.queryByText("월요일 조식")).not.toBeInTheDocument();
     expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
     expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();

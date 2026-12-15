@@ -68,6 +68,13 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
   const hasOtherWeek = Boolean(data?.days.length && weeklyMenus.length === 0);
   const latestDate = data?.days.at(-1)?.date;
   const isPreviousWeek = Boolean(latestDate && latestDate < today);
+  const weekNotice = hasOtherWeek ? (
+    <StateCard
+      type="warning"
+      title={isPreviousWeek ? text.staleTitle : text.upcomingTitle}
+      message={isPreviousWeek ? text.staleMessage : text.upcomingMessage}
+    />
+  ) : data?.days.length === 0 ? <StateCard type="info" message={text.empty} /> : null;
   const dateFormatter = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     weekday: "long", timeZone: "UTC",
   });
@@ -94,7 +101,10 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
             action={<Button onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>}
           />
         )}
-        {!isWeekend && data && !todayMenu && <StateCard type="info" className="mb-8" message={cafeteriaText.missingToday} />}
+        {!isWeekend && !todayMenu && weekNotice && <div className="mb-8">{weekNotice}</div>}
+        {!isWeekend && !todayMenu && weeklyMenus.length > 0 && (
+          <StateCard type="info" className="mb-8" message={cafeteriaText.missingToday} />
+        )}
         {todayMenu && (
           <TodayMenuCardFrame date={todayMenu.date} location={text.title} headingId="manna-today-heading">
             <StudentRestaurantMeals day={todayMenu} />
@@ -104,19 +114,12 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
 
       <CafeteriaInfoCards restaurant="manna" />
 
-      <section className="mb-8" aria-labelledby="manna-weekly-heading">
+      <section hidden={!isWeekend && !!weekNotice} className="mb-8" aria-labelledby="manna-weekly-heading">
         <h2 id="manna-weekly-heading" className="mb-4 text-lg font-bold text-neutral-900">{cafeteriaText.weeklyMenu}</h2>
         {isWeekend && isError && <StateCard type="error" message={text.errorMessage}
           action={<Button onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>} />}
         {isConfigured && isPending && <Skeleton count={3} height="200px" />}
-        {hasOtherWeek && (
-          <StateCard
-            type="warning"
-            title={isPreviousWeek ? text.staleTitle : text.upcomingTitle}
-            message={isPreviousWeek ? text.staleMessage : text.upcomingMessage}
-          />
-        )}
-        {data?.days.length === 0 && <StateCard type="info" message={text.empty} />}
+        {isWeekend && weekNotice}
         <div className="space-y-6">
           {weeklyMenus.map((day) => (
             <Card key={day.date} hover={false} className={day.date === today ? "border border-neutral-200 bg-neutral-50" : ""}>
