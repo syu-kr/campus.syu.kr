@@ -122,7 +122,51 @@ it("clears vanished vehicles on fresh empty frames while retaining the learned m
   const reads=m.reads;
   expect(await savePilotSample([],time+125000,()=>undefined)).toBe("duplicate");
   expect(m.reads).toBe(reads);expect(frame(time+120000)).toBeUndefined();
+  expect(await savePilotSample([point(126_000)], time + 126_000, () => undefined)).toBe("saved");
+  expect(m.records.get("shuttle_eta/current")).toMatchObject({ receivedAt: time + 126_000, lastFrameEmpty: false });
+  expect(frame(time + 126_000).rows).toHaveLength(1);
 });
+
+it("allows a nonempty receipt queued behind an ignored empty receipt to save", async () => {
+  expect(await savePilotSample([], time, () => undefined)).toBe("saved");
+  const repeatedEmpty = savePilotSample([], time + 60_000, () => undefined);
+  const recovered = savePilotSample([point(60_100)], time + 60_100, () => undefined);
+  expect(await Promise.all([repeatedEmpty, recovered])).toEqual(["duplicate", "saved"]);
+  expect(frame(time + 60_000)).toBeUndefined();
+  expect(frame(time + 60_100).rows).toHaveLength(1);
+});
+
+it("accepts a newer nonempty receipt immediately after committing an empty frame", async () => {
+  expect(await savePilotSample([], time, () => undefined)).toBe("saved");
+  const readsAfterEmpty = m.reads;
+  expect(await savePilotSample([point()], time, () => undefined)).toBe("duplicate");
+  expect(m.reads).toBe(readsAfterEmpty);
+  expect(await savePilotSample([point(100)], time + 100, () => undefined)).toBe("saved");
+  expect(frame(time + 100).rows).toHaveLength(1);
+  expect(m.records.get("shuttle_eta/current")).toMatchObject({ receivedAt: time + 100, lastFrameEmpty: false });
+
+  const readsAfterRecovery = m.reads;
+  expect(await savePilotSample([], time + 60_099, () => undefined)).toBe("duplicate");
+  expect(m.reads).toBe(readsAfterRecovery);
+  expect(await savePilotSample([], time + 60_100, () => undefined)).toBe("saved");
+});
+
+it("excludes the same stored empty receipt on a new worker and accepts the first newer vehicle", async () => {
+  expect(await savePilotSample([], time, () => undefined)).toBe("saved");
+  expect(await savePilotSample([], time + 60_000, () => undefined)).toBe("duplicate");
+  vi.resetModules();
+  const other = await import("./shuttle-pilot-store");
+  const beforeTransaction = m.reads;
+  expect(await other.savePilotSample([point()], time, () => undefined)).toBe("duplicate");
+  expect(m.reads).toBeGreaterThan(beforeTransaction);
+  expect(await other.savePilotSample([point(100)], time + 100, () => undefined)).toBe("saved");
+
+  const readsAfterRecovery = m.reads;
+  expect(await other.savePilotSample([point(60_099)], time + 60_099, () => undefined)).toBe("duplicate");
+  expect(m.reads).toBe(readsAfterRecovery);
+  expect(frame(time + 100).rows).toHaveLength(1);
+});
+
 it("coalesces same-window viewers and skips a different worker's later receipt in that window",async()=>{
   const results=await Promise.all(Array.from({length:10},(_,i)=>savePilotSample([point(i*100)],time+i*100,()=>undefined)));
   expect(results.filter(result=>result==="saved")).toHaveLength(1);

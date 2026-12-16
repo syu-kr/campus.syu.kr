@@ -1,3 +1,5 @@
+import type { IncomingHttpHeaders } from "node:http";
+
 type Usage = {
   reads?: number;
   writes?: number;
@@ -14,8 +16,11 @@ type ShuttlePhase = "configuration" | "html" | "challenge" | "positions" | "pars
   "schedule-before-fetch" | "schedule-before-save" | "schedule-after-save" | "schedule-cache-recheck" | "save";
 type ShuttleOutcome = "ok" | "unconfirmed" | "timeout" | "upstream" | "error";
 export type ShuttleWaitStage = "socket" | "dns" | "connect" | "tls" | "headers" | "body";
+export type ShuttleHttpPhase = "html" | "positions";
 
 const SLOW_SHUTTLE_PHASE_MS = 750;
+const UPSTREAM_SUCCESS_SAMPLE_INTERVAL_MS = 60_000;
+const nextUpstreamSuccessSample: Record<ShuttleHttpPhase, number> = { html: 0, positions: 0 };
 
 export class ShuttleTransportTimeout extends Error {
   override readonly name = "TimeoutError";
@@ -51,6 +56,30 @@ export async function measureShuttlePhase<T>(phase: ShuttlePhase, work: () => T 
       else console.warn("[shuttle-phase]", JSON.stringify(metric));
     }
   }
+}
+
+export function recordShuttleHttpResponse(
+  phase: ShuttleHttpPhase,
+  status: number,
+  transport: "http" | "https",
+  reusedSocket: boolean,
+  headersMs: number,
+  headers: Pick<IncomingHttpHeaders, "content-type" | "retry-after" | "www-authenticate">,
+) {
+  if (status !== 403) {
+    const now = Date.now();
+    if (status < 200 || status >= 300 || now < nextUpstreamSuccessSample[phase]) return;
+    nextUpstreamSuccessSample[phase] = now + UPSTREAM_SUCCESS_SAMPLE_INTERVAL_MS;
+  }
+
+  const mediaType = headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+  const content = mediaType === "text/html" || mediaType === "application/xhtml+xml" ? "html" :
+    mediaType === "application/json" ? "json" : mediaType === "text/plain" ? "text" : mediaType ? "other" : "missing";
+  // The platform supplies request correlation. Emit only status, transport and bounded header categories.
+  const metric = { phase, status, transport, reusedSocket, headersMs, content,
+    hasRetryAfter: headers["retry-after"] !== undefined, hasAuthChallenge: headers["www-authenticate"] !== undefined };
+  if (status === 403) console.warn("[shuttle-upstream-response]", JSON.stringify(metric));
+  else console.info("[shuttle-upstream-response]", JSON.stringify(metric));
 }
 
 // Aggregate process-local counters in logs, without database writes or request identifiers.

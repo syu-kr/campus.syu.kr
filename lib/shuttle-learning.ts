@@ -1,5 +1,5 @@
 import roadData from "../app/campus/bus-info/preview/data/service-road-paths.json";
-import { serviceVisits, type ShuttleRoute } from "./shuttle-visits";
+import { shuttleVisitSequences, type ShuttleRoute, type ShuttleServiceDirection } from "./shuttle-visits";
 import { etaServiceDate, type StopEta, type ScheduledStopArrival, type ScheduledShuttleTrip } from "./shuttle-eta";
 import { getKoreaDateTimeParts } from "./korea-time";
 import type { PilotEvent, PilotObservation } from "./shuttle-observations";
@@ -13,11 +13,17 @@ export type LearningPoint = PilotObservation & { runId: string | null; advanced:
 export type DeparturePlans = Partial<Record<number, number[]>>;
 type RouteStopCounts = Partial<Record<number, number>>;
 const routes: Record<number, ShuttleRoute> = {1:"hwarangdae",2:"seokgye",3:"byeollae"};
-// Stored OSRM road references (2026-10-31), not bus observations or demonstration timings.
-const roadSeconds: Record<ShuttleRoute, number[]> = {hwarangdae:[410.9],seokgye:[389.3,56.5,69.4,83.1,454.1],byeollae:[332.3,497]};
+// Scale the inbound OSRM reference by the outbound-to-inbound road length ratio (5,021 m / 3,705 m).
+const roadSeconds: Record<ShuttleServiceDirection, number[]> = {hwarangdae:[410.9],"hwarangdae-outbound":[557],seokgye:[389.3,56.5,69.4,83.1,454.1],byeollae:[332.3,497]};
 const paths = roadData.paths as Record<string, number[][][]>;
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
-function directionLegs(routeId:number,status:number) {return routeId===1?(status===2?[0]:[]):routeId===2?(status===1?[0,1,2]:[3,4]):routeId===3?(status===1?[0]:[1]):[];}
+function isSchoolDeparture(run: Pick<PilotObservation, "routeId" | "status" | "schoolDeparture">) {
+  return run.routeId === 1 && run.status === 1 && run.schoolDeparture === true;
+}
+function directionLegs(run: Pick<PilotObservation, "routeId" | "status" | "schoolDeparture">) {
+  const { routeId, status } = run;
+  return routeId===1?(status===2||isSchoolDeparture(run)?[0]:[]):routeId===2?(status===1?[0,1,2]:[3,4]):routeId===3?(status===1?[0]:[1]):[];
+}
 function distance(a: Point, b: Point) { return Math.hypot((b[0]-a[0])*111_195,(b[1]-a[1])*111_195*Math.cos(a[0]*Math.PI/180)); }
 export function projectShuttlePoint(point: Point, path: Point[]) {
   const lengths=path.slice(1).map((p,i)=>distance(path[i],p)), total=lengths.reduce((a,b)=>a+b,0);
@@ -56,12 +62,17 @@ function legTime(from: string, fallback: number, pattern: string, at: number, li
   const weight=n/(n+5);
   return {seconds:observed===null?prior:prior*(1-weight)+observed*weight,basis:n?"observed" as const:historical!==null?"history" as const:"route" as const};
 }
-export function scheduledShuttleTrips(live: TimingProfiles, history: TimingProfiles, plans: DeparturePlans, patterns: Partial<Record<number, string>>, now: number, validUntil = now, stopCounts: RouteStopCounts = {}): ScheduledShuttleTrip[] {
+export function scheduledShuttleTrips(live: TimingProfiles, history: TimingProfiles, plans: DeparturePlans, patterns: Partial<Record<number, string>>, now: number, validUntil = now, stopCounts: RouteStopCounts = {}, schoolDepartures?: number[]): ScheduledShuttleTrip[] {
   const selected: ScheduledShuttleTrip[] = [];
-  for (const [id, departures] of Object.entries(plans)) {
-    const route = routes[Number(id)], pattern = patterns[Number(id)];
+  const directions = Object.entries(plans).map(([id, departures]) => ({
+    route: routes[Number(id)] as ShuttleServiceDirection, departures, pattern: patterns[Number(id)], stopCount: stopCounts[Number(id)],
+  }));
+  if (schoolDepartures?.length) directions.push({
+    route: "hwarangdae-outbound", departures: schoolDepartures, pattern: patterns[1], stopCount: undefined,
+  });
+  for (const { route, departures, pattern, stopCount } of directions) {
     if (!route || !pattern || !departures) continue;
-    const visits = serviceVisits[route].slice(0, stopCounts[Number(id)]);
+    const visits = shuttleVisitSequences[route].slice(0, stopCount);
     const trips: ScheduledShuttleTrip[] = [];
     for (const departureAt of [...new Set(departures)].sort((a,b)=>a-b)) {
       if (!Number.isSafeInteger(departureAt) || etaServiceDate(departureAt) !== etaServiceDate(now)) continue;
@@ -110,7 +121,9 @@ export function advanceShuttleLearning(value: LearningState | undefined, points:
   const pending=[...(previous?.pending??[]),...events].filter(e=>receipt-e.observedAt<2*3600_000);
   const learned=(previous?.learned??[]).filter(e=>receipt-e.at<2*3600_000);
   for(const arrival of events.filter(e=>e.event==="arrival")) {
-    const route=routes[arrival.routeId],visits=route?serviceVisits[route]:[],index=visits.findIndex(v=>v.id===arrival.visitId);
+    const route = arrival.routeId === 1 && arrival.status === 1 && arrival.visitId === "hwarangdae-5-arrival"
+      ? "hwarangdae-outbound" : routes[arrival.routeId];
+    const visits=route?shuttleVisitSequences[route]:[],index=visits.findIndex(v=>v.id===arrival.visitId);
     if(index<1)continue;
     const departure=pending.find(e=>e.runId===arrival.runId&&e.status===arrival.status&&e.pattern===arrival.pattern&&e.planKey===arrival.planKey&&e.visitId===visits[index-1].id&&e.event==="departure"&&e.method===arrival.method&&e.observedAt<arrival.observedAt);
     const key=`${arrival.runId}:${visits[index-1].id}`;
@@ -127,10 +140,10 @@ export function advanceShuttleLearning(value: LearningState | undefined, points:
   const runs: Run[]=[];
   for(const point of points) {
     if(!point.advanced) {const retained=previous?.runs.find(r=>r.vehicleKey===point.vehicleKey&&r.runId===point.runId);if(retained)runs.push(retained);continue;}
-    if(!point.runId||point.routeId===1&&point.status!==2)continue;
-    const route=routes[point.routeId];if(!route||!finite(point.lat)||!finite(point.lon))continue;
+    if(!point.runId)continue;
+    const route=isSchoolDeparture(point)?"hwarangdae-outbound":routes[point.routeId];if(!route||!finite(point.lat)||!finite(point.lon))continue;
     const prior=previous?.runs.find(r=>r.vehicleKey===point.vehicleKey&&r.runId===point.runId);
-    const indices=directionLegs(point.routeId,point.status);
+    const indices=directionLegs(point);
     const matches=indices.map(leg=>({leg,...projectShuttlePoint([point.lat,point.lon],paths[route][leg])}))
       .filter(m=>m.distance<=200&&(!prior||m.leg>=prior.leg&&(m.leg!==prior.leg||m.fraction>=prior.fraction-.1)))
       .sort((a,b)=>a.distance-b.distance);
@@ -147,23 +160,25 @@ export function advanceShuttleLearning(value: LearningState | undefined, points:
   }
   return {receivedAt:receipt,runs:runs.slice(0,10),profiles,pending:pending.slice(-128),learned:learned.slice(-128)};
 }
-export function learningArrivals(state: LearningState | undefined, history: TimingProfiles, plans: DeparturePlans, now: number, selectedVehicleKey?: string, stopCounts: RouteStopCounts = {}): StopEta[] {
+export function learningArrivals(state: LearningState | undefined, history: TimingProfiles, plans: DeparturePlans, now: number, selectedVehicleKey?: string, stopCounts: RouteStopCounts = {}, schoolDepartures?: number[]): StopEta[] {
   if(!state||!Number.isSafeInteger(state.receivedAt)||state.receivedAt>now||now-state.receivedAt>=90_000||!Array.isArray(state.runs)||state.runs.length>10)return [];
   const results: StopEta[]=[];
   for(const [index,run] of state.runs.entries()) {
-    if(selectedVehicleKey!==undefined&&run.vehicleKey!==selectedVehicleKey||!plans[run.routeId]||
-      ![1,2,3].includes(run.routeId)||![1,2].includes(run.status)||run.routeId===1&&run.status!==2||
-      !directionLegs(run.routeId,run.status).includes(run.leg)||
+    const schoolDeparture = isSchoolDeparture(run);
+    const departures = schoolDeparture ? schoolDepartures : plans[run.routeId];
+    if(selectedVehicleKey!==undefined&&run.vehicleKey!==selectedVehicleKey||!departures||schoolDeparture&&!departures.length||
+      ![1,2,3].includes(run.routeId)||![1,2].includes(run.status)||
+      !directionLegs(run).includes(run.leg)||
       !Number.isSafeInteger(run.measuredAt)||!Number.isSafeInteger(run.observedAt)||run.measuredAt>run.observedAt||run.observedAt>now||
       now-run.measuredAt>=90_000||etaServiceDate(run.measuredAt)!==etaServiceDate(now)||
       !Number.isInteger(run.leg)||!finite(run.fraction)||run.fraction<0||run.fraction>1||
       state.runs.some((other,n)=>n!==index&&(other.vehicleKey===run.vehicleKey||other.runId===run.runId)))continue;
-    const route=routes[run.routeId],visits=serviceVisits[route].slice(0, stopCounts[run.routeId]);
+    const route=schoolDeparture?"hwarangdae-outbound":routes[run.routeId],visits=shuttleVisitSequences[route].slice(0, stopCounts[run.routeId]);
     if(run.leg<0||run.leg>=visits.length-1)continue;
     let arrival=run.measuredAt;
     // The published times are origin departures, never segment travel times or headways.
     if(run.leg===0&&run.fraction<.03&&run.stationary) {
-      const planned=plans[run.routeId]?.find(t=>t>=run.measuredAt);
+      const planned=departures.find(t=>t>=run.measuredAt);
       if(planned)arrival=Math.max(arrival,planned);
     }
     for(let leg=run.leg;leg<visits.length-1;leg++) {

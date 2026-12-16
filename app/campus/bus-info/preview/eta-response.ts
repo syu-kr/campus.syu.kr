@@ -1,7 +1,7 @@
 import { etaServiceDate, type EtaResponse } from "@/lib/shuttle-eta";
-import { serviceVisits } from "@/lib/shuttle-visits";
+import { shuttleVisitSequences, type ShuttleServiceDirection } from "@/lib/shuttle-visits";
 
-const visits = new Set(Object.values(serviceVisits).flat().map(v => v.id));
+const visits = new Set(Object.values(shuttleVisitSequences).flat().map(v => v.id));
 const timestamp = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0 && Number(value) < 8.64e15;
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
 const basis = (value: unknown) => value === undefined || ["history", "observed", "route"].includes(String(value));
@@ -35,13 +35,13 @@ export function parseEtaResponse(value: unknown): EtaResponse {
   }
   if (value.trips !== undefined && (!Array.isArray(value.trips) || value.trips.length > 100 ||
     value.trips.some(trip => {
-      if (!record(trip)) return true;
+      if (!record(trip) || !Object.hasOwn(shuttleVisitSequences, String(trip.route))) return true;
       const stops = trip.stops;
-      return !Object.hasOwn(serviceVisits, String(trip.route)) ||
-      typeof trip.key !== "string" || !trip.key || trip.key.length > 256 || !timestamp(trip.departureAt) ||
+      const sequence = shuttleVisitSequences[trip.route as ShuttleServiceDirection];
+      return typeof trip.key !== "string" || !trip.key || trip.key.length > 256 || !timestamp(trip.departureAt) ||
       typeof trip.pattern !== "string" || trip.pattern.length > 256 || !Array.isArray(stops) ||
-      stops.length !== serviceVisits[trip.route as keyof typeof serviceVisits].length && !(trip.route === "byeollae" && stops.length === 2) ||
-      stops.some((row, i) => !scheduled(row) || row.visitId !== serviceVisits[trip.route as keyof typeof serviceVisits][i].id ||
+      stops.length !== sequence.length && !(trip.route === "byeollae" && stops.length === 2) ||
+      stops.some((row, i) => !scheduled(row) || row.visitId !== sequence[i].id ||
         row.departureAt !== trip.departureAt || i > 0 && row.arrivalAt < stops[i - 1].arrivalAt);
     }))) {
     throw new Error("Invalid shuttle ETA trips");

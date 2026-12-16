@@ -58,6 +58,33 @@ it("isolates selected-vehicle predictions rather than substituting a faster bus"
   expect(first.arrivalAt-now).toBeCloseTo(240000,-3);expect(second.arrivalAt-now).toBeCloseTo(120000,-3);
   expect(m.get.mock.calls.map(call=>call[0])).toEqual(["current","history"]);
 });
+it("keeps the legacy route-wide contract and provides the published school departure when requested", async () => {
+  const winter = new Date("2026-12-16T08:10:00+09:00");
+  vi.setSystemTime(winter);
+  const winterBuses = withOfficialShuttleOrigins(buses);
+  const winterHolidays = { ...holidays, lastSuccessAt: winter.toISOString() };
+  const data = { buses: winterBuses, specialPeriods: periods, holidays: winterHolidays, source: "firebase-storage" as const, version: "test", nowISO: winter.toISOString() };
+  m.buses.mockResolvedValue(winterBuses);
+  m.holidays.mockResolvedValue(winterHolidays);
+  const planKey = shuttlePlans(data, winter).find(plan => plan.routeId === 1)!.key;
+  const [lat, lon] = pointAlongPath(serviceRoadPaths({ id: "hwarangdae-outbound" })[0], .3);
+  const vehicleId = "test-winter";
+  const state = advanceShuttleLearning(undefined, [{
+    vehicleKey: shuttleVehicleKey(vehicleId, +winter), runId: "private-run-winter", routeId: 1, status: 1, schoolDeparture: true,
+    pattern: "mondayToThursdayVacation", planKey, observedAt: +winter, measuredAt: +winter, measurementSource: "receiver", advanced: true, lat, lon,
+  }], [], +winter);
+  m.get.mockImplementation(async id => ({ data: () => id === "current" ? { schemaVersion: 3, ...state } : { profiles: {} } }));
+
+  const legacy = parseEtaResponse(await (await GET()).json());
+  expect(legacy.arrivals).toEqual([]);
+  expect(legacy.trips?.map(trip => trip.route)).not.toContain("hwarangdae-outbound");
+  const directional = parseEtaResponse(await (await GET(new Request("https://example.invalid/preview/eta?directional=1"))).json());
+  expect(directional.arrivals).toEqual([expect.objectContaining({ visitId: "hwarangdae-5-arrival" })]);
+  expect(directional.trips?.map(trip => trip.route)).toContain("hwarangdae-outbound");
+  const selected = parseEtaResponse(await (await GET(new Request(`https://example.invalid/preview/eta?vehicleId=${vehicleId}`))).json());
+  expect(selected.arrivals).toEqual(directional.arrivals);
+  expect(selected.trips).toBeUndefined();
+});
 it("coalesces concurrent viewer and selected-vehicle state reads",async()=>{
   await Promise.all(Array.from({length:10},(_,i)=>GET(i%2?new Request("https://example.invalid/preview/eta?vehicleId=test-bus-0"):undefined)));
   expect(m.get.mock.calls.map(call=>call[0])).toEqual(["current","history"]);

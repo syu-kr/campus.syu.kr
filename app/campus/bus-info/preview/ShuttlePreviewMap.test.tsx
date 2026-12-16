@@ -107,6 +107,21 @@ it("supports fallback marker keyboard selection and the Hwarangdae return moveme
   expect(container.querySelector('[data-stop-pin="hwarangdae-campus-arrival"]')).toBeNull();
   expect(container.querySelectorAll("polyline").length).toBeGreaterThan(0);
 });
+it("shows the selected school-origin bus ETA in the published winter direction", () => {
+  m.ready = false;
+  const winter = new Date("2026-12-16T08:10:00+09:00");
+  const bus = { ...buses[0], status: 1 as const };
+  const data = { ...testServiceData, nowISO: winter.toISOString(),
+    holidays: { ...testServiceData.holidays, lastSuccessAt: winter.toISOString() } };
+  m.minutes.set("hwarangdae-5-arrival", 7);
+  m.observations.set("hwarangdae-5-arrival", { arrivalAt: +winter + 420000 });
+  render(<ShuttlePreviewMap {...props} now={winter} data={data} received={{ locations: [bus], stale: false }} />);
+  choose(/화랑대역/);
+  const panel = screen.getByRole("region", { name: "선택 차량 정류장별 도착예상" });
+  expect(within(panel).getByRole("button", { name: /학교 출발/ })).toHaveTextContent("08:20");
+  expect(within(panel).getByRole("button", { name: /화랑대역 5번 출구 도착/ })).toHaveTextContent("7분 후 · 08:17");
+  expect(m.eta).toHaveBeenLastCalledWith(winter, true, bus.id, true, "/campus/bus-info/preview/eta", data.version);
+});
 it("uses the selected sample vehicle instead of the next bus's ETA",()=>{
   m.ready=false;const departures=[0,600],sample=demoLocations(serviceRoutes[1],700,true,departures);
   render(<ShuttlePreviewMap {...props} received={{locations:sample,stale:false}} demo={{elapsed:700,nextAvailable:true,delayed:false,departuresByRoute:{seokgye:departures}}}/>);

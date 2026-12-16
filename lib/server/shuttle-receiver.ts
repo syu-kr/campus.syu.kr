@@ -4,7 +4,13 @@ import https from "node:https";
 import { isIP } from "node:net";
 import type { BusLocation } from "@/types";
 import { requireServerEnv } from "@/lib/server/env";
-import { measureShuttlePhase, ShuttleTransportTimeout, type ShuttleWaitStage } from "@/lib/server/shuttle-metrics";
+import {
+  measureShuttlePhase,
+  recordShuttleHttpResponse,
+  ShuttleTransportTimeout,
+  type ShuttleHttpPhase,
+  type ShuttleWaitStage,
+} from "@/lib/server/shuttle-metrics";
 import { readBusLocation, toBusLocation, type ShuttleLocationDirection } from "@/lib/shuttle-location";
 import {
   createShuttleChallengeBody,
@@ -59,7 +65,7 @@ async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPo
   let responseBody: string;
 
   try {
-    const challengeHtml = await measureShuttlePhase("html", () => fetchTextFromUrl(pageUrl, {
+    const challengeHtml = await measureShuttlePhase("html", () => fetchTextFromUrl("html", pageUrl, {
       headers: {
         Accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -74,7 +80,7 @@ async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPo
       challengeHtml,
       requireServerEnv("SHUTTLE_CHALLENGE_SALT"),
     ));
-    responseBody = await measureShuttlePhase("positions", () => fetchTextFromUrl(url, {
+    responseBody = await measureShuttlePhase("positions", () => fetchTextFromUrl("positions", url, {
       method: "POST",
       body,
       headers: {
@@ -142,6 +148,7 @@ function parseShuttleLocations(responseBody: string, confirmedPlan: boolean): Re
 }
 
 function fetchTextFromUrl(
+  phase: ShuttleHttpPhase,
   url: URL,
   options: {
     method?: "GET" | "POST";
@@ -150,6 +157,7 @@ function fetchTextFromUrl(
   },
 ): Promise<string> {
   return new Promise((resolve, reject) => {
+    const started = performance.now();
     const secure = url.protocol === "https:";
     const transport = secure ? https : http;
     const deadline = AbortSignal.timeout(SHUTTLE_REQUEST_TIMEOUT_MS);
@@ -170,10 +178,10 @@ function fetchTextFromUrl(
       (response) => {
         waitStage = "body";
         const statusCode = response.statusCode ?? 0;
+        recordShuttleHttpResponse(phase, statusCode, secure ? "https" : "http", request.reusedSocket === true,
+          Math.round(performance.now() - started), response.headers);
         if (statusCode < 200 || statusCode >= 300) {
-          const error = new Error(`Shuttle location API ${options.method ?? "GET"} ${url.pathname} returned ${statusCode}`) as Error & { statusCode: number };
-          error.statusCode = statusCode;
-          reject(error);
+          reject(Object.assign(new Error("Shuttle upstream rejected the request"), { statusCode }));
           response.destroy();
           return;
         }
@@ -262,13 +270,13 @@ export async function getShuttleReceiverLocations(plan?: string) {
     }).finally(() => { cache.pending = undefined; });
     const frame = await cache.pending;
     return shuttleJson(frame);
-  } catch (error) {
-    console.error("Failed to fetch shuttle bus locations:", error);
-
+  } catch {
     if (cache.latest && cache.latest.fetchedAt + SHUTTLE_STALE_RETENTION_MS > now) {
+      console.error("Failed to fetch shuttle bus locations:", "stale-fallback");
       return shuttleJson(cache.latest, true);
     }
 
+    console.error("Failed to fetch shuttle bus locations:", "unavailable");
     return NextResponse.json(
       {
         success: false,

@@ -23,7 +23,7 @@ import ShuttleServiceSchedule from "./ShuttleServiceSchedule";
 import ShuttleStopTimeline from "./ShuttleStopTimeline";
 import { stopArrivalLabels } from "./service-arrival-labels";
 import { shuttleRefreshDelay, withShuttleRequestDeadline } from "@/lib/shuttle-polling";
-import { pilotRoutes, pilotVehicleStatuses } from "@/lib/shuttle-service-window";
+import { effectiveShuttlePlan, pilotRoutes, pilotVehicleStatuses } from "@/lib/shuttle-service-window";
 import { estimatedProgress } from "./service-estimated-progress";
 import { publicShuttleScheduleQuery } from "./public-schedule-query";
 
@@ -138,7 +138,8 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
     <ShuttleServiceSchedule key={koreaDateKey(now)} route={route} now={now} data={data} />
     </div>
     {mapOpen&&<ShuttlePreviewMap received={fleet} now={now} locale={locale} data={data} etaEndpoint={etaEndpoint} onClose={()=>setMapOpen(false)} demo={operatingPreview?{elapsed:delayedAt??elapsed,nextAvailable,delayed,departuresByRoute:demoSchedules,epoch:Date.parse(data.nowISO)}:undefined}/>}
-    {!operatingPreview&&surface==="preview"&&<PilotDiagnostics key={`${koreaDateKey(now)}:${pilotClosed}`} closed={pilotClosed} etaStatus={estimates.status} locations={received.locations}/>}
+    {!operatingPreview&&surface==="preview"&&<PilotDiagnostics key={`${koreaDateKey(now)}:${pilotClosed}`} closed={pilotClosed} etaStatus={estimates.status}
+      locations={received.locations} schoolDeparture={effectiveShuttlePlan("hwarangdae", now, data.buses, data.specialPeriods, data.holidays)?.schoolDepartureOpen}/>}
     {operatingPreview&&<details className="border-t border-neutral-200 pt-2"><summary className="cursor-pointer text-sm font-semibold">{live.demoControls}</summary>
       <p className="my-2 text-xs text-neutral-600">{koreaDateKey(now)} {timeLabel(now)} · {live.demoMapNote}</p>
       <div className="flex flex-wrap gap-2"><Button variant="secondary" disabled={delayed} onClick={()=>setPlaying(value=>!value)}>{playing?copy.pause:live.demoPlay}</Button><Button variant="secondary" onClick={()=>setElapsed(value=>value+30)}>{live.stepShort}</Button><Button variant="secondary" onClick={()=>setElapsed(value=>value+300)}>{live.demoStep}</Button><Button variant="secondary" disabled={selected===null} onClick={()=>{setPlaying(false);setElapsed(demoEventTime(route,selected??0,false,nextAvailable?demoSchedules[route.id]:demoSchedules[route.id].slice(0,1),elapsed));}}>{live.demoArrive}</Button><Button variant="secondary" disabled={selected===null} onClick={()=>{setPlaying(false);setElapsed(demoEventTime(route,selected??0,true,nextAvailable?demoSchedules[route.id]:demoSchedules[route.id].slice(0,1),elapsed));}}>{live.demoPass}</Button><Button variant="ghost" onClick={reset}>{copy.reset}</Button></div>

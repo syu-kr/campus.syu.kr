@@ -41,7 +41,7 @@ export default function ShuttleServiceSchedule({route,now,data}:{route:ServiceRo
   const otherTimes=otherOrigin?referenceTimes(route,now,data,key,friday,departureDate,otherOrigin):[];
   const directional=otherOrigin&&otherTimes.length>0;
   const groups=directional?(otherOrigin==="campus"
-    ? [{label:copy.schoolDeparture,times:otherTimes,planned:true},{label:live.stationDeparts,times,planned:false}]
+    ? [{label:copy.schoolDeparture,times:otherTimes,planned:false},{label:live.stationDeparts,times,planned:false}]
     : [{label:copy.schoolDeparture,times,planned:false},{label:live.byeollaeDeparts,times:otherTimes,planned:true}])
     : [{label:title,times,planned:false}];
   const applied=(context.current.status==="ready"||context.current.suspended)&&key===context.currentKey

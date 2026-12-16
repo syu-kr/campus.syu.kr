@@ -1,4 +1,5 @@
 export type ShuttleRoute = "hwarangdae" | "seokgye" | "byeollae";
+export type ShuttleServiceDirection = ShuttleRoute | "hwarangdae-outbound";
 export const shuttleScheduleIds = {
   hwarangdae: "shuttle-0", seokgye: "shuttle-1", byeollae: "shuttle-2",
 } as const satisfies Record<ShuttleRoute, string>;
@@ -17,10 +18,11 @@ export const shuttlePlaces = {
 type Visit = {
   id: string;
   role: "pickup" | "dropoff" | "both";
-  toward: "school" | "seokgye" | "byeollae";
+  toward: "school" | "hwarangdae" | "seokgye" | "byeollae";
   label: { ko: string; en: string };
   point: readonly [number, number];
 };
+
 export const serviceVisits: Record<ShuttleRoute, Visit[]> = {
   hwarangdae: [
     { id: "hwarangdae-5-campus", role: "pickup", toward: "school", point:shuttlePlaces.hwarang5.point, label: { ko: "화랑대역 5번 출구", en: "Hwarangdae Exit 5" } },
@@ -38,5 +40,13 @@ export const serviceVisits: Record<ShuttleRoute, Visit[]> = {
     { id: "byeollae-campus-departure", role: "pickup", toward: "byeollae", point:shuttlePlaces.school.point, label: { ko: "학교 출발", en: "Campus departure" } },
     { id: "byeollae-2", role: "both", toward: "school", point:shuttlePlaces.byeollae.point, label: { ko: "별내역 2번 출구", en: "Byeollae Exit 2" } },
     { id: "byeollae-campus-arrival", role: "dropoff", toward: "school", point:shuttlePlaces.school.point, label: { ko: "학교 도착", en: "Campus arrival" } },
+  ],
+};
+
+export const shuttleVisitSequences: Record<ShuttleServiceDirection, Visit[]> = {
+  ...serviceVisits,
+  "hwarangdae-outbound": [
+    { id: "hwarangdae-campus-departure", role: "pickup", toward: "hwarangdae", point: shuttlePlaces.school.point, label: { ko: "학교 출발", en: "Campus departure" } },
+    { id: "hwarangdae-5-arrival", role: "dropoff", toward: "hwarangdae", point: shuttlePlaces.hwarang5.point, label: { ko: "화랑대역 5번 출구 도착", en: "Hwarangdae Exit 5 arrival" } },
   ],
 };

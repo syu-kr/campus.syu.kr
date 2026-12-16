@@ -1,8 +1,8 @@
 import { etaServiceDate } from "./shuttle-eta";
-import { serviceVisits } from "./shuttle-visits";
+import { serviceVisits, shuttleVisitSequences } from "./shuttle-visits";
 
 export type PilotObservation = {
-  vehicleKey: string; routeId: 1 | 2 | 3; status: 1 | 2; pattern: string; planKey?: string;
+  vehicleKey: string; routeId: 1 | 2 | 3; status: 1 | 2; pattern: string; planKey?: string; schoolDeparture?: true;
   lat: number; lon: number; observedAt: number; measuredAt: number;
   measurementSource: "source" | "receiver";
 };
@@ -19,7 +19,8 @@ export type PilotEvent = {
 };
 export type PilotFieldEvent = { vehicleId: string; visitId: string; event: PilotEvent["event"]; observedAt: number };
 
-export function pilotVisits(routeId: number, status: number) {
+export function pilotVisits(routeId: number, status: number, schoolDeparture = false) {
+  if (routeId === 1 && status === 1 && schoolDeparture) return shuttleVisitSequences["hwarangdae-outbound"];
   if (routeId === 1) return status === 2 ? serviceVisits.hwarangdae : [
     { ...serviceVisits.hwarangdae[1], id: "hwarangdae-return-campus", label: { ko: "학교 출발 · 복귀 이동", en: "Campus departure · return movement" } },
     { ...serviceVisits.hwarangdae[0], id: "hwarangdae-return-station", label: { ko: "화랑대역 도착 · 복귀 이동", en: "Hwarangdae arrival · return movement" } },
@@ -47,10 +48,10 @@ function readPilotState(value: unknown, point: PilotObservation): PilotState | u
 }
 
 export function advancePilotObservation(value: unknown, point: PilotObservation) {
-  const previous = readPilotState(value, point), visits = pilotVisits(point.routeId, point.status);
+  const previous = readPilotState(value, point), visits = pilotVisits(point.routeId, point.status, point.schoolDeparture);
   if (previous && point.observedAt <= previous.observedAt) return { state: previous, events: [], advanced: false };
   const continuous = previous && previous.routeId === point.routeId && previous.status === point.status &&
-    previous.pattern === point.pattern && previous.planKey === point.planKey && previous.measurementSource === point.measurementSource &&
+    previous.pattern === point.pattern && previous.planKey === point.planKey && previous.schoolDeparture === point.schoolDeparture && previous.measurementSource === point.measurementSource &&
     etaServiceDate(previous.observedAt) === etaServiceDate(point.observedAt) &&
     point.observedAt - previous.observedAt <= 120_000;
   // Learning candidates: observed school offsets reach 153m and field-reported exits 106m. Not verified ground truth.

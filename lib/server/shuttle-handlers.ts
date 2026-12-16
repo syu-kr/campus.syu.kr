@@ -49,7 +49,8 @@ export async function handleShuttleEta(req?: Request, previewDiagnostics = false
       return Response.json({ source: "synthetic", passed: nextStopEtas(rows, time).get(target) === 4 && nextStopEtas(rows, time + 90_000).size === 0 },
         { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
     }
-    const eta = await readShuttleEta(vehicleId);
+    // Older clients validate the route-wide list against the original visit catalog.
+    const eta = query?.get("directional") === "1" ? await readShuttleEta(vehicleId, true) : await readShuttleEta(vehicleId);
     // Verify the active calendar on every request so a published correction takes effect immediately.
     return Response.json(eta, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
