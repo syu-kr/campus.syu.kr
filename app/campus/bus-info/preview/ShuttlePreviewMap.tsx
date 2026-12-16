@@ -16,7 +16,7 @@ import { isShuttleReferenceOnly, serviceOutboundRoute, serviceRoutes, serviceTim
 import { koreaDateKey } from "./preview-timetable";
 import { demoStopArrival } from "./service-demo";
 import { useStopArrivals, type ShuttleEtaEndpoint } from "./use-stop-arrivals";
-import { pilotRoutes } from "@/lib/shuttle-service-window";
+import { effectiveShuttlePlan, pilotRoutes } from "@/lib/shuttle-service-window";
 
 type Marker = KakaoMarker & { setPosition: (point: KakaoLatLng) => void; setImage: (image: KakaoMarkerImage) => void; setZIndex: (value: number) => void; setTitle: (title: string) => void };
 type Maps = KakaoMapsNamespace & {
@@ -36,7 +36,10 @@ export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data
   const vehicle=received.locations.find(bus=>bus.id===vehicleId);
   const locationRouteId=vehicle?.routeid,direction=vehicle?.status;
   const route=serviceRoutes.find(item=>item.locationRouteId===vehicle?.routeid);
-  const visits=useMemo(()=>!route||!locationRouteId||!direction?[]:route.oneWay&&direction===1?pilotVisits(locationRouteId,direction):serviceVisits[route.id],[route,locationRouteId,direction]);
+  const schoolPlan = !demo && locationRouteId === 1 && direction === 1 && data && !isShuttleReferenceOnly(data)
+    ? effectiveShuttlePlan("hwarangdae", now, data.buses, data.specialPeriods, data.holidays) : undefined;
+  const schoolDeparture = schoolPlan?.schoolDepartureOpen === true;
+  const visits=useMemo(()=>!route||!locationRouteId||!direction?[]:route.oneWay&&direction===1?pilotVisits(locationRouteId,direction,schoolDeparture):serviceVisits[route.id],[route,locationRouteId,direction,schoolDeparture]);
   const paths=useMemo(()=>{
     if(!route||!direction) return [];
     if(route.oneWay) return serviceRoadPaths(direction===1?serviceOutboundRoute:route);
@@ -52,6 +55,11 @@ export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data
   },[copy,live]);
   const arrivalLabel=(minutes:number,arrivalAt?:number)=>`${live.arrivesIn.replace("{time}",`${minutes}${locale==="ko"?"":" "}${copy.minutes}`)}${arrivalAt===undefined?"":` · ${new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(arrivalAt)}`}`;
   function arrivalMessage(visit:Visit) {
+    if (schoolDeparture && visit === visits[0]) {
+      const departure = schoolPlan?.schoolDepartures?.find(at => at > now.getTime());
+      return departure === undefined ? live.lastDeparted
+        : `${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(departure)} ${live.departureAt}`;
+    }
     if(!demo&&data&&route&&visit.id===serviceVisits[route.id][0].id) {
       const date=koreaDateKey(now),timetable=serviceTimetable({route,date,now,data});
       if(timetable.status==="closed")return live.dayClosed;

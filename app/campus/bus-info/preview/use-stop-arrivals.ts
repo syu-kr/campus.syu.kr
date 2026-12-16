@@ -11,7 +11,8 @@ export function useStopArrivals(now: Date, enabled: boolean, vehicleId?: string,
   const query = useQuery({
     queryKey: ["shuttle-stop-arrivals", vehicleId ?? null, etaServiceDate(now.getTime()),endpoint,expectedVersion],
     queryFn: ({ signal }): Promise<EtaResponse> => withShuttleRequestDeadline(signal, async requestSignal => {
-      const response = await fetch(`${endpoint}${vehicleId === undefined ? "" : `?vehicleId=${encodeURIComponent(vehicleId)}`}`, { cache: "no-store", signal: requestSignal });
+      const query = vehicleId === undefined ? "directional=1" : `vehicleId=${encodeURIComponent(vehicleId)}`;
+      const response = await fetch(`${endpoint}?${query}`, { cache: "no-store", signal: requestSignal });
       if (!response.ok) throw new Error("Shuttle ETA unavailable");
       return parseEtaResponse(await response.json());
     }),

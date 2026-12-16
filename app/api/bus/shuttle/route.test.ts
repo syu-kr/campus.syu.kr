@@ -12,7 +12,7 @@ const challengeHtml = `window.BUS_CHALLENGE = {
 
 function mockUpstream(
   transport: typeof http | typeof https,
-  responses: { status: number; body: string }[],
+  responses: { status: number; body: string; headers?: http.IncomingHttpHeaders; reusedSocket?: boolean }[],
 ) {
   const sent: {
     method: string;
@@ -45,8 +45,10 @@ function mockUpstream(
         });
         const next = responses.shift();
         if (!next) throw new Error("Unexpected upstream request");
+        request.reusedSocket = next.reusedSocket ?? false;
         const response = new EventEmitter() as http.IncomingMessage;
         response.statusCode = next.status;
+        response.headers = next.headers ?? {};
         response.destroy = () => response;
         callback(response);
         response.emit("data", Buffer.from(next.body));
@@ -93,6 +95,11 @@ async function withLoopback(server: net.Server, run: (port: number) => Promise<v
 
 function phaseWarnings() {
   return vi.mocked(console.warn).mock.calls.filter(([tag]) => tag === "[shuttle-phase]")
+    .map(([, details]) => JSON.parse(String(details)));
+}
+
+function upstreamResponses(method: "info" | "warn") {
+  return vi.mocked(console[method]).mock.calls.filter(([tag]) => tag === "[shuttle-upstream-response]")
     .map(([, details]) => JSON.parse(String(details)));
 }
 
@@ -165,6 +172,7 @@ describe("GET /api/bus/shuttle", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
@@ -244,11 +252,19 @@ describe("GET /api/bus/shuttle", () => {
     }
   });
 
-  it.each(["GET", "POST"])("keeps a genuine upstream %s 403 as an error with cooldown", async (method) => {
+  it.each(["GET", "POST"])("reports a genuine upstream %s 403 without leaking response data and keeps the cooldown", async (method) => {
     configureEndpoint("http://upstream.example.com");
-    const responses = method === "GET"
-      ? [{ status: 403, body: "Forbidden" }]
-      : [{ status: 200, body: challengeHtml }, { status: 403, body: "Forbidden" }];
+    const rejected = {
+      status: 403, body: "private-response-body", reusedSocket: method === "POST",
+      headers: {
+        "content-type": method === "GET" ? "text/html; charset=private-parameter" : "application/private-content-type",
+        "retry-after": "private-retry-value",
+        "www-authenticate": "private-auth-value",
+        "set-cookie": ["private-cookie=value"],
+        "x-request-id": "private-origin-id",
+      },
+    };
+    const responses = method === "GET" ? [rejected] : [{ status: 200, body: challengeHtml }, rejected];
     const sent = mockUpstream(http, responses);
     const { GET } = await import("./route");
 
@@ -256,15 +272,45 @@ describe("GET /api/bus/shuttle", () => {
 
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ success: false, sourceStatus: "error" });
-    expect(console.error).toHaveBeenCalledWith(
-      "Failed to fetch shuttle bus locations:",
-      expect.objectContaining({
-        message: `Shuttle location API ${method} /${method === "GET" ? "page.html" : "location.php"} returned 403`,
-        statusCode: 403,
-      }),
-    );
+    const phase = method === "GET" ? "html" : "positions";
+    expect(phaseWarnings()).toMatchObject([{ phase, status: 403, outcome: "upstream" }]);
+    expect(upstreamResponses("warn")).toEqual([{
+      phase, status: 403, transport: "http", reusedSocket: method === "POST", headersMs: expect.any(Number),
+      content: method === "GET" ? "html" : "other", hasRetryAfter: true, hasAuthChallenge: true,
+    }]);
+    expect(console.error).toHaveBeenCalledWith("Failed to fetch shuttle bus locations:", "unavailable");
     expect((await GET()).status).toBe(502);
     expect(sent).toHaveLength(method === "GET" ? 1 : 2);
+    expect(upstreamResponses("warn")).toHaveLength(1);
+    const logs = JSON.stringify([vi.mocked(console.error).mock.calls, vi.mocked(console.warn).mock.calls, vi.mocked(console.info).mock.calls]);
+    expect(logs).not.toMatch(/private-|upstream\.example\.com|page\.html|location\.php|test-salt/);
+  });
+
+  it("samples 2xx response headers once per phase per minute without suppressing a later 403", async () => {
+    configureEndpoint("https://upstream.example.com");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const html = { status: 200, body: challengeHtml, headers: { "content-type": "text/html; charset=UTF-8" } };
+    const locations = { status: 200, body: JSON.stringify({ returnCode: "200", data: [] }),
+      headers: { "content-type": "application/json" } };
+    const sent = mockUpstream(https, [html, locations, html, locations, html, locations,
+      { status: 403, body: "Forbidden" }]);
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+
+    expect((await getShuttleReceiverLocations("plan-one")).status).toBe(200);
+    expect((await getShuttleReceiverLocations("plan-two")).status).toBe(200);
+    const sample = { status: 200, transport: "https", reusedSocket: false, headersMs: expect.any(Number),
+      hasRetryAfter: false, hasAuthChallenge: false };
+    const first = [{ ...sample, phase: "html", content: "html" }, { ...sample, phase: "positions", content: "json" }];
+    expect(upstreamResponses("info")).toEqual(first);
+
+    clock.mockReturnValue(61_000);
+    expect((await getShuttleReceiverLocations("plan-three")).status).toBe(200);
+    expect((await getShuttleReceiverLocations("plan-four")).status).toBe(502);
+    expect(upstreamResponses("info")).toEqual([...first, ...first]);
+    expect(upstreamResponses("warn")).toEqual([{
+      ...sample, phase: "html", status: 403, content: "missing",
+    }]);
+    expect(sent).toHaveLength(7);
   });
 
   it.each(["socket", "dns", "connect", "headers"] as const)("classifies a timeout while waiting for %s", async waitStage => {
@@ -382,6 +428,10 @@ describe("GET /api/bus/shuttle", () => {
       const warnings = phaseWarnings();
       expect(warnings).toMatchObject([{ phase: "positions", outcome: "upstream", status: 403, durationMs: expect.any(Number) }]);
       expect(warnings[0].durationMs).toBeLessThan(2000);
+      expect(upstreamResponses("warn")).toEqual([{
+        phase: "positions", status: 403, transport: "http", reusedSocket: expect.any(Boolean),
+        headersMs: expect.any(Number), content: "text", hasRetryAfter: false, hasAuthChallenge: false,
+      }]);
       expect((await GET()).status).toBe(502);
       expect(methods).toEqual(["GET", "POST"]);
     });

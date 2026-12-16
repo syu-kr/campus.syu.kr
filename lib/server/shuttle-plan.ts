@@ -11,7 +11,8 @@ export function shuttlePlans(data: OperationalData, now: Date) {
     const plan = effectiveShuttlePlan(route, now, data.buses, data.specialPeriods, data.holidays);
     if (!plan) return [];
     const key = createHash("sha256")
-      .update(JSON.stringify([route, plan.origin, plan.date, plan.pattern, plan.departures, plan.opensAt, plan.closesAt]))
+      .update(JSON.stringify([route, plan.origin, plan.date, plan.pattern, plan.departures, plan.opensAt, plan.closesAt,
+        ...(plan.schoolDepartures ? [plan.schoolDepartures, plan.schoolWindow, plan.stationWindow] : [])]))
       .digest("hex");
     return [{ ...plan, key, route, routeId: index + 1 }];
   });

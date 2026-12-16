@@ -181,13 +181,14 @@ async function receivePositions(save: boolean, field?: PilotFieldEvent): Promise
         lat: Number(bus.lat), lon: Number(bus.lon), status: bus.status as 1 | 2,
         observedAt: receipt, measuredAt: bus.measuredAt ?? receipt, measurementSource: bus.measuredAt === undefined ? "receiver" : "source",
         pattern: plan.pattern, planKey: plan.key,
+        ...(bus.routeid === 1 && bus.status === 1 && plan.schoolDepartureOpen && { schoolDeparture: true }),
       };
     });
     let selected: typeof field & { vehicleKey: string } | undefined;
     if (field) {
       const index = data.findIndex(bus => bus.id === field.vehicleId);
       if (index < 0) throw new ApiError("현재 수신된 차량을 다시 선택해 주세요", 409);
-      if (!pilotVisits(rows[index].routeId, rows[index].status).some(visit => visit.id === field.visitId)) {
+      if (!pilotVisits(rows[index].routeId, rows[index].status, rows[index].schoolDeparture).some(visit => visit.id === field.visitId)) {
         throw new ApiError("차량 방향에 맞는 정류장을 선택해 주세요");
       }
       selected = { ...field, vehicleKey: rows[index].vehicleKey };

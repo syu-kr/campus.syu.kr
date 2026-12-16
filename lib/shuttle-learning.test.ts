@@ -97,6 +97,16 @@ it("keeps scheduled departures as origin waiting, never as a headway travel esti
   expect(held.arrivalAt-normal.arrivalAt).toBe(120000);
   expect(learningArrivals(state,{}, {1:[t+30*60000]},t+5000)).toEqual([]);
 });
+it("matches a published school departure to the outbound road and its own departure time", () => {
+  const [lat, lon] = serviceRoadPaths({ id: "hwarangdae-outbound" })[0][0];
+  const schoolBus: LearningPoint = { ...point(), routeId: 1, status: 1, schoolDeparture: true, lat, lon };
+  const first = advanceShuttleLearning(undefined, [schoolBus], [], t);
+  const next = advanceShuttleLearning(first, [{ ...schoolBus, observedAt: t + 5000, measuredAt: t + 5000 }], [], t + 5000);
+  expect(learningArrivals(next, {}, { 1: [t + 300_000] }, t + 5000, schoolBus.vehicleKey, {}, [t + 125_000]))
+    .toEqual([expect.objectContaining({ visitId: "hwarangdae-5-arrival", arrivalAt: t + 125_000 + 557_000 })]);
+  expect(learningArrivals(next, {}, { 1: [t + 300_000] }, t + 5000)).toEqual([]);
+  expect(advanceShuttleLearning(undefined, [{ ...schoolBus, schoolDeparture: undefined }], [], t).runs).toEqual([]);
+});
 it("rejects stale, future, off-route, wrong service and conflicting vehicle states",()=>{
   const state=advanceShuttleLearning(undefined,[point()],[],t);
   expect(learningArrivals(state,{}, {2:[]},t+90000)).toEqual([]);

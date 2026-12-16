@@ -109,11 +109,11 @@ it("retains a scoped-only delay at the original receipt, then discards its scope
 });
 
 it("keeps normal empty frames eligible for storage when a rejected measurement is outside the active direction", async () => {
-  vi.setSystemTime(date("2026-12-16"));
+  vi.setSystemTime(date("2026-12-16", "08:10"));
   const withOrigins = withOfficialShuttleOrigins(buses);
   m.buses.mockReturnValue(withOrigins);
   m.calendar.mockResolvedValue(shuttleCalendarForBuses(withOrigins, periods as ShuttleSpecialPeriods));
-  m.receiver.mockImplementation(() => Response.json({ ...payload(), data: [], rejectedMeasurements: [{ routeid: 1, status: 1 }] }));
+  m.receiver.mockImplementation(() => Response.json({ ...payload(), data: [], rejectedMeasurements: [{ routeid: 1, status: 2 }] }));
   const response = await (await GET()).json();
   expect(response).toMatchObject({ collection: "empty", stale: false, data: [] });
   expect(response).not.toHaveProperty("delayedRouteIds");
@@ -274,10 +274,11 @@ it.each(["holiday", "expiry"])("closes an in-flight receiver frame when holiday 
 
 
 it.each([
-  ["2026-11-03",3,1],
-  ["2026-12-16",1,2],
-] as const)("collects only the existing mapped direction with two dated origin tables on %s", async (day,routeid,allowedStatus) => {
-  vi.setSystemTime(date(day));
+  ["2026-11-03", "12:00", 3, [1]],
+  ["2026-12-16", "08:10", 1, [1]],
+  ["2026-12-16", "08:18", 1, [1, 2]],
+] as const)("collects the mapped directions of the dated origin tables on %s at %s", async (day, time, routeid, allowedStatuses) => {
+  vi.setSystemTime(date(day, time));
   const withOrigins = withOfficialShuttleOrigins(buses);
   m.buses.mockReturnValue(withOrigins);
   m.calendar.mockResolvedValue(shuttleCalendarForBuses(withOrigins, periods as ShuttleSpecialPeriods));
@@ -286,8 +287,10 @@ it.each([
   }));
 
   const result = await (await GET()).json();
-  expect(result.data.map((bus:{status:number})=>bus.status)).toEqual([allowedStatus]);
-  expect(m.save.mock.calls[0][0].map((row:{status:number})=>row.status)).toEqual([allowedStatus]);
+  expect(result.data.map((bus:{status:number})=>bus.status)).toEqual(allowedStatuses);
+  const rows = m.save.mock.calls[0][0] as { status: number; schoolDeparture?: true }[];
+  expect(rows.map(row => row.status)).toEqual(allowedStatuses);
+  expect(rows.filter(row => row.schoolDeparture).map(row => row.status)).toEqual(routeid === 1 ? [1] : []);
 });
 
 

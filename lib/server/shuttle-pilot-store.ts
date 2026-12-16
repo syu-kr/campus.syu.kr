@@ -11,20 +11,30 @@ type Cursor = ReturnType<typeof advancePilotObservation>["state"];
 type StoredState = LearningState & { cursors?: Cursor[]; lastFrameEmpty?: boolean; revision?: number };
 type Field = PilotFieldEvent & { vehicleKey: string };
 type WriteBlock = () => "closed" | "delayed" | "measurement-expired" | "schedule-changed" | undefined;
+type SavedReceipt = { at: number; empty: boolean };
 const SAVE_INTERVAL_MS = 60_000;
 let pending: Promise<string> | undefined;
-let nextReceiptAt = -Infinity;
+let lastSavedReceipt: SavedReceipt | undefined;
+let nextEmptyReadAt = -Infinity;
+
+function isWithinSaveInterval(receipt: number, empty: boolean, saved: SavedReceipt | undefined) {
+  if (!saved) return false;
+  // The first newer vehicle can recover an empty state. Other automatic receipts keep the elapsed-time limit.
+  return receipt <= saved.at || ((empty || !saved.empty) && receipt - saved.at < SAVE_INTERVAL_MS);
+}
 
 export async function savePilotSample(rows: PilotObservation[], receipt: number, writeBlock: WriteBlock, field?: Field, expectedRevision?: number): Promise<string> {
   const blocked = writeBlock();
   if (blocked) return blocked;
   if (!field) {
-    if (receipt < nextReceiptAt) {
+    const empty = rows.length === 0;
+    const isThrottled = () => isWithinSaveInterval(receipt, empty, lastSavedReceipt) || (empty && receipt < nextEmptyReadAt);
+    if (isThrottled()) {
       recordShuttleMetric("collection.frame", { cacheHits: 1 });
       return "duplicate";
     }
     if (pending) return pending.then(result => writeBlock() ?? (result === "saved" || result === "duplicate" ?
-      receipt < nextReceiptAt ? "duplicate" : savePilotSample(rows, receipt, writeBlock, undefined, expectedRevision) : result));
+      isThrottled() ? "duplicate" : savePilotSample(rows, receipt, writeBlock, undefined, expectedRevision) : result));
     const operation = saveFrame(rows, receipt, writeBlock, undefined, expectedRevision);
     pending = operation;
     try { return await operation; } finally { if (pending === operation) pending = undefined; }
@@ -37,9 +47,11 @@ async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: 
   const receipts = db.collection("shuttle_pilot_receipts"), sample = receipts.doc(String(receipt));
   const latest = db.collection("shuttle_eta").doc("current");
   const model = db.collection("shuttle_eta").doc("model");
-  let committed: StoredState | undefined, readback: StoredState | undefined, gate = -Infinity, writes = 0;
+  let committed: StoredState | undefined, readback: StoredState | undefined;
+  let saved: SavedReceipt | undefined, emptyReadGate = -Infinity, writes = 0;
+  const empty = rows.length === 0;
   const result = await db.runTransaction(async transaction => {
-    committed = undefined; readback = undefined; gate = -Infinity; writes = 0;
+    committed = undefined; readback = undefined; saved = undefined; emptyReadGate = -Infinity; writes = 0;
     recordShuttleMetric("collection.transaction", { attempts: 1 });
     if (expectedRevision !== undefined) {
       recordShuttleMetric("collection.transaction", { reads: 1 });
@@ -50,16 +62,23 @@ async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: 
     recordShuttleMetric("collection.transaction", { reads: 1 });
     const current = await transaction.get(latest);
     const stored = current.data() as (StoredState & { schemaVersion?: number }) | undefined;
-    if (stored?.receivedAt && Number.isSafeInteger(stored.receivedAt)) gate = stored.receivedAt + SAVE_INTERVAL_MS;
+    if (stored && Number.isSafeInteger(stored.receivedAt)) saved = { at: stored.receivedAt, empty: stored.lastFrameEmpty === true };
     if (stored?.schemaVersion === 3 && Array.isArray(stored.runs)) readback = stored;
     const blocked = writeBlock();
     if (blocked) return blocked;
-    // Elapsed time, rather than minute buckets, prevents two writes around a clock boundary.
-    if (!field && receipt < gate) return "duplicate";
-    if (!field && rows.length === 0 && stored?.lastFrameEmpty) { gate = receipt + SAVE_INTERVAL_MS; return "duplicate"; }
+    if (!field && isWithinSaveInterval(receipt, empty, saved)) return "duplicate";
+    if (!field && empty && saved?.empty) {
+      // Throttle repeated reads for empty frames while accepting vehicles as soon as they return.
+      emptyReadGate = receipt + SAVE_INTERVAL_MS;
+      return "duplicate";
+    }
     recordShuttleMetric("collection.transaction", { reads: 1 });
     const existing = await transaction.get(sample);
-    if (existing.exists && !field) { gate = Math.max(gate, receipt + SAVE_INTERVAL_MS); return "duplicate"; }
+    if (existing.exists && !field) {
+      const existingRows: unknown = existing.data()?.rows;
+      saved = { at: receipt, empty: Array.isArray(existingRows) && existingRows.length === 0 };
+      return "duplicate";
+    }
     let currentData = stored?.schemaVersion === 3 ? stored : undefined;
     if (!currentData) {
       recordShuttleMetric("collection.transaction", { reads: 1 });
@@ -124,7 +143,7 @@ async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: 
         cursors: [...cursors.values()].filter(cursor => learningReceipt - cursor.observedAt <= 120_000).sort((a, b) => b.observedAt - a.observedAt).slice(0, 100),
         lastFrameEmpty: receipt >= currentData.receivedAt ? rows.length === 0 : stored?.lastFrameEmpty ?? false,
       };
-      gate = committed.receivedAt + SAVE_INTERVAL_MS;
+      saved = { at: committed.receivedAt, empty: committed.lastFrameEmpty === true };
       transaction.set(latest, { ...committed, schemaVersion: 3, expires_at: admin.firestore.Timestamp.fromMillis(learningReceipt + 30 * 86400_000) });
       writes++;
       if (JSON.stringify(currentData.profiles) !== JSON.stringify(learning.profiles)) {
@@ -136,7 +155,13 @@ async function saveFrame(rows: PilotObservation[], receipt: number, writeBlock: 
   });
   if (committed) publishShuttleState(committed);
   else if (readback) publishShuttleState(readback);
-  if (result === "saved" || result === "duplicate") nextReceiptAt = Math.max(nextReceiptAt, gate);
+  if (result === "saved" || result === "duplicate") {
+    if (saved && (!lastSavedReceipt || saved.at > lastSavedReceipt.at || (saved.at === lastSavedReceipt.at && !saved.empty))) {
+      lastSavedReceipt = saved;
+    }
+    if (committed?.lastFrameEmpty === false && committed.receivedAt === lastSavedReceipt?.at) nextEmptyReadAt = -Infinity;
+    else nextEmptyReadAt = Math.max(nextEmptyReadAt, emptyReadGate);
+  }
   recordShuttleMetric("collection.transaction", { writes });
   return result;
 }

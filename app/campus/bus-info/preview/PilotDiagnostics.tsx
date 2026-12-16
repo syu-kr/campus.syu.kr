@@ -25,14 +25,14 @@ async function saveSample(signal?: AbortSignal, event?: PilotFieldEvent): Promis
   return collection;
 }
 
-export default function PilotDiagnostics({closed, etaStatus, locations = []}:{closed:boolean; etaStatus:string; locations?:BusLocation[]}) {
+export default function PilotDiagnostics({closed, etaStatus, locations = [], schoolDeparture = false}:{closed:boolean; etaStatus:string; locations?:BusLocation[]; schoolDeparture?:boolean}) {
   const locale = useLocale(), copy = pilotCopy[locale];
   const [recording, setRecording] = useState(false), [result, setResult] = useState("");
   const [checked, setChecked] = useState<boolean|null>(null);
   const [vehicleId, setVehicleId] = useState(""), [visitId, setVisitId] = useState("");
   const [confirmedFor, setConfirmedFor] = useState<string|null>(null), [fieldBusy, setFieldBusy] = useState(false), [fieldResult, setFieldResult] = useState("");
   const vehicle = locations.find(bus => bus.id === vehicleId) ?? locations[0];
-  const visits = vehicle ? pilotVisits(vehicle.routeid, vehicle.status) : [];
+  const visits = vehicle ? pilotVisits(vehicle.routeid, vehicle.status, schoolDeparture) : [];
   const selectedVisit = visits.find(visit => visit.id === visitId) ?? visits[0];
   const selectionKey = `${vehicle?.id}:${vehicle?.status}:${selectedVisit?.id}`;
   const confirmed = confirmedFor === selectionKey;

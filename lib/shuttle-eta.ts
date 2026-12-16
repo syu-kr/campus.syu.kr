@@ -1,9 +1,9 @@
 import { getKoreaDateTimeParts } from "./korea-time";
-import { serviceVisits, type ShuttleRoute } from "./shuttle-visits";
+import { serviceVisits, type ShuttleRoute, type ShuttleServiceDirection } from "./shuttle-visits";
 
 export type StopEta = { visitId: string; arrivalAt: number; measuredAt: number; validUntil: number; basis?: "history" | "observed" | "route"; measurementSource?: "source" | "receiver" };
 export type ScheduledStopArrival = { visitId: string; departureAt: number; arrivalAt: number; travelSeconds: number; basis?: "history" | "observed" | "route"; tripKey?: string };
-export type ScheduledShuttleTrip = { key: string; route: ShuttleRoute; pattern: string; departureAt: number; stops: ScheduledStopArrival[] };
+export type ScheduledShuttleTrip = { key: string; route: ShuttleServiceDirection; pattern: string; departureAt: number; stops: ScheduledStopArrival[] };
 export type EtaResponse = {
   status: "collecting" | "active" | "learning"; arrivals: StopEta[]; scheduledArrivals?: ScheduledStopArrival[];
   context?: { serviceDate: string; version: string; generatedAt: number; validUntil: number; degraded?: boolean };

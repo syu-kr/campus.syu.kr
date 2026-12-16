@@ -12,6 +12,7 @@ import periods from "@/public/data/shuttle-special-periods.json";
 import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "@/types";
 import type { PublicHolidaySnapshot } from "@/types/public-holidays";
 import { PUBLIC_HOLIDAY_SOURCE_URL } from "./public-holidays";
+import { effectiveShuttlePlan } from "./shuttle-service-window";
 
 const buses = canonicalBuses as ShuttleBusSchedule[];
 
@@ -36,6 +37,22 @@ describe("timeToMinutes", () => {
     expect(timeToMinutes("08:60")).toBeNull();
     expect(timeToMinutes("invalid")).toBeNull();
   });
+});
+
+it("collects the winter school and station directions in their respective windows", () => {
+  const at = (time: string) => Date.parse(`2026-12-16T${time}:00+09:00`);
+  const plan = (time: string) => effectiveShuttlePlan("hwarangdae", new Date(at(time)), buses, specialPeriods, {
+    schemaVersion: 1, sourceUrl: PUBLIC_HOLIDAY_SOURCE_URL, years: [2026], holidays: [],
+    lastSuccessAt: "2026-12-16T00:00:00+09:00",
+  });
+  expect(plan("07:54")).toMatchObject({ collectionOpen: false, vehicleStatuses: [] });
+  expect(plan("08:10")).toMatchObject({ collectionOpen: true, vehicleStatuses: [1], schoolDepartureOpen: true, stationDepartureOpen: false });
+  expect(plan("08:10")?.schoolDepartures?.slice(0, 2)).toEqual([at("08:10"), at("08:20")]);
+  expect(plan("08:10")?.departures[0]).toBe(at("08:30"));
+  expect(plan("08:15")?.vehicleStatuses).toEqual([1, 2]);
+  expect(plan("17:00")?.vehicleStatuses).toEqual([1, 2]);
+  expect(plan("17:01")?.vehicleStatuses).toEqual([1]);
+  expect(plan("17:41")?.collectionOpen).toBe(false);
 });
 
 describe("public holiday shuttle operation", () => {

@@ -26,10 +26,14 @@ function serviceSchedule(route: ShuttleRoute, now: Date, buses: ShuttleBusSchedu
   // A school-wide interval notice may have no route IDs. Its regular timetable is unsafe.
   if (day.operationStatus !== "regular" || !type || onDate.some(period => !period.routes.length)) return;
   const times = applyShuttleSpecialPeriods({ buses: [bus], dateString: date, specialPeriods: periods }).buses[0].schedules[type];
-  if (!times.some(time => timeToMinutes(time) !== null) && !applicable.some(period => period.daytimeIntervals)) return;
-  const origin = route === "hwarangdae" ? "campus" : route === "byeollae" ? "byeollae" : undefined;
-  const additionalOrigin = Boolean(origin && regularShuttleTimes(bus, origin, type, date).length);
-  return { date, pattern: [type, ...applicable.map(period => period.id).sort()].join(":"), times, applicable, additionalOrigin };
+  const publishedSchoolTimes = route === "hwarangdae" && type.endsWith("Vacation")
+    ? regularShuttleTimes(bus, "campus", type, date, { calendar: periods, allowLegacy: false })
+    : [];
+  const schoolTimes = applicable.length ? [] : publishedSchoolTimes;
+  if (![...times, ...schoolTimes].some(time => timeToMinutes(time) !== null) && !applicable.some(period => period.daytimeIntervals)) return;
+  const separateByeollaeOrigin = route === "byeollae" && regularShuttleTimes(bus, "byeollae", type, date).length > 0;
+  return { date, pattern: [type, ...applicable.map(period => period.id).sort()].join(":"), times, applicable, schoolTimes, separateByeollaeOrigin,
+    suppressSchoolDirection: applicable.length > 0 && publishedSchoolTimes.length > 0 };
 }
 
 export function servicePattern(route: ShuttleRoute, now: Date, buses: ShuttleBusSchedule[], periods: ShuttleSpecialPeriods, holidays: PublicHolidaySnapshot) {
@@ -48,19 +52,33 @@ export function effectiveShuttlePlan(route: ShuttleRoute, now: Date, buses: Shut
   if (!service || service.applicable.some(period => period.daytimeIntervals || period.additionalServices?.length)) return;
 
   const { date, pattern, times } = service;
-  const minutes = [...new Set(times.map(timeToMinutes).filter((value): value is number => value !== null))].sort((a, b) => a - b);
-  if (!minutes.length) return;
-
   const start = Date.parse(`${date}T00:00:00+09:00`);
-  const departures = minutes.map(value => start + value * 60_000);
-  const opensAt = departures[0] - shuttleCollectionLeadMinutes(pattern) * 60_000;
-  // Keep observing through the 30th minute after the last published departure.
-  const closesAt = departures[departures.length - 1] + 31 * 60_000;
-  // GPS reports direction, so a separate origin cannot be identified as a continuation of the legacy route.
-  const vehicleStatuses = !("additionalOrigin" in service) || !service.additionalOrigin ? [1, 2]
-    : route === "hwarangdae" ? [2] : [1];
-  const stopCount = route === "byeollae" && !vehicleStatuses.includes(2) ? 2 : undefined;
-  return { pattern, date, vehicleStatuses, stopCount, origin: legacyShuttleOrigins[shuttleScheduleIds[route]], departures, opensAt, closesAt, collectionOpen: +now >= opensAt && +now < closesAt };
+  const atDepartures = (values: string[]) => [...new Set(values.map(timeToMinutes).filter((value): value is number => value !== null))]
+    .sort((a, b) => a - b).map(value => start + value * 60_000);
+  const departures = atDepartures(times);
+  const schoolDepartures = atDepartures("schoolTimes" in service ? service.schoolTimes ?? [] : []);
+  if (!departures.length && !schoolDepartures.length) return;
+
+  const lead = shuttleCollectionLeadMinutes(pattern) * 60_000;
+  const window = (side: number[]) => side.length ? { opensAt: side[0] - lead, closesAt: side.at(-1)! + 31 * 60_000 } : undefined;
+  const inWindow = (bounds: ReturnType<typeof window>) => !!bounds && +now >= bounds.opensAt && +now < bounds.closesAt;
+  const allDepartures = [...departures, ...schoolDepartures];
+  const { opensAt, closesAt } = window(allDepartures.sort((a, b) => a - b))!;
+  const schoolWindow = window(schoolDepartures);
+  const stationWindow = window(departures);
+  const schoolDepartureOpen = inWindow(schoolWindow);
+  const stationDepartureOpen = inWindow(stationWindow);
+  const separateByeollaeOrigin = "separateByeollaeOrigin" in service && service.separateByeollaeOrigin;
+  const suppressSchoolDirection = "suppressSchoolDirection" in service && service.suppressSchoolDirection;
+  const vehicleStatuses = schoolDepartures.length
+    ? [...(schoolDepartureOpen ? [1] : []), ...(stationDepartureOpen ? [2] : [])]
+    : suppressSchoolDirection ? [2] : separateByeollaeOrigin ? [1] : [1, 2];
+  const collectionOpen = schoolDepartureOpen || stationDepartureOpen;
+  return {
+    pattern, date, vehicleStatuses, stopCount: separateByeollaeOrigin ? 2 : undefined,
+    origin: legacyShuttleOrigins[shuttleScheduleIds[route]], departures, opensAt, closesAt, collectionOpen,
+    ...(schoolWindow && { schoolDepartures, schoolWindow, stationWindow, schoolDepartureOpen, stationDepartureOpen }),
+  };
 }
 
 export function pilotVehicleStatuses(now: Date, buses: ShuttleBusSchedule[], periods: ShuttleSpecialPeriods, holidays: PublicHolidaySnapshot) {
