@@ -10,6 +10,9 @@ SYU CAMPUS는 삼육대학교 공식 서비스가 아닌 비공식 학생 편의
 
 - 삼육대학교 명칭, 로고, 심볼 및 기타 상표
 - `public/data/`에 포함된 크롤링·가공·제3자 데이터
+- [3D 캠퍼스 산책 공간 데이터](app/campus/map/walk/campus-geometry.json)는 © OpenStreetMap contributors의 자료를 가공했으며 ODbL 1.0으로 제공합니다. [원자료와 가공 방법](app/campus/map/walk/DATA.md) · [OpenStreetMap 저작권 안내](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+- 어린이집·상담센터 주변 외곽 3개는 Qian Shi 외의 East Asian Buildings(2023, CC BY 4.0)를 수록한 © Overture Maps Foundation, Buildings 2026-11-18.0에서 추출했습니다. 캠퍼스 미터 좌표로 변환하고 반올림했습니다. [원저작자와 자료](https://zenodo.org/records/8174931) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Overture 건물 출처 및 라이선스](https://docs.overturemaps.org/attribution/#buildings)
+- 서쪽 산책로의 상대 지형은 2026년 11월 25일 조회한 Mapzen Terrain Tiles에서 가공했습니다. SRTM and GMTED2010 data courtesy of the U.S. Geological Survey. [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) · [원자료별 출처 표기](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
 - 외부 서비스에서 제공하는 이미지, 문서 및 콘텐츠
 
 각 데이터와 자산의 권리는 원저작권자 또는 제공처에 있습니다. 재사용자는 해당 제공처의 이용약관과 라이선스를 직접 확인해야 합니다.

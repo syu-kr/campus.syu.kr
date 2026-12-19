@@ -4,6 +4,8 @@ import { getDictionary } from "@/lib/i18n";
 import { ClientLocaleProvider } from "./components/LocaleContext";
 
 const request = vi.hoisted(() => ({ locale: "ko", pathname: "/" }));
+// Metadata comes from the server page. Keep the WebGL scene out of its import graph in this test.
+vi.mock("./campus/map/walk/WalkExperience", () => ({ default: () => null }));
 const announcement = vi.hoisted(() => ({
   id: "example", category: "academic", title: "졸업 서류 제출", content: "원문 본문입니다.", author: "학사지원팀",
   date: "2026-10-24", views: 1, isImportant: false, url: "https://www.syu.ac.kr/example",
@@ -34,6 +36,7 @@ describe("route metadata exports", () => {
     ["/campus/cafeteria", () => import("./campus/cafeteria/layout")],
     ["/campus/library", () => import("./campus/library/layout")],
     ["/campus/map", () => import("./campus/map/layout")],
+    ["/campus/map/walk", () => import("./campus/map/walk/page")],
     ["/campus/chapel-seats", () => import("./campus/chapel-seats/page")],
     ["/campus/phone", () => import("./campus/phone/layout")],
     ["/campus/campus-tips", () => import("./campus/campus-tips/layout")],

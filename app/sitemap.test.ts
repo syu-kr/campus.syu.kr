@@ -33,6 +33,8 @@ it("preserves public routes while excluding private, API, submission and meeting
   const urls = (await sitemap()).map((entry) => new URL(entry.url).pathname);
   expect(urls).toContain("/campus/cafeteria");
   expect(urls).toContain("/en/campus/cafeteria");
+  expect(urls).toContain("/campus/map/walk");
+  expect(urls).toContain("/en/campus/map/walk");
   expect(urls).toContain("/campus/chapel-seats");
   expect(urls).toContain("/en/campus/chapel-seats");
   expect(urls).toContain("/service/notices/017-roommate-board");
