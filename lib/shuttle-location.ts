@@ -26,16 +26,22 @@ export function readBusLocation(item: unknown): { location: BusLocation } | { re
   return { location };
 }
 
+function numericField(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim()) return Number(value);
+  return NaN;
+}
+
 export function toBusLocation(item: unknown): BusLocation | null {
   if (!item || typeof item !== "object") return null;
 
   const record = item as Record<string, unknown>;
   const id = String(record.id ?? record.name ?? "").trim();
   const name = String(record.name ?? id).trim();
-  const latitude = Number(record.lat);
-  const longitude = Number(record.lon);
-  const status = Number(record.status);
-  const routeid = Number(record.routeid);
+  const latitude = numericField(record.lat);
+  const longitude = numericField(record.lon);
+  const status = numericField(record.status);
+  const routeid = numericField(record.routeid);
   const measuredAt = typeof record.measuredAt === "number" ? record.measuredAt :
     typeof record.measuredAt === "string" && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(record.measuredAt)
       ? Date.parse(record.measuredAt) : NaN;

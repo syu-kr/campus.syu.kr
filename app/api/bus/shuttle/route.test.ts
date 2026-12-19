@@ -103,6 +103,13 @@ function upstreamResponses(method: "info" | "warn") {
     .map(([, details]) => JSON.parse(String(details)));
 }
 
+function parseFrames() {
+  return [...vi.mocked(console.info).mock.calls, ...vi.mocked(console.warn).mock.calls]
+    .filter(([tag]) => tag === "[shuttle-collection]")
+    .map(([, details]) => JSON.parse(String(details)))
+    .filter(({ stage }) => stage === "parse");
+}
+
 describe("GET /api/bus/shuttle", () => {
   it("keeps an explicit device timestamp through the public receiver and cache", async () => {
     configureEndpoint("https://upstream.example.com");
@@ -167,6 +174,85 @@ describe("GET /api/bus/shuttle", () => {
     expect(response.status).toBe(502);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.json()).toMatchObject({ success: false, sourceStatus: "error" });
+    expect(parseFrames()).toEqual([{
+      stage: "parse", mode: "passenger", outcome: "invalid-list", counts: {},
+    }]);
+  });
+
+  it("keeps a valid parked fleet fresh while excluding inactive vehicles from both receiver modes", async () => {
+    configureEndpoint("https://upstream.example.com");
+    const parked = { id: "test-parked-vehicle", name: "test", lat: 37.64, lon: 127.1, status: 0, routeid: 1 };
+    const result = { status: 200, body: JSON.stringify({ returnCode: "200", data: [parked, { ...parked, measuredAt: null }] }) };
+    const sent = mockUpstream(https, [{ status: 200, body: challengeHtml }, result, { status: 200, body: challengeHtml }, result]);
+    const { GET } = await import("./route");
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+
+    for (const response of [await getShuttleReceiverLocations("test-plan"), await GET()]) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ success: true, data: [], sourceStatus: "fresh" });
+    }
+    expect(sent).toHaveLength(4);
+    const counts = { raw: 2, active: 0, inactive: 2, malformed: 0, rejectedMeasurement: 0 };
+    expect(parseFrames()).toEqual([
+      { stage: "parse", mode: "passenger", outcome: "filtered-inactive", counts },
+      { stage: "parse", mode: "legacy", outcome: "filtered-inactive", counts },
+    ]);
+    expect(JSON.stringify(parseFrames())).not.toMatch(/test-parked-vehicle|37\.64|127\.1/);
+  });
+
+  it.each([false, true])("rejects a malformed-only position list even when a parked row is present: %s", async withParked => {
+    configureEndpoint("https://upstream.example.com");
+    const malformed = { id: "test-malformed-vehicle", name: "test", lat: 91, lon: 127.1, status: 2, routeid: 1 };
+    const parked = { ...malformed, id: "test-parked-vehicle", lat: 37.64, status: 0 };
+    const data = withParked ? [malformed, parked] : [malformed];
+    mockUpstream(https, [{ status: 200, body: challengeHtml },
+      { status: 200, body: JSON.stringify({ returnCode: "200", data }) }]);
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+
+    const response = await getShuttleReceiverLocations("test-plan");
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ success: false, data: [], sourceStatus: "error" });
+    expect(parseFrames()).toEqual([{
+      stage: "parse", mode: "passenger", outcome: "no-valid-rows",
+      counts: { raw: data.length, active: 0, inactive: withParked ? 1 : 0, malformed: 1, rejectedMeasurement: 0 },
+    }]);
+  });
+
+  it("counts every parsed row without leaking source values or discarding a valid moving sibling", async () => {
+    configureEndpoint("https://upstream.example.com");
+    const moving = { id: "test-moving-vehicle", name: "test", lat: 37.64, lon: 127.1, status: 2, routeid: 1 };
+    const data = [moving, { ...moving, id: "test-parked", status: 0 },
+      { ...moving, id: "test-malformed", routeid: 5 }, { ...moving, id: "test-bad-clock", measuredAt: null }];
+    mockUpstream(https, [{ status: 200, body: challengeHtml },
+      { status: 200, body: JSON.stringify({ returnCode: "200", data }) }]);
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+
+    const response = await getShuttleReceiverLocations("test-plan");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, data: [{ id: moving.id }],
+      rejectedMeasurements: [{ routeid: 1, status: 2 }], sourceStatus: "fresh" });
+    expect(parseFrames()).toEqual([{
+      stage: "parse", mode: "passenger", outcome: "ready",
+      counts: { raw: 4, active: 1, inactive: 1, malformed: 1, rejectedMeasurement: 1 },
+    }]);
+    expect(JSON.stringify(parseFrames())).not.toMatch(/test-moving-vehicle|test-bad-clock|37\.64|127\.1/);
+  });
+
+  it("reports genuine empty arrays distinctly from legacy missing arrays", async () => {
+    configureEndpoint("https://upstream.example.com");
+    mockUpstream(https, [
+      { status: 200, body: challengeHtml }, { status: 200, body: JSON.stringify({ returnCode: "200", data: [] }) },
+      { status: 200, body: challengeHtml }, { status: 200, body: JSON.stringify({ returnCode: "200" }) },
+    ]);
+    const { GET } = await import("./route");
+    const { getShuttleReceiverLocations } = await import("@/lib/server/shuttle-receiver");
+
+    expect(await (await getShuttleReceiverLocations("test-plan")).json()).toMatchObject({ success: true, data: [], sourceStatus: "fresh" });
+    expect(await (await GET()).json()).toMatchObject({ success: true, data: [], sourceStatus: "fresh" });
+    expect(parseFrames()).toEqual([
+      { stage: "parse", mode: "passenger", outcome: "empty", counts: { raw: 0, active: 0, inactive: 0, malformed: 0, rejectedMeasurement: 0 } },
+      { stage: "parse", mode: "legacy", outcome: "invalid-list", counts: {} },
+    ]);
   });
 
   beforeEach(() => {

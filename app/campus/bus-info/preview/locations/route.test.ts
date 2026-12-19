@@ -120,6 +120,40 @@ it("keeps normal empty frames eligible for storage when a rejected measurement i
   expect(m.save.mock.calls[0][0]).toEqual([]);
 });
 
+it("reports row exclusions and accepted counts without recording vehicle identifiers", async () => {
+  const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
+  const base = payload().data[0];
+  m.receiver.mockImplementation(() => Response.json({
+    ...payload(),
+    rejectedMeasurements: [{ routeid: 4, status: 1 }, { routeid: 2, status: 1 }],
+    data: [
+      { ...base, id: "good-private-id" },
+      { ...base, id: "duplicate-private-id" },
+      { ...base, id: "duplicate-private-id" },
+      { ...base, id: "other-private-id", routeid: 4 },
+      { ...base, id: "old-private-id", measuredAt: +weekday - 90_000 },
+      null,
+    ],
+  }));
+  try {
+    expect(await (await GET()).json()).toMatchObject({ collection: "saved", data: [{ id: "good-private-id" }] });
+    const entries = log.mock.calls.filter(([tag]) => tag === "[shuttle-collection]").map(([, body]) => String(body));
+    expect(entries).toHaveLength(1);
+    expect(JSON.parse(entries[0])).toMatchObject({
+      stage: "filter", mode: "passenger", outcome: "ready",
+      counts: {
+        receiverRows: 6, receiverRejectedDirections: 2, rejectedDirectionsOutsidePlan: 1,
+        invalidRows: 1, directionRejectedAtReceipt: 1, timestampRejectedAtReceipt: 1,
+        candidates: 3, duplicateRows: 2, directionRejectedAtSave: 0,
+        expiredAtSave: 0, accepted: 1, delayedRoutes: 0, attempt: 1,
+      },
+    });
+    expect(entries[0]).not.toMatch(/private-id|lat|lon/);
+  } finally {
+    log.mockRestore();
+  }
+});
+
 it("refilters a vehicle that expires during the storage check and saves only the still-current sibling", async () => {
   const now = date("2026-11-03", "08:30");
   vi.setSystemTime(now);

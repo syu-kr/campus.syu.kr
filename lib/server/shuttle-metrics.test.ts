@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { flushShuttleMetrics, measureShuttlePhase, recordShuttleMetric, ShuttleTransportTimeout } from "./shuttle-metrics";
+import { flushShuttleMetrics, measureShuttlePhase, recordShuttleFrame, recordShuttleMetric, ShuttleTransportTimeout } from "./shuttle-metrics";
 
 afterEach(() => { flushShuttleMetrics(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 it("logs numeric totals and excludes identifiers and unknown fields", () => {
@@ -40,4 +40,26 @@ it("records only bounded timeout details in the phase log", async () => {
   expect(log).toHaveBeenCalledWith("[shuttle-phase]", JSON.stringify({
     phase: "positions", outcome: "timeout", waitStage: "headers", durationMs: 3500, region: "unknown",
   }));
+});
+
+it("samples unchanged collection counts and logs transitions without private fields", () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(100_000);
+  const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
+  recordShuttleFrame("parse", "empty", { raw: 0, active: 0, privateVehicle: 2 }, "legacy");
+  recordShuttleFrame("parse", "empty", { active: 0, raw: 0 }, "legacy");
+  recordShuttleFrame("parse", "private-id", { raw: 1 }, "legacy");
+  expect(log).toHaveBeenCalledOnce();
+  expect(log.mock.calls[0]).toEqual(["[shuttle-collection]", JSON.stringify({
+    stage: "parse", mode: "legacy", outcome: "empty", counts: { active: 0, raw: 0 },
+  })]);
+  recordShuttleFrame("parse", "ready", { raw: 1, active: 1, malformed: -2 }, "legacy");
+  expect(log).toHaveBeenCalledTimes(2);
+  clock.mockReturnValue(159_999);
+  recordShuttleFrame("parse", "ready", { raw: 1, active: 1 }, "legacy");
+  expect(log).toHaveBeenCalledTimes(2);
+  clock.mockReturnValue(160_000);
+  recordShuttleFrame("parse", "ready", { raw: 1, active: 1 }, "legacy");
+  recordShuttleFrame("parse", "too-many-rows", { raw: 2_000 }, "legacy");
+  expect(log).toHaveBeenCalledTimes(4);
+  expect(JSON.parse(String(log.mock.calls[3][1])).counts).toEqual({ raw: 101 });
 });
