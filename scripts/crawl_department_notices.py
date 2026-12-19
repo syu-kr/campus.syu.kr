@@ -158,6 +158,10 @@ COMPETITION_SEARCH_TERMS = (
 
 NOTICE_TEXT_TERMS = ("공지사항", "공지", "notice")
 NOTICE_PATH_HINTS = ("/community/notice", "/notice")
+DIRECT_NOTICE_BOARD_URLS = {
+    "https://www.syu.ac.kr/hhp": "https://www.syu.ac.kr/hhp/community/notice/",
+    "https://www.syu.ac.kr/supreme": "https://www.syu.ac.kr/supreme/community/notice/",
+}
 
 
 DepartmentSite = Dict[str, str]
@@ -439,9 +443,10 @@ def discover_notice_board_url(
     department: DepartmentSite,
     query_notice_urls: set[str],
 ) -> Optional[str]:
-    # The school's linked HHP board can be read without waiting on its homepage.
-    if normalize_notice_url(department["url"]) == "https://www.syu.ac.kr/hhp":
-        return to_notice_board_base_url("https://www.syu.ac.kr/hhp/community/notice/", query_notice_urls)
+    # Read school-verified boards without waiting on their intermittent homepages.
+    direct_board = DIRECT_NOTICE_BOARD_URLS.get(normalize_notice_url(department["url"]))
+    if direct_board:
+        return to_notice_board_base_url(direct_board, query_notice_urls)
 
     soup = request_soup(session, department["url"])
     candidates: List[tuple[int, str]] = []
