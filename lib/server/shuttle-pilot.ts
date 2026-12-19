@@ -8,7 +8,7 @@ import { shuttleVehicleKey } from "./shuttle-vehicle";
 import { pilotVisits, type PilotFieldEvent, type PilotObservation } from "../shuttle-observations";
 import { savePilotSample } from "./shuttle-pilot-store";
 import { ApiError } from "./http";
-import { measureShuttlePhase, recordShuttleMetric } from "./shuttle-metrics";
+import { measureShuttlePhase, recordShuttleFrame, recordShuttleMetric } from "./shuttle-metrics";
 
 type ShuttlePositions = {
   success: boolean; source: string; data: BusLocation[]; timestamp: string; stale: boolean;
@@ -112,56 +112,105 @@ export async function pilotPositions(save: boolean, field?: PilotFieldEvent) {
 }
 
 async function receivePositions(save: boolean, field?: PilotFieldEvent): Promise<ReceiverResult> {
-  if (pilotWeekend(new Date())) return { payload: empty("closed") };
+  const counts: Record<string, number> = {};
+  const report = (outcome: string) => recordShuttleFrame("filter", outcome, counts, field ? "field" : "passenger");
+  const unavailable = (state: "closed" | "delayed", outcome: string = state, now?: number): ReceiverResult => {
+    report(outcome);
+    return { payload: empty(state, now) };
+  };
+  if (pilotWeekend(new Date())) return unavailable("closed", "schedule-weekend");
   const initial = await measureShuttlePhase("schedule-before-fetch", () => confirmShuttleData());
-  if (!initial) return { payload: empty("closed") };
+  if (!initial) return unavailable("closed", "schedule-unconfirmed");
   const initialPlans = shuttlePlans(initial, new Date()).filter(plan => plan.collectionOpen);
-  if (!initialPlans.length) return { payload: empty("closed") };
+  if (!initialPlans.length) return unavailable("closed", "schedule-closed");
 
   const res = await getShuttleReceiverLocations(initialPlans.map(receiverPlanKey).join("."));
-  if (!res.ok) throw new Error("Shuttle receiver unavailable");
-  const value = await res.json();
+  if (!res.ok) {
+    report("receiver-http-error");
+    throw new Error("Shuttle receiver unavailable");
+  }
+  const value = await res.json().catch(error => {
+    report("receiver-invalid-json");
+    throw error;
+  });
+  if (!value || typeof value !== "object") {
+    report("receiver-invalid-json");
+    throw new Error("Invalid shuttle receiver payload");
+  }
   const timestamp = typeof value.timestamp === "string" ? value.timestamp : "";
   const receipt = Date.parse(timestamp);
-  if (value.success !== true || value.stale !== false || value.sourceStatus !== "fresh" ||
-    receiptExpired(receipt, Date.now()) ||
-    !Array.isArray(value.data) || value.data.length > 100) return { payload: empty("delayed") };
+  if (Array.isArray(value.data)) counts.receiverRows = value.data.length;
+  if (value.success !== true || value.stale !== false || value.sourceStatus !== "fresh") {
+    return unavailable("delayed", "receiver-stale");
+  }
+  if (receiptExpired(receipt, Date.now())) return unavailable("delayed", "receiver-receipt-expired");
+  if (!Array.isArray(value.data) || value.data.length > 100) return unavailable("delayed", "receiver-invalid-list");
 
   const atReceipt = shuttlePlans(initial, new Date(receipt)).filter(plan =>
     plan.collectionOpen && initialPlans.some(previous => previous.key === plan.key));
   const candidates: BusLocation[] = [];
-  const rejectedMeasurements: ShuttleLocationDirection[] = Array.isArray(value.rejectedMeasurements)
-    ? (value.rejectedMeasurements as unknown[]).slice(0, 8).filter(row => hasDirection(atReceipt, row)) : [];
+  const receiverRejected: unknown[] = Array.isArray(value.rejectedMeasurements) ? value.rejectedMeasurements.slice(0, 8) : [];
+  const rejectedMeasurements = receiverRejected.filter(row => hasDirection(atReceipt, row));
+  counts.receiverRejectedDirections = receiverRejected.length;
+  counts.rejectedDirectionsOutsidePlan = receiverRejected.length - rejectedMeasurements.length;
+  counts.invalidRows = 0;
+  counts.directionRejectedAtReceipt = 0;
+  counts.timestampRejectedAtReceipt = 0;
   for (const item of value.data as unknown[]) {
     const read = readBusLocation(item);
-    if (!read) continue;
+    if (!read) {
+      counts.invalidRows++;
+      continue;
+    }
     const direction = "location" in read ? read.location : read.rejectedMeasurement;
-    if (!hasDirection(atReceipt, direction)) continue;
+    if (!hasDirection(atReceipt, direction)) {
+      counts.directionRejectedAtReceipt++;
+      continue;
+    }
     if ("location" in read && hasCurrentShuttleMeasurement(read.location, receipt)) candidates.push(read.location);
-    else rejectedMeasurements.push(direction);
+    else {
+      rejectedMeasurements.push(direction);
+      counts.timestampRejectedAtReceipt++;
+    }
   }
   const seen = new Set<string>(), duplicates = new Set<string>();
   for (const bus of candidates) { if (seen.has(bus.id)) duplicates.add(bus.id); else seen.add(bus.id); }
+  counts.candidates = candidates.length;
+  counts.duplicateRows = candidates.filter(bus => duplicates.has(bus.id)).length;
   const day = etaServiceDate(receipt);
   let service = initial;
   for (let attempt = 0; attempt < 2; attempt++) {
+    counts.attempt = attempt + 1;
+    counts.directionRejectedAtSave = 0;
+    counts.expiredAtSave = 0;
+    counts.accepted = 0;
+    counts.delayedRoutes = 0;
     const current = await measureShuttlePhase("schedule-before-save", () => confirmShuttleData(service));
-    if (!current) return { payload: empty("closed") };
+    if (!current) return unavailable("closed", "schedule-unconfirmed");
     service = current;
     const now = Date.now();
     const open = (at: number) => shuttlePlans(current, new Date(at)).filter(plan => plan.collectionOpen);
     const eligible = open(now).filter(plan => atReceipt.some(previous => previous.key === plan.key));
-    if (!eligible.length || etaServiceDate(now) !== day) return { payload: empty("closed") };
-    if (receiptExpired(receipt, now)) return { payload: empty("delayed", now) };
+    if (!eligible.length || etaServiceDate(now) !== day) return unavailable("closed", "schedule-closed");
+    if (receiptExpired(receipt, now)) return unavailable("delayed", "receiver-receipt-expired", now);
 
-    const matching = candidates.filter(bus => hasDirection(eligible, bus) && !duplicates.has(bus.id));
+    const matching = candidates.filter(bus => {
+      if (duplicates.has(bus.id)) return false;
+      if (hasDirection(eligible, bus)) return true;
+      counts.directionRejectedAtSave++;
+      return false;
+    });
     const delayed = rejectedMeasurements.filter(bus => hasDirection(eligible, bus)).map(bus => bus.routeid);
     const data = matching.filter(bus => {
       if (hasCurrentShuttleMeasurement(bus, now)) return true;
       delayed.push(bus.routeid);
+      counts.expiredAtSave++;
       return false;
     });
     const delayedRouteIds = shuttleDelayedRouteIds(data, delayed);
+    counts.accepted = data.length;
+    counts.delayedRoutes = delayedRouteIds.length;
+    report(data.length ? "ready" : delayedRouteIds.length ? "delayed" : "empty");
     const result = (collection: string): ReceiverResult => ({
       payload: { success: true, source: "shuttle", stale: false, sourceStatus: "fresh", timestamp, data, collection,
         ...(delayedRouteIds.length ? { delayedRouteIds } : {}) },
@@ -204,17 +253,26 @@ async function receivePositions(save: boolean, field?: PilotFieldEvent): Promise
       return scheduleBlock(clock) ?? (data.some(bus => !hasCurrentShuttleMeasurement(bus, clock)) ? "measurement-expired" as const : undefined);
     };
     const collection = await measureShuttlePhase("save", () => savePilotSample(rows, receipt, writeBlock, selected, current.activeRevision));
-    if (collection === "schedule-changed" || (collection === "measurement-expired" && attempt === 0)) continue;
-    if (collection === "closed" || collection === "delayed") return { payload: empty(collection) };
+    if (collection === "schedule-changed" || (collection === "measurement-expired" && attempt === 0)) {
+      report(collection);
+      continue;
+    }
+    if (collection === "closed" || collection === "delayed") return unavailable(collection);
     if (collection === "measurement-expired" && field) throw new ApiError("현재 수신된 차량을 다시 선택해 주세요", 409);
     const latest = await measureShuttlePhase("schedule-after-save", () => confirmShuttleData(current));
-    if (latest?.activeRevision !== current.activeRevision) continue;
+    if (latest?.activeRevision !== current.activeRevision) {
+      report("schedule-changed");
+      continue;
+    }
     const finalNow = Date.now();
     const blocked = scheduleBlock(finalNow);
-    if (blocked === "schedule-changed") continue;
-    if (blocked) return { payload: empty(blocked, finalNow) };
+    if (blocked === "schedule-changed") {
+      report(blocked);
+      continue;
+    }
+    if (blocked) return unavailable(blocked, blocked, finalNow);
     const output = result(data.length ? collection === "measurement-expired" ? "ready" : collection : "empty");
     return { ...output, payload: currentShuttlePositions(output.payload, finalNow) };
   }
-  return { payload: empty("closed") };
+  return unavailable("closed");
 }

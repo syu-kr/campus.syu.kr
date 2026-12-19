@@ -6,6 +6,7 @@ import type { BusLocation } from "@/types";
 import { requireServerEnv } from "@/lib/server/env";
 import {
   measureShuttlePhase,
+  recordShuttleFrame,
   recordShuttleHttpResponse,
   ShuttleTransportTimeout,
   type ShuttleHttpPhase,
@@ -107,43 +108,69 @@ async function fetchShuttleLocations(confirmedPlan: boolean): Promise<ReceiverPo
 }
 
 function parseShuttleLocations(responseBody: string, confirmedPlan: boolean): ReceiverPositions {
+  const mode = confirmedPlan ? "passenger" : "legacy";
   let payload: ShuttleLocationPayload;
   try {
     payload = JSON.parse(responseBody) as ShuttleLocationPayload;
   } catch {
+    recordShuttleFrame("parse", "invalid-json", {}, mode);
     throw new Error("Shuttle location API returned invalid JSON");
   }
   upstreamBlockedUntil = 0;
 
+  if (payload === null) {
+    recordShuttleFrame("parse", "invalid-payload", {}, mode);
+    throw new Error("Shuttle location API returned invalid payload");
+  }
   if (payload.returnCode && payload.returnCode !== "200") {
+    recordShuttleFrame("parse", "provider-code", {}, mode);
     throw new Error(`Shuttle location API returned code ${payload.returnCode}`);
   }
-  if (confirmedPlan && !Array.isArray(payload.data)) {
-    throw new Error("Shuttle location API returned an invalid location list");
+  if (!Array.isArray(payload.data)) {
+    recordShuttleFrame("parse", "invalid-list", {}, mode);
+    if (confirmedPlan) throw new Error("Shuttle location API returned an invalid location list");
+    return { locations: [], rejectedMeasurements: [] };
   }
 
-  const rows = Array.isArray(payload.data) ? payload.data : [];
+  const rows = payload.data;
   if (rows.length > MAX_SHUTTLE_ROWS) {
+    recordShuttleFrame("parse", "too-many-rows", { raw: rows.length }, mode);
     throw new Error("Shuttle location API returned too many rows");
   }
 
   const locations: BusLocation[] = [];
   const rejected = new Map<string, ShuttleLocationDirection>();
+  const counts = { raw: rows.length, active: 0, inactive: 0, malformed: 0, rejectedMeasurement: 0 };
   for (const row of rows) {
     const read = confirmedPlan ? readBusLocation(row) : null;
     if (read && "rejectedMeasurement" in read) {
-      const rejectedMeasurement = read.rejectedMeasurement;
-      if (rejectedMeasurement.status !== 0) rejected.set(`${rejectedMeasurement.routeid}:${rejectedMeasurement.status}`, rejectedMeasurement);
+      const direction = read.rejectedMeasurement;
+      if (direction.status === 0) counts.inactive++;
+      else {
+        counts.rejectedMeasurement++;
+        rejected.set(`${direction.routeid}:${direction.status}`, direction);
+      }
       continue;
     }
     const location = confirmedPlan ? read?.location : toBusLocation(row);
-    if (location && location.status !== 0) locations.push(location);
+    if (!location) counts.malformed++;
+    else if (location.status === 0) counts.inactive++;
+    else {
+      counts.active++;
+      locations.push(location);
+    }
   }
 
-  if (rows.length > 0 && locations.length === 0 && rejected.size === 0) {
+  if (counts.malformed > 0 && locations.length === 0 && rejected.size === 0) {
+    recordShuttleFrame("parse", "no-valid-rows", counts, mode);
     throw new Error("Shuttle location API returned no valid locations");
   }
 
+  // A known parked fleet has no passenger locations. Malformed rows still fail closed above
+  // when there are no valid moving vehicles or known affected directions.
+  const outcome = counts.active > 0 ? "ready" : counts.rejectedMeasurement > 0 ? "measurement-rejected" :
+    counts.inactive > 0 ? "filtered-inactive" : "empty";
+  recordShuttleFrame("parse", outcome, counts, mode);
   return { locations, rejectedMeasurements: [...rejected.values()] };
 }
 

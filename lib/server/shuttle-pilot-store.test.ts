@@ -4,7 +4,11 @@ let savePilotSample: typeof import("./shuttle-pilot-store").savePilotSample;
 import { shuttlePlaces } from "../shuttle-visits";
 import type { PilotObservation } from "../shuttle-observations";
 
-const m=vi.hoisted(()=>({records:new Map<string,Record<string,unknown>>(),fail:false,reads:0}));
+const m=vi.hoisted(()=>({records:new Map<string,Record<string,unknown>>(),fail:false,retryOnce:false,reads:0,frameMetrics:vi.fn()}));
+vi.mock("./shuttle-metrics",async importOriginal=>({
+  ...await importOriginal<typeof import("./shuttle-metrics")>(),
+  recordShuttleFrame:m.frameMetrics,
+}));
 type Ref={path:string};
 vi.mock("./firestore",()=>({
   admin:{firestore:{Timestamp:{fromMillis:(n:number)=>n}}},
@@ -17,9 +21,15 @@ vi.mock("./firestore",()=>({
         m.reads++;
         return {exists:m.records.has(ref.path),data:()=>m.records.get(ref.path)};
       };
-      const result=await run({getAll:async(...refs:Ref[])=>refs.map(read),get:async(ref:Ref)=>read(ref),
+      const transaction={getAll:async(...refs:Ref[])=>refs.map(read),get:async(ref:Ref)=>read(ref),
         create:(ref:Ref,data:Record<string,unknown>)=>writes.push({ref,data,create:true}),
-        set:(ref:Ref,data:Record<string,unknown>)=>writes.push({ref,data,create:false})});
+        set:(ref:Ref,data:Record<string,unknown>)=>writes.push({ref,data,create:false})};
+      let result=await run(transaction);
+      if(m.retryOnce){
+        m.retryOnce=false;
+        writes.length=0;
+        result=await run(transaction);
+      }
       if(m.fail)throw new Error("Commit failed");
       for(const write of writes){if(write.create&&m.records.has(write.ref.path))throw new Error("Duplicate create");}
       for(const write of writes)m.records.set(write.ref.path,write.data);
@@ -32,7 +42,8 @@ const point=(offset=0):PilotObservation=>({vehicleKey:"daily-key",routeId:1,stat
   lat:shuttlePlaces.hwarang5.point[0],lon:shuttlePlaces.hwarang5.point[1],observedAt:time+offset,
   measuredAt:time+offset,measurementSource:"receiver"});
 const frame=(at=time)=>m.records.get(`shuttle_pilot_receipts/${at}`)!;
-beforeEach(async()=>{vi.resetModules();m.records.clear();m.fail=false;m.reads=0;({savePilotSample}=await import("./shuttle-pilot-store"));});
+beforeEach(async()=>{vi.resetModules();m.records.clear();m.fail=false;m.retryOnce=false;m.reads=0;
+  ({savePilotSample}=await import("./shuttle-pilot-store"));m.frameMetrics.mockClear();});
 
 it("stores the actual observation clock, its basis, trip and candidate events atomically",async()=>{
   expect(await savePilotSample([point()],time,()=>undefined)).toBe("saved");
@@ -104,6 +115,9 @@ it("reports a failed commit without leaving partial state or acknowledging a sav
   m.fail=true;
   await expect(savePilotSample([point()],time,()=>undefined)).rejects.toThrow("Commit failed");
   expect(m.records.size).toBe(0);
+  expect(m.frameMetrics).toHaveBeenCalledExactlyOnceWith("store","error",{
+    rows:1,receiptWrites:0,stateWrites:0,modelWrites:0,
+  },"passenger");
   m.fail=false;expect(await savePilotSample([point()],time,()=>undefined)).toBe("saved");
 });
 it("keeps a coalesced delayed result from being acknowledged as a duplicate save",async()=>{
@@ -134,6 +148,38 @@ it("allows a nonempty receipt queued behind an ignored empty receipt to save", a
   expect(await Promise.all([repeatedEmpty, recovered])).toEqual(["duplicate", "saved"]);
   expect(frame(time + 60_000)).toBeUndefined();
   expect(frame(time + 60_100).rows).toHaveLength(1);
+  expect(m.frameMetrics.mock.calls.map(call=>call[1])).toEqual(["saved","duplicate-transaction-empty","saved"]);
+});
+
+it("reports why later empty frames leave an old state unchanged and when a newer vehicle commits",async()=>{
+  expect(await savePilotSample([],time,()=>undefined)).toBe("saved");
+  vi.resetModules();
+  const other=await import("./shuttle-pilot-store");
+  m.frameMetrics.mockClear();
+  const elapsed=3*86_400_000;
+  const morning=time+elapsed;
+  expect(await other.savePilotSample([],morning,()=>undefined)).toBe("duplicate");
+  const reads=m.reads;
+  expect(await other.savePilotSample([],morning+5_000,()=>undefined)).toBe("duplicate");
+  expect(m.reads).toBe(reads);
+  expect(m.records.get("shuttle_eta/current")).toMatchObject({receivedAt:time,revision:1,lastFrameEmpty:true});
+  expect(await other.savePilotSample([point(elapsed+34_000)],morning+34_000,()=>undefined)).toBe("saved");
+  expect(frame(morning+34_000).rows).toHaveLength(1);
+  expect(m.records.get("shuttle_eta/current")).toMatchObject({receivedAt:morning+34_000,revision:2,lastFrameEmpty:false});
+  expect(m.frameMetrics.mock.calls).toEqual([
+    ["store","duplicate-transaction-empty",{rows:0,receiptWrites:0,stateWrites:0,modelWrites:0},"passenger"],
+    ["store","duplicate-process-empty",{rows:0,receiptWrites:0,stateWrites:0,modelWrites:0},"passenger"],
+    ["store","saved",{rows:1,receiptWrites:1,stateWrites:1,modelWrites:0},"passenger"],
+  ]);
+});
+
+it("reports committed writes once when Firestore retries a transaction",async()=>{
+  m.retryOnce=true;
+  expect(await savePilotSample([point()],time,()=>undefined)).toBe("saved");
+  expect(m.records.size).toBe(2);
+  expect(m.frameMetrics).toHaveBeenCalledExactlyOnceWith("store","saved",{
+    rows:1,receiptWrites:1,stateWrites:1,modelWrites:0,
+  },"passenger");
 });
 
 it("accepts a newer nonempty receipt immediately after committing an empty frame", async () => {

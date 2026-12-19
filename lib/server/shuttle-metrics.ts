@@ -22,6 +22,45 @@ const SLOW_SHUTTLE_PHASE_MS = 750;
 const UPSTREAM_SUCCESS_SAMPLE_INTERVAL_MS = 60_000;
 const nextUpstreamSuccessSample: Record<ShuttleHttpPhase, number> = { html: 0, positions: 0 };
 
+type ShuttleFrameStage = "parse" | "filter" | "store";
+type ShuttleFrameMode = "passenger" | "legacy" | "field";
+const frameOutcomes: Record<ShuttleFrameStage, ReadonlySet<string>> = {
+  parse: new Set(["invalid-json", "invalid-payload", "provider-code", "invalid-list", "too-many-rows",
+    "no-valid-rows", "empty", "filtered-inactive", "ready", "measurement-rejected"]),
+  filter: new Set(["schedule-weekend", "schedule-unconfirmed", "schedule-closed", "receiver-http-error",
+    "receiver-stale", "receiver-receipt-expired", "receiver-invalid-list", "receiver-invalid-json",
+    "empty", "ready", "delayed", "closed", "schedule-changed", "measurement-expired"]),
+  store: new Set(["saved", "duplicate-process-old", "duplicate-process-interval", "duplicate-process-empty",
+    "duplicate-transaction-old", "duplicate-transaction-interval", "duplicate-transaction-empty",
+    "duplicate-existing", "duplicate-field", "closed", "delayed", "measurement-expired", "schedule-changed", "error"]),
+};
+const frameCounters: Record<ShuttleFrameStage, ReadonlySet<string>> = {
+  parse: new Set(["raw", "active", "inactive", "malformed", "rejectedMeasurement"]),
+  filter: new Set(["receiverRows", "receiverRejectedDirections", "rejectedDirectionsOutsidePlan", "invalidRows",
+    "directionRejectedAtReceipt", "timestampRejectedAtReceipt", "candidates", "duplicateRows",
+    "directionRejectedAtSave", "expiredAtSave", "accepted", "delayedRoutes", "attempt"]),
+  store: new Set(["rows", "receiptWrites", "stateWrites", "modelWrites"]),
+};
+const frameSamples = new Map<string, { signature: string; nextAt: number }>();
+
+export function recordShuttleFrame(
+  stage: ShuttleFrameStage, outcome: string, counts: Record<string, number>, mode: ShuttleFrameMode = "passenger",
+) {
+  if (!frameOutcomes[stage]?.has(outcome) || !["passenger", "legacy", "field"].includes(mode)) return;
+  const summary: Record<string, number> = {};
+  for (const name of [...frameCounters[stage]].sort()) {
+    const value = counts[name];
+    if (Number.isSafeInteger(value) && value >= 0) summary[name] = Math.min(value, 101);
+  }
+  const signature = JSON.stringify({ stage, mode, outcome, counts: summary });
+  const key = `${stage}:${mode}`;
+  const now = Date.now();
+  const previous = frameSamples.get(key);
+  if (previous?.signature === signature && now < previous.nextAt) return;
+  frameSamples.set(key, { signature, nextAt: now + UPSTREAM_SUCCESS_SAMPLE_INTERVAL_MS });
+  console.info("[shuttle-collection]", signature);
+}
+
 export class ShuttleTransportTimeout extends Error {
   override readonly name = "TimeoutError";
 

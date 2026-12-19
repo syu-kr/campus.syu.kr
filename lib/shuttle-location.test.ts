@@ -46,6 +46,12 @@ describe("toBusLocation", () => {
     { lat: "37", lon: "181", status: 1, routeid: 1 },
     { lat: "37", lon: "127", status: 3, routeid: 1 },
     { lat: "37", lon: "127", status: 1, routeid: 5 },
+    { lat: null, lon: "127", status: 1, routeid: 1 },
+    { lat: "37", lon: " ", status: 1, routeid: 1 },
+    { lat: "37", lon: "127", status: null, routeid: 1 },
+    { lat: "37", lon: "127", status: false, routeid: 1 },
+    { lat: "37", lon: "127", status: "", routeid: 1 },
+    { lat: "37", lon: "127", status: 1, routeid: true },
   ])("rejects an invalid coordinate or enum value", (invalidValues) => {
     expect(
       toBusLocation({
