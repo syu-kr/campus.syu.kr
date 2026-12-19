@@ -1,3 +1,4 @@
+import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockKakaoMaps } from "@/tests/kakao-maps-mock";
@@ -24,6 +25,36 @@ function search(query: string) {
   fireEvent.change(input, { target: { value: query } });
   return input;
 }
+
+it.each(["ko", "en"] as const)("links to the campus walk in the current language (%s)", async (locale) => {
+  const sdk = mockKakaoMaps();
+  render(<LocaleProvider locale={locale}><MapPage /></LocaleProvider>);
+  const walkLink = screen.getByRole("link", { name: getDictionary(locale).pages.map.walk.entry });
+  expect(walkLink)
+    .toHaveAttribute("href", locale === "en" ? "/en/campus/map/walk" : "/campus/map/walk");
+  await waitFor(() => expect(sdk.markers).toHaveLength(buildings.length));
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  const starts = [["baekjuyeon", "hall"], ["practice-center-1", "practice"], ["central-library", "library"],
+    ["zion", "zion"], ["paul", "paulNorth"], ["grand-auditorium", "auditorium"],
+    ["music", "music"], ["multipurpose", "multiHall"], ["university-church", "church"], ["manna-house", "dining"],
+    ["eden", "eden"], ["salem", "salem"], ["beniuel", "peniel"],
+    ["theology", "theology"], ["smith", "smith"], ["samuel", "samuel"], ["student-association", "student"],
+    ["counseling-center", "counseling"], ["sports-center", "sports"], ["international-education", "international"],
+    ["say-annex", "say"], ["newstart-center", "newStart"], ["childcare-arum", "childcareArum"],
+    ["childcare-daeum", "childcareDaeum"], ["food-nutrition-room", "foodLab"], ["lifelong-education", "lifelong"],
+    ["daniel", "danielMain"], ["esra", "esra"], ["science-1", "scienceOne"], ["science-2", "scienceTwo"],
+    ["science-3", "scienceThree"], ["design", "designEast"], ["museum", "museum"], ["john", "john"],
+    ["foreign-professor-residence", "facultyHousing"], ["rodem", "rodem"], ["experimental-animal", "animalLab"],
+    ["woodworking", "woodshop"], ["greenhouse", "greenhouse"], ["art-design", "artDesign"]];
+  expect(starts.map(([id]) => id).sort()).toEqual(buildings.map(building => building.id).sort());
+  for (const [id, query] of starts) {
+    const marker = sdk.markers[buildings.findIndex(b => b.id === id)];
+    const click = sdk.event.addListener.mock.calls.find(([target, event]) => target === marker && event === "click")!;
+    act(() => (click[2] as () => void)());
+    expect(walkLink)
+      .toHaveAttribute("href", (locale === "en" ? "/en" : "") + "/campus/map/walk?from=" + query);
+  }
+});
 
 describe("Campus map marker lifecycle", () => {
   it("keeps all markers on building selection and repeated clicks, and releases their windows and listeners", async () => {

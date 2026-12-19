@@ -1,0 +1,222 @@
+.walk {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--site-muted);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.back:hover { color: var(--site-primary); }
+.left { transform: rotate(180deg); }
+.heading { margin: 4px 0 20px; }
+.heading p, .footer p, .note { color: var(--site-muted); line-height: 1.6; }
+.heading p { margin-top: 5px; font-size: .94rem; }
+.card {
+  overflow: hidden;
+  border: 1px solid var(--site-outline);
+  border-radius: var(--shape-card);
+  background: var(--site-surface);
+}
+
+.scene {
+  position: relative;
+  isolation: isolate;
+  height: clamp(300px, 53svh, 600px);
+  max-height: calc(100svh - var(--header-height, 0px) - var(--bottom-nav-height, 0px) - 12px);
+  background: #d7e6ed;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  scroll-margin-block: var(--header-height, 0px) var(--bottom-nav-height, 0px);
+}
+.canvas:active { cursor: grabbing; }
+.canvas:focus-visible { outline: 3px solid var(--sys-primary); outline-offset: -4px; }
+.destination {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 15px;
+  border-radius: 12px;
+  background: #162c30eb;
+  color: white;
+  pointer-events: none;
+}
+.destination small, .destination strong { display: block; }
+.destination > div { min-width: 0; }
+.destination > svg, .bearing { flex-shrink: 0; }
+.destination small { color: #cee0d9; font-size: .7rem; }
+.destination strong { font-size: .94rem; line-height: 1.5; }
+.bearing, .mapPlayer::after {
+  width: 16px;
+  height: 19px;
+  clip-path: polygon(50% 0, 96% 95%, 50% 73%, 4% 95%);
+  background: #f7c98b;
+}
+.minimap {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: clamp(88px, 12vw, 136px);
+  overflow: hidden;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px #17292136;
+  pointer-events: none;
+}
+.minimap canvas { display: block; width: 100%; height: auto; }
+.north {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  color: #263f34;
+  font-size: 10px;
+  font-weight: 800;
+}
+.mapPlayer {
+  position: absolute;
+  width: 14px;
+  height: 17px;
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px #102a49);
+}
+.mapPlayer::after { content: ""; display: block; width: 100%; height: 100%; background: #114cbd; }
+.mapGoal {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #8a431c;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.joystick {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  width: clamp(98px, 23vw, 116px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #ffffffb8;
+  background: #152c2f85;
+  box-shadow: 0 2px 9px #1729213d;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.joystick:active { cursor: grabbing; }
+.joystick::before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border: 1px dashed #ffffff85;
+  border-radius: 50%;
+}
+.knob {
+  position: absolute;
+  left: 32%;
+  top: 32%;
+  width: 36%;
+  height: 36%;
+  border: 2px solid white;
+  background: #eef4ecf0;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #17292180;
+  transform: translate(var(--thumb-x, 0px), var(--thumb-y, 0px));
+  pointer-events: none;
+}
+.lookHint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  border-radius: 14px;
+  padding: 4px 10px;
+  background: #162c30cf;
+  color: white;
+  font-size: .73rem;
+  pointer-events: none;
+}
+.message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--sys-surface-low);
+  color: var(--sys-on-surface-variant);
+  text-align: center;
+}
+.itinerary { padding: 10px 16px; }
+.stopActions { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.stopActions a { padding: 8px 0; color: var(--site-primary); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
+.destinations, .alternative div, .footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.destinations { font-size: .87rem; }
+.destinations strong { margin-right: 4px; }
+.destinations button, .destinations select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  min-height: 44px;
+  border: 1px solid var(--site-outline);
+  border-radius: var(--shape-full);
+  color: var(--sys-on-surface);
+}
+.destinations select { max-width: 100%; background-color: var(--site-surface); cursor: pointer; }
+.destinations button[aria-pressed="true"] {
+  background: var(--sys-secondary-container);
+  color: var(--sys-on-secondary-container);
+  border-color: var(--site-primary);
+}
+.destinations :is(button, select):focus-visible, .alternative summary:focus-visible { outline: 3px solid var(--site-primary); }
+.footer { margin-top: 9px; justify-content: space-between; }
+.footer p { flex: 1 1 300px; }
+.footer p, .note { font-size: .85rem; }
+.footer button { flex-shrink: 0; }
+.alternative { font-size: .85rem; }
+.alternative summary { width: fit-content; padding: 10px 2px; cursor: pointer; color: var(--site-primary); }
+.alternative div { margin: 0 0 10px; }
+.note { font-size: .78rem; }
+.note a { text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .walk { padding: 0 12px; }
+  .scene { height: clamp(300px, 52svh, 500px); }
+  .heading { margin-bottom: 12px; }
+  .destination {
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 120px);
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .minimap { right: 10px; top: 10px; }
+  .joystick { left: 14px; bottom: 14px; }
+  .itinerary { padding: 7px 10px; }
+  .destinations { gap: 5px; font-size: .79rem; }
+  .destinations button { padding: 8px; }
+  .footer { flex-wrap: wrap; gap: 0; }
+  .footer p { width: 100%; }
+}
+
+@media (max-height: 430px) {
+  .destination { top: 8px; left: 10px; padding: 5px 10px; }
+  .joystick { bottom: 8px; left: 10px; width: clamp(78px, 25svh, 100px); }
+  .minimap { top: 8px; right: 10px; width: 88px; }
+}
