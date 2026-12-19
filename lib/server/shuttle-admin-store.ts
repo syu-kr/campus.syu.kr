@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { FieldPath, getFirestore, type DocumentSnapshot, type Firestore, type Query, type QueryDocumentSnapshot } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore, type DocumentSnapshot, type Firestore, type Query, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 import type { PublicHolidaySnapshot } from "../../types/public-holidays";
 import type { ShuttleBusSchedule, ShuttleSpecialPeriods } from "../../types/transit";
 import type { ShuttleAdminCandidate, ShuttleAdminDraft, ShuttleAdminHistory, ShuttleAdminHistoryState, ShuttleAdminRecordPage, ShuttleAdminRecordQuery, ShuttleAdminRecordScope, ShuttleAdminRequestKind, ShuttleAdminRequestState, ShuttleAdminRequestSummary, StoredShuttleDraft } from "../../types/shuttle-admin";
@@ -10,12 +10,13 @@ import { recoverRegularRestoreScopes, validateCandidateDates, validateRegularPub
 import { matchesShuttleAdminDraft, matchesShuttleAdminRecord } from "../shuttle-admin-record-scope";
 import type { PublicDataFile } from "../public-data-snapshot";
 import { activePublicDataReference, buildPublicDataSnapshotFromActive, firebasePublicDataStore, parseActivePublicData, publicDataFirebaseEnabled, readPublicSnapshotFile, readStoredPublicManifest, uploadPublicSnapshot, verifyPublicSnapshot, type ActivePublicData, type PublicDataStore } from "./public-data-storage";
+import { createShuttlePublicationOutbox, isExhaustedShuttleDispatchRetryable, SHUTTLE_PUBLICATION_REQUESTS, shuttlePublicationDispatchEnabled } from "./shuttle-publication-dispatch";
 import { shuttleContentVersion as shuttleScheduleVersion } from "./shuttle-snapshot-version";
 
 export { shuttleScheduleVersion };
 
 const DRAFTS = "shuttle_admin_drafts";
-const REQUESTS = "shuttle_admin_requests";
+const REQUESTS = SHUTTLE_PUBLICATION_REQUESTS;
 const CLOSED_REQUEST_KEYS = "shuttle_admin_closed_request_keys";
 const HISTORY = "shuttle_admin_history";
 const PAGE_SIZE = 25;
@@ -52,6 +53,7 @@ type StoredRequest = ShuttleAdminRequestSummary & Pick<PublicationInput, "finger
   attempts: number;
   lease?: { token: string; expiresAt: number } | null;
   activationRevision?: number;
+  dispatchSequence?: number;
 };
 
 type StoredHistory = ShuttleAdminHistory & {
@@ -120,6 +122,7 @@ function requestSummary(request: RequestSummaryFields): ShuttleAdminRequestSumma
   const { id, state, kind, reason, actorUid, createdAt, error, scheduleVersion } = request;
   return { id, state, kind, reason, actorUid, createdAt,
     ...recordScope({ ...request, regularScopes: request.candidate?.regularScopes ?? request.regularScopes }),
+    ...(state === "queued" && request.dispatchRetryable && shuttlePublicationDispatchEnabled() ? { dispatchRetryable: true } : {}),
     ...(error ? { error } : {}), ...(scheduleVersion ? { scheduleVersion } : {}) };
 }
 
@@ -130,7 +133,7 @@ function historySummary(entry: StoredHistory): ShuttleAdminHistory {
 }
 
 const scopeFields = ["dates", "routeIds", "routeDates", "regularScopes"] as const;
-const requestSummaryFields = ["id", "state", "kind", "reason", "actorUid", "createdAt", "error", "scheduleVersion", ...scopeFields, "candidate.regularScopes"] as const;
+const requestSummaryFields = ["id", "state", "kind", "reason", "actorUid", "createdAt", "error", "scheduleVersion", "dispatchRetryable", ...scopeFields, "candidate.regularScopes"] as const;
 const historyFields = ["id", "requestId", "kind", "reason", "actorUid", "createdAt", "previousScheduleVersion", "scheduleVersion", "snapshotVersion", "verificationState", ...scopeFields] as const;
 
 export async function getLatestShuttlePublicationTime(): Promise<string | undefined> {
@@ -377,14 +380,17 @@ export async function enqueueShuttleRequest(input: PublicationInput) {
     if (Buffer.byteLength(candidateJson) + Buffer.byteLength(JSON.stringify(routeDates ?? [])) > 700 * 1024) {
       throw new ShuttleAdminStoreError("발행 요청이 저장할 수 있는 크기를 초과했습니다.", 400, "REQUEST_TOO_LARGE");
     }
+    const now = new Date(), dispatchEnabled = shuttlePublicationDispatchEnabled();
     const stored: StoredRequest = {
-      id, state: "queued", kind: input.kind, reason: input.reason, actorUid: input.uid, createdAt: new Date().toISOString(),
+      id, state: "queued", kind: input.kind, reason: input.reason, actorUid: input.uid, createdAt: now.toISOString(),
       dates: [...new Set([...scheduleCandidate.dates, ...(scheduleCandidate.regularDates ?? [])])].sort(), routeIds: scheduleCandidate.affectedRoutes,
       ...(routeDates ? { routeDates } : {}),
       fingerprint: input.fingerprint, expectedScheduleVersion: input.expectedScheduleVersion, expectedOwnershipRevision: input.expectedOwnershipRevision,
       candidate: JSON.parse(candidateJson) as ShuttleAdminCandidate, attempts: 0, ...(input.draft ? { draft: input.draft } : {}),
+      ...(dispatchEnabled ? { dispatchSequence: 1 } : {}),
     };
     tx.create(ref, stored);
+    if (dispatchEnabled) createShuttlePublicationOutbox(tx, database, id, 1, now.getTime());
     return requestSummary(stored);
   });
 }
@@ -395,9 +401,22 @@ export async function retryShuttleRequest({ id, uid }: { id: string; uid: string
   return database.runTransaction(async tx => {
     const request = (await tx.get(ref)).data() as StoredRequest | undefined;
     if (!request) throw new ShuttleAdminStoreError("발행 요청을 찾을 수 없습니다.", 404, "REQUEST_NOT_FOUND");
-    if (request.activationRevision || request.state !== "failed") return requestSummary(request);
-    const retried = { ...request, state: "queued" as const, error: "", lease: null };
-    tx.update(ref, { state: retried.state, error: retried.error, lease: null, lastRetryBy: uid });
+    if (request.activationRevision) return requestSummary(request);
+    const dispatchEnabled = shuttlePublicationDispatchEnabled();
+    if (request.state !== "failed") {
+      const sequence = request.dispatchSequence;
+      if (request.state !== "queued" || !dispatchEnabled || !request.dispatchRetryable || !sequence ||
+          (request.lease && request.lease.expiresAt > Date.now()) ||
+          !await isExhaustedShuttleDispatchRetryable(tx, database, id, sequence)) return requestSummary(request);
+    }
+    const retried = { ...request, state: "queued" as const, error: "", lease: null, dispatchRetryable: undefined };
+    const dispatchSequence = (request.dispatchSequence ?? 0) + 1;
+    tx.update(ref, {
+      state: retried.state, error: retried.error, lease: null, lastRetryBy: uid,
+      ...(request.dispatchRetryable ? { dispatchRetryable: FieldValue.delete() } : {}),
+      ...(dispatchEnabled || request.dispatchSequence !== undefined ? { dispatchSequence } : {}),
+    });
+    if (dispatchEnabled) createShuttlePublicationOutbox(tx, database, id, dispatchSequence, Date.now());
     return requestSummary(retried);
   });
 }
@@ -436,7 +455,10 @@ async function claimRequest(id: string) {
     if (request.lease && request.lease.expiresAt > Date.now()) return null;
     const lease = { token, expiresAt: Date.now() + LEASE_MS };
     const attempts = request.attempts + 1;
-    tx.update(ref, { state: "processing", lease, attempts });
+    tx.update(ref, {
+      state: "processing", lease, attempts,
+      ...(request.dispatchRetryable ? { dispatchRetryable: FieldValue.delete() } : {}),
+    });
     return { ...request, state: "processing" as const, lease, attempts };
   });
 }
@@ -499,9 +521,9 @@ function confirmedShuttleRequestState(request: Pick<StoredRequest, "activationRe
   return observedVersion && observedVersion === request.scheduleVersion ? "published" : "delayed";
 }
 
-async function publicScheduleVersion() {
+export async function readPublicShuttleScheduleVersion(origin = "https://campus.syu.kr") {
   try {
-    const response = await fetch("https://campus.syu.kr/api/shuttle-schedule", { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000) });
+    const response = await fetch(new URL("/api/shuttle-schedule", origin), { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000) });
     if (!response.ok) return undefined;
     const data = await response.json() as { scheduleVersion?: unknown };
     return typeof data.scheduleVersion === "string" ? data.scheduleVersion : undefined;
@@ -524,10 +546,15 @@ async function confirmShuttleRequest(id: string, readVersion: () => Promise<stri
   });
 }
 
-export async function processShuttlePublication(id: string, readVersion = publicScheduleVersion) {
+export async function processShuttlePublication(
+  id: string,
+  readVersion = readPublicShuttleScheduleVersion,
+  onStage?: (stage: "claimed" | "activated") => void,
+) {
   requirePublishing();
   const claimed = await claimRequest(id);
   if (claimed) {
+    onStage?.("claimed");
     try {
       const store = firebasePublicDataStore();
       for (let attempt = 0; ; attempt++) {
@@ -547,7 +574,7 @@ export async function processShuttlePublication(id: string, readVersion = public
           manifest = snapshot.manifest;
         }
         try {
-          await activateShuttleRequest(claimed, basis, manifest);
+          if (await activateShuttleRequest(claimed, basis, manifest)) onStage?.("activated");
           break;
         } catch (error) {
           if (!(error instanceof StalePublicationBase) || attempt >= 2) throw error;

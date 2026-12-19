@@ -2,11 +2,13 @@
 
 import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import type { DocumentReference, Firestore, QueryDocumentSnapshot } from "firebase-admin/firestore";
+import type { DocumentReference, Firestore, QueryDocumentSnapshot, Timestamp } from "firebase-admin/firestore";
 import { initializeFirebaseAdmin } from "@/lib/firebaseAdmin";
 import { sendFCMMessage } from "@/lib/firebaseMessaging";
 import { admin } from "@/lib/server/firestore";
 import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/server/http";
+import { dailyPushSlotForDate, dailyPushWindow, type DailyPushSlot } from "@/lib/server/daily-push-slot";
+import { hashNotificationRequest } from "@/lib/server/notification-send-request";
 
 const NOTIFICATION_CATEGORIES = [
   "academic",
@@ -25,6 +27,8 @@ interface SendNotificationInput {
   url?: unknown;
   announcementId?: unknown;
   dedupeKey?: unknown;
+  scheduledFor?: unknown;
+  legacyScheduledFor?: unknown;
 }
 
 interface SendNotificationRequest {
@@ -34,6 +38,8 @@ interface SendNotificationRequest {
   url?: string;
   announcementId?: string;
   dedupeKey?: string;
+  dailySlot?: DailyPushSlot;
+  legacyDailySlot?: DailyPushSlot;
 }
 
 interface NotificationSendResult {
@@ -45,6 +51,11 @@ interface NotificationSendResult {
 interface NotificationSendLock {
   ref: DocumentReference;
   alreadySent?: NotificationSendResult;
+  legacyReceipt?: {
+    scheduled_at: Timestamp;
+    started_at: Timestamp;
+    request_hash: string;
+  };
 }
 
 export async function POST(req: NextRequest) {
@@ -73,6 +84,7 @@ export async function POST(req: NextRequest) {
       await readJsonBody<SendNotificationInput>(req, 8 * 1024),
     );
     const { title, body, category, url, announcementId } = request;
+    requireOpenDailySlot(request.dailySlot);
 
     initializeFirebaseAdmin();
     const db = admin.firestore();
@@ -101,10 +113,11 @@ export async function POST(req: NextRequest) {
       }
       return [token];
     });
+    requireOpenDailySlot(request.dailySlot);
 
     if (tokens.length === 0) {
       const data = { tokensCount: 0, successCount: 0, failureCount: 0 };
-      await recordNotificationResult(db, request, data, sendLock?.ref);
+      await recordNotificationResult(db, request, data, sendLock);
 
       return NextResponse.json({
         success: true,
@@ -141,7 +154,7 @@ export async function POST(req: NextRequest) {
       successCount: result.successCount,
       failureCount: result.failureCount,
     };
-    await recordNotificationResult(db, request, data, sendLock?.ref);
+    await recordNotificationResult(db, request, data, sendLock);
 
     return NextResponse.json({
       success: true,
@@ -182,14 +195,38 @@ function readNotificationRequest(
     throw new NotificationRequestError("category가 올바르지 않습니다");
   }
 
+  const dedupeKey = readOptionalDedupeKey(input.dedupeKey);
+  let dailySlot: DailyPushSlot | undefined;
+  if (input.scheduledFor !== undefined) {
+    dailySlot = typeof input.scheduledFor === "string" ? dailyPushSlotForDate(input.scheduledFor) : undefined;
+    if (!dailySlot || category !== "daily-summary" || dedupeKey !== dailySlot.dedupeKey) {
+      throw new NotificationRequestError("예약 날짜 또는 중복 방지 키가 올바르지 않습니다");
+    }
+  }
+  let legacyDailySlot: DailyPushSlot | undefined;
+  if (input.legacyScheduledFor !== undefined) {
+    legacyDailySlot = typeof input.legacyScheduledFor === "string" ? dailyPushSlotForDate(input.legacyScheduledFor) : undefined;
+    if (!legacyDailySlot || dailySlot || category !== "daily-summary" || dedupeKey !== legacyDailySlot.dedupeKey) {
+      throw new NotificationRequestError("기존 예약 날짜 또는 중복 방지 키가 올바르지 않습니다");
+    }
+  }
+
   return {
     title,
     body,
     category: category as NotificationCategory,
     url: readOptionalUrl(input.url),
     announcementId: readOptionalText(input.announcementId, "announcementId", 200),
-    dedupeKey: readOptionalDedupeKey(input.dedupeKey),
+    dedupeKey,
+    dailySlot,
+    legacyDailySlot,
   };
+}
+
+function requireOpenDailySlot(slot: DailyPushSlot | undefined) {
+  if (slot && dailyPushWindow(slot, Date.now()) !== "open") {
+    throw new ApiError("예약 알림 발송 가능 시간이 아닙니다", 409);
+  }
 }
 
 function readRequiredText(value: unknown, field: string, maxLength: number) {
@@ -298,17 +335,26 @@ async function acquireNotificationSendLock(
       expires_at: expiresAt,
     });
 
-    return {};
+    // A retry can read an existing lock but cannot attribute it to a new legacy attempt.
+    const legacySlot = request.legacyDailySlot;
+    if (!legacySlot || dailyPushWindow(legacySlot, now.toMillis()) !== "open") return {};
+    return {
+      legacyReceipt: {
+        scheduled_at: admin.firestore.Timestamp.fromMillis(legacySlot.scheduledAt),
+        started_at: now,
+        request_hash: requestHash,
+      },
+    };
   });
 
-  return { ref, alreadySent: result.alreadySent };
+  return { ref, ...result };
 }
 
 async function recordNotificationResult(
   db: Firestore,
   request: SendNotificationRequest,
   data: NotificationSendResult,
-  lockRef?: DocumentReference,
+  lock: NotificationSendLock | null,
 ) {
   const now = admin.firestore.Timestamp.fromDate(new Date());
   const expiresAt = admin.firestore.Timestamp.fromDate(
@@ -334,15 +380,17 @@ async function recordNotificationResult(
     expires_at: expiresAt,
   });
 
-  if (lockRef) {
+  if (lock) {
+    const complete = data.tokensCount === data.successCount && data.failureCount === 0;
     batch.set(
-      lockRef,
+      lock.ref,
       {
         status: "sent",
         data,
         notification_sent_id: sentRef.id,
         sent_at: now,
         updated_at: now,
+        ...(complete && lock.legacyReceipt ? { legacy_scheduled_receipt: lock.legacyReceipt } : {}),
       },
       { merge: true },
     );
@@ -406,19 +454,4 @@ function readCount(value: unknown) {
 
 function hashDedupeKey(dedupeKey: string) {
   return createHash("sha256").update(dedupeKey).digest("hex");
-}
-
-function hashNotificationRequest(request: SendNotificationRequest) {
-  return createHash("sha256")
-    .update(
-      JSON.stringify({
-        title: request.title,
-        body: request.body,
-        category: request.category,
-        url: request.url || "/",
-        announcementId: request.announcementId || "",
-        dedupeKey: request.dedupeKey || "",
-      }),
-    )
-    .digest("hex");
 }

@@ -2,6 +2,8 @@
 
 이 문서는 외부 호출 URL과 민감 값을 코드에서 빼고 어디에 등록해야 하는지 정리합니다. 실제 URL 값은 이 문서에 적지 않습니다.
 
+셔틀 발행과 공지 푸시의 새 예약 설정 및 격리 검증은 [예약 작업 전환 가이드](ACTIONS_SCHEDULE_RECOVERY.md)를 참조합니다.
+
 2026-10-18 기준 `.env.example`, 설정을 읽는 코드와 `.github/workflows/`를 대조했습니다. 이 문서는 등록 계약이며 실제 Vercel·GitHub·Firebase 설정, 계정·요금제와 운영 배포의 확인 기록은 아닙니다. 민감 값이나 실제 `.env.local` 내용은 공개 문서에 넣지 않습니다.
 
 ## Vercel Project Environment Variables
@@ -146,12 +148,15 @@ HTTP 개발 페이지에서 Kakao SDK가 불러오는 지도 스크립트와 타
 | `FIREBASE_SERVICE_ACCOUNT` | 필수 | 알림·정리, Firebase 모드의 일일/식단/참조 발행·복구·IndexNow | Firebase Admin service account JSON 문자열. 발행 step에만 주입하며 공개 변수로 등록하지 않음 |
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | 필수 | `daily-announcement-notification.yml`, `cleanup-expired-firestore.yml` | Firebase Admin 초기화용 project id |
 | `VERCEL_PERSONAL_ACCOUNT_TOKEN` | 필수 | `sync-to-vercel-repo.yml` | 개인 배포 레포에 push 가능한 GitHub token |
+| `MONTHLY_PR_APP_PRIVATE_KEY` | 월간 자동 PR 사용 시 필수 | `crawl-monthly.yml` | 월간 자료 PR 전용 GitHub App의 PEM 개인 키 |
 
 ### 월간 크롤러 권한
 
-`crawl-monthly.yml`은 신뢰하는 main에서만 기본 `GITHUB_TOKEN`의 `contents: write`, `pull-requests: write` 권한으로 검증된 월간 JSON의 브랜치와 PR을 준비합니다. 변경 내용 해시가 같은 브랜치가 있으면 재사용하며, 같은 브랜치의 열린 PR도 중복 생성하지 않습니다. 별도 Deploy Key, PAT 또는 Ruleset bypass를 등록하지 않습니다.
+`crawl-monthly.yml`은 조직 저장소의 `main`에서 전화번호와 학사 일정 JSON 두 파일을 검증합니다. 변경이 있으면 기본 `GITHUB_TOKEN`으로 데이터 브랜치를 올립니다. 변경 해시와 파일이 같은 기존 브랜치와 열린 PR은 재사용합니다.
 
-토큰의 `pull-requests: write`만으로 PR 생성이 허용되지는 않습니다. 저장소와 조직의 Actions PR 생성·승인 정책도 허용돼야 합니다. 조직 정책으로 거부되면 워크플로는 실패 상태와 수동 검토 compare URL을 summary에 남깁니다. 권한을 우회하지 말고 이미 push된 브랜치에서 수동 PR을 열어 데이터와 필수 검사를 검토합니다. PR이 병합되기 전에는 데이터가 발행된 것으로 보지 않습니다. 이 브랜치 방식을 도입하기 전 run-attempt 형식의 PR이 남아 있으면 그 검토를 먼저 마친 뒤 월간 작업을 다시 실행합니다.
+저장소 관리자는 `syu-kr/campus.syu.kr`에만 월간 PR 전용 GitHub App을 설치하고 저장소 권한 `Pull requests: Read and write`와 `Contents: Read-only`를 부여합니다. Contents 읽기는 비공개 기준·변경 브랜치 조회에 필요합니다. App Client ID는 Actions Variable `MONTHLY_PR_APP_CLIENT_ID`에, PEM 개인 키는 Actions Secret `MONTHLY_PR_APP_PRIVATE_KEY`에 등록합니다. 워크플로는 변경 브랜치를 준비한 뒤 단기 설치 토큰을 발급해 PR 조회와 생성에 사용합니다. 기본 Actions PR 생성·승인 설정과 기존 `main` Ruleset을 유지합니다. [App 설치 토큰](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) · [PR API 권한](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
+
+토큰 발급 또는 PR 조회·생성이 실패하면 워크플로가 실패 상태와 기존 브랜치의 비교 링크를 요약에 남깁니다. 운영자는 그 브랜치에서 PR을 열어 데이터와 필수 검사를 검토합니다. 사람의 검토와 병합 후 `main` CI 및 참조 자료 발행을 확인합니다. 이전 run-attempt 방식으로 연 PR이 남아 있으면 먼저 검토합니다.
 
 ### Firebase 공개 데이터 발행 설정
 
@@ -220,6 +225,7 @@ URL은 비밀번호는 아니지만 공개 코드에서 감추기 위해 Variabl
 | `CRAWL_CAFETERIA_URL` | 필수 | `crawl-daily.yml` | 학식 메뉴 URL |
 | `CRAWL_PHONE_DIRECTORY_URL` | 필수 | `crawl-monthly.yml` | 전화번호 안내 URL |
 | `CRAWL_ACADEMIC_SCHEDULE_URL` | 필수 | `crawl-monthly.yml` | 학사일정 URL |
+| `MONTHLY_PR_APP_CLIENT_ID` | 월간 자동 PR 사용 시 필수 | `crawl-monthly.yml` | 월간 자료 PR 전용 GitHub App Client ID |
 | `OPENAI_ANNOUNCEMENT_MODEL` | 선택 | `crawl-daily.yml` | 공지 요약 모델. 기본값 `gpt-5.6-luna` |
 | `ANNOUNCEMENT_AI_ENABLED` | 선택 | `crawl-daily.yml` | 공지 AI 생성 중단 스위치. `false`이면 기존 요약만 보존 |
 | `ANNOUNCEMENT_AI_LIMIT` | 선택 | `crawl-daily.yml` | 예약 실행의 공지 요약 최대 처리 건수. 기본 운영값 `25` |

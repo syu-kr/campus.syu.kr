@@ -12,12 +12,26 @@ import * as room from "@/app/api/meet/rooms/[roomId]/route";
 import * as participants from "@/app/api/meet/rooms/[roomId]/participants/route";
 import * as subscriptions from "@/app/api/notifications/subscribe/route";
 import * as notifications from "@/app/api/notifications/send/route";
+import * as shuttleDispatch from "@/app/api/internal/shuttle-publication-dispatch/route";
+import * as shuttleAdmin from "@/app/api/admin/shuttle-schedules/route";
 import { isPublishedNow, mutateManagedContent, readPublishedManagedContentRecord, readPublishedManagedContentRecords } from "@/lib/server/managed-content";
+import { createShuttlePublicationOutbox, processShuttlePublicationDispatch, ShuttleDispatchProviderError, SHUTTLE_PUBLICATION_OUTBOX, SHUTTLE_PUBLICATION_REQUESTS, type ShuttlePublicationDispatcher } from "@/lib/server/shuttle-publication-dispatch";
+import { runScheduledDailyPush } from "@/lib/server/daily-push-scheduled";
+import { dailyPushSlotFromScheduleTime } from "@/lib/server/daily-push-slot";
+import { createDailyPushStore } from "@/lib/server/daily-push-store";
 import type { ManagedNoticeDraft } from "@/types/managed-content";
 
 // Only the external FCM transport is replaced; handlers, Auth, transactions and queries remain real.
 const { sendEachForMulticast } = vi.hoisted(() => ({ sendEachForMulticast: vi.fn() }));
 vi.mock("firebase-admin/messaging", () => ({ getMessaging: () => ({ sendEachForMulticast }) }));
+const { verifySchedulerOidc, dispatchWorkflow } = vi.hoisted(() => ({
+  verifySchedulerOidc: vi.fn(),
+  dispatchWorkflow: vi.fn(),
+}));
+vi.mock("@/lib/server/scheduler-oidc", () => ({ verifySchedulerOidc }));
+vi.mock("@/lib/server/shuttle-publication-github", () => ({
+  createShuttleGitHubDispatcher: () => dispatchWorkflow,
+}));
 
 const PROJECT = "demo-syu-roommates";
 const AUTH = "127.0.0.1:9098";
@@ -92,13 +106,248 @@ beforeEach(async () => {
   }));
 });
 
-afterEach(() => { expect(externalAttempts).toBe(0); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  expect(externalAttempts).toBe(0);
+});
 afterAll(async () => {
   globalThis.fetch = nativeFetch;
   await Promise.all(getApps().map(deleteApp));
 });
 
 describe("local real-handler service round trips", () => {
+  const shuttleAdminPath = "/api/admin/shuttle-schedules";
+  const adminHeaders = () => ({ authorization: `Bearer ${adminToken}` });
+  const rejected = () => new ShuttleDispatchProviderError("installation-token", 403, "fixture");
+
+  async function seedShuttleRequest() {
+    vi.stubEnv("PUBLIC_DATA_BACKEND", "firebase");
+    vi.stubEnv("SHUTTLE_ADMIN_PUBLISH_ENABLED", "1");
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "1");
+    const id = "c".repeat(64);
+    const publication = db().collection(SHUTTLE_PUBLICATION_REQUESTS).doc(id);
+    const outbox = db().collection(SHUTTLE_PUBLICATION_OUTBOX);
+    await db().runTransaction(async tx => {
+      tx.create(publication, {
+        id, kind: "publish", state: "queued", dispatchSequence: 1, attempts: 0,
+        dates: [], routeIds: [], createdAt: new Date().toISOString(), reason: "fixture", actorUid: "fixture-admin",
+      });
+      createShuttlePublicationOutbox(tx, db(), id, 1, Date.now());
+    });
+    return { id, publication, original: outbox.doc(`${id}-1`), next: outbox.doc(`${id}-2`), third: outbox.doc(`${id}-3`) };
+  }
+
+  async function runShuttleDispatchAttempts(outboxId: string, dispatch: ShuttlePublicationDispatcher, firstAccepted = false) {
+    const original = db().collection(SHUTTLE_PUBLICATION_OUTBOX).doc(outboxId);
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      // Make the next attempt due without changing the emulator SDK's clock.
+      await original.update({ dueAt: Date.now() - 1 });
+      if (attempt === 2 && firstAccepted) await original.update({ dispatchAfter: Date.now() - 1 });
+      expect(await processShuttlePublicationDispatch(original.id, dispatch)).toMatchObject({
+        state: attempt === 1 && firstAccepted ? "accepted" : attempt === 6 ? "exhausted" : "retry", attempts: attempt,
+      });
+    }
+    expect((await original.get()).data()).toMatchObject({ status: "exhausted", attempts: 6 });
+    expect((await original.get()).get("dueAt")).toBeUndefined();
+  }
+
+  const retryShuttlePublication = (id: string, headers: Record<string, string> = adminHeaders()) => shuttleAdmin.POST(request(shuttleAdminPath, {
+    headers, body: { action: "retry", id },
+  }));
+
+  it("lets an operator retry a queued shuttle request after all deliveries were rejected", async () => {
+    const { id, publication, original, next, third } = await seedShuttleRequest();
+    const dispatch = vi.fn<ShuttlePublicationDispatcher>().mockRejectedValue(rejected())
+      .mockRejectedValueOnce(new ShuttleDispatchProviderError("workflow-dispatch", 422, "fixture"));
+    await runShuttleDispatchAttempts(original.id, dispatch);
+    expect(dispatch).toHaveBeenCalledTimes(6);
+    expect((await original.get()).get("rejectedAttempts")).toBe(6);
+    expect((await publication.get()).data()).toMatchObject({ state: "queued", dispatchSequence: 1, dispatchRetryable: true });
+    expect(await json(await shuttleAdmin.GET(request(`${shuttleAdminPath}?view=tracked&requestId=${id}`, {
+      headers: adminHeaders(),
+    })))).toMatchObject({ requests: [{ id, state: "queued", dispatchRetryable: true }] });
+    await json(await retryShuttlePublication(id, {}), 401);
+
+    await Promise.all([retryShuttlePublication(id), retryShuttlePublication(id)].map(async response =>
+      json(await response)));
+    expect((await publication.get()).data()).toMatchObject({ state: "queued", dispatchSequence: 2 });
+    expect((await publication.get()).get("dispatchRetryable")).toBeUndefined();
+    expect((await next.get()).data()).toMatchObject({ status: "pending", attempts: 0, sequence: 2 });
+    expect((await third.get()).exists).toBe(false);
+    expect(await processShuttlePublicationDispatch(original.id, dispatch)).toEqual({ state: "exhausted" });
+    expect(dispatch).toHaveBeenCalledTimes(6);
+  });
+
+  it.each([
+    ["accepted with no run ID", {}],
+    ["accepted with a run ID", { runId: 52 }],
+    ["an ambiguous transport failure", new Error("fixture timeout")],
+    ["an ambiguous provider error", new ShuttleDispatchProviderError("workflow-dispatch", 503, "fixture")],
+  ])("keeps the shuttle request queued without a new generation after %s", async (_label, firstResult) => {
+    const { id, publication, original, next } = await seedShuttleRequest();
+    const dispatch = vi.fn<ShuttlePublicationDispatcher>().mockRejectedValue(rejected());
+    if (firstResult instanceof Error) dispatch.mockRejectedValueOnce(firstResult);
+    else dispatch.mockResolvedValueOnce(firstResult);
+    await runShuttleDispatchAttempts(original.id, dispatch, !(firstResult instanceof Error));
+    expect((await original.get()).get("rejectedAttempts")).toBe(5);
+    expect((await publication.get()).get("dispatchRetryable")).toBeUndefined();
+    await json(await retryShuttlePublication(id));
+    expect((await publication.get()).data()).toMatchObject({ state: "queued", dispatchSequence: 1 });
+    expect((await next.get()).exists).toBe(false);
+  });
+
+  it("does not replace the generation of a worker that claims the request during the final rejection", async () => {
+    const { id, publication, original, next } = await seedShuttleRequest();
+    const lease = { token: "fixture-worker", expiresAt: Date.now() + 60_000 };
+    const dispatch = vi.fn<ShuttlePublicationDispatcher>().mockImplementation(async () => {
+      if (dispatch.mock.calls.length === 6) await publication.update({ state: "processing", lease });
+      throw rejected();
+    });
+    await runShuttleDispatchAttempts(original.id, dispatch);
+    expect((await original.get()).get("rejectedAttempts")).toBe(6);
+    expect((await publication.get()).get("dispatchRetryable")).toBeUndefined();
+    await json(await retryShuttlePublication(id));
+    expect((await publication.get()).data()).toMatchObject({ state: "processing", dispatchSequence: 1, lease });
+    expect((await next.get()).exists).toBe(false);
+  });
+
+  it("accepts a new shuttle outbox document once and reconciles a lost event with real Firestore transactions", async () => {
+    const path = "/api/internal/shuttle-publication-dispatch";
+    const environment = {
+      PUBLIC_DATA_BACKEND: "firebase",
+      SHUTTLE_ADMIN_PUBLISH_ENABLED: "1",
+      SHUTTLE_ADMIN_DISPATCH_ENABLED: "1",
+      SHUTTLE_DISPATCH_TARGET: "staging",
+      SHUTTLE_DISPATCH_FIREBASE_PROJECT: PROJECT,
+      SHUTTLE_DISPATCH_OIDC_AUDIENCE: `${ORIGIN}${path}`,
+      SHUTTLE_DISPATCH_EVENT_SUBJECT: "100000000000000000001",
+      SHUTTLE_DISPATCH_RECONCILE_SUBJECT: "100000000000000000002",
+      SHUTTLE_DISPATCH_RECONCILE_JOB: "shuttle-reconcile-fixture",
+    };
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", undefined);
+    await json(await shuttleDispatch.POST(request(path, { method: "POST" })), 404);
+    for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value);
+    verifySchedulerOidc.mockReset().mockImplementation(async (incoming, config) =>
+      incoming.headers.get("authorization") === `Bearer ${config.subject}`);
+    dispatchWorkflow.mockReset().mockResolvedValue({ runId: 42 });
+
+    const first = "a".repeat(64);
+    const missed = "b".repeat(64);
+    const publication = (id: string) => db().collection(SHUTTLE_PUBLICATION_REQUESTS).doc(id);
+    const outbox = (id: string) => db().collection(SHUTTLE_PUBLICATION_OUTBOX).doc(`${id}-1`);
+    await db().runTransaction(async tx => {
+      for (const id of [first, missed]) {
+        tx.create(publication(id), { state: "queued", dispatchSequence: 1 });
+        createShuttlePublicationOutbox(tx, db(), id, 1, Date.now());
+      }
+    });
+    const headers = {
+      "ce-type": "google.cloud.firestore.document.v1.created",
+      "ce-specversion": "1.0",
+      "ce-source": `//firestore.googleapis.com/projects/${PROJECT}/databases/(default)`,
+      "ce-subject": `documents/${SHUTTLE_PUBLICATION_OUTBOX}/${first}-1`,
+      "authorization": `Bearer ${environment.SHUTTLE_DISPATCH_EVENT_SUBJECT}`,
+    };
+    const delivery = () => shuttleDispatch.POST(request(path, { method: "POST", headers }));
+    await json(await shuttleDispatch.POST(request(path, {
+      method: "POST", headers: { ...headers, authorization: `Bearer ${environment.SHUTTLE_DISPATCH_RECONCILE_SUBJECT}` },
+    })), 401);
+    await json(await shuttleDispatch.POST(request(path, {
+      method: "POST", headers: { ...headers, "ce-source": "//firestore.googleapis.com/projects/other/databases/(default)" },
+    })), 400);
+    vi.stubEnv("SHUTTLE_DISPATCH_TARGET", "production");
+    await json(await delivery(), 503);
+    vi.stubEnv("SHUTTLE_DISPATCH_TARGET", "staging");
+    expect(dispatchWorkflow).not.toHaveBeenCalled();
+
+    const events = await Promise.all([delivery(), delivery()]);
+    const results = await Promise.all(events.map(response => json(response)));
+    expect(results.map(result => result.state)).toEqual(expect.arrayContaining(["accepted", "waiting"]));
+    expect(dispatchWorkflow.mock.calls).toEqual([[first]]);
+    const firstAccepted = (await outbox(first).get()).data()!;
+    const queueWarningAt = Number(firstAccepted.createdAt) + 10 * 60_000;
+    const retryAt = Number(firstAccepted.dispatchedAt) + 12 * 60_000;
+    expect(firstAccepted).toMatchObject({
+      attempts: 1, status: "accepted", workflowRunId: 42,
+      dueAt: queueWarningAt, dispatchAfter: retryAt,
+    });
+
+    const reconcile = () => shuttleDispatch.POST(request(path, { method: "POST", headers: {
+      "x-cloudscheduler-jobname": environment.SHUTTLE_DISPATCH_RECONCILE_JOB,
+      authorization: `Bearer ${environment.SHUTTLE_DISPATCH_RECONCILE_SUBJECT}`,
+    } }));
+    expect(await json(await reconcile())).toMatchObject({ scanned: 1, failed: 0 });
+    expect(dispatchWorkflow.mock.calls).toEqual([[first], [missed]]);
+    await publication(missed).update({ state: "published" });
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(await json(await reconcile())).toMatchObject({ scanned: 0 });
+      expect(warning).not.toHaveBeenCalled();
+
+      // Age Firestore records without changing the SDK's clock or retry timers.
+      const acceptedAt = Date.now() - 10 * 60_000 - 1000;
+      const olderRetryAt = acceptedAt + 12 * 60_000;
+      await outbox(first).update({
+        createdAt: acceptedAt, dispatchedAt: acceptedAt,
+        dueAt: acceptedAt + 10 * 60_000, dispatchAfter: olderRetryAt,
+      });
+      await outbox(missed).update({ createdAt: acceptedAt, dueAt: acceptedAt + 10 * 60_000 });
+      const outcome = await json(await reconcile());
+      expect(outcome.results).toEqual(expect.arrayContaining([
+        { state: "waiting", queueWaitMs: expect.any(Number) }, { state: "done" },
+      ]));
+      if (!Array.isArray(outcome.results)) throw new Error("Missing reconciliation results");
+      const age = outcome.results.find(result => result.state === "waiting")?.queueWaitMs;
+      expect(age).toBeGreaterThanOrEqual(10 * 60_000);
+      expect(warning).toHaveBeenCalledExactlyOnceWith("[shuttle-publication-dispatch] queue-delayed", { queueWaitMs: age });
+      expect(dispatchWorkflow).toHaveBeenCalledTimes(2);
+      expect((await outbox(first).get()).data()).toMatchObject({ attempts: 1, dueAt: olderRetryAt });
+
+      expect(await json(await reconcile())).toMatchObject({ scanned: 0 });
+      expect(dispatchWorkflow).toHaveBeenCalledTimes(2);
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect((await outbox(missed).get()).data()).toMatchObject({ status: "done" });
+
+      await outbox(first).update({ attempts: 5, dueAt: Date.now() - 1 });
+      dispatchWorkflow.mockRejectedValueOnce(new Error("GitHub unavailable"));
+      expect(await json(await reconcile())).toMatchObject({
+        results: [{ state: "exhausted", attempts: 6, exhaustedNow: true }],
+      });
+      expect(error).toHaveBeenCalledExactlyOnceWith("[shuttle-publication-dispatch] attempts-exhausted");
+      expect(dispatchWorkflow).toHaveBeenCalledTimes(3);
+      expect((await outbox(first).get()).get("dueAt")).toBeUndefined();
+      expect(await json(await delivery())).toEqual({ state: "exhausted" });
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledTimes(1);
+    } finally {
+      warning.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it("freezes daily push copy and claims a duplicate scheduler slot only once in Firestore", async () => {
+    const slot = dailyPushSlotFromScheduleTime("2026-12-03T23:00:00Z");
+    if (!slot) throw new Error("Fixture should be a Friday 08:00 KST slot");
+    const now = Date.parse("2026-12-04T08:03:00+09:00");
+    const store = createDailyPushStore(db(), slot);
+    const payload = { title: "테스트 제목", body: "테스트 본문", dataVersion: "isolated-source-v1" };
+    await store.prepare(payload);
+    expect(await store.prepare({ ...payload, title: "재호출에서 생성한 문구" })).toEqual({ status: "prepared", payload });
+    const send = vi.fn(async () => "sent" as const);
+    const readSnapshot = vi.fn();
+    const buildCopy = vi.fn();
+    const dependencies = { now: () => now, store, send, readSnapshot, buildCopy };
+    const statuses = await Promise.all([runScheduledDailyPush(slot, dependencies), runScheduledDailyPush(slot, dependencies)]);
+    expect(statuses).toContain("sent");
+    expect(send).toHaveBeenCalledExactlyOnceWith(payload, slot);
+    expect(readSnapshot).not.toHaveBeenCalled();
+    expect(buildCopy).not.toHaveBeenCalled();
+    expect(await store.read()).toEqual({ status: "sent" });
+    expect(await runScheduledDailyPush(slot, { ...dependencies, now: () => now + 86_400_000 })).toBe("expired");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("persists an inquiry, lists it only for an authenticated administrator, and records status history", async () => {
     const input = { type: "bug", title: "로컬 문의 접수 시험", message: "실제 사용자에게 전달하지 않는 합성 문의입니다.", contact: "test@example.invalid", pageUrl: `${ORIGIN}/more/contact` };
     const { id } = await json<{ id: string }>(await contact.POST(request("/api/contact", { body: input })));

@@ -59,7 +59,7 @@ describe("daily notification dry-run", () => {
   });
 });
 
-describe("daily notification delivery failures", () => {
+describe("daily notification delivery results", () => {
   const stats = [{ category: "academic", count: 1, titles: ["Fixture notice"] }];
   const copy = {
     copy: { title: "Fixture summary", body: "Fixture notice" },
@@ -115,5 +115,45 @@ describe("daily notification delivery failures", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(logRecord).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { success: false, data: { tokensCount: 2, successCount: 2, failureCount: 0 } },
+    { success: true },
+    { success: true, data: { tokensCount: 2, successCount: 1, failureCount: 1 } },
+    { success: true, data: { tokensCount: 2, successCount: 1, failureCount: 0 } },
+    { success: true, data: { tokensCount: "2", successCount: 2, failureCount: 0 } },
+    { success: true, data: { tokensCount: 2.5, successCount: 2.5, failureCount: 0 } },
+    { success: true, data: { tokensCount: -1, successCount: -1, failureCount: 0 } },
+  ])("does not record success for an invalid or incomplete HTTP 200 response: %j", async result => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(result));
+    vi.stubGlobal("fetch", fetchMock);
+    const logRecord = vi.fn(async () => undefined);
+
+    await expect(runDailyNotificationJob(deliveryOptions(logRecord))).rejects.toThrow("전체 처리 완료를 확인하지 못했습니다");
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(logRecord).not.toHaveBeenCalled();
+    expect(console.log).not.toHaveBeenCalledWith("✅ 알림 발송 성공:", expect.anything());
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/^   - (전체 토큰|성공|실패):/));
+  });
+
+  it.each([
+    { success: true, data: { tokensCount: 2, successCount: 2, failureCount: 0 } },
+    { success: true, data: { tokensCount: 0, successCount: 0, failureCount: 0 } },
+    { success: true, alreadyProcessed: true, data: { tokensCount: 2, successCount: 2, failureCount: 0 } },
+  ])("records a fully accepted response: %j", async result => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(result));
+    vi.stubGlobal("fetch", fetchMock);
+    const logRecord = vi.fn(async () => undefined);
+
+    await expect(runDailyNotificationJob(deliveryOptions(logRecord))).resolves.toMatchObject({ dryRun: false });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(logRecord).toHaveBeenCalledOnce();
+    expect(console.log).toHaveBeenCalledWith("✅ 알림 발송 성공:", JSON.stringify(result, null, 2));
+    expect(console.log).toHaveBeenCalledWith(`   - 전체 토큰: ${result.data.tokensCount}`);
+    expect(console.log).toHaveBeenCalledWith(`   - 성공: ${result.data.successCount}`);
+    expect(console.log).toHaveBeenCalledWith(`   - 실패: ${result.data.failureCount}`);
   });
 });

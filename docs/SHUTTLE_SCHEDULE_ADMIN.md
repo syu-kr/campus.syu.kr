@@ -110,6 +110,16 @@
 4. **검증 후 활성 버전을 전환한다.** 관리자 발행과 자동 발행·복구 모두 준비 시 읽은 활성 manifest revision과 관리자 소유권 revision을 최종 Firestore 트랜잭션에서 확인한다. 관리자 요청은 처리 중인 작업의 인수 식별자와 미완료 상태, 변경 대상일 및 공휴일 자료의 유효기간도 확인한다. 활성 manifest 전환, 소유 ID·취소 상태와 그 revision, 요청의 활성 전환 기록, 감사 이력을 한 트랜잭션에서 저장한다. 공개 내용이 같고 소유 상태가 달라진 경우에는 기존 snapshot을 사용하면서 소유권과 발행 이력을 기록한다. 파일 업로드와 워크플로 호출은 재실행될 수 있는 트랜잭션 바깥에서 수행한다. 부분 업로드로 활성 버전을 바꾸지 않는다. [현재 snapshot 검증·활성화](../lib/server/public-data-storage.ts) · [Firestore 트랜잭션](https://firebase.google.com/docs/firestore/manage-data/transactions)
 5. **공개 확인은 활성 전환 기록을 기준으로 처리한다.** 응답 유실이나 작업 재개 시 요청 ID로 활성 전환 기록을 먼저 확인한다. 공개 확인 중 Firestore 활성 레코드를 직접 읽어 더 높은 revision과 다른 셔틀 내용이 확인되면 기존 요청을 `활성화 완료 · 후속 발행으로 대체됨`으로 종료한다. 비셔틀 자료만 바뀐 경우에는 기존 요청의 동일 셔틀 내용 공개 확인을 계속한다. Firestore의 셔틀 내용은 같고 공개 CDN 응답만 이전 내용을 반환하면 `공개 확인 지연` 상태에서 조회를 재시도한다. 활성 전환이 기록된 요청은 상태 조회나 재시도로 다시 활성화하지 않는다.
 
+### GitHub 작업 요청 및 복구
+
+`SHUTTLE_ADMIN_DISPATCH_ENABLED=1`을 적용하면 승인과 관리자 재시도는 `shuttle_admin_dispatch_outbox/{요청ID}-{시퀀스}`를 발행 요청과 같은 Firestore 트랜잭션에 만든다. Firestore 생성 이벤트는 전달 문서의 경로를 릴레이에 알린다. 릴레이는 해당 요청 세대와 상태를 확인하고, 운영자가 지정한 GitHub App의 단일 저장소 `Actions: write` 설치 토큰으로 승인된 워크플로에 요청 ID를 보낸다. 운영 대상은 `syu-kr/campus.syu.kr`의 `main`과 `publish-shuttle-admin.yml`이다.
+
+릴레이는 60초간 전달 작업을 인수하고 일시 실패 시 15초부터 간격을 두고 재시도한다. GitHub 접수 후 12분이 지나도 요청이 남아 있으면 재시도 대상으로 되돌린다. 최대 6회 뒤에는 `exhausted`를 기록하며 기존 GitHub 예약·수동 작업이 원본 요청을 계속 처리할 수 있다. 독립적인 정합성 점검은 가장 이른 처리 예정 문서부터 한 번에 최대 10개를 처리한다. 중복 실행의 활성 전환은 기존 발행 작업의 요청 인수와 활성 revision 검사로 제어한다. 되돌릴 때는 발행 요청을 보존한 채 릴레이 플래그와 외부 트리거를 끈다. 기존 GitHub 예약·수동 작업은 이전 버전 요청까지 검사한다.
+
+릴레이의 `dispatchAgeMs`와 전달 문서의 `workflowRunId`로 접수부터 GitHub의 요청 수락까지를 확인하고, GitHub 실행 생성 시각과 개별 작업의 `started_at` 기록으로 공용 발행 그룹의 대기를 분리한다. `oldestDueAgeMs`는 정합성 점검이 읽은 최대 10건의 최장 경과 시간이다. 전체 적체는 전달 문서 중 `pending`·`accepted` 상태의 `createdAt`과 `dueAt`을 함께 확인하고 `exhausted` 증가를 별도로 추적한다. 작업의 `claimed`, `activated`, 최종 상태 로그를 대조하면 작업 인수부터 활성 전환 및 공개 확인까지의 시간을 확인할 수 있다. 활성화 시각은 Firestore 발행 이력의 `createdAt`으로 확인한다.
+
+스테이징은 별도 GitHub 저장소의 `main`과 그 저장소의 전용 GitHub App 설치를 사용한다. 저장소에서 `SHUTTLE_PUBLICATION_STAGING=1`, `SHUTTLE_STAGING_FIREBASE_PROJECT`, `SHUTTLE_STAGING_PUBLIC_DATA_STORAGE_BUCKET`, `SHUTTLE_STAGING_PUBLIC_ORIGIN`을 지정하고 `SHUTTLE_STAGING_FIREBASE_SERVICE_ACCOUNT`를 등록한다. 프로젝트는 `syu-shuttle-staging-`으로 시작하며 자격 증명의 프로젝트와 기본 Storage 버킷이 일치해야 한다. `workflow_dispatch`에서 요청 ID를 넘기면 최신 `main`의 성공한 push CI를 확인한 뒤 스테이징 공개 URL에서 시간표 버전을 확인한다.
+
 ## 7. 공개 반영과 장애 동작
 
 - 셔틀 상세, 홈, ETA와 위치 수집은 같은 버전으로 고정한 시간표·달력 묶음을 사용한다. 홈 클라이언트의 개별 시간표 조회는 묶음으로 교체한다. 실제 운행계획은 KST 날짜·노선·출발지별 유효 출발편, 운휴·공식 예외, 공휴일 판정과 그 유효기간으로 결정한다. 공지 ID가 같아도 출발편이 달라지면 해당 운행계획의 버전이 달라진다. 셔틀 파일 두 개가 그대로여도 공휴일 갱신이나 자료의 유효기간 경과로 운행 가능 여부가 바뀔 수 있다. 호환성을 비교할 때는 영향받는 노선·출발지의 실제 계획을 사용한다. [홈 클라이언트](../app/features/home/M3HomeOverview.tsx) · [셔틀 데이터](../lib/server/shuttle-service-data.ts) · [공휴일 판정](../lib/public-holidays.ts)

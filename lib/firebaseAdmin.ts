@@ -14,6 +14,7 @@ export function initializeFirebaseAdmin() {
   const serviceAccount = JSON.parse(serviceAccountJson);
 
   return initializeApp({
+    projectId: serviceAccount.project_id ?? serviceAccount.projectId,
     credential: cert(serviceAccount),
   });
 }
