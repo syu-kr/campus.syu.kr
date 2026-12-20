@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { getBuildingById, categoryColors, type FacilityLocation } from "../lib/mapData";
+import { getBuildingById, categoryColors, type FacilityLocation, type Floor } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 import { Badge } from "@/app/components/Badge";
@@ -46,7 +46,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
       ]),
     ])),
   } : {});
-  const [expandedFloors, setExpandedFloors] = useState<Set<number>>(
+  const [expandedFloors, setExpandedFloors] = useState<Set<Floor["floor"]>>(
     new Set(building?.floors.map((floor) => floor.floor) ?? []),
   );
 
@@ -66,7 +66,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
     );
   }
 
-  const toggleFloor = (floor: number) => {
+  const toggleFloor = (floor: Floor["floor"]) => {
     const newSet = new Set(expandedFloors);
     if (newSet.has(floor)) {
       newSet.delete(floor);
@@ -95,22 +95,11 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
             >
               {fixedName ?? translation.text("name", building.name)}
             </h2>
-            <p className="text-sm text-neutral-600 mt-1">
-              {formatMapCountSummary(
-                building.floors.length,
-                building.floors.reduce(
-                  (acc, f) => acc + f.facilities.length,
-                  0,
-                ),
-                locale,
-                text,
-              )}
+            <p lang={locale} className="text-sm text-neutral-600 mt-1">
+              {formatMapCountSummary(building.floors, locale, text)}
             </p>
           </div>
         </div>
-        {!building.floors.length && (
-          <p lang={locale} className="mt-3 text-sm text-neutral-600">{text.noFacilityInfo}</p>
-        )}
         {building.id === "grand-auditorium" && (
           <Link
             href={localizePath("/campus/chapel-seats", locale)}

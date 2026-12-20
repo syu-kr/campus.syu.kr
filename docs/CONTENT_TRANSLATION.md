@@ -5,8 +5,8 @@
 ## 사용자 흐름과 허용 범위
 
 - English 진입 시 표시된 한국어 공개 문구를 기존 제목·본문·목록 위치에 교체한다. 글별 버튼이나 번역문을 덧붙이는 박스는 사용하지 않는다. 한국어로 돌아가면 원문을 표시한다.
-- 캠퍼스 지도는 `app/campus/map/data/buildings.json`에서 건물 40개와 시설 378개의 한국어 원문 `name`과 검토한 영문명 `nameEn`을 함께 관리한다. 제1·2·3과학관 90개와 나머지 23개 건물의 288개를 포함한다. 지도 핀, 인접 건물 목록, 검색 결과, 상세 패널은 영문명에 `lang="en"`을 적용하고 자동 번역 요청에서 제외한다. 건물명과 같은 이름의 시설도 해당 층을 검색할 수 있다. 변경 시 양쪽 이름과 호실·수량을 함께 검토한다.
-- 시설 목록이 비어 있는 13개 층의 ‘정보가 없습니다’와 층 자료가 없는 SAY 별동에는 언어별 안내 문구를 표시한다. 실제 층이나 시설을 추정해서 추가하지 않는다. 새 영문명이 없는 항목과 실제로 표시되는 별도 설명에는 기존 자동 번역을 유지한다.
+- 캠퍼스 지도는 `app/campus/map/data/buildings.json`에서 건물 40개와 시설 490건의 한국어 원문 `name`과 검토한 영문명 `nameEn`을 함께 관리한다. 과학관 90건과 기존 23개 건물 288건에 [11개 건물의 112건](#캠퍼스-지도-시설-보완-근거)을 추가했다. 지도 핀, 인접 건물 목록, 검색 결과, 상세 패널은 영문명에 `lang="en"`을 적용하고 자동 번역 요청에서 제외한다. 건물명과 같은 이름의 시설도 해당 층을 검색할 수 있다. 변경 시 양쪽 이름과 호실·수량을 함께 검토한다.
+- 추가분 중 층 번호가 확인된 102건은 숫자, 지하만 확인된 1건은 `basement`, 건물만 확인된 9건은 `unassigned`로 구분한다. 층 미확인 항목은 시설 수에만 포함한다. 시설 근거가 없는 세 건물은 빈 배열과 언어별 안내를 사용한다. 새 영문명이 없는 항목과 실제로 표시되는 별도 설명에는 기존 자동 번역을 유지한다.
 - [국문 캠퍼스 지도](https://www.syu.ac.kr/about-sahmyook/college-guide/campusmap/)와 [영문 캠퍼스 지도](https://www.syu.ac.kr/eng/student-life/campus-map/)를 참고하고 백주년기념관, 제1실습관, 목공실습실 등은 3D 산책의 명칭을 따랐다. [박물관 자체 층별 안내](https://www.syu.ac.kr/museum/museum-introduction/floor-guide/)와 다른 5층 특별전시실 등은 앱에 수록된 원문을 기준으로 옮겼다. 현재 입주나 시설 운영 여부를 보증하지 않는다.
 - 제1실습관 ‘전기저자기초실습실’은 전기·전자 기초 실습실, ‘마케트로닉스실험실’은 메카트로닉스 실험실, 디자인관 ‘컴퓨터크래픽디자인실’은 컴퓨터 그래픽 디자인실로 해석했다. 제1실습관 5층 일부 입주사와 드림케팅·프랜들리 등의 상호, 옛 연구소와 인명 기념 시설의 공식 영문을 확인하기 어려운 경우에는 음역이나 설명식 표기를 썼다.
 - 명칭은 [학교 지도](https://www.syu.ac.kr/eng/student-life/campus-map/), [학교 연혁](https://www.syu.ac.kr/eng/about-sahmyook/history-of-sahmyook/), [의명신경과학연구소](https://www.syu.ac.kr/rnd/research-academic-department/research-institute/uimyung-research-institute-for-neuroscience/) 등을 참고했다. 지도 원문의 ‘식품여양학과’는 [식품영양학과](https://www.syu.ac.kr/eng/department-of-food-nutrition/)로, ‘역제학연구실’은 [약제학 수업 자료](https://www.syu.ac.kr/wp-content/uploads/2020/01/수강편람_2020-1학기_20200130일-기준.pdf#page=157)와 같은 층의 생물약제학연구실을 고려해 약제학연구실로 해석했다. `WithBio`와 `Myuboda Co., Ltd.`는 공식 영문 상호가 확인되지 않아 안내용으로 표기했다. 한국어 원문과 층·호실은 유지한다.
@@ -19,6 +19,25 @@
 - 공지 카드에서 대상·키워드와 홈 미리보기의 신청 방법은 사용자가 세부 정보를 펼칠 때 요청한다. 홈의 제목은 요약·마감일과 분리해 한쪽의 번역 한도 초과가 다른 쪽의 캐시 사용을 막지 않게 한다.
 
 Google Translate가 이 기능의 번역을 제공한다. [Cloud Translation](https://cloud.google.com/translate) · [귀속 요구사항](https://docs.cloud.google.com/translate/attribution) · [배지 출처](../public/brand/google-translate/README.md).
+
+## 캠퍼스 지도 시설 보완 근거
+
+기존의 빈 1층 표시 13곳과 SAY 별동을 [학교 캠퍼스맵](https://www.syu.ac.kr/about-sahmyook/college-guide/campusmap/)과 [학교 안내도 26쪽](https://www.syu.ac.kr/wp-content/uploads/2024/06/삼육대학교_BR2024_국문-펼침.pdf#page=26)으로 구분한 뒤 아래 자료로 대조했다. 표의 건수는 지도에 표시하는 시설 행 수다. 같은 종류의 시설이 여러 층에 있으면 층마다 세고 같은 층의 연습실·객실 묶음은 한 건으로 센다. 영문 공식 명칭을 찾지 못한 경우 안내용 번역을 썼다.
+
+| 건물 | 추가 | 층·호실과 근거 |
+| --- | ---: | --- |
+| [에덴관](https://www.syu.ac.kr/dorm/eden/) | 29 | 지하 체력단련실, 1·3층 패밀리룸, 1~5층 공용시설. 택배함의 층별 구분은 위치를 뜻하지 않아 택배보관실·독서실·그룹토의실·휴게실은 층 미확인으로 표시했다. |
+| [시온관](https://www.syu.ac.kr/dorm/zion/) | 36 | [지하 1층 공사](https://www.syu.ac.kr/blog/입찰공고-제2025-20-01호-삼육대학교-시온관-지하-1층-환경개/)와 [생활교육원 안내](https://www.syu.ac.kr/dorm/2026-생활교육원-안내-책자/)의 숨터, 1층 독서실·그룹토의실·손님방, 2~5층 휴게실·세탁시설 등. 당구장·탁구장은 층 미확인이다. |
+| [살렘관](https://www.syu.ac.kr/dorm/salem/) | 15 | 지하 1층 로비·손님방, 1~4층 독서실, 1·2·4층 휴게실, 지하와 5층 세탁실 등. 예배실은 층 미확인이다. |
+| [브니엘관](https://www.syu.ac.kr/dorm/peniel/) | 16 | 지하 로비·예배실·공용시설과 층별 독서실·휴게실·세탁실. [입사 안내](https://www.syu.ac.kr/dorm/2026-2-생활교육원-입사-신청-안내/)에 따라 여학생생활관으로 표시하고 이전 명칭도 검색할 수 있게 했다. |
+| 로뎀관, 식품영양학과 실습실 | 3씩 | [학교 손님방 안내](https://www.syu.ac.kr/school-life/accommodation-guide/)의 로뎀관 A동 101~104·201~204호, 식영실습관 103·201~204호. 공용 주방은 각 건물의 층 미확인 항목이다. 시온관 103~106호와 살렘관 B104~B106호도 같은 자료를 적용했다. |
+| SAY 별동 | 1 | 음악학과 [공사](https://www.syu.ac.kr/music/음악학과-new-연습실-공사현장/)·[완공](https://www.syu.ac.kr/music/음악학과-신규-연습실-완공/) 안내에서 음악관 정문 앞 SAY 교회 지하 연습실 5실을 확인했다. 지하 층 번호는 특정하지 않았다. 다목적관 1층 SAY는 별개로 유지했다. |
+| 온실 | 5 | [학교 연혁 자료 125~126쪽](https://www.syu.ac.kr/wp-content/uploads/2018/07/syu100years_06.pdf#page=125), [학과 사무실](https://www.syu.ac.kr/envdh/department-introduction/assistant/) 101-1호, [대학원 수강편람 32쪽](https://www.syu.ac.kr/wp-content/uploads/2025/07/대학원_수강편람_2025-2학기25.07.24기준.pdf#page=32) 204·301·302호. [전형고사장](https://www.syu.ac.kr/grad/2026학년도-후기-모집-삼육대학교-대학원-전형고사장-안/)의 204호 표기는 한 실로 합쳤다. |
+| 실험동물실, 목공실습실 | 1씩 | 학교 안내도 20·21번과 단층 건물 자료에서 확인된 건물 용도만 1층에 표시했다. 별도 호실이나 [제1실습관 메이커스페이스](https://www.syu.ac.kr/makerspace/introduction/greetings/)는 추가하지 않았다. |
+| [학생상담센터](https://www.syu.ac.kr/slcc/about/location/) | 2 | 후문 구 뉴스타트 B동의 [SU인권센터 양성평등팀 103호](https://www.syu.ac.kr/humanrights/consultation-and-reporting/reporting-and-case-handling-procedures/), [학교 공지](https://www.syu.ac.kr/blog/category/syu-board/notice-syu-board/campus-notice/page/34/)의 2층 [집단상담실](https://www.syu.ac.kr/slcc/2024/01/02/학생상담센터-방학-중-집단상담프로그램-운영-안내/). 공지 이후의 이전 여부는 확인되지 않았다. |
+| 외국인교수사택, 어린이집 아름동·다움동 | 0 | 학교 안내도 8·28·31번과 [보육포털](https://iseoul.seoul.go.kr/homepage/sisulInfo/sisulInfo.do?stCode=11350000647)에서 사택 공용시설이나 반별 공간의 동·층별 배치를 확인할 수 없어 기존의 빈 1층 표시를 제거했다. |
+
+생활관은 [2026 생활교육원 책자 32~35쪽](https://syu.ac.kr/brochure/2026SU-MVPRC/)과 [시온관·에덴관 1층 학생 조리공간 도면](https://www.syu.ac.kr/blog/견적공고2026-02-01-삼육대학교-시온관-에덴관-1층-학생-조리/)도 대조했다. 공사 도면만으로 시설 운영이나 일반인 출입을 보장하지 않는다.
 
 ## 검수 서비스 공지
 

@@ -1,5 +1,5 @@
 import type { Dictionary, Locale } from "@/lib/i18n";
-import { getBuildingById } from "./mapData";
+import { getBuildingById, type Floor } from "./mapData";
 
 type MapDictionary = Dictionary["pages"]["map"];
 
@@ -8,10 +8,12 @@ export function getEnglishBuildingName(id: string, locale: Locale) {
 }
 
 export function formatMapFloor(
-  floorNumber: number,
+  floorNumber: Floor["floor"],
   locale: Locale,
   text: MapDictionary,
 ) {
+  if (floorNumber === "basement") return text.basementArea;
+  if (floorNumber === "unassigned") return text.unconfirmedFloor;
   if (locale === "ko") {
     if (floorNumber < 0) {
       return `${text.basementFloor}${Math.abs(floorNumber)}${text.floorSuffix}`;
@@ -28,16 +30,20 @@ export function formatMapFloor(
 }
 
 export function formatMapCountSummary(
-  floors: number,
-  facilities: number,
+  groups: Floor[],
   locale: Locale,
   text: MapDictionary,
 ) {
+  if (!groups.length) return text.noFacilityInfo;
+  const floors = groups.filter(group => group.floor !== "unassigned").length;
+  const facilities = groups.reduce((sum, group) => sum + group.facilities.length, 0);
   if (locale === "ko") {
     return `${text.totalPrefix} ${floors}${text.floorsUnit} · ${facilities}${text.facilitiesUnit}`;
   }
 
-  return `${text.totalPrefix} ${floors} ${text.floorsUnit} · ${facilities} ${text.facilitiesUnit}`;
+  const floorUnit = floors === 1 ? text.floorUnit : text.floorsUnit;
+  const facilityUnit = facilities === 1 ? text.facilityUnit : text.facilitiesUnit;
+  return `${text.totalPrefix} ${floors} ${floorUnit} · ${facilities} ${facilityUnit}`;
 }
 
 export function getFacilityCategoryLabel(
