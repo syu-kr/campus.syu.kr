@@ -8,6 +8,7 @@ import { HomePageSkeleton } from "@/app/components/PageLoadingSkeletons";
 import { HomeDashboardClient } from "@/app/features/home/HomeDashboardClient";
 import { HomeSearchBar } from "@/app/features/home/HomeSearchBar";
 import { getHomePublicData } from "@/lib/server/home-public-data";
+import { homeNoticeSeeds } from "@/lib/server/home-notices";
 import { measureHomeTask, traceHomeData } from "@/lib/server/home-performance";
 import { getKoreaNow } from "@/lib/home";
 import { getAllServiceNotices } from "@/lib/serviceNotices";
@@ -70,7 +71,7 @@ async function DeferredHomeContent({ content }: { content: ReturnType<typeof Hom
 
 async function HomeContent() {
   const [
-    initialData,
+    { initialAnnouncements, ...initialData },
     serviceNoticeResult,
     initialBanners,
   ] = await traceHomeData("home", () => Promise.all([
@@ -86,7 +87,7 @@ async function HomeContent() {
     <Activity mode="visible">
       <HomeDashboardClient
         {...initialData}
-        initialServiceNotices={serviceNoticeResult.items}
+        {...homeNoticeSeeds(initialAnnouncements, serviceNoticeResult.items)}
         initialServiceNoticesFailed={serviceNoticeResult.failed}
         initialBanners={initialBanners}
         initialNowIso={getKoreaNow().toISOString()}

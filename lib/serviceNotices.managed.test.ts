@@ -11,6 +11,36 @@ const now = Date.parse("2026-10-26T12:00:00Z");
 beforeEach(() => { records.read.mockReset().mockResolvedValue([]);vi.spyOn(Date, "now").mockReturnValue(now); });
 afterEach(() => { vi.restoreAllMocks();vi.unstubAllEnvs(); });
 
+it("rechecks managed visibility, failures and recovery over warm deployed repository lists", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("VERCEL", "1");
+  const [seed] = await getRepositoryManagedContent();
+  if (seed.draft.kind !== "notice") throw new Error("Expected notice fixture");
+  const publication = { ...seed.draft, title: "Published", english: undefined,
+    startsAt: new Date(now).toISOString(), endsAt: new Date(now + 1000).toISOString() };
+  const updated = { ...seed, source: "database", published: publication, draft: { ...publication, title: "Private" } };
+  for (const locale of ["ko", "en"] as const) {
+    const find = async () => (await getAllServiceNotices(locale)).find(item => item.slug === seed.id);
+    records.read.mockResolvedValue([]);
+    const original = await find();
+    expect(original).toBeDefined();
+    records.read.mockResolvedValue([updated]);
+    vi.mocked(Date.now).mockReturnValue(now - 1);
+    expect(await find()).toBeUndefined();
+    vi.mocked(Date.now).mockReturnValue(now);
+    expect((await find())?.title).toBe("Published");
+    vi.mocked(Date.now).mockReturnValue(now + 1000);
+    expect(await find()).toBeUndefined();
+    vi.mocked(Date.now).mockReturnValue(now);
+    records.read.mockResolvedValue([{ ...updated, archived: true }]);
+    expect(await find()).toBeUndefined();
+    records.read.mockRejectedValueOnce(new Error("store unavailable"));
+    await expect(find()).rejects.toThrow("store unavailable");
+    records.read.mockResolvedValue([]);
+    expect(await find()).toEqual(original);
+  }
+});
+
 it("loads the repository seeds independently and keeps all original public identities", async () => {
   const seeds = await getRepositoryManagedContent();
   expect(seeds).toHaveLength(21);expect(records.read).not.toHaveBeenCalled();

@@ -26,7 +26,8 @@ vi.mock("@/lib/serviceNotices", () => readers);
 vi.mock("@/lib/server/public-managed-content", () => ({ getPublicBanners: vi.fn(async () => []) }));
 vi.mock("@/lib/server/public-data-storage", () => ({ publicDataFirebaseEnabled: () => process.env.PUBLIC_DATA_BACKEND === "firebase" }));
 vi.mock("@/lib/server/home-data", () => ({ ...readers, ...overviewReaders }));
-vi.mock("@/lib/home", () => ({
+vi.mock("@/lib/home", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/home")>(),
   getKoreaNow: () => new Date("2026-10-19T00:00:00.000Z"),
 }));
 vi.mock("@/app/features/home/HomeDashboardClient", () => ({ HomeDashboardClient: () => null }));
@@ -36,6 +37,8 @@ vi.mock("@/app/components/PageLoadingSkeletons", () => ({ HomePageSkeleton: () =
 import { HomePageSkeleton } from "@/app/components/PageLoadingSkeletons";
 import { HomeDashboardClient } from "@/app/features/home/HomeDashboardClient";
 import { HomeSearchBar } from "@/app/features/home/HomeSearchBar";
+import { getHomeNotices } from "@/lib/home";
+import type { Announcement, ServiceNotice } from "@/types";
 
 let Home: typeof import("./page").default;
 let revalidate: number;
@@ -117,6 +120,35 @@ it("keeps campus data available when the managed service notice store fails", as
     initialAnnouncements: initialProps.initialAnnouncements,
     initialSchedules: initialProps.initialSchedules,
   });
+});
+
+it.each(["firebase", ""])("sends only home card candidates without changing either tab (%s)", async backend => {
+  vi.stubEnv("PUBLIC_DATA_BACKEND", backend);
+  // A pinned item can precede recent notices in the source, including ties.
+  const announcements: Announcement[] = Array.from({ length: 12 }, (_, i) => ({
+    id: String(i), category: "academic", author: "SYU", title: String(i), content: "본문",
+    date: i < 8 ? "2026.10.01" : "2026.10.17", isPinned: i === 0, isImportant: false,
+  }));
+  const services: ServiceNotice[] = Array.from({ length: 21 }, (_, i) => ({
+    id: String(i), slug: "service-" + i, title: "공지 " + i, excerpt: "요약", author: "SYU",
+    date: i < 6 ? "2026-10-18T03:00:00Z" : "2026-10-01",
+    ...(i < 3 ? { endsAt: "2026-10-19T00:00:00Z" } : {}),
+  }));
+  readers.getAnnouncementSummary.mockResolvedValue(announcements);
+  readers.getAllServiceNotices.mockResolvedValue(services);
+  const child = Home().props.children[1].props.children;
+  const content = await child.type(child.props);
+  const { initialAnnouncements: cards, initialServiceNotices: notices } = content.props.children.props;
+  expect(readers.getAnnouncementSummary).toHaveBeenCalledWith(12);
+  expect(cards).toEqual(announcements.slice(8, 11));
+  expect(notices).toEqual(services.slice(0, 6));
+  expect(notices.slice(0, 3)).toEqual(services.slice(0, 3));
+  for (const time of ["2026-10-18T23:59:59Z", "2026-10-19T00:00:00Z"]) {
+    const visible = (item: ServiceNotice) => !item.endsAt || Date.parse(time) < Date.parse(item.endsAt);
+    expect(getHomeNotices(cards, notices.filter(visible))).toEqual(getHomeNotices(announcements, services.filter(visible)));
+    expect(getHomeNotices(cards, [])).toEqual(getHomeNotices(announcements, []));
+    expect(getHomeNotices([], notices.filter(visible))).toEqual(getHomeNotices([], services.filter(visible)));
+  }
 });
 
 it("keeps search independent while resolving required and overview server reads", async () => {
