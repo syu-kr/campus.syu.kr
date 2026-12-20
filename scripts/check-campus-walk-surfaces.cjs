@@ -16,7 +16,7 @@ const { outdoorPaths } = walk("walkOutdoor");
 const { terrainHeight } = walk("terrain");
 const { walkingGroundHeight } = walk("walkSurface");
 const asphaltPattern = walk("pavementFinish").pavingAlong("asphalt", { x: 0, z: 0 }).pattern;
-const { positions, ranges } = walk("scene").createScene();
+const { positions, colors, ranges } = walk("scene").createScene();
 const cuts = [
   ["complexSunken", walk("complexSunkenEntrance").complexSunkenOpening],
   ["garage", walk("danielParkingEntrance").danielParkingOpening],
@@ -92,15 +92,67 @@ function previousSurface(hits, foot) {
   return top;
 }
 
-function blockedAt(x, z) {
+function approachCount(x, z) {
   // Probe local contact only. A clear point does not prove route connectivity.
-  return [[0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]].every(([dx, dz]) => {
+  return [[0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]].filter(([dx, dz]) => {
     const to = moveOnCampus({ x: x - dx, z: z - dz }, dx, dz);
-    return Math.hypot(to.x - x, to.z - z) > 1e-6;
-  });
+    return Math.hypot(to.x - x, to.z - z) <= 1e-6;
+  }).length;
 }
 
 const mm = m => Math.round(m * 1000);
+
+// Surveyed marks only. The RGB values are from the shaded mesh, not a
+// screenshot. The final two optional values are projected stroke widths
+// and lengths in mm where different markings share the same material.
+// Each per-road count is an independent regression expectation.
+const markings = [
+  ["gate-stop", "roadApproaches.ts:181", { R1: 2, R2: 2 }, 52, "f8f1e1"],
+  ["gate-stripes", "roadApproaches.ts:190", { R2: 10 }, 55, "f8f1e1"],
+  ["gate-exit-stop", "roadApproaches.ts:94", { R8: 1 }, 54, "f8f1e1"],
+  ["gate-arrows", "roadApproaches.ts:95", { R31: 13 }, 54, "f8f1e1 faf3e3"],
+  ["rotary-splitter", "avenue.ts:184", { R12: 5, R18: 4, R23: 1 }, 52, "dab349"],
+  ["rotary-arrows", "avenue.ts:161", { R12: 4, R18: 13 }, 52, "e7e3d8"],
+  ["rotary-east-stripes", "avenue.ts:152", { R23: 8 }, 52, "e7e3d8"],
+  ["rotary-north-stripes", "avenue.ts:149", { R24: 9 }, 52, "dab349"],
+  ["rotary-stop", "avenue.ts:176", { R33: 2 }, 52, "e6e3d7"],
+  ["science2-splitter", "scienceTwoRotary.ts:132", { R13: 3, R23: 3 }, 69, "deb24b"],
+  ["science2-arrow", "scienceTwoRotary.ts:67", { R13: 6 }, 69, "e5e2d9"],
+  ["science2-crossing", "scienceTwoRotary.ts:138", { R27: 6 }, 69, "e5e2d9"],
+  ["gym-hatch", "eastParking.ts:360", { R14: 1 }, 56, "dfb24b"],
+  ["accessible-bay", "eastParking.ts:168", { R20: 1, R21: 1 }, 63, "e2e1d6", 110],
+  ["accessible-symbol", "eastParking.ts:187", { R20: 2 }, 63, "e2e1d6", 130, [450, 500]],
+  ["accessible-aisle", "eastParking.ts:192", { R20: 2, R21: 4 }, 63, "e2e1d6", 130, [1000, 5000]],
+  ["parking-row", "eastParking.ts:343", { R20: 1, R27: 2 }, 62, "e1ddd2"],
+  ["student-turn", "eastParking.ts:232", { R23: 1 }, 67, "e2e1d6"],
+  ["museum-stop", "museumLane.ts:53", { R23: 2 }, 69, "eeeadf", 280],
+  ["museum-diamond", "museumLane.ts:40", { R23: 4 }, 69, "eeeadf", 130],
+  ["science3-divider", "scienceThreeParking.ts:53", { R23: 89 }, 53, "edb837"],
+  ["science3-crossing", "scienceThreeParking.ts:195", { R23: 9 }, 53, "e3e1d7"],
+  ["science3-stop", "scienceThreeParking.ts:57", { R23: 2 }, 53, "eae7df"],
+  ["library-stripes", "libraryRoad.ts:45", { R24: 8, R28: 8, R29: 8 }, 63, "e4b845 edead9"],
+  ["library-divider", "libraryRoad.ts:95", { R24: 20 }, 59, "e2b04b"],
+  ["library-hatch", "eastParking.ts:353", { R27: 3 }, 56, "e2e1d6"],
+  ["shuttle-stripes", "shuttleStop.ts:217", { R27: 6 }, 54, "e3b83e"],
+  ["shuttle-hatch", "shuttleStop.ts:219", { R27: 2 }, 56, "f2ecd4"],
+  ["shuttle-transverse", "shuttleStop.ts:210", { R27: 2 }, 56, "e5e2d3"],
+  ["west-cells", "westParking.ts:85", { R27: 3 }, 62, "e7e3da"],
+];
+
+function roadMarking(row, i) {
+  const rgb = colors.slice(i, i + 3).reduce((sum, channel) => sum * 256 + channel, 0)
+    .toString(16).padStart(6, "0");
+  const edge = (a, b) => mm(Math.hypot(positions[a] - positions[b], positions[a + 2] - positions[b + 2]));
+  const [width, length] = [edge(i, i + 3), edge(i + 3, i + 6), edge(i + 6, i)].sort((a, b) => a - b);
+  const match = markings.find(([, , counts, y, inks, stroke, span]) =>
+    counts[row.key] && row.surfaceMm === y && inks.split(" ").includes(rgb) &&
+    (!stroke || width === stroke) && (!span || (length >= span[0] && length <= span[1])));
+  if (!match) return false;
+  row.marking = match[0];
+  row.source = match[1];
+  return true;
+}
+
 const threshold = 50;
 const flagged = [];
 function sample(key, station, x, z) {
@@ -119,7 +171,8 @@ function sample(key, station, x, z) {
     row.reason = reason;
     return reason;
   };
-  if (blockedAt(x, z)) return mark("blocked");
+  row.approaches = approachCount(x, z);
+  if (!row.approaches) return mark("blocked");
   // The renderer clips the ground inside these openings. Compare the exposed
   // tread or landing to the walking height rather than the pavement above it.
   let top;
@@ -135,14 +188,14 @@ function sample(key, station, x, z) {
   row.correctedMm = mm(top.y - foot);
   if (cut) return mark(Math.abs(row.correctedMm) <= threshold ? "cut" : "review");
   if (legacy?.finish === "greenery" && Math.abs(row.correctedMm) <= threshold) return mark("foliage");
-  // Untagged markings may be drawn over an asphalt strip. Keep the visible
-  // paint and the higher of the tagged asphalt triangles as separate readings.
+  // Asphalt under an unidentified surface is not enough to dismiss a height
+  // discrepancy. Only registered paint can use the underlying road reading.
   if (!top.pattern && ["ground", "terrain"].includes(top.layer)) {
     const asphalt = hits.filter(h =>
       h.pattern === asphaltPattern && h.y <= top.y && ["ground", "terrain"].includes(h.layer));
     if (asphalt.length) {
       row.belowMm = mm(Math.max(...asphalt.map(h => h.y)) - foot);
-      if (Math.abs(row.belowMm) <= threshold) return mark("overlay");
+      if (Math.abs(row.belowMm) <= threshold && roadMarking(row, top.i)) return mark("overlay");
     }
   }
   return mark("review");
@@ -168,6 +221,12 @@ for (const { key, points } of lines) {
 }
 
 const samples = Object.values(totals).reduce((a, b) => a + b, 0);
+const overlays = {};
+for (const { key, marking } of flagged) {
+  if (!marking) continue;
+  const counts = overlays[marking] ??= {};
+  counts[key] = (counts[key] ?? 0) + 1;
+}
 if (process.argv.includes("--check")) {
   assert.equal(summary.length, 69);
   assert.equal(totals.missing ?? 0, 0);
@@ -176,10 +235,14 @@ if (process.argv.includes("--check")) {
   assert(flagged.some(row => row.key === "R27" && row.reason === "foliage"));
   assert.equal(totals.review, 0, "unresolved paving heights: " +
     JSON.stringify(summary.filter(line => line.review)));
+  for (const [name, , expected] of markings) {
+    assert.deepEqual(overlays[name], expected, "changed road markings: " + name);
+  }
   for (const row of flagged) {
+    if (row.reason === "overlay") assert.equal(row.approaches, 4, JSON.stringify(row));
     if (row.reason !== "blocked") assert(Math.abs(row.correctedMm) <= 80, JSON.stringify(row));
   }
 }
-const report = { thresholdMm: threshold, samples, flagged: flagged.length, totals, summary };
+const report = { thresholdMm: threshold, samples, flagged: flagged.length, totals, summary, overlays };
 if (process.argv.includes("--details")) report.details = flagged;
 console.log(JSON.stringify(report, null, 2));
