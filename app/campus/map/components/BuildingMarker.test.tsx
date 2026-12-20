@@ -29,5 +29,12 @@ it("escapes translated info-window HTML and retains marker selection after trans
   act(() => addListener.mock.calls[0][2]());expect(onClick).toHaveBeenCalledExactlyOnceWith(building.id);
   translation.name = "Updated public building";view.rerender(<BuildingMarker {...props} />);
   expect(windows[0].close).toHaveBeenCalled();expect(markers[0].setMap).toHaveBeenLastCalledWith(null);expect(windows[1].open).toHaveBeenCalledWith(map, markers[1]);
-  view.unmount();expect(removeListener).toHaveBeenCalledTimes(2);expect(windows[1].close).toHaveBeenCalled();
+  translation.name = "Paul's view";
+  view.rerender(<BuildingMarker {...props} building={{ ...building, id: "paul", name: "바울관" }} />);
+  expect(translation.request).toHaveBeenLastCalledWith({ kind: "map", id: "paul" }, {});
+  expect(markers[2].options.title).toBe("Paul Hall");
+  const title = new DOMParser().parseFromString(windows[2].options.content, "text/html").querySelector("h3");
+  expect(title?.textContent).toBe("Paul Hall");
+  expect(title?.lang).toBe("en");
+  view.unmount();expect(removeListener).toHaveBeenCalledTimes(3);expect(windows[2].close).toHaveBeenCalled();
 });

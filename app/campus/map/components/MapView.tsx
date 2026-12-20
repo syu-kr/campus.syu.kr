@@ -1,6 +1,7 @@
 "use client";
 
 import { buildings, type Building } from "../lib/mapData";
+import { getEnglishBuildingName } from "../lib/mapI18n";
 import { groupBuildings, markerSize } from "../lib/markerGroups";
 import { BuildingMarker } from "./BuildingMarker";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -179,23 +180,24 @@ export function MapView({
         onClose={() => setChoices([])}
         size="sm"
       >
-        {choices.map(building => (
-          <PublicContentTranslation key={building.id} source={{ kind: "map", id: building.id }} content={{ name: building.name }}>
+        {choices.map(building => {
+          const fixedName = getEnglishBuildingName(building.id, locale);
+          return <PublicContentTranslation key={building.id} source={{ kind: "map", id: building.id }} content={fixedName ? {} : { name: building.name }}>
             {translation => (
               <button
                 type="button"
-                lang={translation.lang}
+                lang={fixedName ? "en" : translation.lang}
                 className="min-h-12 w-full rounded-lg px-3 py-2 text-left font-medium text-neutral-900 hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-primary-500"
                 onClick={() => {
                   setChoices([]);
                   onBuildingSelect?.(building.id);
                 }}
               >
-                {translation.text("name", building.name)}
+                {fixedName ?? translation.text("name", building.name)}
               </button>
             )}
-          </PublicContentTranslation>
-        ))}
+          </PublicContentTranslation>;
+        })}
       </Modal>
     </>
   );
@@ -207,6 +209,7 @@ function BuildingGroupButton({ map, group, onOpen }: {
   onOpen: (buildings: Building[]) => void;
 }) {
   const label = useDictionary().pages.map.buildingGroup.replace("{count}", String(group.length));
+  const locale = useLocale();
   useEffect(() => {
     const maps = window.kakao?.maps;
     if (!maps) return;
@@ -214,7 +217,7 @@ function BuildingGroupButton({ map, group, onOpen }: {
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("aria-haspopup", "dialog");
-    button.setAttribute("aria-label", label + " · " + group.map(b => b.name).join(", "));
+    button.setAttribute("aria-label", label + " · " + group.map(b => getEnglishBuildingName(b.id, locale) ?? b.name).join(", "));
     button.title = label;
     button.className = "flex cursor-pointer justify-center rounded-full pt-1 focus-visible:outline-2 focus-visible:outline-neutral-900";
     button.style.width = markerSize.width + "px";
@@ -237,7 +240,7 @@ function BuildingGroupButton({ map, group, onOpen }: {
       button.onclick = null;
       overlay.setMap(null);
     };
-  }, [map, group, label, onOpen]);
+  }, [map, group, label, locale, onOpen]);
   return null;
 }
 

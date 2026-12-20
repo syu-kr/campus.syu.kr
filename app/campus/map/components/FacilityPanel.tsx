@@ -15,6 +15,7 @@ import { localizePath } from "@/lib/i18n/routing";
 import {
   formatMapCountSummary,
   formatMapFloor,
+  getEnglishBuildingName,
   getFacilityCategoryLabel,
 } from "../lib/mapI18n";
 
@@ -29,8 +30,9 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
   const text = dictionary.pages.map;
   const id = useId();
   const building = buildingId ? getBuildingById(buildingId) : null;
+  const fixedName = building && getEnglishBuildingName(building.id, locale);
   const translation = useContentTranslation({ kind: "map", id: building?.id ?? "" }, building ? {
-    name: building.name,
+    ...(fixedName ? {} : { name: building.name }),
     ...Object.fromEntries(building.floors.flatMap((floor, floorIndex) => [
       ...(floor.description ? [[`floors.${floorIndex}.description`, floor.description]] : []),
       ...floor.facilities.flatMap((facility, facilityIndex) => [
@@ -81,12 +83,12 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
           />
           <div>
             <h2
-              lang={translation.lang}
+              lang={fixedName ? "en" : translation.lang}
               tabIndex={-1}
               data-map-search-target={!selectedFacility ? "" : undefined}
               className="font-bold text-neutral-900 text-lg scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height)+12px)] focus-visible:outline-2 focus-visible:outline-primary-600"
             >
-              {translation.text("name", building.name)}
+              {fixedName ?? translation.text("name", building.name)}
             </h2>
             <p className="text-sm text-neutral-600 mt-1">
               {formatMapCountSummary(
