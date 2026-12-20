@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import * as campus from "./campusWorld";
 import { createGroundMovement, insideRing } from "./groundMovement";
 import { moveOnCampus } from "./campusGround";
+import { nearbyDestination } from "./walkControls";
 import { buildings as mapPins } from "../data/buildings.json";
 import { walkFromBuilding } from "./stops";
 import { eastGateRoadFrame } from "./eastGate";
@@ -322,6 +323,41 @@ it("keeps the mapped entrance or frontage in the portrait view at the start of t
     // Keep a margin inside the 39 degree half-angle on a phone.
     expect(Math.cos(angle), id).toBeGreaterThan(Math.cos(30 * Math.PI / 180));
   }
+});
+
+it("only starts with a visit at the fountain overlook itself", () => {
+  expect(nearbyDestination(campus.startingView())).toBeNull();
+  for (const id of campus.destinations) {
+    expect.soft(nearbyDestination(campus.startingView(id)), id).toBe(id === "fountain" ? id : null);
+  }
+});
+
+it("enters the visit radius on each of the 84 public approaches, including a return to the fountain", () => {
+  const approaches = new Map<campus.Destination, readonly campus.WorldPoint[]>([
+    ...entranceApproaches, ...otherEntranceApproaches,
+    ["foodLab", foodLabFrontage.approach],
+    ["fountain", [{ x: -141, z: 543.3 }]],
+  ]);
+  expect(campus.destinations).toHaveLength(84);
+  for (const id of campus.destinations) {
+    const goal = campus.landmarks[id];
+    const radius = id === "eastGate" ? 2 : 1.8;
+    expect(nearbyDestination({ ...goal, x: goal.x + radius + 0.01 }), id).toBeNull();
+    expect(nearbyDestination({ ...goal, x: goal.x + radius - 0.01 }), id).toBe(id);
+    const start = campus.startingView(id);
+    const reached = walkThrough(start, [...(approaches.get(id) ?? []), goal]);
+    expect(nearbyDestination(reached), id).toBe(id);
+  }
+});
+
+it.each([0.04, 0.35, 0.56, 1])("registers the east gate walking straight in %sm steps", step => {
+  const start = campus.startingView("eastGate");
+  let p: campus.WorldPoint = start;
+  for (let d = 0; d < 28; d += step) {
+    p = moveOnCampus(p, step * Math.sin(start.yaw), step * Math.cos(start.yaw));
+    if (nearbyDestination(p) === "eastGate") return;
+  }
+  throw new Error("Missed the east gate on the inbound lane");
 });
 
 it("starts each close-up on open ground within walking distance of its stop", () => {

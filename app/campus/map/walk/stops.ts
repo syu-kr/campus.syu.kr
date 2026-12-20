@@ -23,19 +23,9 @@ export function resolveWalkStart(from?: string | string[]) {
   return destinations.find(id => id === from);
 }
 
-const closeRangeStops = new Set<Destination>([
-  ...pathStops,
-  "hall", "hallNorth", "library", "practice", "auditorium", "auditoriumEast", "auditoriumWest", "zion", "zionWest", "music", "musicRear", "multiHall", "church", "dining", "eden", "salem", "peniel",
-  "theology", "theologyBasement", "smith", "samuel", "samuelRamp", "student", "practiceSouth", "practiceNorth", "international", "churchEast",
-  "danielMain", "danielParking", "complexSunken", "paulNorth", "scienceThree", "scienceThreeUpper", "designEast", "designSouth",
-  "say", "newStart", "counseling", "childcareArum", "childcareDaeum", "foodLab",
-  "lifelong", "kindergarten", "esra", "esraEast", "scienceOne", "scienceOneCourtyard", "scienceTwo", "scienceTwoWest", "scienceTwoAnnex",
-  "sports", "facultyHousing", "rodem", "animalLab", "woodshop", "greenhouse", "artDesign", "artDesignEast", "artDesignWest", "john", "museum",
-  "basketball", "futsal", "facultyTennisEdge", "studentStore", "studentLounge",
-]);
-
 export function arrivalRadius(place: Destination) {
-  return closeRangeStops.has(place) ? 1.8 : 15;
+  // The straight inbound lane passes about 1.85 m from the east gate marker.
+  return place === "eastGate" ? 2 : 1.8;
 }
 
 const schoolPanorama = (id: string) =>
