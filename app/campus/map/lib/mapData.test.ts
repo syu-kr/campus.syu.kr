@@ -7,6 +7,7 @@ it("keeps the full bilingual directory searchable by building, floor and exact f
   expect(floors.filter(f => f.floor !== "unassigned")).toHaveLength(134);
   expect(floors.filter(f => !f.facilities.length)).toHaveLength(0);
   expect(floors.flatMap(f => f.facilities)).toHaveLength(490);
+  expect(floors.filter(f => f.floor === "unassigned").flatMap(f => f.facilities)).toHaveLength(9);
   expect(buildings.filter(b => !b.floors.length).map(b => b.id)).toEqual([
     "foreign-professor-residence", "childcare-arum", "childcare-daeum",
   ]);

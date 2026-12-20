@@ -39,6 +39,7 @@ export interface Building {
   name: string;
   nameEn?: string;
   aliases?: string[];
+  guide?: "facultyHousing" | "childcare";
   lat: string | number;
   lng: string | number;
   category: string;
@@ -59,6 +60,15 @@ export const categoryColors: Record<string, string> = {
 
 // JSON 파일에서 건물 데이터 로드
 export const buildings: Building[] = buildingData.buildings as Building[];
+
+// The public disclosure reports area in m² for the entire childcare center.
+export const childcareAreas = [
+  ["classrooms", 267],
+  ["health", 30],
+  ["meals", 18],
+  ["teachers", 11],
+  ["other", 20],
+] as const;
 
 // ID로 건물 조회
 export function getBuildingById(id: string): Building | undefined {

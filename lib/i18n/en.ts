@@ -1518,6 +1518,18 @@ export const enDictionary = {
         facilityUnit: "facility",
         basementArea: "Basement",
         unconfirmedFloor: "Floor unconfirmed",
+        buildingGuides: {
+          facultyHousing: "Housing for international faculty",
+          childcare: "Center-wide facilities",
+        },
+        childcare: {
+          scope: "Figures cover the entire Sahmyook University Childcare Center. Public records do not specify which building or floor each facility is on.",
+          classrooms: "5 childcare rooms",
+          health: "Health and hygiene facilities",
+          meals: "Kitchen and dining areas",
+          teachers: "Teachers’ room",
+          other: "Infirmary, office and other spaces",
+        },
         noFacilityInfo: "No facility information available.",
         totalPrefix: "Total",
         selectBuilding: "Select a building to view facility information",
