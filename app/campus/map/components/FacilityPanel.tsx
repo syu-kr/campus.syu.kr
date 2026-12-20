@@ -159,6 +159,11 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                   id={panelId}
                   className="map-floor-content border-t border-neutral-200 bg-neutral-50 p-4 space-y-3"
                 >
+                  {floor.directoryAsOf && (
+                    <p id={`${panelId}-as-of`} className="text-xs leading-5 text-neutral-700">
+                      {text.tenantDirectoryAsOf.replace("{date}", floor.directoryAsOf)}
+                    </p>
+                  )}
                   {floor.facilities.length === 0 ? (
                     <p lang={hasFloorDescription(floor.description) ? translation.lang : locale} className="text-neutral-600 text-sm italic">
                       {hasFloorDescription(floor.description)
@@ -171,13 +176,15 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                       const isTarget = selectedFacility?.floorIndex === floorIndex
                         && selectedFacility.facilityIndex === facilityIndex;
                       const labelId = `${panelId}-facility-${facilityIndex}`;
+                      const descriptions = [floorLabelId, floor.directoryAsOf && `${panelId}-as-of`,
+                        facility.locationNote && `${labelId}-note`].filter(Boolean);
                       return <div
                         key={`${building.id}-${floor.floor}-${facility.id}-${facilityIndex}`}
                         tabIndex={isTarget ? -1 : undefined}
                         data-map-search-target={isTarget ? "" : undefined}
                         role={isTarget ? "group" : undefined}
                         aria-labelledby={isTarget ? labelId : undefined}
-                        aria-describedby={isTarget ? (facility.locationNote ? `${floorLabelId} ${labelId}-note` : floorLabelId) : undefined}
+                        aria-describedby={isTarget ? descriptions.join(" ") : undefined}
                         className="flex items-start gap-3 scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height)+12px)] focus-visible:outline-2 focus-visible:outline-primary-600"
                       >
                         <div

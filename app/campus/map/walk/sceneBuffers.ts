@@ -12,44 +12,58 @@ type RenderRange = Mesh["ranges"][number] & {
 const pageSize = 0xffff;
 const canIndex = (count: number) => count > 3 && count <= pageSize;
 
-// Distant terrain and sky need a third byte of coordinate remainders.
-// Keep the campus on compact pages even when it fits beside the horizon.
-function fitsCampusGrid(p: Float32Array, start: number, end: number) {
-  for (let i = start; i < end; i += 3) {
-    if (!(Math.abs(p[i]) < 1023 && Math.abs(p[i+1] - 22) < 63 && Math.abs(p[i+2]) < 1023)) return false;
+// Local pages have 19/18/19 bits on the original 2048/8192/2048 grid.
+// Check rounded extrema so a span just below 256/32/256 m cannot wrap.
+const horizontal = 1 << 19, vertical = 1 << 18;
+function gridBounds(p: Float32Array, start: number, end: number) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = start * 3; i < end * 3; i += 3) {
+    x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]);
+    y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
+    z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]);
   }
-  return true;
+  return {
+    x0: Math.round(x0 * 2048), x1: Math.round(x1 * 2048),
+    y0: Math.round(y0 * 8192), y1: Math.round(y1 * 8192),
+    z0: Math.round(z0 * 2048), z1: Math.round(z1 * 2048),
+  };
 }
 
-// Keep the fixed-point grid (1/2048 m horizontal, 1/8192 m vertical).
-// Campus pages fit 22/20/22 signed bits after recentering elevation, so
-// the three remainders fit two bytes. Distant terrain and sky retain all
-// 24 bits per axis. Pages follow the draw index bases, including culled runs.
+type Bounds = ReturnType<typeof gridBounds>;
+function fitsLocalGrid(b: Bounds) {
+  return b.x1 - b.x0 < horizontal && b.y1 - b.y0 < vertical && b.z1 - b.z0 < horizontal;
+}
+
+// The shader adds the page origin in integer grid units before scaling.
+// Larger draws (e.g. the horizon) still get all 24 bits per axis.
 export function encodeScenePositions(positions: Float32Array, ranges: readonly RenderRange[]) {
   const high = new Int16Array(positions.length);
   const low = new Uint8Array(positions.length);
-  const pages = new Map<number, { offset: number; bytes: 2 | 3 }>();
+  const pages = new Map<number, { offset: number; bytes: 1 | 3; x: number; y: number; z: number }>();
   let offset = 0;
   for (let first = 0; first < ranges.length;) {
     const base = ranges[first].vertexBase;
     while (first < ranges.length && ranges[first].vertexBase === base) first++;
-    const end = first < ranges.length ? ranges[first].vertexBase * 3 : positions.length;
-    const compact = fitsCampusGrid(positions, base * 3, end);
-    pages.set(base, { offset, bytes: compact ? 2 : 3 });
-    for (let i = base * 3; i < end; i += 3) {
-      const x = Math.round(positions[i] * 2048);
-      const y = Math.round(positions[i + 1] * 8192);
-      const z = Math.round(positions[i + 2] * 2048);
+    const end = first < ranges.length ? ranges[first].vertexBase : positions.length / 3;
+    const box = gridBounds(positions, base, end);
+    if (!(Math.min(box.x0, box.y0, box.z0) >= -0x800000 && Math.max(box.x1, box.y1, box.z1) < 0x800000)) {
+      throw new RangeError("Campus position out of range");
+    }
+    const compact = fitsLocalGrid(box);
+    const page = compact
+      ? { offset, bytes: 1 as const, x: box.x0 + horizontal / 2, y: box.y0 + vertical / 2, z: box.z0 + horizontal / 2 }
+      : { offset, bytes: 3 as const, x: 0, y: 0, z: 0 };
+    pages.set(base, page);
+    for (let i = base * 3; i < end * 3; i += 3) {
+      const x = Math.round(positions[i] * 2048) - page.x;
+      const y = Math.round(positions[i + 1] * 8192) - page.y;
+      const z = Math.round(positions[i + 2] * 2048) - page.z;
       if (compact) {
-        high[i] = x >> 6;
-        high[i + 1] = (y - 22 * 8192) >> 4;
-        high[i + 2] = z >> 6;
-        low[offset++] = (x & 63) | ((y & 3) << 6);
-        low[offset++] = (z & 63) | ((y & 12) << 4);
+        high[i] = x >> 3;
+        high[i + 1] = y >> 2;
+        high[i + 2] = z >> 3;
+        low[offset++] = (x & 7) | ((y & 3) << 3) | ((z & 7) << 5);
       } else {
-        if (!(Math.min(x, y, z) >= -0x800000 && Math.max(x, y, z) < 0x800000)) {
-          throw new RangeError("Campus position out of range");
-        }
         high[i] = x >> 8;
         high[i + 1] = y >> 8;
         high[i + 2] = z >> 8;
@@ -60,6 +74,27 @@ export function encodeScenePositions(positions: Float32Array, ranges: readonly R
     }
   }
   return { high, low: low.subarray(0, offset), pages };
+}
+
+// On ANGLE a one-byte vertex stride can trigger repeated conversions.
+// Carry the first position byte in the unused alpha channel instead.
+export function interleaveSceneColors(colors: Uint8Array, { low, pages }: ReturnType<typeof encodeScenePositions>) {
+  const data = new Uint8Array(colors.length + low.length);
+  const extraOffset = colors.length / 3 * 4;
+  let first = 0, extra = extraOffset, bytes = 0;
+  for (let i = 0; i < colors.length / 3; i++) {
+    const page = pages.get(i);
+    if (page) bytes = page.bytes;
+    data[i * 4] = colors[i * 3];
+    data[i * 4 + 1] = colors[i * 3 + 1];
+    data[i * 4 + 2] = colors[i * 3 + 2];
+    data[i * 4 + 3] = low[first++];
+    if (bytes === 3) {
+      data[extra++] = low[first++];
+      data[extra++] = low[first++];
+    }
+  }
+  return { data, extraOffset };
 }
 
 // Fold narrow draws into the same element buffer. The write cursor can
@@ -110,13 +145,23 @@ export function packSceneBuffers({ positions, colors, ranges }: Mesh) {
   const packedRanges: RenderRange[] = [];
   let vertexCount = 0, indexCount = 0, vertexBase = 0, lookupBase = 0;
 
-  let widePage = false;
+  let bounds: Bounds | undefined;
   for (const range of ranges) {
     const start = vertexCount;
     const end = range.start + range.count;
-    const wide = !fitsCampusGrid(positions, range.start * 3, end * 3);
-    if (wide !== widePage && range.count <= pageSize) vertexBase = start;
-    widePage = wide;
+    const next = gridBounds(positions, range.start, end);
+    const combined: Bounds = bounds ? {
+      x0: Math.min(bounds.x0, next.x0), x1: Math.max(bounds.x1, next.x1),
+      y0: Math.min(bounds.y0, next.y0), y1: Math.max(bounds.y1, next.y1),
+      z0: Math.min(bounds.z0, next.z0), z1: Math.max(bounds.z1, next.z1),
+    } : next;
+    // Split only at existing draw boundaries. Keep consecutive wide runs together.
+    const overflow = start + range.count - vertexBase > pageSize;
+    const widen = bounds && !fitsLocalGrid(combined) && (fitsLocalGrid(bounds) || fitsLocalGrid(next));
+    if (range.count <= pageSize && (overflow || widen)) {
+      vertexBase = start;
+      bounds = next;
+    } else bounds = combined;
     // Larger future ranges can still use drawArrays without a WebGL extension.
     if (!canIndex(range.count)) {
       positions.copyWithin(start * 3, range.start * 3, end * 3);
@@ -126,8 +171,6 @@ export function packSceneBuffers({ positions, colors, ranges }: Mesh) {
       continue;
     }
 
-    // Move both attribute pointers together before a range could wrap.
-    if (start + range.count - vertexBase > pageSize) vertexBase = start;
     if (lookupBase < vertexBase || start + range.count - lookupBase > slots.length / 2) lookupBase = start;
     const elementOffset = indexCount * Uint16Array.BYTES_PER_ELEMENT;
     for (let vertex = range.start; vertex < end; vertex++) {

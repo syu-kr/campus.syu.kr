@@ -40,6 +40,23 @@ it.each(["ko", "en"] as const)("opens outdoor places in the current language fro
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
 
+it.each(["ko", "en"] as const)("distinguishes the west door and the dated directory from a building search (%s)", locale => {
+  const text = getDictionary(locale).pages.map;
+  const path = (locale === "en" ? "/en" : "") + "/campus/map/walk?from=";
+  render(<LocaleProvider locale={locale}><FacilitySearch /></LocaleProvider>);
+  const input = screen.getByRole("textbox");
+  for (const [term, place] of [
+    ["제2과학관 서쪽 출입구", "scienceTwoWest"], ["Science Hall 2 West Entrance", "scienceTwoWest"],
+    ["아트앤디자인관 정문", "artDesign"], ["Art and Design Hall Southwest Entrance", "artDesignWest"],
+    ["식영실습관 앞길", "foodLab"], ["Student Center CU Entrance", "studentStore"],
+  ] as const) {
+    fireEvent.change(input, { target: { value: term } });
+    expect(screen.getByRole("link", { name: text.walk[place] + " " + text.walk.entry })).toHaveAttribute("href", path + place);
+  }
+  fireEvent.change(input, { target: { value: "5005" } });
+  expect(screen.getByText(text.tenantDirectoryAsOf.replace("{date}", "2025-07-16"))).toBeVisible();
+});
+
 it("clears results without selecting a building and still selects a subsequent result", () => {
   const onSelect = vi.fn();
   const text = getDictionary("ko").pages.map;

@@ -4,30 +4,32 @@
       "id": "baekjuyeon",
       "name": "백주년기념관",
       "nameEn": "Centennial Hall",
+      "aliases": ["Centennial Memorial Hall"],
       "lat": "37.64288122674409",
       "lng": "127.10534611912826",
       "category": "사무",
       "floors": [
         {
           "floor": 1,
-          "description": "총무과(건축·구매팀, 인사팀) / 사무처(106호) / 입학처 / 대학원 / 대학원 교학팀(101호) / 재무처 / 우편물취급소",
+          "description": "총무인사팀(106호) / 사무처(106호) / 건축·안전관리팀(103호) / 입학처(107호) / 대학원 / 대학원 교학팀(101호) / 재무처(102호) / 우편물취급소",
           "facilities": [
-            { "name": "총무과(건축·구매팀, 인사팀)", "nameEn": "General Affairs Division (Construction and Purchasing Team, Human Resources Team)", "category": "사무" },
+            { "name": "총무인사팀(106호)", "nameEn": "General Affairs and Human Resources Team (Room 106)", "aliases": ["총무과", "총무과(건축·구매팀, 인사팀)", "인사팀", "General Affairs Division", "Human Resources Team"], "category": "사무" },
             { "name": "사무처(106호)", "nameEn": "Office of Administration (Room 106)", "category": "사무" },
-            { "name": "입학처", "nameEn": "Office of Admissions", "category": "사무" },
+            { "name": "건축·안전관리팀(103호)", "nameEn": "Construction and Safety Management Team (Room 103)", "aliases": ["안전관리팀", "Safety Management Team"], "category": "사무" },
+            { "name": "입학처(107호)", "nameEn": "Office of Admissions (Room 107)", "category": "사무" },
             { "name": "대학원", "nameEn": "Graduate School", "category": "사무" },
             { "name": "대학원 교학팀(101호)", "nameEn": "Graduate School Academic Affairs Team (Room 101)", "category": "사무" },
-            { "name": "재무처", "nameEn": "Office of Finance", "category": "사무" },
+            { "name": "재무처(102호)", "nameEn": "Office of Finance (Room 102)", "category": "사무" },
             { "name": "우편물취급소", "nameEn": "Mailroom", "category": "사무" }
           ]
         },
         {
           "floor": 2,
-          "description": "총장실 / 부총장실 / 기획처 / 교수실 / 소회의실 / SU인권센터 인권지원팀(207호)",
+          "description": "총장실 / 부총장실 / 기획처(201호) / 교수실 / 소회의실 / SU인권센터 인권지원팀(207호)",
           "facilities": [
             { "name": "총장실", "nameEn": "President's Office", "category": "사무" },
             { "name": "부총장실", "nameEn": "Vice President's Office", "category": "사무" },
-            { "name": "기획처", "nameEn": "Office of Planning", "category": "사무" },
+            { "name": "기획처(201호)", "nameEn": "Office of Planning (Room 201)", "category": "사무" },
             { "name": "교수실", "nameEn": "Faculty Offices", "category": "학습" },
             { "name": "소회의실", "nameEn": "Small Conference Room", "category": "사무" },
             { "name": "SU인권센터 인권지원팀(207호)", "nameEn": "SU Human Rights Center – Human Rights Support Team (Room 207)", "category": "사무" }
@@ -278,6 +280,7 @@
       "id": "foreign-professor-residence",
       "name": "외국인교수사택",
       "nameEn": "Foreign Faculty Housing",
+      "aliases": ["Faculty Housing Frontage"],
       "guide": "facultyHousing",
       "lat": "37.64238857444711",
       "lng": "127.10205957622593",
@@ -676,7 +679,7 @@
     {
       "id": "practice-center-1",
       "name": "제1실습관/창업보육센터",
-      "aliases": ["Practice Building 1"],
+      "aliases": ["Practice Building 1", "Practical Education Bldg. 1"],
       "nameEn": "Practice Center 1 / Business Incubation Center",
       "lat": "37.644408280921766",
       "lng": "127.1054729146241",
@@ -700,33 +703,32 @@
         },
         {
           "floor": 2,
-          "description": "카메카트로닉스학과 사무실 / 피아노실 / 전기저자기초실습실 / 카메카트로닉스응용실습실 / 안전관리팀 / 영선팀 / 환경미화팀",
+          "description": "카메카트로닉스학과 사무실 / 피아노실 / 전기저자기초실습실 / 카메카트로닉스응용실습실 / 시설관리팀(205호) / 환경미화팀",
           "facilities": [
             { "name": "카메카트로닉스학과 사무실", "nameEn": "Department of Car Mechatronics Office", "category": "사무" },
             { "name": "피아노실", "nameEn": "Piano Room", "category": "학습" },
             { "name": "전기저자기초실습실", "nameEn": "Basic Electrical and Electronics Lab", "aliases": ["전기전자기초실습실"], "category": "연구" },
             { "name": "카메카트로닉스응용실습실", "nameEn": "Applied Car Mechatronics Lab", "category": "연구" },
-            { "name": "안전관리팀", "nameEn": "Safety Management Team", "category": "사무" },
-            { "name": "영선팀", "nameEn": "Facilities Maintenance Team", "category": "사무" },
+            { "name": "시설관리팀(205호)", "nameEn": "Facilities Management Team (Room 205)", "aliases": ["영선팀", "Facilities Maintenance Team"], "category": "사무" },
             { "name": "환경미화팀", "nameEn": "Custodial Services Team", "category": "사무" }
           ]
         },
         {
           "floor": 3,
-          "description": "전산교육실 운영 사무실 / 전산교육실 (308~310호) / 과학, 창작미술실 / 유아교육과 사무실 / 유아영양실습실",
+          "description": "전산교육실 운영 사무실 / 전산교육실 (308~310호) / 과학, 창작미술실 / 유아교육과 사무실(305호) / 유아영양실습실",
           "facilities": [
             { "name": "전산교육실 운영 사무실", "nameEn": "Computer Training Lab Administration Office", "category": "사무" },
             { "name": "전산교육실 (308~310호)", "nameEn": "Computer Training Labs (Rooms 308–310)", "category": "학습" },
             { "name": "과학, 창작미술실", "nameEn": "Science and Creative Arts Room", "category": "학습" },
-            { "name": "유아교육과 사무실", "nameEn": "Department of Early Childhood Education Office", "category": "사무" },
+            { "name": "유아교육과 사무실(305호)", "nameEn": "Department of Early Childhood Education Office (Room 305)", "category": "사무" },
             { "name": "유아영양실습실", "nameEn": "Early Childhood Nutrition Lab", "category": "연구" }
           ]
         },
         {
           "floor": 4,
-          "description": "컴퓨터학부 사무실(401호) / 컴퓨터학부서버실습실 / 디지털 광고시스템실 / 인쇄영상광고 시스템실 / 컴퓨터학부 프로그래밍 실습실 / 컴퓨터학부 프로젝트 실습실",
+          "description": "컴퓨터공학부 사무실(401호) / 컴퓨터학부서버실습실 / 디지털 광고시스템실 / 인쇄영상광고 시스템실 / 컴퓨터학부 프로그래밍 실습실 / 컴퓨터학부 프로젝트 실습실",
           "facilities": [
-            { "name": "컴퓨터학부 사무실(401호)", "nameEn": "Division of Computing Office (Room 401)", "category": "사무" },
+            { "name": "컴퓨터공학부 사무실(401호)", "nameEn": "Division of Computer Science and Engineering Office (Room 401)", "aliases": ["컴퓨터학부 사무실(401호)", "Division of Computing Office (Room 401)"], "category": "사무" },
             { "name": "컴퓨터학부서버실습실", "nameEn": "Division of Computing Server Lab", "category": "연구" },
             { "name": "디지털 광고시스템실", "nameEn": "Digital Advertising Systems Lab", "category": "연구" },
             { "name": "인쇄영상광고 시스템실", "nameEn": "Print and Video Advertising Systems Lab", "category": "연구" },
@@ -736,26 +738,27 @@
         },
         {
           "floor": 5,
-          "description": "에이엠디 랩 / (주)위엔테크 / 씨드런 / 중앙이앤씨 / 애몰라이트 / 누림온 / 그라피코스 / (주)브라보라이프 / (주)알앤에프 / 오픈버스(주) / nmpartners / Rfcookie / (주)레독스테크 / (주)누리그림 / (주)케이크테라피 / (주)엔엠웍스 / 에이치텍 / 에쓰씨테크",
+          "directoryAsOf": "2025-07-16",
+          "description": "(주)앤투비(5002호) / 건축컨셉디자인랩(5003호) / (주)무브에듀(5004호) / (주)킴매트(5005호) / 스마트빈야드(주)(5006호) / 레포츠경관 융합연구소(5007호) / 비케이미디어(5008호) / 주인방재기술연구소(5009호) / 오픈버스 스튜디오(5010·5014호) / (주)신잼과학(5011호) / (주)마운틴리더(5012호) / 앱미디어(주)(5013호) / 오픈테크트리(5015~5016호) / 니즈로봇(주)(5017호) / 리베르떼 컴퍼니(5018호) / 네오메인(5019호) / 길벗인터내셔널(5020호) / 주식회사 피씨에스(5021호)",
           "facilities": [
-            { "name": "에이엠디 랩", "nameEn": "AMD Lab", "category": "연구" },
-            { "name": "(주)위엔테크", "nameEn": "Wien Tech Co., Ltd.", "category": "사무" },
-            { "name": "씨드런", "nameEn": "SeedLearn", "category": "사무" },
-            { "name": "중앙이앤씨", "nameEn": "Jungang E&C", "category": "사무" },
-            { "name": "애몰라이트", "nameEn": "Amolright", "category": "사무" },
-            { "name": "누림온", "nameEn": "Nurim On", "category": "사무" },
-            { "name": "그라피코스", "nameEn": "Graphikos", "category": "사무" },
-            { "name": "(주)브라보라이프", "nameEn": "Bravo Life Co., Ltd.", "category": "사무" },
-            { "name": "(주)알앤에프", "nameEn": "R&F Co., Ltd.", "category": "사무" },
-            { "name": "오픈버스(주)", "nameEn": "OPENBUS Inc.", "category": "사무" },
-            { "name": "nmpartners", "nameEn": "nmpartners", "category": "사무" },
-            { "name": "Rfcookie", "nameEn": "Rfcookie", "category": "사무" },
-            { "name": "(주)레독스테크", "nameEn": "Redox Tech Co., Ltd.", "category": "사무" },
-            { "name": "(주)누리그림", "nameEn": "Nuri Geurim Co., Ltd.", "category": "사무" },
-            { "name": "(주)케이크테라피", "nameEn": "Cake Therapy Co., Ltd.", "category": "사무" },
-            { "name": "(주)엔엠웍스", "nameEn": "NM Works Co., Ltd.", "category": "사무" },
-            { "name": "에이치텍", "nameEn": "H-Tech", "category": "사무" },
-            { "name": "에쓰씨테크", "nameEn": "SC Tech", "category": "사무" }
+            { "name": "(주)앤투비(5002호)", "nameEn": "N to B Co., Ltd. (Room 5002)", "category": "사무" },
+            { "name": "건축컨셉디자인랩(5003호)", "nameEn": "Architecture Concept Design Lab (Room 5003)", "category": "사무" },
+            { "name": "(주)무브에듀(5004호)", "nameEn": "MovEdu Co., Ltd. (Room 5004)", "category": "사무" },
+            { "name": "(주)킴매트(5005호)", "nameEn": "Kim Mat Co., Ltd. (Room 5005)", "category": "사무" },
+            { "name": "스마트빈야드(주)(5006호)", "nameEn": "Smart Vineyard Co., Ltd. (Room 5006)", "category": "사무" },
+            { "name": "레포츠경관 융합연구소(5007호)", "nameEn": "Leisure Sports and Landscape Research Institute (Room 5007)", "category": "사무" },
+            { "name": "비케이미디어(5008호)", "nameEn": "BK Media (Room 5008)", "category": "사무" },
+            { "name": "주인방재기술연구소(5009호)", "nameEn": "Juin Disaster Prevention Technology Institute (Room 5009)", "category": "사무" },
+            { "name": "오픈버스 스튜디오(5010·5014호)", "nameEn": "Openbus Studio (Rooms 5010, 5014)", "category": "사무" },
+            { "name": "(주)신잼과학(5011호)", "nameEn": "Sinjaem Science Co., Ltd. (Room 5011)", "category": "사무" },
+            { "name": "(주)마운틴리더(5012호)", "nameEn": "Mountain Leader Co., Ltd. (Room 5012)", "category": "사무" },
+            { "name": "앱미디어(주)(5013호)", "nameEn": "App Media Co., Ltd. (Room 5013)", "category": "사무" },
+            { "name": "오픈테크트리(5015~5016호)", "nameEn": "Open Tech Tree (Rooms 5015–5016)", "category": "사무" },
+            { "name": "니즈로봇(주)(5017호)", "nameEn": "Needs Robot Co., Ltd. (Room 5017)", "category": "사무" },
+            { "name": "리베르떼 컴퍼니(5018호)", "nameEn": "Liberté Company (Room 5018)", "category": "사무" },
+            { "name": "네오메인(5019호)", "nameEn": "Neo Main (Room 5019)", "category": "사무" },
+            { "name": "길벗인터내셔널(5020호)", "nameEn": "Gilbeot International (Room 5020)", "category": "사무" },
+            { "name": "주식회사 피씨에스(5021호)", "nameEn": "PCS Co., Ltd. (Room 5021)", "category": "사무" }
           ]
         }
       ]
@@ -880,8 +883,8 @@
     {
       "id": "art-design",
       "name": "아트&디자인관",
-      "aliases": ["아트앤디자인관", "Art & Design Hall"],
-      "nameEn": "Art and Design Hall",
+      "aliases": ["아트앤디자인관", "Art and Design Hall"],
+      "nameEn": "Art & Design Hall",
       "lat": "37.644173446300094",
       "lng": "127.10611843695737",
       "category": "학습",
@@ -1149,7 +1152,7 @@
     {
       "id": "food-nutrition-room",
       "name": "식품영양학과 실습실",
-      "aliases": ["식영실습관"],
+      "aliases": ["식영실습관", "식영관", "Food & Nutrition Hall"],
       "nameEn": "Food & Nutrition Lab",
       "lat": "37.64374828806041",
       "lng": "127.10798739991712",
@@ -1245,9 +1248,9 @@
         },
         {
           "floor": 1,
-          "description": "물리치료학과 사무실 / 물리치료실습실(신경, 기본, 노인, 근골격) / 조경미화 / 대학원공통실험실 / 대학원연구실 / 근전도 및 보행분석실 / 생역학실험실 / 심폐 및 TMJ실험실",
+          "description": "물리치료학과 사무실(101호) / 물리치료실습실(신경, 기본, 노인, 근골격) / 조경미화 / 대학원공통실험실 / 대학원연구실 / 근전도 및 보행분석실 / 생역학실험실 / 심폐 및 TMJ실험실",
           "facilities": [
-            { "name": "물리치료학과 사무실", "nameEn": "Department of Physical Therapy Office", "category": "사무" },
+            { "name": "물리치료학과 사무실(101호)", "nameEn": "Department of Physical Therapy Office (Room 101)", "category": "사무" },
             {
               "name": "물리치료실습실(신경, 기본, 노인, 근골격)", "nameEn": "Physical Therapy Practice Lab (Neurological, Basic, Geriatric and Musculoskeletal)",
               "category": "의료"
@@ -1262,9 +1265,9 @@
         },
         {
           "floor": 2,
-          "description": "간호학과 사무실 / 멀티미디어 자율학습실 / 문제중심학습실 / 기초과학실 / 간호학실습실 / 시뮬레이션학습실",
+          "description": "간호학과 사무실(201호) / 멀티미디어 자율학습실 / 문제중심학습실 / 기초과학실 / 간호학실습실 / 시뮬레이션학습실",
           "facilities": [
-            { "name": "간호학과 사무실", "nameEn": "Department of Nursing Office", "category": "사무" },
+            { "name": "간호학과 사무실(201호)", "nameEn": "Department of Nursing Office (Room 201)", "category": "사무" },
             { "name": "멀티미디어 자율학습실", "nameEn": "Multimedia Self-Study Room", "category": "학습" },
             { "name": "문제중심학습실", "nameEn": "Problem-Based Learning Room", "category": "학습" },
             { "name": "기초과학실", "nameEn": "Basic Science Room", "category": "학습" },
@@ -1274,7 +1277,7 @@
         },
         {
           "floor": 3,
-          "description": "천연물화학연구실 / 공통실험실 / 표본실 / 증류수실 / 국시실 / 임상약학연구실 / 생약학연구실 / 약학과 사무실",
+          "description": "천연물화학연구실 / 공통실험실 / 표본실 / 증류수실 / 국시실 / 임상약학연구실 / 생약학연구실 / 약학과 사무실(315호)",
           "facilities": [
             { "name": "천연물화학연구실", "nameEn": "Natural Products Chemistry Research Lab", "category": "연구" },
             { "name": "공통실험실", "nameEn": "Shared Lab", "category": "연구" },
@@ -1283,7 +1286,7 @@
             { "name": "국시실", "nameEn": "National Licensing Exam Study Room", "category": "학습" },
             { "name": "임상약학연구실", "nameEn": "Clinical Pharmacy Research Lab", "category": "연구" },
             { "name": "생약학연구실", "nameEn": "Pharmacognosy Research Lab", "category": "연구" },
-            { "name": "약학과 사무실", "nameEn": "Department of Pharmacy Office", "category": "사무" }
+            { "name": "약학과 사무실(315호)", "nameEn": "Department of Pharmacy Office (Room 315)", "category": "사무" }
           ]
         },
         {
@@ -1526,9 +1529,9 @@
         },
         {
           "floor": 1,
-          "description": "학사지원실 / 상담지원팀 / 모의면접실 / 상담실 / 장애학생휴게실 / AI융합교육원(107호) / 글로컬사회혁신원(111호)",
+          "description": "학사지원팀(101호) / 상담지원팀 / 모의면접실 / 상담실 / 장애학생휴게실 / AI융합교육원(107호) / 글로컬사회혁신원(111호)",
           "facilities": [
-            { "name": "학사지원실", "nameEn": "Academic Support Office", "category": "사무" },
+            { "name": "학사지원팀(101호)", "nameEn": "Academic Support Team (Room 101)", "aliases": ["학사지원실", "Academic Support Office"], "category": "사무" },
             { "name": "상담지원팀", "nameEn": "Counseling Support Team", "category": "사무" },
             { "name": "모의면접실", "nameEn": "Mock Interview Room", "category": "학습" },
             { "name": "상담실", "nameEn": "Counseling Room", "category": "사무" },

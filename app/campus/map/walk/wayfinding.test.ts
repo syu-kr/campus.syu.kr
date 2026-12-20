@@ -37,9 +37,9 @@ it("keeps the Solomon bend clear and points visitors from the library crossing",
   expect(rows(457.1, true)).toEqual([]);
   expect(rows(457.1, false)).toEqual([]);
   expect(signPosts.some(p => Math.hypot(p.x + 110, p.z - 457.1) < 1)).toBe(false);
-  expect(rows(500.7, true)).toEqual(["→", "중앙도서관", "Central Library", "↓", "백주년기념관", "Centennial Memorial Hall"]);
-  expect(rows(500.7, false)).toEqual(["↑", "백주년기념관", "Centennial Memorial Hall", "↑", "정문", "Main Gate"]);
-  expect(rows(573.8, true)).toEqual(["↖", "제1실습관", "Practice Building 1", "↘", "후문(동문)", "East Gate"]);
+  expect(rows(500.7, true)).toEqual(["→", "중앙도서관", "Central Library", "↓", "백주년기념관", "Centennial Hall"]);
+  expect(rows(500.7, false)).toEqual(["↑", "백주년기념관", "Centennial Hall", "↑", "정문", "Main Gate"]);
+  expect(rows(573.8, true)).toEqual(["↖", "제1실습관", "Practice Center 1", "↘", "후문(동문)", "East Gate"]);
 });
 
 it("keeps posts off the mapped roadway and outside buildings, with a solid base at each post", () => {

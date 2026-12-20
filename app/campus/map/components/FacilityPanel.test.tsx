@@ -32,6 +32,20 @@ it.each(["ko", "en"] as const)("distinguishes guides from floor directories and 
   expect(screen.getByText(locationNotes.salemGuests)).toBeInTheDocument();
 });
 
+it.each(["ko", "en"] as const)("labels the dated tenant list and associates it with the selected room (%s)", locale => {
+  const building = data.getBuildingById("practice-center-1")!;
+  const floorIndex = building.floors.findIndex(f => f.floor === 5);
+  const text = getDictionary(locale).pages.map;
+  const note = text.tenantDirectoryAsOf.replace("{date}", "2025-07-16");
+  const view = render(<LocaleProvider locale={locale}>
+    <FacilityPanel buildingId={building.id} selectedFacility={{ floorIndex, facilityIndex: 0 }} />
+  </LocaleProvider>);
+  expect(screen.getByText(note)).toBeVisible();
+  expect(view.container.querySelector("[data-map-search-target]")).toHaveAccessibleDescription(
+    (locale === "ko" ? "5층 " : "5F ") + note,
+  );
+});
+
 it.each(data.buildings)("renders $id in both languages without automatic translation", building => {
   const { id, floors } = building;
   const panel = (locale: "ko" | "en") => (

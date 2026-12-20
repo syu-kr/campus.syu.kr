@@ -4,7 +4,7 @@ import { getDictionary } from "@/lib/i18n";
 import { LOCALE_HEADER_NAME, normalizeLocale } from "@/lib/i18n/routing";
 import { createPageMetadata } from "@/lib/page-metadata";
 import WalkExperience from "./WalkExperience";
-import { destinations } from "./stops";
+import { resolveWalkStart } from "./stops";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = normalizeLocale((await headers()).get(LOCALE_HEADER_NAME));
@@ -21,6 +21,6 @@ export default async function CampusWalkPage({ searchParams }: {
   searchParams: Promise<{ from?: string | string[] }>;
 }) {
   const { from } = await searchParams;
-  const start = destinations.find(id => id === from);
+  const start = resolveWalkStart(from);
   return <WalkExperience key={start ?? "gate"} from={start} />;
 }

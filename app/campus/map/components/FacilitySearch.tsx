@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState, useMemo, useRef } from "react";
 import { localizePath } from "@/lib/i18n/routing";
-import { searchOutdoorPlaces, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
+import { searchWalkPlaces, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { Icon } from "@/app/components/Icon";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
@@ -35,7 +35,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
     if (!query.trim()) return [];
     return searchFacilities(query);
   }, [query]);
-  const places = useMemo(() => searchOutdoorPlaces(query), [query]);
+  const places = useMemo(() => searchWalkPlaces(query), [query]);
   const hasResults = places.exact.length + places.partial.length + results.length > 0;
   const walkLink = (place: typeof places.exact[number]) => (
     <Link
@@ -163,6 +163,11 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                             <span lang={fixedName ? "en" : translation.lang}>{fixedName ?? translation.text("name", result.building.name)}</span>{" "}
                             {formatMapFloor(result.floor!.floor, locale, text)}
                           </p>
+                          {result.floor?.directoryAsOf && (
+                            <p className="mt-1 text-xs leading-5 text-neutral-600">
+                              {text.tenantDirectoryAsOf.replace("{date}", result.floor.directoryAsOf)}
+                            </p>
+                          )}
                           {result.facility.description && (
                             <p lang={translation.lang} className="text-xs text-neutral-500 mt-1">
                               {translation.text(`${prefix}.description`, result.facility.description)}
