@@ -51,7 +51,7 @@
     "check:curriculum": "node scripts/check_curriculum_data.mjs",
     "check:crawl-data": "ts-node --files --project tsconfig.json scripts/publish-crawl-data.ts --dry-run",
     "test:unit": "vitest run",
-    "check:campus": "vitest run app/campus/map --update=none",
+    "check:campus": "vitest run app/campus/map app/features/public-content-translation.integration.test.tsx --update=none",
     "check:campus-surfaces": "node scripts/check-campus-walk-surfaces.cjs --check",
     "test:roommates:integration": "vitest run --config vitest.roommates.integration.config.ts",
     "test:service-flows:integration": "vitest run --config vitest.service-flows.integration.config.ts",
