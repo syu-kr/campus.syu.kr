@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState, useMemo, useRef } from "react";
 import { localizePath } from "@/lib/i18n/routing";
-import { normalizeMapQuery, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
+import { matchesEastGate, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { Icon } from "@/app/components/Icon";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
@@ -36,8 +36,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
     return searchFacilities(query);
   }, [query]);
   // 동문 also matches 동문회 사무실. Keep the office and offer the gate itself first.
-  const showEastGate = ["동문", "후문", "후문동문", "eastgate", "backgate", "eastgatebackgate"]
-    .includes(normalizeMapQuery(query));
+  const showEastGate = matchesEastGate(query);
   const hasResults = showEastGate || results.length > 0;
 
   return (

@@ -84,8 +84,15 @@ interface SearchResult {
   facility?: Facility;
 }
 
-export function normalizeMapQuery(value: string) {
+function normalizeMapQuery(value: string) {
   return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+const eastGateNames = ["동문", "후문", "후문(동문)", "East Gate", "Back Gate", "East Gate (Back Gate)"]
+  .map(normalizeMapQuery);
+
+export function matchesEastGate(query: string) {
+  return eastGateNames.includes(normalizeMapQuery(query));
 }
 
 // Search the static directory by reference so duplicate names retain their floor and panel focus.
