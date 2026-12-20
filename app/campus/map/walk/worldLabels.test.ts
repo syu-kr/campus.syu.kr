@@ -2,6 +2,32 @@ import { expect, it, vi } from "vitest";
 import { rotaryCurbLetters } from "./scienceThreeParking";
 import { createLabelAtlas, type WorldLabel } from "./worldLabels";
 
+it.each([16384, 8192, 4096, 2048])("fits the 261 campus tiles on a %i px GPU and samples the drawn cells", limit => {
+  const ctx = { measureText: () => ({ width: 95, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 8 }),
+    save: vi.fn(), restore: vi.fn(), translate: vi.fn(), scale: vi.fn(), fillText: vi.fn() };
+  const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ctx as unknown as CanvasRenderingContext2D);
+  try {
+    const labels = Array.from({ length: 261 }, (_, i): WorldLabel => ({
+      text: String(i), center: [i, 2, 1], right: [1, 0], width: 4, height: 1, color: "#fff",
+    }));
+    const { canvas, vertices } = createLabelAtlas([...labels, labels[0]], limit);
+    expect([canvas.width, canvas.height]).toEqual([Math.min(4096, limit), Math.min(4096, limit)]);
+    expect(ctx.fillText).toHaveBeenCalledTimes(labels.length);
+    expect(vertices.slice(-30)).toEqual(vertices.slice(0, 30));
+    const [sx, sy] = ctx.scale.mock.calls[0];
+    for (const i of [0, 7, 8, 255, 256, 260]) {
+      const [x, y] = ctx.translate.mock.calls[i];
+      const off = i * 30;
+      expect((vertices[off+3] + vertices[off+13]) / 2).toBeCloseTo(x * sx / canvas.width, 6);
+      expect((vertices[off+4] + vertices[off+14]) / 2).toBeCloseTo(y * sy / canvas.height, 6);
+      expect(vertices[off] + 2).toBe(i);
+    }
+    expect(vertices.every((v, i) => i % 5 < 3 || (v >= 0 && v <= 1))).toBe(true);
+  } finally {
+    context.mockRestore();
+  }
+});
+
 it("lays the rotary lettering flat with opposite reading directions at the two curbs", () => {
   const ctx = { measureText: () => ({ width: 95, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 8 }),
     save: vi.fn(), restore: vi.fn(), translate: vi.fn(), scale: vi.fn(), fillText: vi.fn() };

@@ -85,6 +85,7 @@
 
 ## 검증
 
+- [안내 글자와 외벽 무늬](worldLabels.ts)는 하나의 텍스처를 공유한다. Android 16 가상 기기의 WebView에서 2048×16384 이미지가 기기 한도 4096을 넘어 `texImage2D` 오류 1281과 검은 표지를 재현했다. 고유 그림 261개는 8열 33행에 배치하고 실제 사용한 영역을 기기 한도와 4096 중 작은 쪽에 맞춘다. 한도가 4096 이상이면 RGBA 원본은 128MiB에서 64MiB로 줄어든다. 이 이미지는 아래 장면 버퍼와 별도다. [크기와 좌표 검사](worldLabels.test.ts)는 2048·4096·8192·16384 한도를 다룬다.
 - [실제 모습 보기 대조표](../../../../docs/CAMPUS_WALK_REFERENCES.md)에서 목적지별 촬영 지점과 방향, 같은 사진을 공유하는 구간을 확인한다. [링크 검사](referenceViews.test.ts)는 산책 화면의 목적지와 외부 자료를 대조한다.
 - 배포 전 `npm run check`에서 [보행 표면 재분류](../../../../docs/CAMPUS_WALK_SURFACES.md)를 실행한다. 이어서 전체 단위 테스트에 포함된 [핀·시설·산책 연결 검사](../mapWalk.test.ts)와 지도 페이지의 SDK 모의 클릭 테스트가 실행된다. 별도 실행은 `npm run check:campus-surfaces`와 `npm run check:campus`다. 실서비스의 카카오 SDK와 WebGL 동작은 배포 후 확인한다.
 - 의도적으로 출발점이나 명칭을 변경했다면 `npm run test:unit -- app/campus/map/mapWalk.test.ts --update`로 대조표를 다시 생성한다. 변경된 행의 출입구와 좌표를 검토한 뒤 코드와 함께 반영한다. CI에서는 대조표가 빠지거나 달라지면 실패한다.
