@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState, useMemo, useRef } from "react";
 import { localizePath } from "@/lib/i18n/routing";
-import { matchesEastGate, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
+import { searchOutdoorPlaces, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { Icon } from "@/app/components/Icon";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
@@ -35,9 +35,19 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
     if (!query.trim()) return [];
     return searchFacilities(query);
   }, [query]);
-  // 동문 also matches 동문회 사무실. Keep the office and offer the gate itself first.
-  const showEastGate = matchesEastGate(query);
-  const hasResults = showEastGate || results.length > 0;
+  const places = useMemo(() => searchOutdoorPlaces(query), [query]);
+  const hasResults = places.exact.length + places.partial.length + results.length > 0;
+  const walkLink = (place: typeof places.exact[number]) => (
+    <Link
+      key={place}
+      href={localizePath("/campus/map/walk", locale) + (place === "gate" ? "" : "?from=" + place)}
+      prefetch={false}
+      className="block p-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus:bg-neutral-50"
+    >
+      {text.walk[place]}{" "}
+      <span className="mt-0.5 block text-xs font-normal text-neutral-600">{text.walk.entry}</span>
+    </Link>
+  );
 
   return (
     <div className="relative" onKeyDown={(event) => {
@@ -98,16 +108,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
             </div>
           ) : (
             <div className="divide-y">
-              {showEastGate && (
-                <Link
-                  href={localizePath("/campus/map/walk", locale) + "?from=eastGate"}
-                  prefetch={false}
-                  className="block p-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus:bg-neutral-50"
-                >
-                  {text.walk.eastGate}{" "}
-                  <span className="mt-0.5 block text-xs font-normal text-neutral-600">{text.walk.entry}</span>
-                </Link>
-              )}
+              {places.exact.map(walkLink)}
               {results.map((result) => {
                 const fixedName = getEnglishBuildingName(result.building.id, locale);
                 const fixedFacilityName = locale === "en" ? result.facility?.nameEn : undefined;
@@ -182,6 +183,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                   </div>
                 </button>}</PublicContentTranslation>;
               })}
+              {places.partial.map(walkLink)}
             </div>
           )}
         </Card>

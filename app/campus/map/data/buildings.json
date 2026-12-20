@@ -10,23 +10,24 @@
       "floors": [
         {
           "floor": 1,
-          "description": "총무과(건축·구매팀, 인사팀) / 입학처 / 대학원 / 재무처 / 우편물취급소",
+          "description": "총무과(건축·구매팀, 인사팀) / 사무처(106호) / 입학처 / 대학원 / 대학원 교학팀(101호) / 재무처 / 우편물취급소",
           "facilities": [
             { "name": "총무과(건축·구매팀, 인사팀)", "nameEn": "General Affairs Division (Construction and Purchasing Team, Human Resources Team)", "category": "사무" },
+            { "name": "사무처(106호)", "nameEn": "Office of Administration (Room 106)", "category": "사무" },
             { "name": "입학처", "nameEn": "Office of Admissions", "category": "사무" },
             { "name": "대학원", "nameEn": "Graduate School", "category": "사무" },
+            { "name": "대학원 교학팀(101호)", "nameEn": "Graduate School Academic Affairs Team (Room 101)", "category": "사무" },
             { "name": "재무처", "nameEn": "Office of Finance", "category": "사무" },
             { "name": "우편물취급소", "nameEn": "Mailroom", "category": "사무" }
           ]
         },
         {
           "floor": 2,
-          "description": "총장실 / 부총장실 / 기획처 / 사무처 / 교수실 / 소회의실 / SU인권센터 인권지원팀(207호)",
+          "description": "총장실 / 부총장실 / 기획처 / 교수실 / 소회의실 / SU인권센터 인권지원팀(207호)",
           "facilities": [
             { "name": "총장실", "nameEn": "President's Office", "category": "사무" },
             { "name": "부총장실", "nameEn": "Vice President's Office", "category": "사무" },
             { "name": "기획처", "nameEn": "Office of Planning", "category": "사무" },
-            { "name": "사무처", "nameEn": "Office of Administration", "category": "사무" },
             { "name": "교수실", "nameEn": "Faculty Offices", "category": "학습" },
             { "name": "소회의실", "nameEn": "Small Conference Room", "category": "사무" },
             { "name": "SU인권센터 인권지원팀(207호)", "nameEn": "SU Human Rights Center – Human Rights Support Team (Room 207)", "category": "사무" }
@@ -76,10 +77,9 @@
         },
         {
           "floor": 1,
-          "description": "신학과 사무실(108호) / 대학원 교학팀 / 세계복지지원단 / 신학과학문제연구소 / 대학원 세미나실 / 수업행동분석실",
+          "description": "신학과 사무실(108호) / 세계복지지원단 / 신학과학문제연구소 / 대학원 세미나실 / 수업행동분석실",
           "facilities": [
             { "name": "신학과 사무실(108호)", "nameEn": "Department of Theology Office (Room 108)", "category": "사무" },
-            { "name": "대학원 교학팀", "nameEn": "Graduate School Academic Affairs Team", "category": "사무" },
             { "name": "세계복지지원단", "nameEn": "Global Welfare Supporters", "category": "사무" },
             { "name": "신학과학문제연구소", "nameEn": "Institute for the Study of Theology and Science", "category": "연구" },
             { "name": "대학원 세미나실", "nameEn": "Graduate Seminar Room", "category": "학습" },
@@ -144,10 +144,10 @@
       "floors": [
         {
           "floor": 1,
-          "description": "강의실 / 상담심리학과 사무실(102호)",
+          "description": "강의실 / 상담심리학과 사무실(122호)",
           "facilities": [
             { "name": "강의실", "nameEn": "Classroom", "category": "학습" },
-            { "name": "상담심리학과 사무실(102호)", "nameEn": "Department of Counseling Psychology Office (Room 102)", "category": "사무" }
+            { "name": "상담심리학과 사무실(122호)", "nameEn": "Department of Counseling Psychology Office (Room 122)", "category": "사무" }
           ]
         },
         {
@@ -432,7 +432,7 @@
             { "name": "택배보관실", "nameEn": "Parcel Storage Room", "category": "편의" },
             { "name": "세탁실", "nameEn": "Laundry Room", "category": "편의" },
             { "name": "패밀리룸(공용 주방)", "nameEn": "Family Room (Shared Kitchen)", "category": "편의" },
-            { "name": "손님방(B104~B106호)", "nameEn": "Guest Rooms (B104–B106)", "category": "편의" }
+            { "name": "손님방(B104~B106호)", "nameEn": "Guest Rooms (B104–B106)", "locationNote": "salemGuests", "category": "편의" }
           ]
         },
         {
@@ -922,12 +922,11 @@
       "floors": [
         {
           "floor": -1,
-          "description": "제1열람실 / 제2열람실 / 스터디룸 / 박물관 / STAIRCASE",
+          "description": "제1열람실 / 제2열람실 / 스터디룸 / STAIRCASE",
           "facilities": [
             { "name": "제1열람실", "nameEn": "Reading Room 1", "category": "도서관" },
             { "name": "제2열람실", "nameEn": "Reading Room 2", "category": "도서관" },
             { "name": "스터디룸", "nameEn": "Study Room", "category": "학습" },
-            { "name": "박물관", "nameEn": "Museum", "category": "학습" },
             { "name": "STAIRCASE", "nameEn": "STAIRCASE", "category": "편의" }
           ]
         },
@@ -1240,8 +1239,8 @@
           "floor": -1,
           "description": "우체국 / 주차장",
           "facilities": [
-            { "name": "우체국", "nameEn": "Post Office", "category": "편의" },
-            { "name": "주차장", "nameEn": "Parking Garage", "category": "편의" }
+            { "name": "우체국", "nameEn": "Post Office", "locationNote": "postOffice", "category": "편의" },
+            { "name": "주차장", "nameEn": "Parking Garage", "aliases": ["제3과학관 주차장", "Science Hall 3 Parking Garage"], "walkStart": "scienceThreeParking", "category": "편의" }
           ]
         },
         {
@@ -1527,12 +1526,10 @@
         },
         {
           "floor": 1,
-          "description": "학생지원처 / 학사지원실 / 상담지원팀 / 취업진로지원센터 / 모의면접실 / 상담실 / 장애학생휴게실 / AI융합교육원(107호) / 글로컬사회혁신원(111호)",
+          "description": "학사지원실 / 상담지원팀 / 모의면접실 / 상담실 / 장애학생휴게실 / AI융합교육원(107호) / 글로컬사회혁신원(111호)",
           "facilities": [
-            { "name": "학생지원처", "nameEn": "Student Affairs Office", "category": "사무" },
             { "name": "학사지원실", "nameEn": "Academic Support Office", "category": "사무" },
             { "name": "상담지원팀", "nameEn": "Counseling Support Team", "category": "사무" },
-            { "name": "취업진로지원센터", "nameEn": "Career Development Center", "category": "사무" },
             { "name": "모의면접실", "nameEn": "Mock Interview Room", "category": "학습" },
             { "name": "상담실", "nameEn": "Counseling Room", "category": "사무" },
             { "name": "장애학생휴게실", "nameEn": "Lounge for Students with Disabilities", "category": "편의" },
@@ -1589,9 +1586,10 @@
         },
         {
           "floor": 2,
-          "description": "대학총학생회 / 취업지원팀 / 예비군대대(208호) / 여학생수면실 / 학생휴게실 / 안경점 / 여학생부장실",
+          "description": "대학총학생회 / 취업진로지원센터 / 취업지원팀 / 예비군대대(208호) / 여학생수면실 / 학생휴게실 / 안경점 / 여학생부장실",
           "facilities": [
             { "name": "대학총학생회", "nameEn": "General Student Council", "category": "사무" },
+            { "name": "취업진로지원센터", "nameEn": "Career Development Center", "category": "사무" },
             { "name": "취업지원팀", "nameEn": "Employment Support Team", "category": "사무" },
             { "name": "예비군대대(208호)", "nameEn": "Reserve Forces Battalion (Room 208)", "category": "사무" },
             { "name": "여학생수면실", "nameEn": "Women's Nap Room", "category": "편의" },
@@ -1602,8 +1600,9 @@
         },
         {
           "floor": 3,
-          "description": "총대의원회 / 졸업준비위원회 / 학회연합회 / 영자신문사 / 신문사 / 각 동아리방",
+          "description": "학생처(301호) / 총대의원회 / 졸업준비위원회 / 학회연합회 / 영자신문사 / 신문사 / 각 동아리방",
           "facilities": [
+            { "name": "학생처(301호)", "nameEn": "Student Affairs Office (Room 301)", "aliases": ["학생지원처", "Office of Student Affairs"], "category": "사무" },
             { "name": "총대의원회", "nameEn": "Student Council of Representatives", "category": "사무" },
             { "name": "졸업준비위원회", "nameEn": "Graduation Planning Committee", "category": "사무" },
             { "name": "학회연합회", "nameEn": "Federation of Academic Societies", "category": "사무" },

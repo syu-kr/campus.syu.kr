@@ -1,4 +1,9 @@
 export const mainStops = ["hall", "library", "practice", "eastGate"] as const;
+// Searchable approaches end on public paths, before fences and parking controls.
+const pathStops = [
+  "studentTennisEdge", "lakePavilion", "libraryParking", "musicParking", "sportsParking",
+  "scienceThreeParking", "samuelGrove", "samuelSayPath", "libraryDiagonal", "designPath", "labPath", "danielPlaza",
+] as const;
 export const outdoorStops = [
   "hallNorth",
   "solomon", "auditorium", "auditoriumEast", "auditoriumWest", "shuttle", "fountain", "zion", "zionWest", "music", "musicRear", "multiHall", "church", "dining",
@@ -9,11 +14,13 @@ export const outdoorStops = [
   "say", "newStart", "counseling", "childcareArum", "childcareDaeum", "foodLab", "lifelong", "kindergarten",
   "lake", "courtyard", "sports", "basketball", "futsal", "facultyTennisEdge", "studentStore", "studentLounge",
   "facultyHousing", "rodem", "animalLab", "woodshop", "greenhouse", "artDesign", "artDesignEast", "artDesignWest", "john", "museum",
+  ...pathStops,
 ] as const;
 export const destinations = [...mainStops, ...outdoorStops] as const;
 export type Destination = typeof destinations[number];
 
 const closeRangeStops = new Set<Destination>([
+  ...pathStops,
   "hall", "hallNorth", "library", "practice", "auditorium", "auditoriumEast", "auditoriumWest", "zion", "zionWest", "music", "musicRear", "multiHall", "church", "dining", "eden", "salem", "peniel",
   "theology", "theologyBasement", "smith", "samuel", "samuelRamp", "student", "practiceSouth", "practiceNorth", "international", "churchEast",
   "danielMain", "danielParking", "complexSunken", "paulNorth", "scienceThree", "scienceThreeUpper", "designEast", "designSouth",
@@ -30,7 +37,16 @@ export function arrivalRadius(place: Destination) {
 const schoolPanorama = (id: string) =>
   "https://www.syu.ac.kr/wp-content/themes/syu-main/vrtour/panorama/" + id + "/tour.html";
 
+const streetView = (id: number, pan: number) =>
+  `https://map.kakao.com/?panoid=${id}&pan=${pan}&tilt=-7&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW`;
+
 const referenceViews: Record<Destination, string> = {
+  studentTennisEdge: streetView(1212021108, 83), lakePavilion: schoolPanorama("B"),
+  libraryParking: streetView(1212021240, 80), musicParking: streetView(1212020576, 100),
+  sportsParking: streetView(1212020743, 105), scienceThreeParking: streetView(1212020859, 54),
+  samuelGrove: schoolPanorama("06"), samuelSayPath: streetView(1212020567, 178),
+  libraryDiagonal: schoolPanorama("24"), designPath: streetView(1212021276, 260),
+  labPath: streetView(1212021288, 270), danielPlaza: schoolPanorama("35"),
   hall: schoolPanorama("01"), library: schoolPanorama("24"), practice: schoolPanorama("18"),
   hallNorth: "https://map.naver.com/p?c=17.00,0,0,0,adh&p=qZJA8coGuH0GudNPqwMckQ,160,-4,75,Float",
   solomon: schoolPanorama("F"), auditorium: schoolPanorama("17"), fountain: schoolPanorama("04"),
@@ -109,6 +125,7 @@ export const directories: Partial<Record<Destination, string>> = {
   esra: "esra", esraEast: "esra", scienceOne: "science-1", scienceOneCourtyard: "science-1",
   scienceTwo: "science-2", scienceTwoWest: "science-2", scienceTwoAnnex: "science-2",
   scienceThree: "science-3", designEast: "design", designSouth: "design",
+  scienceThreeParking: "science-3",
   say: "say-annex", newStart: "newstart-center", counseling: "counseling-center",
   childcareArum: "childcare-arum", childcareDaeum: "childcare-daeum", foodLab: "food-nutrition-room",
   lifelong: "lifelong-education", kindergarten: "lifelong-education",

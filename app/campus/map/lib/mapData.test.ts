@@ -1,6 +1,31 @@
 import { expect, it } from "vitest";
-import { buildings, searchFacilities } from "./mapData";
+import { buildings, searchFacilities, searchOutdoorPlaces } from "./mapData";
 import { directories } from "../walk/stops";
+
+it.each([
+  ["솔로몬 광장", "solomon"], ["셔틀 버스", "shuttle"], ["후문", "eastGate"], ["East-GATE", "eastGate"],
+  ["제명호 산책로", "lake"], ["Main Gate", "gate"], ["운동장", "futsal"], ["SAY 지름길", "samuelSayPath"],
+  ["제３과학관 주차장", "scienceThreeParking"], ["Lake Pavilion", "lakePavilion"],
+])("finds the outdoor alias %s before partial matches", (query, place) => {
+  expect(searchOutdoorPlaces(query).exact).toEqual([place]);
+});
+
+it.each([
+  ["학생지원처", "student-association", 3, "학생처(301호)"],
+  ["Career Development Center", "student-association", 2, "취업진로지원센터"],
+  ["사무처", "baekjuyeon", 1, "사무처(106호)"],
+  ["대학원 교학팀", "baekjuyeon", 1, "대학원 교학팀(101호)"],
+  ["상담심리학과", "international-education", 1, "상담심리학과 사무실(122호)"],
+] as const)("only shows the verified office for %s", (query, id, floor, name) => {
+  expect(searchFacilities(query).map(r => [r.building.id, r.floor?.floor, r.facility?.name]))
+    .toEqual([[id, floor, name]]);
+});
+
+it("does not send museum visitors to the old library location", () => {
+  for (const query of ["박물관", "Museum"]) {
+    expect(new Set(searchFacilities(query).map(r => r.building.id))).toEqual(new Set(["museum"]));
+  }
+});
 
 it.each([
   ["  제 １ 실습관 ", "practice-center-1"],
@@ -47,7 +72,7 @@ it("keeps the full bilingual directory searchable by building, floor and exact f
   expect(buildings).toHaveLength(40);
   expect(floors.filter(f => f.floor !== "unassigned")).toHaveLength(134);
   expect(floors.filter(f => !f.facilities.length)).toHaveLength(0);
-  expect(floors.flatMap(f => f.facilities)).toHaveLength(497);
+  expect(floors.flatMap(f => f.facilities)).toHaveLength(496);
   expect(floors.filter(f => f.floor === "unassigned").flatMap(f => f.facilities)).toHaveLength(9);
   expect(buildings.filter(b => !b.floors.length).map(b => b.id)).toEqual([
     "foreign-professor-residence", "childcare-arum", "childcare-daeum",

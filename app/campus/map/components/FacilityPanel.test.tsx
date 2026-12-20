@@ -3,6 +3,9 @@ import { expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import * as data from "../lib/mapData";
 import { FacilityPanel } from "./FacilityPanel";
+import { getDictionary } from "@/lib/i18n";
+import LandmarkDirectory from "../walk/LandmarkDirectory";
+import { directories } from "../walk/stops";
 
 const requests = vi.hoisted(() => vi.fn());
 vi.mock("@/app/components/ContentTranslation", () => ({
@@ -11,6 +14,23 @@ vi.mock("@/app/components/ContentTranslation", () => ({
     return { text: (_key: string, fallback: string) => fallback, lang: "ko" };
   },
 }));
+
+it.each(["ko", "en"] as const)("distinguishes guides from floor directories and explains conflicting floor labels (%s)", locale => {
+  const { walk, locationNotes } = getDictionary(locale).pages.map;
+  for (const place of ["facultyHousing", "childcareArum", "childcareDaeum", "hall"] as const) {
+    const view = render(<LocaleProvider locale={locale}>
+      <LandmarkDirectory place={place} buildingId={directories[place]!} />
+    </LocaleProvider>);
+    expect(screen.getByRole("button")).toHaveTextContent(place === "hall" ? walk.facilities : walk.buildingGuide);
+    view.unmount();
+  }
+  render(<LocaleProvider locale={locale}>
+    <FacilityPanel buildingId="science-3" />
+    <FacilityPanel buildingId="salem" />
+  </LocaleProvider>);
+  expect(screen.getByText(locationNotes.postOffice)).toBeInTheDocument();
+  expect(screen.getByText(locationNotes.salemGuests)).toBeInTheDocument();
+});
 
 it.each(data.buildings)("renders $id in both languages without automatic translation", building => {
   const { id, floors } = building;

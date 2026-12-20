@@ -5,8 +5,8 @@
 ## 사용자 흐름과 허용 범위
 
 - English 진입 시 표시된 한국어 공개 문구를 기존 제목·본문·목록 위치에 교체한다. 글별 버튼이나 번역문을 덧붙이는 박스는 사용하지 않는다. 한국어로 돌아가면 원문을 표시한다.
-- 캠퍼스 지도는 `app/campus/map/data/buildings.json`에서 건물 40개와 시설 497건의 한국어 원문 `name`과 검토한 영문명 `nameEn`을 함께 관리한다. 과학관 90건과 기존 23개 건물 288건에 [11개 건물의 112건](#캠퍼스-지도-시설-보완-근거)과 [학교 부서·시설 안내에서 확인한 7건](#학교-부서와-시설-안내-대조)을 추가했다. 지도 핀, 인접 건물 목록, 검색 결과, 상세 패널은 영문명에 `lang="en"`을 적용하고 자동 번역 요청에서 제외한다. 건물명과 같은 이름의 시설도 해당 층을 검색할 수 있다. 변경 시 양쪽 이름과 호실·수량을 함께 검토한다.
-- 전체 시설 중 층 번호가 확인된 487건은 숫자, 지하만 확인된 1건은 `basement`, 건물만 확인된 9건은 `unassigned`로 구분한다. 층 미확인 항목은 시설 수에만 포함한다. 외국인교수사택과 어린이집 두 동은 `floors`를 비워 두고 `guide`로 한영 안내를 선택한다. 건물 용도와 기관 전체 공시 자료는 층별 시설 집계와 검색 결과의 개별 시설에서 제외한다. 새 영문명이 없는 항목과 실제로 표시되는 별도 설명에는 기존 자동 번역을 유지한다.
+- 캠퍼스 지도는 `app/campus/map/data/buildings.json`에서 건물 40개와 시설 496건의 한국어 원문 `name`과 검토한 영문명 `nameEn`을 함께 관리한다. 과학관 90건과 기존 23개 건물 288건에 [11개 건물의 112건](#캠퍼스-지도-시설-보완-근거)과 [학교 부서·시설 안내에서 확인한 7건](#학교-부서와-시설-안내-대조)을 추가한 뒤 [중앙도서관의 옛 박물관 1건](#p2-학교-자료별-위치-대조)을 제외했다. 지도 핀, 인접 건물 목록, 검색 결과, 상세 패널은 영문명에 `lang="en"`을 적용하고 자동 번역 요청에서 제외한다. 건물명과 같은 이름의 시설도 해당 층을 검색할 수 있다. 변경 시 양쪽 이름과 호실·수량을 함께 검토한다.
+- 전체 시설 중 층 번호가 확인된 486건은 숫자, 지하만 확인된 1건은 `basement`, 건물만 확인된 9건은 `unassigned`로 구분한다. 층 미확인 항목은 시설 수에만 포함한다. 외국인교수사택과 어린이집 두 동은 `floors`를 비워 두고 `guide`로 한영 안내를 선택한다. 건물 용도와 기관 전체 공시 자료는 층별 시설 집계와 검색 결과의 개별 시설에서 제외한다. 새 영문명이 없는 항목과 실제로 표시되는 별도 설명에는 기존 자동 번역을 유지한다.
 - [국문 캠퍼스 지도](https://www.syu.ac.kr/about-sahmyook/college-guide/campusmap/)와 [영문 캠퍼스 지도](https://www.syu.ac.kr/eng/student-life/campus-map/)를 참고하고 백주년기념관, 제1실습관, 목공실습실 등은 3D 산책의 명칭을 따랐다. [박물관 자체 층별 안내](https://www.syu.ac.kr/museum/museum-introduction/floor-guide/)와 다른 5층 특별전시실 등은 앱에 수록된 원문을 기준으로 옮겼다. 현재 입주나 시설 운영 여부를 보증하지 않는다.
 - 제1실습관 ‘전기저자기초실습실’은 전기·전자 기초 실습실, ‘마케트로닉스실험실’은 메카트로닉스 실험실, 디자인관 ‘컴퓨터크래픽디자인실’은 컴퓨터 그래픽 디자인실로 해석했다. 제1실습관 5층 일부 입주사와 드림케팅·프랜들리 등의 상호, 옛 연구소와 인명 기념 시설의 공식 영문을 확인하기 어려운 경우에는 음역이나 설명식 표기를 썼다.
 - 명칭은 [학교 지도](https://www.syu.ac.kr/eng/student-life/campus-map/), [학교 연혁](https://www.syu.ac.kr/eng/about-sahmyook/history-of-sahmyook/), [의명신경과학연구소](https://www.syu.ac.kr/rnd/research-academic-department/research-institute/uimyung-research-institute-for-neuroscience/) 등을 참고했다. 지도 원문의 ‘식품여양학과’는 [식품영양학과](https://www.syu.ac.kr/eng/department-of-food-nutrition/)로, ‘역제학연구실’은 [약제학 수업 자료](https://www.syu.ac.kr/wp-content/uploads/2020/01/수강편람_2020-1학기_20200130일-기준.pdf#page=157)와 같은 층의 생물약제학연구실을 고려해 약제학연구실로 해석했다. `WithBio`와 `Myuboda Co., Ltd.`는 공식 영문 상호가 확인되지 않아 안내용으로 표기했다. 한국어 원문과 층·호실은 유지한다.
@@ -53,6 +53,47 @@ Google Translate가 이 기능의 번역을 제공한다. [Cloud Translation](ht
 | 학생회관 | 0 | 기존 예비군대대에 2층 208호를 표기했다. |
 
 직속기구 영문명은 [학교법인 정관 제33조 비공식 영문본](https://law.syu.ac.kr/en/r/272)을 참고한 안내용 표기다.
+
+### 지도에서 야외 장소 찾기
+
+한글·영문 명칭과 별칭으로 25곳을 찾을 수 있다. 정확히 일치하는 야외 장소, 건물·시설, 일부가 일치하는 야외 장소 순으로 표시한다. 예를 들어 ‘동문’은 후문과 동문회 사무실을 모두 보여 준다. 결과의 산책 링크는 현재 언어를 유지하며 정문은 기본 시점, 나머지는 `?from=`에 지정된 지점에서 시작한다.
+
+| 구분 | 야외 검색 대상 |
+| --- | --- |
+| 기존 시점 13곳 | 정문 소나무길, 후문(동문), 솔로몬광장, 셔틀 승차장, 대강당 분수대, 제명호 동쪽 산책로, 교직원 테니스장 남쪽 길, 농구장, 풋살장 옆 운동장 계단, 어린이집·상담센터 앞길, 제1과학관 안뜰, 다니엘관·요한관 선큰, 다니엘관 주차장 진입구 |
+| 새 시점 12곳 | 학생 테니스장 서쪽 길, 제명호 서쪽 정자, 중앙도서관·음악관·체육관 맞은편·제3과학관 주차장 접근로, 사무엘관 숲길과 SAY 연결길, 중앙도서관–로터리 사선 보도, 디자인관 서쪽 지름길, 실험동물실 옆길, 다니엘관·요한관 광장 |
+
+제3과학관 지하 주차장 시설 검색도 진입로로 연결한다. 운동시설과 주차장은 바깥 보행로를 기준으로 하고 울타리 안이나 주차장 내부의 통행 범위는 변경하지 않는다. 산책 중 외국인교수사택과 어린이집 두 동은 ‘건물 안내 보기’(View building information), 층별 목록이 있는 건물은 ‘층별 시설 보기’(View floor directory)를 표시한다.
+
+### P2 학교 자료별 위치 대조
+
+학교 지도와 부서별 안내가 다르면 이전 기록, 방문할 부서의 주소, 최근 근로지 공고를 함께 확인했다. 아래 다섯 곳은 한국어와 영어에서 같은 위치를 가리키도록 수정했다. 이전한 박물관의 옛 위치 한 건만 삭제했다. 야외 장소는 건물별 시설 수에서 제외하며 층 미확인 9건과 기존 현장 확인 항목은 유지한다.
+
+| 시설 | 기존 지도 → 반영 위치 | 판단 근거 |
+| --- | --- | --- |
+| 대학원 교학팀 | 신학관 → 백주년기념관 1층 101호 | [대학원 안내](https://www.syu.ac.kr/admissions-education/graduate-school/)의 일반대학원과 신학대학원이 같은 호실을 안내한다. [2026학년도 2학기 국가근로](https://www.syu.ac.kr/blog/국가근로-2026학년도-2학기-국가근로-정기모집-안내희/) 8번의 건물과 층도 일치한다. |
+| 취업진로지원센터 | 바울관 1층 → 학생회관 2층 | [2019년 학생회관 리모델링 기사](https://www.syu.ac.kr/blog/학생회관부터-도서관까지학내-곳곳-새로고침/)의 입주 층과 위 국가근로 16번의 근로지가 일치한다. |
+| 학생처(구 학생지원처) | 바울관 1층 → 학생회관 3층 301호 | [학생처 담당업무](https://www.syu.ac.kr/about-sahmyook/organization-department/administrative-organizations/student-affairs-jobs-in-charge/)의 학생복지팀 위치와 위 리모델링 기사, [2026학년도 2학기 교내근로](https://www.syu.ac.kr/blog/교내근로-2026학년도-2학기-교내근로-정기모집-안내/)를 대조했다. |
+| 사무처 | 백주년기념관 2층 → 1층 106호 | [행정기구](https://www.syu.ac.kr/about-sahmyook/organization-department/administrative-organizations/)와 [사무처 담당업무](https://www.syu.ac.kr/about-sahmyook/organization-department/administrative-organizations/business-affairs-jobs-in-charge/)의 대표 위치를 적용했다. 시설관리팀과 건축·안전관리팀은 사무실이 따로 있다. |
+| 상담심리학과 사무실 | 국제교육관 102호 → 122호 | [학과 오시는 길](https://www.syu.ac.kr/couns/department-introduction/directions/), [창의융합대학](https://www.syu.ac.kr/admissions-education/college/creativity-and-convergence/), [캠퍼스투어 조교실 연락처](https://www.syu.ac.kr/about-sahmyook/college-guide/campus-tour-application/)에서 122호를 확인했다. |
+| 박물관 | 중앙도서관 지하 1층 항목 삭제, 별도 박물관 유지 | [박물관 연혁](https://www.syu.ac.kr/museum/museum-introduction/history/)에 따르면 박물관은 2000년 10월 10일 도서관 안에서 문을 열었고 2013년 5월 30일 신축 건물로 이전했다. |
+
+우체국과 손님방은 자료마다 층 표기가 달라 한영 안내에 차이를 표시한다. 같은 시설을 두 층에 중복 등록하지 않는다.
+
+| 시설 | 유지한 위치와 근거 | 다른 표기 |
+| --- | --- | --- |
+| 우체국 / Post Office | 제3과학관 지하 1층. [우체국 개별 안내](https://www.syu.ac.kr/school-life/facility-information/post-office/)의 위치란과 [영문 캠퍼스 지도](https://www.syu.ac.kr/eng/student-life/campus-map/)가 일치한다. | [편의시설 종합 안내](https://www.syu.ac.kr/school-life/facility-information/facility-information-all/)에는 1층으로 나온다. 개별 안내의 1층 표기는 현금인출기 위치다. |
+| 살렘관 손님방 / Guest Rooms | 지하 1층 B104~B106호. [학교 손님방 안내](https://www.syu.ac.kr/school-life/accommodation-guide/)는 층과 호실을 함께 명시하며 [예약 사이트 요금표](https://syuguest.com/pricing)에도 같은 호실이 나온다. | [예약 사이트 객실 소개](https://syuguest.com/rooms)에는 1층으로 나온다. |
+
+그 밖의 대조 결과는 다음과 같다. 학과 주소와 조교실이 다를 수 있어 호실이 엇갈리는 자료만으로 시설을 옮기거나 통합하지 않았다.
+
+| 대상 | 대조 결과와 유지 근거 |
+| --- | --- |
+| 학생회관 편의시설 | [편의시설 종합 안내](https://www.syu.ac.kr/school-life/facility-information/facility-information-all/)와 [학생식당 안내](https://www.syu.ac.kr/school-life/facility-information/cafeteria/)에 따라 CU와 SU Lounge는 1층을 유지했다. 영문 캠퍼스 지도에는 식당이 파인하우스로 남아 있다. 종합 안내의 안경점은 바울관 2층이나 [안경점 개별 안내](https://www.syu.ac.kr/school-life/facility-information/optician/)와 영문 캠퍼스 지도가 학생회관 2층으로 일치한다. |
+| 박물관 5층 | 영문 캠퍼스 지도의 특별전시실과 [박물관 층별 안내](https://www.syu.ac.kr/museum/museum-introduction/floor-guide/)의 창조과학실이 다르다. 현재 전시실 명칭 변경은 유보했다. |
+| 보건관리학과 | [미래융합대학](https://www.syu.ac.kr/admissions-education/college/future-convergence/)과 [학과 오시는 길](https://www.syu.ac.kr/syuhealth/department-introduction/directions/)은 에스라관 307호로 안내한다. 사무실은 [캠퍼스투어 조교실 연락처](https://www.syu.ac.kr/about-sahmyook/college-guide/campus-tour-application/)와 일치하는 304호를 유지했다. |
+| 컴퓨터학부 | 미래융합대학의 컴퓨터공학부 주소는 제1실습관 405호다. [컴퓨터공학부](https://cse.syu.ac.kr/)와 조교실 연락처가 일치하는 401호를 유지했다. 연락처 표에서 405호는 빅데이터클라우드공학과다. |
+| 생명과학과 | [화학생명과학과 사무실](https://www.syu.ac.kr/chem/department-introduction/assistant/)은 제1과학관 204호, 조교실 연락처는 제1과학관 407·206호다. 기존 제2과학관 407호 생명과학과 사무실과 같은 시설인지 확인되지 않아 유지했다. |
 
 ## 검수 서비스 공지
 

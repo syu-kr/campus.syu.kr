@@ -177,7 +177,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                         data-map-search-target={isTarget ? "" : undefined}
                         role={isTarget ? "group" : undefined}
                         aria-labelledby={isTarget ? labelId : undefined}
-                        aria-describedby={isTarget ? floorLabelId : undefined}
+                        aria-describedby={isTarget ? (facility.locationNote ? `${floorLabelId} ${labelId}-note` : floorLabelId) : undefined}
                         className="flex items-start gap-3 scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height)+12px)] focus-visible:outline-2 focus-visible:outline-primary-600"
                       >
                         <div
@@ -214,6 +214,11 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                               {getFacilityCategoryLabel(facility.category, text)}
                             </Badge>
                           </div>
+                          {facility.locationNote && (
+                            <p id={`${labelId}-note`} className="mt-1 text-xs leading-5 text-neutral-700">
+                              {text.locationNotes[facility.locationNote]}
+                            </p>
+                          )}
                           {facility.description && (
                             <p lang={translation.lang} className="text-xs text-neutral-600 mt-1">
                               {translation.text(`floors.${floorIndex}.facilities.${facilityIndex}.description`, facility.description)}

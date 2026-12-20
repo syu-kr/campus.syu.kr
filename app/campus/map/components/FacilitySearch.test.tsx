@@ -16,6 +16,30 @@ vi.mock("@/app/components/ContentTranslation", () => ({
 }));
 afterEach(() => { translated.active = false;translated.requests.mockClear();vi.restoreAllMocks(); });
 
+it.each(["ko", "en"] as const)("opens outdoor places in the current language from either language (%s)", locale => {
+  const walk = getDictionary(locale).pages.map.walk;
+  const path = (locale === "en" ? "/en" : "") + "/campus/map/walk";
+  render(<LocaleProvider locale={locale}><FacilitySearch /></LocaleProvider>);
+  const input = screen.getByRole("textbox");
+  for (const place of [
+    "gate", "eastGate", "solomon", "shuttle", "fountain", "lake", "facultyTennisEdge", "basketball",
+    "futsal", "courtyard", "scienceOneCourtyard", "complexSunken", "danielParking",
+    "studentTennisEdge", "lakePavilion", "libraryParking", "musicParking", "sportsParking",
+    "scienceThreeParking", "samuelGrove", "samuelSayPath", "libraryDiagonal", "designPath", "labPath", "danielPlaza",
+  ] as const) {
+    for (const lang of ["ko", "en"] as const) {
+      fireEvent.change(input, { target: { value: getDictionary(lang).pages.map.walk[place] } });
+      const result = screen.getByRole("link", { name: walk[place] + " " + walk.entry });
+      expect(result).toHaveAttribute("href", path + (place === "gate" ? "" : "?from=" + place));
+    }
+  }
+  fireEvent.change(input, { target: { value: "주차장" } });
+  expect(screen.getAllByRole("link")).toHaveLength(5);
+  expect(screen.getAllByRole("button").filter(b => b.querySelector("h4"))).toHaveLength(3);
+  fireEvent.change(input, { target: { value: "CU" } });
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+});
+
 it("clears results without selecting a building and still selects a subsequent result", () => {
   const onSelect = vi.fn();
   const text = getDictionary("ko").pages.map;
