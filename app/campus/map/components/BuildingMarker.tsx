@@ -3,7 +3,7 @@
 import { Building } from "../lib/mapData";
 import { useEffect, useRef } from "react";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import { formatMapCountSummary, getEnglishBuildingName } from "../lib/mapI18n";
+import { formatMapBuildingSummary, getEnglishBuildingName } from "../lib/mapI18n";
 import { markerSize } from "../lib/markerGroups";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 
@@ -88,8 +88,8 @@ export function BuildingMarker({
       const content = `
         <div style="width: 100%; padding: 12px; min-width: 250px; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); box-sizing: border-box; border: none; outline: none;">
           <h3 lang="${escapeHtml(nameLang)}" style="font-weight: bold; font-size: 14px; color: #111; margin: 0 0 6px 0;">${escapeHtml(displayName)}</h3>
-          <p style="font-size: 12px; color: #666; margin: 0;">${escapeHtml(formatMapCountSummary(
-            building.floors,
+          <p style="font-size: 12px; color: #666; margin: 0;">${escapeHtml(formatMapBuildingSummary(
+            building,
             locale,
             labels,
           ))}</p>

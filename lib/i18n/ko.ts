@@ -1495,6 +1495,18 @@ export const koDictionary = {
         facilityUnit: "개 시설",
         basementArea: "지하",
         unconfirmedFloor: "층 미확인",
+        buildingGuides: {
+          facultyHousing: "외국인 교수용 주거시설",
+          childcare: "어린이집 전체 시설 안내",
+        },
+        childcare: {
+          scope: "삼육대학교부설어린이집 전체 공시 기준입니다. 시설별 동과 층은 공개 자료에서 확인되지 않았습니다.",
+          classrooms: "보육실 5개",
+          health: "보건·위생 공간",
+          meals: "조리·급식 공간",
+          teachers: "교사실",
+          other: "양호실·사무실·기타 공간",
+        },
         noFacilityInfo: "정보가 없습니다",
         totalPrefix: "총",
         selectBuilding: "건물을 선택하여 시설 정보를 확인하세요",

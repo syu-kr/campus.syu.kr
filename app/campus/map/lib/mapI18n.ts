@@ -1,5 +1,5 @@
 import type { Dictionary, Locale } from "@/lib/i18n";
-import { getBuildingById, type Floor } from "./mapData";
+import { getBuildingById, type Building, type Floor } from "./mapData";
 
 type MapDictionary = Dictionary["pages"]["map"];
 
@@ -29,12 +29,15 @@ export function formatMapFloor(
   return `${floorNumber}${text.floorSuffix}`;
 }
 
-export function formatMapCountSummary(
-  groups: Floor[],
+export function formatMapBuildingSummary(
+  building: Building,
   locale: Locale,
   text: MapDictionary,
 ) {
-  if (!groups.length) return text.noFacilityInfo;
+  const groups = building.floors;
+  if (!groups.length) {
+    return building.guide ? text.buildingGuides[building.guide] : text.noFacilityInfo;
+  }
   const floors = groups.filter(group => group.floor !== "unassigned").length;
   const facilities = groups.reduce((sum, group) => sum + group.facilities.length, 0);
   if (locale === "ko") {

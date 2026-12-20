@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { getBuildingById, categoryColors, type FacilityLocation, type Floor } from "../lib/mapData";
+import { getBuildingById, categoryColors, childcareAreas, type FacilityLocation, type Floor } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 import { Badge } from "@/app/components/Badge";
@@ -14,7 +14,7 @@ import {
 import { localizePath } from "@/lib/i18n/routing";
 import { koDictionary } from "@/lib/i18n/ko";
 import {
-  formatMapCountSummary,
+  formatMapBuildingSummary,
   formatMapFloor,
   getEnglishBuildingName,
   getFacilityCategoryLabel,
@@ -96,10 +96,25 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
               {fixedName ?? translation.text("name", building.name)}
             </h2>
             <p lang={locale} className="text-sm text-neutral-600 mt-1">
-              {formatMapCountSummary(building.floors, locale, text)}
+              {formatMapBuildingSummary(building, locale, text)}
             </p>
           </div>
         </div>
+        {building.guide === "childcare" && (
+          <div lang={locale} className="mt-4 border-t border-neutral-200 pt-3 text-sm">
+            <p className="leading-relaxed text-neutral-600">{text.childcare.scope}</p>
+            <dl className="mt-3 space-y-2">
+              {childcareAreas.map(([key, area]) => (
+                <div key={key} className="flex items-baseline justify-between gap-3">
+                  <dt className="text-neutral-800">{text.childcare[key]}</dt>
+                  <dd className="whitespace-nowrap font-medium tabular-nums text-neutral-900">
+                    {area} m²
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
         {building.id === "grand-auditorium" && (
           <Link
             href={localizePath("/campus/chapel-seats", locale)}

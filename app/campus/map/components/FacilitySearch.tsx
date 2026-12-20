@@ -13,7 +13,7 @@ import {
   formatMapFloor,
   getEnglishBuildingName,
   getFacilityCategoryLabel,
-  formatMapCountSummary,
+  formatMapBuildingSummary,
 } from "../lib/mapI18n";
 
 interface FacilitySearchProps {
@@ -159,7 +159,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                             {fixedName ?? translation.text("name", result.building.name)}
                           </h4>
                           <p className="text-xs text-neutral-600 mt-0.5">
-                            {formatMapCountSummary(result.building.floors, locale, text)}
+                            {formatMapBuildingSummary(result.building, locale, text)}
                           </p>
                         </>
                       )}

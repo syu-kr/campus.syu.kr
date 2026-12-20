@@ -24,12 +24,35 @@ it.each(data.buildings)("renders $id in both languages without automatic transla
   expect(container.querySelector('h2[lang="en"]')?.textContent).toBe(building.nameEn);
   expect(labels("en")).toEqual(floors.map(f => f.facilities.length
     ? f.facilities.map(item => item.nameEn) : ["No facility information available."]));
-  if (!floors.length) expect(screen.getByText("No facility information available.")).toBeVisible();
+  if (building.guide) expect(screen.queryByText("No facility information available.")).toBeNull();
   rerender(panel("ko"));
   expect(container.querySelector('h2[lang="ko"]')?.textContent).toBe(building.name);
   expect(labels("ko")).toEqual(floors.map(f => f.facilities.length
     ? f.facilities.map(item => item.name) : [f.description]));
-  if (!floors.length) expect(screen.getByText("정보가 없습니다")).toBeVisible();
+  if (building.guide) expect(screen.queryByText("정보가 없습니다")).toBeNull();
+});
+
+it.each(["ko", "en"] as const)("shows housing and center-wide facilities without assigning a building or floor in %s", locale => {
+  const panel = (id: string) => (
+    <LocaleProvider locale={locale}><FacilityPanel buildingId={id} /></LocaleProvider>
+  );
+  const { container, rerender } = render(panel("foreign-professor-residence"));
+  const ko = locale === "ko";
+  expect(screen.getByText(ko ? "외국인 교수용 주거시설" : "Housing for international faculty")).toBeVisible();
+  expect(container.querySelector("dl, button")).toBeNull();
+
+  for (const id of ["childcare-arum", "childcare-daeum"]) {
+    rerender(panel(id));
+    expect(screen.getByText(ko ? "어린이집 전체 시설 안내" : "Center-wide facilities")).toBeVisible();
+    expect(screen.getByText(ko ? /전체 공시 기준/ : /entire Sahmyook University Childcare Center/)).toBeVisible();
+    expect(Array.from(container.querySelectorAll("dt"), n => n.textContent)).toEqual(ko
+      ? ["보육실 5개", "보건·위생 공간", "조리·급식 공간", "교사실", "양호실·사무실·기타 공간"]
+      : ["5 childcare rooms", "Health and hygiene facilities", "Kitchen and dining areas", "Teachers’ room", "Infirmary, office and other spaces"]);
+    expect(Array.from(container.querySelectorAll("dd"), n => n.textContent)).toEqual(
+      ["267 m²", "30 m²", "18 m²", "11 m²", "20 m²"],
+    );
+    expect(container.querySelector("button")).toBeNull();
+  }
 });
 
 it.each([
