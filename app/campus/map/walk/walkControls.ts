@@ -15,6 +15,15 @@ const keys: Record<string, WalkAction> = {
 };
 const speed = 7;
 
+export function nearbyDestination(position: WorldPoint) {
+  let near: Destination | null = null, nearest = Infinity;
+  for (const id of destinations) {
+    const distance = Math.hypot(position.x - landmarks[id].x, position.z - landmarks[id].z);
+    if (distance <= Math.min(nearest, arrivalRadius(id))) { near = id; nearest = distance; }
+  }
+  return near;
+}
+
 export function startWalk(canvas: HTMLCanvasElement, onPosition: (value: WalkPosition) => void, from?: Destination) {
   const held = new Set<string>();
   const initial = startingView(from);
@@ -28,11 +37,7 @@ export function startWalk(canvas: HTMLCanvasElement, onPosition: (value: WalkPos
 
   function draw(forceReport = false) {
     renderer.draw({ ...position, yaw, pitch, pavement });
-    let near: Destination | null = null, nearest = 15;
-    for (const id of destinations) {
-      const distance = Math.hypot(position.x - landmarks[id].x, position.z - landmarks[id].z);
-      if (distance <= Math.min(nearest, arrivalRadius(id))) { near = id; nearest = distance; }
-    }
+    const near = nearbyDestination(position);
     if (near && !visited.includes(near)) visited = [...visited, near];
     const now = performance.now();
     if (forceReport || near !== lastNear || now - lastReport >= 100) {

@@ -4,7 +4,7 @@ import { eastGatePavementHeight } from "./eastGate";
 import { sidewalkHeight } from "./sidewalks";
 import { terrainHeight } from "./terrain";
 import { labSideHeight } from "./labSidePath";
-import { clockDiagonal, esraFrontWalk, outdoorSurfaceHeight } from "./walkOutdoor";
+import { clockDiagonal, esraFrontWalk, outdoorSurfaceHeight, upperCourt } from "./walkOutdoor";
 import { futsalEntranceHeight } from "./futsalEntrance";
 import { centennialEntranceHeight } from "./centennialEntrance";
 import { centennialNorthEntranceHeight } from "./centennialNorthEntrance";
@@ -54,7 +54,8 @@ import { animalLabEntranceHeight } from "./animalLabEntrance";
 import { rodemEntranceHeight } from "./rodemEntrance";
 import { northCourtKerbHeight } from "./eastParking";
 import { shuttleStopHeight } from "./shuttleStop";
-import { solomonWestWalkHeight } from "./plazaPaving";
+import { solomonLaneMargin, solomonWestWalkHeight } from "./plazaPaving";
+import { libraryBendHeight } from "./libraryRoad";
 import { paulPlazaStepHeight } from "./paulPlazaFront";
 import { paulSouthPorchHeight } from "./paulSouthFacade";
 import { paulEastDoorHeight } from "./paulEastFacade";
@@ -82,6 +83,7 @@ function sidewalkSupport(x: number, z: number) {
   return foodLabFrontageHeight(x, z) ?? childcareLaneHeight(x, z) ??
     Math.max(clockDiagonal.contains(x, z) || esraFrontWalk.contains(x, z) ? clockDiagonal.height : 0,
       sidewalkHeight(x, z), eastGatePavementHeight(x, z), eastStreetPavementHeight(x, z),
+      solomonLaneMargin.heightAt(x, z), libraryBendHeight(x, z), upperCourt.heightAt(x, z),
       northCourtKerbHeight(x, z), solomonWestWalkHeight(x, z), paulEastPathHeight(x, z), paulNorthPathHeight(x, z), librarySouthPathHeight(x, z));
 }
 

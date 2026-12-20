@@ -3,6 +3,27 @@ import { distanceToEdge, insideRing } from "./groundMovement";
 import { pavingAlong } from "./pavementFinish";
 import { frame, type Vertex, type WorldMesh } from "./worldMesh";
 
+// A flat infill between existing roads or paving. Keep the camera on the
+// main surface, not on its paint. Ease back to bare ground over the last
+// 75 cm outside the patch so the drawing offset doesn't act as a kerb.
+export function pavedApron(points: WorldPoint[], height: number) {
+  const blend = 0.75;
+  const xs = points.map(p => p.x), zs = points.map(p => p.z);
+  const west = Math.min(...xs) - blend, east = Math.max(...xs) + blend;
+  const south = Math.min(...zs) - blend, north = Math.max(...zs) + blend;
+  function heightAt(x: number, z: number) {
+    if (x < west || x > east || z < south || z > north) return 0;
+    if (insideRing(x, z, points)) return height;
+    const p = { x, z };
+    let distance = blend;
+    for (let i = 0; i < points.length; i++) {
+      distance = Math.min(distance, distanceToEdge(p, points[i], points[(i + 1) % points.length]));
+    }
+    return height * (1 - distance / blend);
+  }
+  return { points, height, heightAt };
+}
+
 // Cross sections share their end vertices even around a bend. Use the same
 // panels for the camera's ground contact and for the visible paving.
 export function pavedWalk(points: WorldPoint[], width: number, height: number) {

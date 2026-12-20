@@ -1,5 +1,6 @@
 import type { WorldPoint } from "./campusWorld";
 import { insideRing } from "./groundMovement";
+import { pavedApron } from "./pavedWalk";
 import { pavingAlong } from "./pavementFinish";
 import type { Vertex, WorldMesh } from "./worldMesh";
 
@@ -26,8 +27,8 @@ const northJoin = outline([[-88.3, 459.2], [-99.4, 465.8]]);
 const stripedPavement = [...southJoin, ...northJoin, ...outline([[-92.3, 469.9], ...roadEdge])];
 // Narrow asphalt margin between the photographed kerb and the mapped service
 // carriageway (ways 1485896228 and 968368469). The two meet at the southeast bend.
-const laneMargin = outline([...roadEdge, [-101.7, 420.5], [-100.4, 416.0], [-82.2, 424.8],
-  [-56.9, 441.7], [-70.7, 477.8]]);
+export const solomonLaneMargin = pavedApron(outline([...roadEdge, [-101.7, 420.5], [-100.4, 416.0], [-82.2, 424.8],
+  [-56.9, 441.7], [-70.7, 477.8]]), 0.052);
 const northMargin = outline([[-110.55, 461.15], [-109.6, 460.4], [-92.3, 469.9], [-72, 477.3],
   [-71.2, 480.6], [-92.1, 473.4], [-110.55, 463.4]]);
 
@@ -149,8 +150,8 @@ function courses(mesh: WorldMesh, plan: Plan, bearing: number, spacing: number, 
 export function drawPlazaPaving(mesh: WorldMesh) {
   drawWestWalk(mesh);
   mesh.batch("ground");
-  mesh.withPaving(pavingAlong("asphalt", laneMargin[0]), () => {
-    mesh.floor(laneMargin, 0.052, 0x777b78);
+  mesh.withPaving(pavingAlong("asphalt", solomonLaneMargin.points[0]), () => {
+    mesh.floor(solomonLaneMargin.points, solomonLaneMargin.height, 0x777b78);
     mesh.floor(northMargin, 0.052, 0x777b78);
     // 1212021726: the lowered end opens into the wide junction at the
     // posts. Fill the outside of the bend without paving over the inlay.
