@@ -1491,6 +1491,7 @@ export const koDictionary = {
         enterQuery: "검색어를 입력하세요.",
         floorsUnit: "개 층",
         facilitiesUnit: "개 시설",
+        noFacilityInfo: "정보가 없습니다",
         totalPrefix: "총",
         selectBuilding: "건물을 선택하여 시설 정보를 확인하세요",
         buildingGroup: "주변 건물 {count}개",

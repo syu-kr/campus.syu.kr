@@ -1514,6 +1514,7 @@ export const enDictionary = {
         enterQuery: "Enter a search query.",
         floorsUnit: "floors",
         facilitiesUnit: "facilities",
+        noFacilityInfo: "No facility information available.",
         totalPrefix: "Total",
         selectBuilding: "Select a building to view facility information",
         buildingGroup: "{count} nearby buildings",

@@ -5,8 +5,10 @@
 ## 사용자 흐름과 허용 범위
 
 - English 진입 시 표시된 한국어 공개 문구를 기존 제목·본문·목록 위치에 교체한다. 글별 버튼이나 번역문을 덧붙이는 박스는 사용하지 않는다. 한국어로 돌아가면 원문을 표시한다.
-- 캠퍼스 지도에서는 바울관과 제1·2·3과학관 이름을 3D 산책과 같은 `Paul Hall`, `Science Hall 1`, `Science Hall 2`, `Science Hall 3`으로 표시한다. 네 건물명은 번역 요청에서 제외한다.
-- 제1·2·3과학관 14개 층의 시설 90개(27·28·35)는 `buildings.json`의 한국어 `name`과 영문 `nameEn`을 함께 관리한다. 검색 결과와 상세 패널 모두 영문명에 `lang="en"`을 적용하고 자동 번역 요청에서 제외한다. 시설명이 바뀌면 두 값을 함께 검토한다. 영문명이 없는 시설과 별도 설명은 자동 번역하며, 층 설명은 시설 목록이 비어 화면에 표시될 때만 요청한다.
+- 캠퍼스 지도는 `app/campus/map/data/buildings.json`에서 건물 40개와 시설 378개의 한국어 원문 `name`과 검토한 영문명 `nameEn`을 함께 관리한다. 제1·2·3과학관 90개와 나머지 23개 건물의 288개를 포함한다. 지도 핀, 인접 건물 목록, 검색 결과, 상세 패널은 영문명에 `lang="en"`을 적용하고 자동 번역 요청에서 제외한다. 건물명과 같은 이름의 시설도 해당 층을 검색할 수 있다. 변경 시 양쪽 이름과 호실·수량을 함께 검토한다.
+- 시설 목록이 비어 있는 13개 층의 ‘정보가 없습니다’와 층 자료가 없는 SAY 별동에는 언어별 안내 문구를 표시한다. 실제 층이나 시설을 추정해서 추가하지 않는다. 새 영문명이 없는 항목과 실제로 표시되는 별도 설명에는 기존 자동 번역을 유지한다.
+- [국문 캠퍼스 지도](https://www.syu.ac.kr/about-sahmyook/college-guide/campusmap/)와 [영문 캠퍼스 지도](https://www.syu.ac.kr/eng/student-life/campus-map/)를 참고하고 백주년기념관, 제1실습관, 목공실습실 등은 3D 산책의 명칭을 따랐다. [박물관 자체 층별 안내](https://www.syu.ac.kr/museum/museum-introduction/floor-guide/)와 다른 5층 특별전시실 등은 앱에 수록된 원문을 기준으로 옮겼다. 현재 입주나 시설 운영 여부를 보증하지 않는다.
+- 제1실습관 ‘전기저자기초실습실’은 전기·전자 기초 실습실, ‘마케트로닉스실험실’은 메카트로닉스 실험실, 디자인관 ‘컴퓨터크래픽디자인실’은 컴퓨터 그래픽 디자인실로 해석했다. 제1실습관 5층 일부 입주사와 드림케팅·프랜들리 등의 상호, 옛 연구소와 인명 기념 시설의 공식 영문을 확인하기 어려운 경우에는 음역이나 설명식 표기를 썼다.
 - 명칭은 [학교 지도](https://www.syu.ac.kr/eng/student-life/campus-map/), [학교 연혁](https://www.syu.ac.kr/eng/about-sahmyook/history-of-sahmyook/), [의명신경과학연구소](https://www.syu.ac.kr/rnd/research-academic-department/research-institute/uimyung-research-institute-for-neuroscience/) 등을 참고했다. 지도 원문의 ‘식품여양학과’는 [식품영양학과](https://www.syu.ac.kr/eng/department-of-food-nutrition/)로, ‘역제학연구실’은 [약제학 수업 자료](https://www.syu.ac.kr/wp-content/uploads/2020/01/수강편람_2020-1학기_20200130일-기준.pdf#page=157)와 같은 층의 생물약제학연구실을 고려해 약제학연구실로 해석했다. `WithBio`와 `Myuboda Co., Ltd.`는 공식 영문 상호가 확인되지 않아 안내용으로 표기했다. 한국어 원문과 층·호실은 유지한다.
 - 페이지 HTML·DOM·입력값을 외부로 보내지 않는다. 브라우저는 공개 출처 ID와 필드명만 보내고 서버가 허용된 원문을 조회한다. 실제 Google 입력은 한글이 있는 공개 문구이며 이미 영어인 문구·순수 숫자는 제외한다.
 - 서버는 `announcement`, `competition`, `cafeteria`, `student-restaurant`, `schedule`, `tip`, `service-notice`, `phone`, `shuttle`, `library`, `map`, `course`, `graduation`, `banner`의 허용 공개 필드만 읽는다. 접힌 영역은 실제 렌더링할 때 처리한다.

@@ -95,18 +95,19 @@ describe("public content reader boundaries", () => {
     expect(view.container.querySelectorAll(".m3-translated-content")).toHaveLength(0);
   });
 
-  it("uses original building/floor indexes and replaces facility names at their existing positions", () => {
+  it("keeps reviewed facility names at their original floor indexes without translation requests", () => {
     const building = buildings.buildings.find(item => item.id === "practice-center-1")!;
-    const view = render(english(<FacilityPanel buildingId={building.id} />));
-    const payload = requests()[0];
-    expect(payload.source).toEqual({ kind: "map", id: building.id });expect(payload.fields.name).toBe(building.name);
-    const floorIndex = building.floors.findIndex(floor => floor.facilities.length === 18);
-    expect(payload.fields[`floors.${floorIndex}.facilities.17.name`]).toBe(building.floors[floorIndex].facilities[17].name);
-    expect(screen.getByRole("heading", { name: "English name" })).toBeVisible();
+    const floorIndex = building.floors.findIndex(floor => floor.floor === 5);
+    const view = render(english(<FacilityPanel buildingId={building.id} selectedFacility={{ floorIndex, facilityIndex: 17 }} />));
+    expect(requests()).toEqual([]);
+    expect(screen.getByRole("heading", { name: "Practice Center 1 / Business Incubation Center" })).toBeVisible();
     expect(screen.getAllByText("Research").length).toBeGreaterThan(0);
-    expect(screen.getByText(`English floors.${floorIndex}.facilities.17.name`)).toBeVisible();
+    const target = screen.getByRole("group", { name: "SC Tech" });
+    expect(target).toHaveAccessibleDescription("5F");
+    expect(screen.getByText("SC Tech")).toHaveAttribute("lang", "en");
     fireEvent.click(screen.getAllByRole("button", { expanded: true })[floorIndex]);
-    expect(screen.queryByText(`English floors.${floorIndex}.facilities.17.name`)).not.toBeInTheDocument();
+    expect(screen.queryByText("SC Tech")).not.toBeInTheDocument();
+    expect(requests()).toEqual([]);
     expect(view.container.querySelectorAll(".m3-public-translation")).toHaveLength(0);
   });
 

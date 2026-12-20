@@ -4,16 +4,17 @@ import type { ReactNode } from "react";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import type { ContentTranslationSource, PublicContentFields } from "@/lib/content-translation";
 import { getDictionary } from "@/lib/i18n";
-import { buildings } from "../lib/mapData";
+import * as data from "../lib/mapData";
 import { FacilitySearch } from "./FacilitySearch";
 
+const { buildings } = data;
 const translated = vi.hoisted(() => ({ active: false, requests: vi.fn() }));
 vi.mock("@/app/components/ContentTranslation", () => ({
   PublicContentTranslation: ({ source, content, children }: { source: ContentTranslationSource; content: PublicContentFields; children: (value: { text: (field: string, fallback: string) => string; lang: string }) => ReactNode }) => {
     translated.requests(source, content);return children({ text: (field, fallback) => translated.active && field in content ? `English ${field}` : fallback, lang: translated.active ? "en-x-mtfrom-ko" : "ko" });
   },
 }));
-afterEach(() => { translated.active = false;translated.requests.mockClear(); });
+afterEach(() => { translated.active = false;translated.requests.mockClear();vi.restoreAllMocks(); });
 
 it("clears results without selecting a building and still selects a subsequent result", () => {
   const onSelect = vi.fn();
@@ -35,7 +36,10 @@ it("clears results without selecting a building and still selects a subsequent r
 
 it("shows translated result labels with the same building, floor, and facility identity", () => {
   translated.active = true;const onSelect = vi.fn();
-  const building = buildings.find(item => item.id === "practice-center-1")!, floor = building.floors[0], facility = floor.facilities[0];
+  const facility = { id: "lab", name: "신규 실험실", category: "연구" as const };
+  const floor = { floor: 1, facilities: [facility] };
+  const building = { ...buildings[0], id: "new", name: "신규 건물", nameEn: undefined, floors: [floor] };
+  vi.spyOn(data, "searchFacilities").mockReturnValue([{ building, floor, facility }]);
   render(<LocaleProvider locale="en"><FacilitySearch onSelect={onSelect} /></LocaleProvider>);
   const input = screen.getByRole("textbox", { name: getDictionary("en").pages.map.searchPlaceholder });
   fireEvent.change(input, { target: { value: facility.name } });
@@ -50,7 +54,8 @@ it("shows translated result labels with the same building, floor, and facility i
 });
 
 it.each([
-  ["paul", "바울관", "Paul Hall", ""],
+  ["paul", "바울관", "Paul Hall", "Campus Bookstore"],
+  ["practice-center-1", "제1실습관/창업보육센터", "Practice Center 1 / Business Incubation Center", "Automotive Structure and Engine Lab"],
   ["science-1", "제1과학관", "Science Hall 1", "Food and Nutrition Teaching Kitchen"],
   ["science-2", "제2과학관", "Science Hall 2", "Animal Resources Program Office (Room 104)"],
   ["science-3", "제3과학관", "Science Hall 3", "Post Office"],
@@ -66,12 +71,8 @@ it.each([
   translated.requests.mockClear();
   fireEvent.change(input, { target: { value: facility.name } });
   expect(screen.getByText(english)).toHaveAttribute("lang", "en");
-  expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id }, label ? {} : {
-    "floors.0.facilities.0.name": facility.name,
-  });
-  if (label) {
-    expect(screen.getByRole("heading", { name: label })).toHaveAttribute("lang", "en");
-  }
+  expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id }, {});
+  expect(screen.getByRole("heading", { name: label })).toHaveAttribute("lang", "en");
 
   translated.active = false;
   view.rerender(<LocaleProvider locale="ko"><FacilitySearch /></LocaleProvider>);

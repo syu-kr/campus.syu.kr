@@ -36,6 +36,7 @@ export interface FacilitySearchSelection {
 export interface Building {
   id: string;
   name: string;
+  nameEn?: string;
   lat: string | number;
   lng: string | number;
   category: string;
@@ -74,23 +75,15 @@ export function searchFacilities(query: string): Array<{
     floor?: Floor;
     facility?: Partial<Facility>;
   }> = [];
-  const seenBuildings = new Set<string>();
-
-  // 1단계: 건물명으로 검색
+  // 건물을 먼저 표시하되, 건물명과 같은 시설도 해당 층으로 이동할 수 있게 남긴다.
   buildings.forEach((building) => {
-    if (building.name.toLowerCase().includes(queryLower)) {
-      // 건물 자체를 결과에 추가
-      results.push({
-        building,
-      });
-      seenBuildings.add(building.id);
+    if (building.name.toLowerCase().includes(queryLower) ||
+        building.nameEn?.toLowerCase().includes(queryLower)) {
+      results.push({ building });
     }
   });
 
-  // 2단계: 시설명으로 검색 (건물명으로는 검색되지 않은 건물에서만)
   buildings.forEach((building) => {
-    if (seenBuildings.has(building.id)) return;
-
     building.floors.forEach((floor) => {
       floor.facilities.forEach((facility) => {
         if (
@@ -103,7 +96,6 @@ export function searchFacilities(query: string): Array<{
             floor,
             facility,
           });
-          seenBuildings.add(building.id);
         }
       });
     });

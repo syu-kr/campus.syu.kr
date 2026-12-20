@@ -12,6 +12,7 @@ import {
   useLocale,
 } from "@/app/components/LocaleContext";
 import { localizePath } from "@/lib/i18n/routing";
+import { koDictionary } from "@/lib/i18n/ko";
 import {
   formatMapCountSummary,
   formatMapFloor,
@@ -24,6 +25,10 @@ interface FacilityPanelProps {
   selectedFacility?: FacilityLocation;
 }
 
+function hasFloorDescription(description?: string): description is string {
+  return !!description && description !== koDictionary.pages.map.noFacilityInfo;
+}
+
 export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelProps) {
   const dictionary = useDictionary();
   const locale = useLocale();
@@ -34,7 +39,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
   const translation = useContentTranslation({ kind: "map", id: building?.id ?? "" }, building ? {
     ...(fixedName ? {} : { name: building.name }),
     ...Object.fromEntries(building.floors.flatMap((floor, floorIndex) => [
-      ...(floor.facilities.length === 0 && floor.description ? [[`floors.${floorIndex}.description`, floor.description]] : []),
+      ...(floor.facilities.length === 0 && hasFloorDescription(floor.description) ? [[`floors.${floorIndex}.description`, floor.description]] : []),
       ...floor.facilities.flatMap((facility, facilityIndex) => [
         ...(facility.nameEn ? [] : [[`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name]]),
         ...(facility.description ? [[`floors.${floorIndex}.facilities.${facilityIndex}.description`, facility.description]] : []),
@@ -103,6 +108,9 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
             </p>
           </div>
         </div>
+        {!building.floors.length && (
+          <p lang={locale} className="mt-3 text-sm text-neutral-600">{text.noFacilityInfo}</p>
+        )}
         {building.id === "grand-auditorium" && (
           <Link
             href={localizePath("/campus/chapel-seats", locale)}
@@ -148,8 +156,10 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                   className="map-floor-content border-t border-neutral-200 bg-neutral-50 p-4 space-y-3"
                 >
                   {floor.facilities.length === 0 ? (
-                    <p lang={translation.lang} className="text-neutral-600 text-sm italic">
-                      {translation.text(`floors.${floorIndex}.description`, floor.description ?? "")}
+                    <p lang={hasFloorDescription(floor.description) ? translation.lang : locale} className="text-neutral-600 text-sm italic">
+                      {hasFloorDescription(floor.description)
+                        ? translation.text(`floors.${floorIndex}.description`, floor.description)
+                        : text.noFacilityInfo}
                     </p>
                   ) : (
                     floor.facilities.map((facility, facilityIndex) => {

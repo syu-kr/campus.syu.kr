@@ -3,6 +3,7 @@
     {
       "id": "baekjuyeon",
       "name": "백주년기념관",
+      "nameEn": "Centennial Hall",
       "lat": "37.64288122674409",
       "lng": "127.10534611912826",
       "category": "사무",
@@ -11,43 +12,43 @@
           "floor": 1,
           "description": "총무과(건축·구매팀, 인사팀) / 입학처 / 대학원 / 재무처 / 우편물취급소",
           "facilities": [
-            { "name": "총무과(건축·구매팀, 인사팀)", "category": "사무" },
-            { "name": "입학처", "category": "사무" },
-            { "name": "대학원", "category": "사무" },
-            { "name": "재무처", "category": "사무" },
-            { "name": "우편물취급소", "category": "사무" }
+            { "name": "총무과(건축·구매팀, 인사팀)", "nameEn": "General Affairs Division (Construction and Purchasing Team, Human Resources Team)", "category": "사무" },
+            { "name": "입학처", "nameEn": "Office of Admissions", "category": "사무" },
+            { "name": "대학원", "nameEn": "Graduate School", "category": "사무" },
+            { "name": "재무처", "nameEn": "Office of Finance", "category": "사무" },
+            { "name": "우편물취급소", "nameEn": "Mailroom", "category": "사무" }
           ]
         },
         {
           "floor": 2,
           "description": "총장실 / 부총장실 / 기획처 / 사무처 / 교수실 / 기획처 / 소회의실",
           "facilities": [
-            { "name": "총장실", "category": "사무" },
-            { "name": "부총장실", "category": "사무" },
-            { "name": "기획처", "category": "사무" },
-            { "name": "사무처", "category": "사무" },
-            { "name": "교수실", "category": "학습" },
-            { "name": "소회의실", "category": "사무" }
+            { "name": "총장실", "nameEn": "President's Office", "category": "사무" },
+            { "name": "부총장실", "nameEn": "Vice President's Office", "category": "사무" },
+            { "name": "기획처", "nameEn": "Office of Planning", "category": "사무" },
+            { "name": "사무처", "nameEn": "Office of Administration", "category": "사무" },
+            { "name": "교수실", "nameEn": "Faculty Offices", "category": "학습" },
+            { "name": "소회의실", "nameEn": "Small Conference Room", "category": "사무" }
           ]
         },
         {
           "floor": 3,
           "description": "대외협력처 / 대회의실 / 국제교육관 연결통로",
           "facilities": [
-            { "name": "대외협력처", "category": "사무" },
-            { "name": "대회의실", "category": "사무" },
-            { "name": "국제교육관 연결통로", "category": "학습" }
+            { "name": "대외협력처", "nameEn": "Office of External Relations", "category": "사무" },
+            { "name": "대회의실", "nameEn": "Large Conference Room", "category": "사무" },
+            { "name": "국제교육관 연결통로", "nameEn": "Passage to International Education Hall", "category": "학습" }
           ]
         },
         {
           "floor": 4,
           "description": "SU-MVP강의실 / 홍보팀(401호) / 산학협력단 / 연구처 / 문서보관실",
           "facilities": [
-            { "name": "SU-MVP강의실", "category": "학습" },
-            { "name": "홍보팀(401호)", "category": "사무" },
-            { "name": "산학협력단", "category": "사무" },
-            { "name": "연구처", "category": "사무" },
-            { "name": "문서보관실", "category": "사무" }
+            { "name": "SU-MVP강의실", "nameEn": "SU-MVP Classroom", "category": "학습" },
+            { "name": "홍보팀(401호)", "nameEn": "Public Relations Team (Room 401)", "category": "사무" },
+            { "name": "산학협력단", "nameEn": "Industry-University Cooperation Foundation", "category": "사무" },
+            { "name": "연구처", "nameEn": "Office of Research", "category": "사무" },
+            { "name": "문서보관실", "nameEn": "Records Storage Room", "category": "사무" }
           ]
         }
       ]
@@ -55,6 +56,7 @@
     {
       "id": "theology",
       "name": "신학관",
+      "nameEn": "Theology Hall",
       "lat": "37.64225586464221",
       "lng": "127.10442180130784",
       "category": "학습",
@@ -63,49 +65,49 @@
           "floor": -1,
           "description": "침례예식장 / 세탁실 / 강의실",
           "facilities": [
-            { "name": "침례예식장", "category": "학습" },
-            { "name": "세탁실", "category": "편의" },
-            { "name": "강의실", "category": "학습" }
+            { "name": "침례예식장", "nameEn": "Baptismal Chapel", "category": "학습" },
+            { "name": "세탁실", "nameEn": "Laundry Room", "category": "편의" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 1,
           "description": "신학과 사무실(108호) / 대학원 교학팀 / 세계복지지원단 / 신학과학문제연구소 / 대학원 세미나실 / 수업행동분석실",
           "facilities": [
-            { "name": "신학과 사무실(108호)", "category": "사무" },
-            { "name": "대학원 교학팀", "category": "사무" },
-            { "name": "세계복지지원단", "category": "사무" },
-            { "name": "신학과학문제연구소", "category": "연구" },
-            { "name": "대학원 세미나실", "category": "학습" },
-            { "name": "수업행동분석실", "category": "연구" }
+            { "name": "신학과 사무실(108호)", "nameEn": "Department of Theology Office (Room 108)", "category": "사무" },
+            { "name": "대학원 교학팀", "nameEn": "Graduate School Academic Affairs Team", "category": "사무" },
+            { "name": "세계복지지원단", "nameEn": "Global Welfare Supporters", "category": "사무" },
+            { "name": "신학과학문제연구소", "nameEn": "Institute for the Study of Theology and Science", "category": "연구" },
+            { "name": "대학원 세미나실", "nameEn": "Graduate Seminar Room", "category": "학습" },
+            { "name": "수업행동분석실", "nameEn": "Classroom Behavior Analysis Lab", "category": "연구" }
           ]
         },
         {
           "floor": 2,
           "description": "신학과 학회실 / 동문회 사무실",
           "facilities": [
-            { "name": "신학과 학회실", "category": "학습" },
-            { "name": "동문회 사무실", "category": "사무" }
+            { "name": "신학과 학회실", "nameEn": "Theology Student Association Room", "category": "학습" },
+            { "name": "동문회 사무실", "nameEn": "Alumni Association Office", "category": "사무" }
           ]
         },
         {
           "floor": 3,
           "description": "선교사회연구소 / 신학연구소",
           "facilities": [
-            { "name": "선교사회연구소", "category": "연구" },
-            { "name": "신학연구소", "category": "연구" }
+            { "name": "선교사회연구소", "nameEn": "Institute for Mission and Society", "category": "연구" },
+            { "name": "신학연구소", "nameEn": "Theological Research Institute", "category": "연구" }
           ]
         },
         {
           "floor": 4,
           "description": "예언의신연구원 / 목회연구소 / 대학원 세미나실 / 코이노니아룸 / 신학대학원 원우회실 / 배창현 기념채플 영성훈련실",
           "facilities": [
-            { "name": "예언의신연구원", "category": "연구" },
-            { "name": "목회연구소", "category": "연구" },
-            { "name": "대학원 세미나실", "category": "학습" },
-            { "name": "코이노니아룸", "category": "학습" },
-            { "name": "신학대학원 원우회실", "category": "학습" },
-            { "name": "배창현 기념채플 영성훈련실", "category": "학습" }
+            { "name": "예언의신연구원", "nameEn": "Spirit of Prophecy Research Institute", "category": "연구" },
+            { "name": "목회연구소", "nameEn": "Institute for Pastoral Studies", "category": "연구" },
+            { "name": "대학원 세미나실", "nameEn": "Graduate Seminar Room", "category": "학습" },
+            { "name": "코이노니아룸", "nameEn": "Koinonia Room", "category": "학습" },
+            { "name": "신학대학원 원우회실", "nameEn": "Graduate School of Theology Student Association Room", "category": "학습" },
+            { "name": "배창현 기념채플 영성훈련실", "nameEn": "Bae Chang-hyeon Memorial Chapel and Spiritual Formation Room", "category": "학습" }
           ]
         }
       ]
@@ -113,6 +115,7 @@
     {
       "id": "smith",
       "name": "스미스관",
+      "nameEn": "Smith Hall",
       "lat": "37.642530844745664",
       "lng": "127.10421823668817",
       "category": "사무",
@@ -121,8 +124,8 @@
           "floor": 1,
           "description": "시설관리과 / 고시반",
           "facilities": [
-            { "name": "시설관리과", "category": "사무" },
-            { "name": "고시반", "category": "학습" }
+            { "name": "시설관리과", "nameEn": "Facilities Management Division", "category": "사무" },
+            { "name": "고시반", "nameEn": "Exam Preparation Room", "category": "학습" }
           ]
         }
       ]
@@ -130,6 +133,7 @@
     {
       "id": "international-education",
       "name": "국제교육관",
+      "nameEn": "International Education Hall",
       "lat": "37.643205464097306",
       "lng": "127.1054768792721",
       "category": "학습",
@@ -138,30 +142,31 @@
           "floor": 1,
           "description": "강의실 / 상담심리학과 사무실(102호)",
           "facilities": [
-            { "name": "강의실", "category": "학습" },
-            { "name": "상담심리학과 사무실(102호)", "category": "사무" }
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" },
+            { "name": "상담심리학과 사무실(102호)", "nameEn": "Department of Counseling Psychology Office (Room 102)", "category": "사무" }
           ]
         },
         {
           "floor": 2,
           "description": "강의실",
-          "facilities": [{ "name": "강의실", "category": "학습" }]
+          "facilities": [{ "name": "강의실", "nameEn": "Classroom", "category": "학습" }]
         },
         {
           "floor": 3,
           "description": "장근청홀(입구)",
-          "facilities": [{ "name": "장근청홀(입구)", "category": "학습" }]
+          "facilities": [{ "name": "장근청홀(입구)", "nameEn": "Jang Geun-chung Hall (Entrance)", "category": "학습" }]
         },
         {
           "floor": 4,
           "description": "장근청홀",
-          "facilities": [{ "name": "장근청홀", "category": "학습" }]
+          "facilities": [{ "name": "장근청홀", "nameEn": "Jang Geun-chung Hall", "category": "학습" }]
         }
       ]
     },
     {
       "id": "samuel",
       "name": "사무엘관",
+      "nameEn": "Samuel Hall",
       "lat": "37.64319349149201",
       "lng": "127.1037376106741",
       "category": "학습",
@@ -170,23 +175,23 @@
           "floor": 1,
           "description": "강의실 / 사회복지학과 사무실(106호)",
           "facilities": [
-            { "name": "강의실", "category": "학습" },
-            { "name": "사회복지학과 사무실(106호)", "category": "사무" }
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" },
+            { "name": "사회복지학과 사무실(106호)", "nameEn": "Department of Social Welfare Office (Room 106)", "category": "사무" }
           ]
         },
         {
           "floor": 2,
           "description": "강의실",
-          "facilities": [{ "name": "강의실", "category": "학습" }]
+          "facilities": [{ "name": "강의실", "nameEn": "Classroom", "category": "학습" }]
         },
         {
           "floor": 3,
           "description": "영어영문학부 사무실(306호) / 강의실 / 영어영문학부 멀티미디어룸 / LAB TOEFL CENTER",
           "facilities": [
-            { "name": "영어영문학부 사무실(306호)", "category": "사무" },
-            { "name": "강의실", "category": "학습" },
-            { "name": "영어영문학부 멀티미디어룸", "category": "학습" },
-            { "name": "LAB TOEFL CENTER", "category": "학습" }
+            { "name": "영어영문학부 사무실(306호)", "nameEn": "Department of English Language and Literature Office (Room 306)", "category": "사무" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" },
+            { "name": "영어영문학부 멀티미디어룸", "nameEn": "English Language and Literature Multimedia Room", "category": "학습" },
+            { "name": "LAB TOEFL CENTER", "nameEn": "LAB TOEFL CENTER", "category": "학습" }
           ]
         }
       ]
@@ -194,6 +199,7 @@
     {
       "id": "eden",
       "name": "에덴관(여학생생활관)",
+      "nameEn": "Eden Hall (Women's Residence)",
       "lat": "37.64304569199379",
       "lng": "127.10275164229388",
       "category": "생활관",
@@ -208,6 +214,7 @@
     {
       "id": "foreign-professor-residence",
       "name": "외국인교수사택",
+      "nameEn": "Foreign Faculty Housing",
       "lat": "37.64238857444711",
       "lng": "127.10205957622593",
       "category": "숙박",
@@ -222,6 +229,7 @@
     {
       "id": "rodem",
       "name": "로뎀관",
+      "nameEn": "Rodem Hall",
       "lat": "37.64308232144144",
       "lng": "127.10207185596218",
       "category": "생활관",
@@ -236,6 +244,7 @@
     {
       "id": "beniuel",
       "name": "브니엘관(대학원생생활관)",
+      "nameEn": "Peniel Hall (Graduate Student Residence)",
       "lat": "37.64359125898511",
       "lng": "127.10220852062841",
       "category": "생활관",
@@ -250,6 +259,7 @@
     {
       "id": "multipurpose",
       "name": "다목적관",
+      "nameEn": "Multipurpose Hall",
       "lat": "37.64364014301583",
       "lng": "127.1029790750568",
       "category": "학습",
@@ -258,19 +268,19 @@
           "floor": 1,
           "description": "이종순 기념홀 / SAY",
           "facilities": [
-            { "name": "이종순 기념홀", "category": "학습" },
-            { "name": "SAY", "category": "식당" }
+            { "name": "이종순 기념홀", "nameEn": "Lee Jong-sun Memorial Hall", "category": "학습" },
+            { "name": "SAY", "nameEn": "SAY", "category": "식당" }
           ]
         },
         {
           "floor": 2,
           "description": "대학교회 / 교회사무실 / 목회실 / Lesson실 / 연습실",
           "facilities": [
-            { "name": "대학교회", "category": "학습" },
-            { "name": "교회사무실", "category": "사무" },
-            { "name": "목회실", "category": "학습" },
-            { "name": "Lesson실", "category": "학습" },
-            { "name": "연습실", "category": "학습" }
+            { "name": "대학교회", "nameEn": "University Church", "category": "학습" },
+            { "name": "교회사무실", "nameEn": "Church Office", "category": "사무" },
+            { "name": "목회실", "nameEn": "Pastor's Office", "category": "학습" },
+            { "name": "Lesson실", "nameEn": "Music Lesson Room", "category": "학습" },
+            { "name": "연습실", "nameEn": "Practice Room", "category": "학습" }
           ]
         }
       ]
@@ -278,6 +288,7 @@
     {
       "id": "university-church",
       "name": "대학교회",
+      "nameEn": "University Church",
       "lat": "37.64383409627596",
       "lng": "127.10270173998869",
       "category": "학습",
@@ -286,8 +297,8 @@
           "floor": 1,
           "description": "교회 / 목회실",
           "facilities": [
-            { "name": "교회", "category": "학습" },
-            { "name": "목회실", "category": "사무" }
+            { "name": "교회", "nameEn": "Church", "category": "학습" },
+            { "name": "목회실", "nameEn": "Pastor's Office", "category": "사무" }
           ]
         }
       ]
@@ -295,6 +306,7 @@
     {
       "id": "salem",
       "name": "살렘관",
+      "nameEn": "Salem Hall",
       "lat": "37.64441498313152",
       "lng": "127.1029858101333",
       "category": "생활관",
@@ -309,6 +321,7 @@
     {
       "id": "manna-house",
       "name": "만나의집(생활관식당/교직원식당)",
+      "nameEn": "Manna House (Residence Dining Hall / Faculty and Staff Dining Hall)",
       "lat": "37.64403155470269",
       "lng": "127.10356881477024",
       "category": "식당",
@@ -316,18 +329,19 @@
         {
           "floor": 1,
           "description": "생활관식당",
-          "facilities": [{ "name": "생활관식당", "category": "식당" }]
+          "facilities": [{ "name": "생활관식당", "nameEn": "Residence Dining Hall", "category": "식당" }]
         },
         {
           "floor": 2,
           "description": "교직원식당",
-          "facilities": [{ "name": "교직원식당", "category": "식당" }]
+          "facilities": [{ "name": "교직원식당", "nameEn": "Faculty and Staff Dining Hall", "category": "식당" }]
         }
       ]
     },
     {
       "id": "zion",
       "name": "시온관(남학생생활관)",
+      "nameEn": "Zion Hall (Men's Residence)",
       "lat": "37.644134568924734",
       "lng": "127.1042488041623",
       "category": "생활관",
@@ -342,6 +356,7 @@
     {
       "id": "music",
       "name": "음악관",
+      "nameEn": "Music Hall",
       "lat": "37.64365664175731",
       "lng": "127.10470702961156",
       "category": "학습",
@@ -350,28 +365,28 @@
           "floor": 1,
           "description": "음악학과 사무실(108호) / 멀티미디어강의실 / 합창합주실 / 타악기실 / 피아노앙상블실",
           "facilities": [
-            { "name": "음악학과 사무실(108호)", "category": "사무" },
-            { "name": "멀티미디어강의실", "category": "학습" },
-            { "name": "합창합주실", "category": "학습" },
-            { "name": "타악기실", "category": "학습" },
-            { "name": "피아노앙상블실", "category": "학습" }
+            { "name": "음악학과 사무실(108호)", "nameEn": "Department of Music Office (Room 108)", "category": "사무" },
+            { "name": "멀티미디어강의실", "nameEn": "Multimedia Classroom", "category": "학습" },
+            { "name": "합창합주실", "nameEn": "Choir and Ensemble Rehearsal Room", "category": "학습" },
+            { "name": "타악기실", "nameEn": "Percussion Room", "category": "학습" },
+            { "name": "피아노앙상블실", "nameEn": "Piano Ensemble Room", "category": "학습" }
           ]
         },
         {
           "floor": 2,
           "description": "실내악실 / 피아노듀오실 / 컴퓨터음악강의실",
           "facilities": [
-            { "name": "실내악실", "category": "학습" },
-            { "name": "피아노듀오실", "category": "학습" },
-            { "name": "컴퓨터음악강의실", "category": "학습" }
+            { "name": "실내악실", "nameEn": "Chamber Music Room", "category": "학습" },
+            { "name": "피아노듀오실", "nameEn": "Piano Duo Room", "category": "학습" },
+            { "name": "컴퓨터음악강의실", "nameEn": "Computer Music Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 3,
           "description": "레슨실 / 강의실",
           "facilities": [
-            { "name": "레슨실", "category": "학습" },
-            { "name": "강의실", "category": "학습" }
+            { "name": "레슨실", "nameEn": "Music Lesson Room", "category": "학습" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
           ]
         }
       ]
@@ -379,6 +394,7 @@
     {
       "id": "say-annex",
       "name": "SAY 별동",
+      "nameEn": "SAY Annex",
       "lat": "37.64346614919671",
       "lng": "127.1041211007446",
       "category": "학습",
@@ -387,6 +403,7 @@
     {
       "id": "grand-auditorium",
       "name": "대강당(선교 70주년기념관)",
+      "nameEn": "Auditorium (Mission 70th Anniversary Memorial Hall)",
       "lat": "37.643885589414076",
       "lng": "127.10560814439361",
       "category": "학습",
@@ -395,32 +412,32 @@
           "floor": -1,
           "description": "음악학과 연습실 / 악기실 / 작곡실 / 첼로실 / 관현악실 / 렛슨실",
           "facilities": [
-            { "name": "음악학과 연습실", "category": "학습" },
-            { "name": "악기실", "category": "학습" },
-            { "name": "작곡실", "category": "학습" },
-            { "name": "첼로실", "category": "학습" },
-            { "name": "관현악실", "category": "학습" },
-            { "name": "렛슨실", "category": "학습" }
+            { "name": "음악학과 연습실", "nameEn": "Music Department Practice Room", "category": "학습" },
+            { "name": "악기실", "nameEn": "Instrument Room", "category": "학습" },
+            { "name": "작곡실", "nameEn": "Composition Room", "category": "학습" },
+            { "name": "첼로실", "nameEn": "Cello Room", "category": "학습" },
+            { "name": "관현악실", "nameEn": "Orchestra Room", "category": "학습" },
+            { "name": "렛슨실", "nameEn": "Music Lesson Room", "category": "학습" }
           ]
         },
         {
           "floor": 1,
           "description": "강당무대 / 강당홀 / 컨서바토리 / 영상선교팀",
           "facilities": [
-            { "name": "강당무대", "category": "학습" },
-            { "name": "강당홀", "category": "학습" },
-            { "name": "컨서바토리", "category": "학습" },
-            { "name": "영상선교팀", "category": "사무" }
+            { "name": "강당무대", "nameEn": "Auditorium Stage", "category": "학습" },
+            { "name": "강당홀", "nameEn": "Auditorium", "category": "학습" },
+            { "name": "컨서바토리", "nameEn": "Conservatory", "category": "학습" },
+            { "name": "영상선교팀", "nameEn": "Video Ministry Team", "category": "사무" }
           ]
         },
         {
           "floor": 2,
           "description": "강당홀 / VOS방송실 / 편집실 / 영상선교팀",
           "facilities": [
-            { "name": "강당홀", "category": "학습" },
-            { "name": "VOS방송실", "category": "사무" },
-            { "name": "편집실", "category": "사무" },
-            { "name": "영상선교팀", "category": "사무" }
+            { "name": "강당홀", "nameEn": "Auditorium", "category": "학습" },
+            { "name": "VOS방송실", "nameEn": "VOS Broadcasting Studio", "category": "사무" },
+            { "name": "편집실", "nameEn": "Editing Room", "category": "사무" },
+            { "name": "영상선교팀", "nameEn": "Video Ministry Team", "category": "사무" }
           ]
         }
       ]
@@ -428,6 +445,7 @@
     {
       "id": "practice-center-1",
       "name": "제1실습관/창업보육센터",
+      "nameEn": "Practice Center 1 / Business Incubation Center",
       "lat": "37.644408280921766",
       "lng": "127.1054729146241",
       "category": "연구",
@@ -436,75 +454,75 @@
           "floor": 1,
           "description": "자동차구조엔진실습실 / 변전실 / 새시다이나모검사실 / 역학실험실 / 마케트로닉스실험실 / 종합제작실 / 차체실습실 / 엔진다이나모실 / CAD, CAM LAB",
           "facilities": [
-            { "name": "자동차구조엔진실습실", "category": "연구" },
-            { "name": "변전실", "category": "연구" },
-            { "name": "새시다이나모검사실", "category": "연구" },
-            { "name": "역학실험실", "category": "연구" },
-            { "name": "마케트로닉스실험실", "category": "연구" },
-            { "name": "종합제작실", "category": "연구" },
-            { "name": "차체실습실", "category": "연구" },
-            { "name": "엔진다이나모실", "category": "연구" },
-            { "name": "CAD, CAM LAB", "category": "연구" }
+            { "name": "자동차구조엔진실습실", "nameEn": "Automotive Structure and Engine Lab", "category": "연구" },
+            { "name": "변전실", "nameEn": "Electrical Substation", "category": "연구" },
+            { "name": "새시다이나모검사실", "nameEn": "Chassis Dynamometer Test Room", "category": "연구" },
+            { "name": "역학실험실", "nameEn": "Mechanics Lab", "category": "연구" },
+            { "name": "마케트로닉스실험실", "nameEn": "Mechatronics Lab", "category": "연구" },
+            { "name": "종합제작실", "nameEn": "General Fabrication Workshop", "category": "연구" },
+            { "name": "차체실습실", "nameEn": "Auto Body Lab", "category": "연구" },
+            { "name": "엔진다이나모실", "nameEn": "Engine Dynamometer Room", "category": "연구" },
+            { "name": "CAD, CAM LAB", "nameEn": "CAD, CAM LAB", "category": "연구" }
           ]
         },
         {
           "floor": 2,
           "description": "카메카트로닉스학과 사무실 / 피아노실 / 전기저자기초실습실 / 카메카트로닉스응용실습실 / 안전관리팀 / 영선팀 / 환경미화팀",
           "facilities": [
-            { "name": "카메카트로닉스학과 사무실", "category": "사무" },
-            { "name": "피아노실", "category": "학습" },
-            { "name": "전기저자기초실습실", "category": "연구" },
-            { "name": "카메카트로닉스응용실습실", "category": "연구" },
-            { "name": "안전관리팀", "category": "사무" },
-            { "name": "영선팀", "category": "사무" },
-            { "name": "환경미화팀", "category": "사무" }
+            { "name": "카메카트로닉스학과 사무실", "nameEn": "Department of Car Mechatronics Office", "category": "사무" },
+            { "name": "피아노실", "nameEn": "Piano Room", "category": "학습" },
+            { "name": "전기저자기초실습실", "nameEn": "Basic Electrical and Electronics Lab", "category": "연구" },
+            { "name": "카메카트로닉스응용실습실", "nameEn": "Applied Car Mechatronics Lab", "category": "연구" },
+            { "name": "안전관리팀", "nameEn": "Safety Management Team", "category": "사무" },
+            { "name": "영선팀", "nameEn": "Facilities Maintenance Team", "category": "사무" },
+            { "name": "환경미화팀", "nameEn": "Custodial Services Team", "category": "사무" }
           ]
         },
         {
           "floor": 3,
           "description": "전산교육실 운영 사무실 / 전산교육실 (308~310호) / 과학, 창작미술실 / 유아교육과 사무실 / 유아영양실습실",
           "facilities": [
-            { "name": "전산교육실 운영 사무실", "category": "사무" },
-            { "name": "전산교육실 (308~310호)", "category": "학습" },
-            { "name": "과학, 창작미술실", "category": "학습" },
-            { "name": "유아교육과 사무실", "category": "사무" },
-            { "name": "유아영양실습실", "category": "연구" }
+            { "name": "전산교육실 운영 사무실", "nameEn": "Computer Training Lab Administration Office", "category": "사무" },
+            { "name": "전산교육실 (308~310호)", "nameEn": "Computer Training Labs (Rooms 308–310)", "category": "학습" },
+            { "name": "과학, 창작미술실", "nameEn": "Science and Creative Arts Room", "category": "학습" },
+            { "name": "유아교육과 사무실", "nameEn": "Department of Early Childhood Education Office", "category": "사무" },
+            { "name": "유아영양실습실", "nameEn": "Early Childhood Nutrition Lab", "category": "연구" }
           ]
         },
         {
           "floor": 4,
           "description": "컴퓨터학부 사무실(401호) / 컴퓨터학부서버실습실 / 디지털 광고시스템실 / 인쇄영상광고 시스템실 / 컴퓨터학부 프로그래밍 실습실 / 컴퓨터학부 프로젝트 실습실",
           "facilities": [
-            { "name": "컴퓨터학부 사무실(401호)", "category": "사무" },
-            { "name": "컴퓨터학부서버실습실", "category": "연구" },
-            { "name": "디지털 광고시스템실", "category": "연구" },
-            { "name": "인쇄영상광고 시스템실", "category": "연구" },
-            { "name": "컴퓨터학부 프로그래밍 실습실", "category": "연구" },
-            { "name": "컴퓨터학부 프로젝트 실습실", "category": "연구" }
+            { "name": "컴퓨터학부 사무실(401호)", "nameEn": "Division of Computing Office (Room 401)", "category": "사무" },
+            { "name": "컴퓨터학부서버실습실", "nameEn": "Division of Computing Server Lab", "category": "연구" },
+            { "name": "디지털 광고시스템실", "nameEn": "Digital Advertising Systems Lab", "category": "연구" },
+            { "name": "인쇄영상광고 시스템실", "nameEn": "Print and Video Advertising Systems Lab", "category": "연구" },
+            { "name": "컴퓨터학부 프로그래밍 실습실", "nameEn": "Division of Computing Programming Lab", "category": "연구" },
+            { "name": "컴퓨터학부 프로젝트 실습실", "nameEn": "Division of Computing Project Lab", "category": "연구" }
           ]
         },
         {
           "floor": 5,
           "description": "에이엠디 랩 / (주)위엔테크 / 씨드런 / 중앙이앤씨 / 애몰라이트 / 누림온 / 그라피코스 / (주)브라보라이프 / (주)알앤에프 / 오픈버스(주) / nmpartners / Rfcookie / (주)레독스테크 / (주)누리그림 / (주)케이크테라피 / (주)엔엠웍스 / 에이치텍 / 에쓰씨테크",
           "facilities": [
-            { "name": "에이엠디 랩", "category": "연구" },
-            { "name": "(주)위엔테크", "category": "사무" },
-            { "name": "씨드런", "category": "사무" },
-            { "name": "중앙이앤씨", "category": "사무" },
-            { "name": "애몰라이트", "category": "사무" },
-            { "name": "누림온", "category": "사무" },
-            { "name": "그라피코스", "category": "사무" },
-            { "name": "(주)브라보라이프", "category": "사무" },
-            { "name": "(주)알앤에프", "category": "사무" },
-            { "name": "오픈버스(주)", "category": "사무" },
-            { "name": "nmpartners", "category": "사무" },
-            { "name": "Rfcookie", "category": "사무" },
-            { "name": "(주)레독스테크", "category": "사무" },
-            { "name": "(주)누리그림", "category": "사무" },
-            { "name": "(주)케이크테라피", "category": "사무" },
-            { "name": "(주)엔엠웍스", "category": "사무" },
-            { "name": "에이치텍", "category": "사무" },
-            { "name": "에쓰씨테크", "category": "사무" }
+            { "name": "에이엠디 랩", "nameEn": "AMD Lab", "category": "연구" },
+            { "name": "(주)위엔테크", "nameEn": "Wien Tech Co., Ltd.", "category": "사무" },
+            { "name": "씨드런", "nameEn": "SeedLearn", "category": "사무" },
+            { "name": "중앙이앤씨", "nameEn": "Jungang E&C", "category": "사무" },
+            { "name": "애몰라이트", "nameEn": "Amolright", "category": "사무" },
+            { "name": "누림온", "nameEn": "Nurim On", "category": "사무" },
+            { "name": "그라피코스", "nameEn": "Graphikos", "category": "사무" },
+            { "name": "(주)브라보라이프", "nameEn": "Bravo Life Co., Ltd.", "category": "사무" },
+            { "name": "(주)알앤에프", "nameEn": "R&F Co., Ltd.", "category": "사무" },
+            { "name": "오픈버스(주)", "nameEn": "OPENBUS Inc.", "category": "사무" },
+            { "name": "nmpartners", "nameEn": "nmpartners", "category": "사무" },
+            { "name": "Rfcookie", "nameEn": "Rfcookie", "category": "사무" },
+            { "name": "(주)레독스테크", "nameEn": "Redox Tech Co., Ltd.", "category": "사무" },
+            { "name": "(주)누리그림", "nameEn": "Nuri Geurim Co., Ltd.", "category": "사무" },
+            { "name": "(주)케이크테라피", "nameEn": "Cake Therapy Co., Ltd.", "category": "사무" },
+            { "name": "(주)엔엠웍스", "nameEn": "NM Works Co., Ltd.", "category": "사무" },
+            { "name": "에이치텍", "nameEn": "H-Tech", "category": "사무" },
+            { "name": "에쓰씨테크", "nameEn": "SC Tech", "category": "사무" }
           ]
         }
       ]
@@ -512,6 +530,7 @@
     {
       "id": "design",
       "name": "디자인관",
+      "nameEn": "Design Hall",
       "lat": "37.644452801819696",
       "lng": "127.1060621802634",
       "category": "학습",
@@ -520,14 +539,14 @@
           "floor": -1,
           "description": "도예실 / 신체표현실 / 드림케팅 / Think-factory's room / 경영학과 고시반 / 유통마케팅 트랙실 / 경영회계 트랙실 / 경영정보 트랙실",
           "facilities": [
-            { "name": "도예실", "category": "학습" },
-            { "name": "신체표현실", "category": "학습" },
-            { "name": "드림케팅", "category": "사무" },
-            { "name": "Think-factory's room", "category": "학습" },
-            { "name": "경영학과 고시반", "category": "학습" },
-            { "name": "유통마케팅 트랙실", "category": "학습" },
-            { "name": "경영회계 트랙실", "category": "학습" },
-            { "name": "경영정보 트랙실", "category": "학습" }
+            { "name": "도예실", "nameEn": "Ceramics Studio", "category": "학습" },
+            { "name": "신체표현실", "nameEn": "Creative Movement Studio", "category": "학습" },
+            { "name": "드림케팅", "nameEn": "Dreamketing", "category": "사무" },
+            { "name": "Think-factory's room", "nameEn": "Think-factory's room", "category": "학습" },
+            { "name": "경영학과 고시반", "nameEn": "Business Administration Exam Prep Room", "category": "학습" },
+            { "name": "유통마케팅 트랙실", "nameEn": "Distribution and Marketing Track Room", "category": "학습" },
+            { "name": "경영회계 트랙실", "nameEn": "Business Administration and Accounting Track Room", "category": "학습" },
+            { "name": "경영정보 트랙실", "nameEn": "Management Information Systems Track Room", "category": "학습" }
           ]
         },
         {
@@ -536,28 +555,29 @@
           "facilities": [
             {
               "name": "커뮤니케이션디자인학과 사무실(101호)",
+              "nameEn": "Department of Communication Design Office (Room 101)",
               "category": "사무"
             },
-            { "name": "건축설계스튜디오", "category": "학습" },
-            { "name": "포토스튜디오", "category": "학습" },
-            { "name": "일러스트스튜디오", "category": "학습" },
-            { "name": "시각디자인작업실", "category": "학습" },
-            { "name": "컴퓨터크래픽디자인실", "category": "학습" },
-            { "name": "캐릭터디자인실", "category": "학습" }
+            { "name": "건축설계스튜디오", "nameEn": "Architectural Design Studio", "category": "학습" },
+            { "name": "포토스튜디오", "nameEn": "Photography Studio", "category": "학습" },
+            { "name": "일러스트스튜디오", "nameEn": "Illustration Studio", "category": "학습" },
+            { "name": "시각디자인작업실", "nameEn": "Visual Design Studio", "category": "학습" },
+            { "name": "컴퓨터크래픽디자인실", "nameEn": "Computer Graphics Design Lab", "category": "학습" },
+            { "name": "캐릭터디자인실", "nameEn": "Character Design Studio", "category": "학습" }
           ]
         },
         {
           "floor": 2,
           "description": "건축설계스튜디오 / 건축모형실 / 건축자율실기실 / 건축CAD실 / 건축의장실 / 건축기자재준비실 / 건축학과 사무실(202호) / 건축연구소",
           "facilities": [
-            { "name": "건축설계스튜디오", "category": "학습" },
-            { "name": "건축모형실", "category": "학습" },
-            { "name": "건축자율실기실", "category": "학습" },
-            { "name": "건축CAD실", "category": "학습" },
-            { "name": "건축의장실", "category": "학습" },
-            { "name": "건축기자재준비실", "category": "사무" },
-            { "name": "건축학과 사무실(202호)", "category": "사무" },
-            { "name": "건축연구소", "category": "연구" }
+            { "name": "건축설계스튜디오", "nameEn": "Architectural Design Studio", "category": "학습" },
+            { "name": "건축모형실", "nameEn": "Architectural Model Workshop", "category": "학습" },
+            { "name": "건축자율실기실", "nameEn": "Architecture Open Studio", "category": "학습" },
+            { "name": "건축CAD실", "nameEn": "Architectural CAD Lab", "category": "학습" },
+            { "name": "건축의장실", "nameEn": "Architectural Design Room", "category": "학습" },
+            { "name": "건축기자재준비실", "nameEn": "Architecture Equipment Preparation Room", "category": "사무" },
+            { "name": "건축학과 사무실(202호)", "nameEn": "Department of Architecture Office (Room 202)", "category": "사무" },
+            { "name": "건축연구소", "nameEn": "Architecture Research Institute", "category": "연구" }
           ]
         }
       ]
@@ -565,6 +585,7 @@
     {
       "id": "experimental-animal",
       "name": "실험동물실",
+      "nameEn": "Animal Laboratory",
       "lat": "37.64478152789596",
       "lng": "127.10620994898673",
       "category": "연구",
@@ -579,6 +600,7 @@
     {
       "id": "woodworking",
       "name": "목공실습실",
+      "nameEn": "Woodshop",
       "lat": "37.64475868658887",
       "lng": "127.10656117335206",
       "category": "연구",
@@ -593,6 +615,7 @@
     {
       "id": "greenhouse",
       "name": "온실",
+      "nameEn": "Greenhouse",
       "lat": "37.644443255703976",
       "lng": "127.10665703471071",
       "category": "연구",
@@ -607,6 +630,7 @@
     {
       "id": "art-design",
       "name": "아트&디자인관",
+      "nameEn": "Art and Design Hall",
       "lat": "37.644173446300094",
       "lng": "127.10611843695737",
       "category": "학습",
@@ -615,24 +639,24 @@
           "floor": 1,
           "description": "미술컨텐츠학과 강의실",
           "facilities": [
-            { "name": "미술컨텐츠학과 강의실", "category": "학습" }
+            { "name": "미술컨텐츠학과 강의실", "nameEn": "Art Content Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 2,
           "description": "미술컨텐츠학과 사무실(205호) / 교환실(전기·통신팀) / 강의실 / 미술컨텐츠학과실습실",
           "facilities": [
-            { "name": "미술컨텐츠학과 사무실(205호)", "category": "사무" },
-            { "name": "교환실(전기·통신팀)", "category": "사무" },
-            { "name": "강의실", "category": "학습" },
-            { "name": "미술컨텐츠학과실습실", "category": "학습" }
+            { "name": "미술컨텐츠학과 사무실(205호)", "nameEn": "Department of Art Content Office (Room 205)", "category": "사무" },
+            { "name": "교환실(전기·통신팀)", "nameEn": "Telephone Exchange (Electrical and Telecommunications Team)", "category": "사무" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" },
+            { "name": "미술컨텐츠학과실습실", "nameEn": "Art Content Lab", "category": "학습" }
           ]
         },
         {
           "floor": 3,
           "description": "미술컨텐츠학과 실습실",
           "facilities": [
-            { "name": "미술컨텐츠학과 실습실", "category": "학습" }
+            { "name": "미술컨텐츠학과 실습실", "nameEn": "Art Content Lab", "category": "학습" }
           ]
         }
       ]
@@ -640,6 +664,7 @@
     {
       "id": "central-library",
       "name": "중앙도서관",
+      "nameEn": "Central Library",
       "lat": "37.64314141269908",
       "lng": "127.10657019370416",
       "category": "도서관",
@@ -648,41 +673,41 @@
           "floor": -1,
           "description": "제1열람실 / 제2열람실 / 스터디룸 / 박물관 / STAIRCASE",
           "facilities": [
-            { "name": "제1열람실", "category": "도서관" },
-            { "name": "제2열람실", "category": "도서관" },
-            { "name": "스터디룸", "category": "학습" },
-            { "name": "박물관", "category": "학습" },
-            { "name": "STAIRCASE", "category": "편의" }
+            { "name": "제1열람실", "nameEn": "Reading Room 1", "category": "도서관" },
+            { "name": "제2열람실", "nameEn": "Reading Room 2", "category": "도서관" },
+            { "name": "스터디룸", "nameEn": "Study Room", "category": "학습" },
+            { "name": "박물관", "nameEn": "Museum", "category": "학습" },
+            { "name": "STAIRCASE", "nameEn": "STAIRCASE", "category": "편의" }
           ]
         },
         {
           "floor": 1,
           "description": "연속간행물실 / 정보검색참고자료실 / 보건복지자료실 / 수서정리실 / 도서관장실 / 우리은행 삼육대출장소",
           "facilities": [
-            { "name": "연속간행물실", "category": "도서관" },
-            { "name": "정보검색참고자료실", "category": "도서관" },
-            { "name": "보건복지자료실", "category": "도서관" },
-            { "name": "수서정리실", "category": "사무" },
-            { "name": "도서관장실", "category": "사무" },
-            { "name": "우리은행 삼육대출장소", "category": "편의" }
+            { "name": "연속간행물실", "nameEn": "Periodicals Room", "category": "도서관" },
+            { "name": "정보검색참고자료실", "nameEn": "Information Search and Reference Room", "category": "도서관" },
+            { "name": "보건복지자료실", "nameEn": "Health and Welfare Resources Room", "category": "도서관" },
+            { "name": "수서정리실", "nameEn": "Acquisitions and Cataloging Office", "category": "사무" },
+            { "name": "도서관장실", "nameEn": "Library Director's Office", "category": "사무" },
+            { "name": "우리은행 삼육대출장소", "nameEn": "Woori Bank Sahmyook University Branch Office", "category": "편의" }
           ]
         },
         {
           "floor": 2,
           "description": "자료실 / 멀티미디어실 / 열람실 / 휴게실",
           "facilities": [
-            { "name": "자료실", "category": "도서관" },
-            { "name": "멀티미디어실", "category": "학습" },
-            { "name": "열람실", "category": "도서관" },
-            { "name": "휴게실", "category": "편의" }
+            { "name": "자료실", "nameEn": "Collections Room", "category": "도서관" },
+            { "name": "멀티미디어실", "nameEn": "Multimedia Room", "category": "학습" },
+            { "name": "열람실", "nameEn": "Reading Room", "category": "도서관" },
+            { "name": "휴게실", "nameEn": "Lounge", "category": "편의" }
           ]
         },
         {
           "floor": 3,
           "description": "자료실 / 학술정보검색실",
           "facilities": [
-            { "name": "자료실", "category": "도서관" },
-            { "name": "학술정보검색실", "category": "학습" }
+            { "name": "자료실", "nameEn": "Collections Room", "category": "도서관" },
+            { "name": "학술정보검색실", "nameEn": "Academic Database Search Room", "category": "학습" }
           ]
         }
       ]
@@ -690,6 +715,7 @@
     {
       "id": "esra",
       "name": "에스라관",
+      "nameEn": "Ezra Hall",
       "lat": "37.64357348436213",
       "lng": "127.10701270776835",
       "category": "학습",
@@ -697,43 +723,44 @@
         {
           "floor": -1,
           "description": "강의실",
-          "facilities": [{ "name": "강의실", "category": "학습" }]
+          "facilities": [{ "name": "강의실", "nameEn": "Classroom", "category": "학습" }]
         },
         {
           "floor": 1,
           "description": "교양대학 사무실(111호) / 자유전공학부 사무실(103호) / 사회봉사단 / 강의실",
           "facilities": [
-            { "name": "교양대학 사무실(111호)", "category": "사무" },
-            { "name": "자유전공학부 사무실(103호)", "category": "사무" },
-            { "name": "사회봉사단", "category": "사무" },
-            { "name": "강의실", "category": "학습" }
+            { "name": "교양대학 사무실(111호)", "nameEn": "College of Liberal Arts Office (Room 111)", "category": "사무" },
+            { "name": "자유전공학부 사무실(103호)", "nameEn": "Division of Undeclared Majors Office (Room 103)", "category": "사무" },
+            { "name": "사회봉사단", "nameEn": "Community Service Center", "category": "사무" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 2,
           "description": "e-learning 강의실",
-          "facilities": [{ "name": "e-learning 강의실", "category": "학습" }]
+          "facilities": [{ "name": "e-learning 강의실", "nameEn": "E-Learning Classroom", "category": "학습" }]
         },
         {
           "floor": 3,
           "description": "보건관리학과 사무실(304호) / 실험실습실 / 사회봉사단 / 강의실",
           "facilities": [
-            { "name": "보건관리학과 사무실(304호)", "category": "사무" },
-            { "name": "실험실습실", "category": "연구" },
-            { "name": "사회봉사단", "category": "사무" },
-            { "name": "강의실", "category": "학습" }
+            { "name": "보건관리학과 사무실(304호)", "nameEn": "Department of Public Health Office (Room 304)", "category": "사무" },
+            { "name": "실험실습실", "nameEn": "Teaching Lab", "category": "연구" },
+            { "name": "사회봉사단", "nameEn": "Community Service Center", "category": "사무" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 4,
           "description": "강의실",
-          "facilities": [{ "name": "강의실", "category": "학습" }]
+          "facilities": [{ "name": "강의실", "nameEn": "Classroom", "category": "학습" }]
         }
       ]
     },
     {
       "id": "science-1",
       "name": "제1과학관",
+      "nameEn": "Science Hall 1",
       "lat": "37.64404205693319",
       "lng": "127.10694539541407",
       "category": "연구",
@@ -794,6 +821,7 @@
     {
       "id": "science-2",
       "name": "제2과학관",
+      "nameEn": "Science Hall 2",
       "lat": "37.64351889983561",
       "lng": "127.10759049409056",
       "category": "연구",
@@ -861,6 +889,7 @@
     {
       "id": "childcare-arum",
       "name": "어린이집(아름동)",
+      "nameEn": "Childcare Center Areum Building",
       "lat": "37.643572471932636",
       "lng": "127.10812311364728",
       "category": "생활관",
@@ -875,6 +904,7 @@
     {
       "id": "food-nutrition-room",
       "name": "식품영양학과 실습실",
+      "nameEn": "Food & Nutrition Lab",
       "lat": "37.64374828806041",
       "lng": "127.10798739991712",
       "category": "연구",
@@ -889,6 +919,7 @@
     {
       "id": "counseling-center",
       "name": "학생상담센터",
+      "nameEn": "Student Counseling Center",
       "lat": "37.64375259572299",
       "lng": "127.1082026897259",
       "category": "사무",
@@ -903,6 +934,7 @@
     {
       "id": "childcare-daeum",
       "name": "어린이집(다움동)",
+      "nameEn": "Childcare Center Daeum Building",
       "lat": "37.6436533212356",
       "lng": "127.10838383691618",
       "category": "생활관",
@@ -917,6 +949,7 @@
     {
       "id": "lifelong-education",
       "name": "평생교육원/유치원",
+      "nameEn": "Lifelong Education Center / University Kindergarten",
       "lat": "37.64310384669778",
       "lng": "127.10824707118941",
       "category": "학습",
@@ -924,18 +957,19 @@
         {
           "floor": 1,
           "description": "유치원",
-          "facilities": [{ "name": "유치원", "category": "학습" }]
+          "facilities": [{ "name": "유치원", "nameEn": "University Kindergarten", "category": "학습" }]
         },
         {
           "floor": 2,
           "description": "평생교육원",
-          "facilities": [{ "name": "평생교육원", "category": "학습" }]
+          "facilities": [{ "name": "평생교육원", "nameEn": "Lifelong Education Center", "category": "학습" }]
         }
       ]
     },
     {
       "id": "science-3",
       "name": "제3과학관",
+      "nameEn": "Science Hall 3",
       "lat": "37.64280164255498",
       "lng": "127.10865453319005",
       "category": "의료",
@@ -1013,6 +1047,7 @@
     {
       "id": "newstart-center",
       "name": "뉴스타트센터",
+      "nameEn": "Newstart Center",
       "lat": "37.641719798477226",
       "lng": "127.10937243826206",
       "category": "학습",
@@ -1020,22 +1055,22 @@
         {
           "floor": 1,
           "description": "인성교육원",
-          "facilities": [{ "name": "인성교육원", "category": "학습" }]
+          "facilities": [{ "name": "인성교육원", "nameEn": "Character Education Center", "category": "학습" }]
         },
         {
           "floor": 2,
           "description": "학생공간 / 세미나실",
           "facilities": [
-            { "name": "학생공간", "category": "편의" },
-            { "name": "세미나실", "category": "학습" }
+            { "name": "학생공간", "nameEn": "Student Space", "category": "편의" },
+            { "name": "세미나실", "nameEn": "Seminar Room", "category": "학습" }
           ]
         },
         {
           "floor": 3,
           "description": "학생공간 / 세미나실",
           "facilities": [
-            { "name": "학생공간", "category": "편의" },
-            { "name": "세미나실", "category": "학습" }
+            { "name": "학생공간", "nameEn": "Student Space", "category": "편의" },
+            { "name": "세미나실", "nameEn": "Seminar Room", "category": "학습" }
           ]
         }
       ]
@@ -1043,6 +1078,7 @@
     {
       "id": "daniel",
       "name": "다니엘관",
+      "nameEn": "Daniel Hall",
       "lat": "37.642514164589876",
       "lng": "127.10774200711433",
       "category": "학습",
@@ -1050,60 +1086,60 @@
         {
           "floor": -2,
           "description": "주차장",
-          "facilities": [{ "name": "주차장", "category": "편의" }]
+          "facilities": [{ "name": "주차장", "nameEn": "Parking Garage", "category": "편의" }]
         },
         {
           "floor": -1,
           "description": "대강의실 / 주차장",
           "facilities": [
-            { "name": "대강의실", "category": "학습" },
-            { "name": "주차장", "category": "편의" }
+            { "name": "대강의실", "nameEn": "Large Classroom", "category": "학습" },
+            { "name": "주차장", "nameEn": "Parking Garage", "category": "편의" }
           ]
         },
         {
           "floor": 1,
           "description": "국제문화교육원 / 소강의실 / 외국인교수연구실",
           "facilities": [
-            { "name": "국제문화교육원", "category": "학습" },
-            { "name": "소강의실", "category": "학습" },
-            { "name": "외국인교수연구실", "category": "연구" }
+            { "name": "국제문화교육원", "nameEn": "International Cultural Education Center", "category": "학습" },
+            { "name": "소강의실", "nameEn": "Small Classroom", "category": "학습" },
+            { "name": "외국인교수연구실", "nameEn": "International Faculty Offices", "category": "연구" }
           ]
         },
         {
           "floor": 2,
           "description": "교육혁신팀 / 소강의실 / 대강의실",
           "facilities": [
-            { "name": "교육혁신팀", "category": "사무" },
-            { "name": "소강의실", "category": "학습" },
-            { "name": "대강의실", "category": "학습" }
+            { "name": "교육혁신팀", "nameEn": "Educational Innovation Team", "category": "사무" },
+            { "name": "소강의실", "nameEn": "Small Classroom", "category": "학습" },
+            { "name": "대강의실", "nameEn": "Large Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 3,
           "description": "중강의실 / 대강의실",
           "facilities": [
-            { "name": "중강의실", "category": "학습" },
-            { "name": "대강의실", "category": "학습" }
+            { "name": "중강의실", "nameEn": "Medium Classroom", "category": "학습" },
+            { "name": "대강의실", "nameEn": "Large Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 4,
           "description": "중강의실 / 대강의실",
           "facilities": [
-            { "name": "중강의실", "category": "학습" },
-            { "name": "대강의실", "category": "학습" }
+            { "name": "중강의실", "nameEn": "Medium Classroom", "category": "학습" },
+            { "name": "대강의실", "nameEn": "Large Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 5,
           "description": "교수학습개발센터 / 중강의실 / 세계선교센터 / 미디어선교센터 / 외래교수실 / 명예교수실",
           "facilities": [
-            { "name": "교수학습개발센터", "category": "학습" },
-            { "name": "중강의실", "category": "학습" },
-            { "name": "세계선교센터", "category": "사무" },
-            { "name": "미디어선교센터", "category": "사무" },
-            { "name": "외래교수실", "category": "사무" },
-            { "name": "명예교수실", "category": "사무" }
+            { "name": "교수학습개발센터", "nameEn": "Center for Teaching & Learning", "category": "학습" },
+            { "name": "중강의실", "nameEn": "Medium Classroom", "category": "학습" },
+            { "name": "세계선교센터", "nameEn": "World Mission Center", "category": "사무" },
+            { "name": "미디어선교센터", "nameEn": "Media Mission Center", "category": "사무" },
+            { "name": "외래교수실", "nameEn": "Adjunct Faculty Office", "category": "사무" },
+            { "name": "명예교수실", "nameEn": "Professors Emeriti Office", "category": "사무" }
           ]
         }
       ]
@@ -1111,6 +1147,7 @@
     {
       "id": "john",
       "name": "요한관",
+      "nameEn": "John Hall",
       "lat": "37.642266161246305",
       "lng": "127.10799658492743",
       "category": "학습",
@@ -1118,46 +1155,46 @@
         {
           "floor": -1,
           "description": "홍명기홀",
-          "facilities": [{ "name": "홍명기홀", "category": "학습" }]
+          "facilities": [{ "name": "홍명기홀", "nameEn": "Hong Myung-ki Hall", "category": "학습" }]
         },
         {
           "floor": 1,
           "description": "ICEC원장실 / 소강의실",
           "facilities": [
-            { "name": "ICEC원장실", "category": "사무" },
-            { "name": "소강의실", "category": "학습" }
+            { "name": "ICEC원장실", "nameEn": "ICEC Director's Office", "category": "사무" },
+            { "name": "소강의실", "nameEn": "Small Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 2,
           "description": "중강의실 / 교육미디어지원팀",
           "facilities": [
-            { "name": "중강의실", "category": "학습" },
-            { "name": "교육미디어지원팀", "category": "사무" }
+            { "name": "중강의실", "nameEn": "Medium Classroom", "category": "학습" },
+            { "name": "교육미디어지원팀", "nameEn": "Educational Media Support Team", "category": "사무" }
           ]
         },
         {
           "floor": 3,
           "description": "소강의실 / 중강의실 / 외국인학생 휴게실",
           "facilities": [
-            { "name": "소강의실", "category": "학습" },
-            { "name": "중강의실", "category": "학습" },
-            { "name": "외국인학생 휴게실", "category": "편의" }
+            { "name": "소강의실", "nameEn": "Small Classroom", "category": "학습" },
+            { "name": "중강의실", "nameEn": "Medium Classroom", "category": "학습" },
+            { "name": "외국인학생 휴게실", "nameEn": "International Student Lounge", "category": "편의" }
           ]
         },
         {
           "floor": 4,
           "description": "소강의실 / 대강의실",
           "facilities": [
-            { "name": "소강의실", "category": "학습" },
-            { "name": "대강의실", "category": "학습" }
+            { "name": "소강의실", "nameEn": "Small Classroom", "category": "학습" },
+            { "name": "대강의실", "nameEn": "Large Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 5,
           "description": "교수연구실, 커뮤니티센터",
           "facilities": [
-            { "name": "교수연구실, 커뮤니티센터", "category": "사무" }
+            { "name": "교수연구실, 커뮤니티센터", "nameEn": "Faculty Offices and Community Center", "category": "사무" }
           ]
         }
       ]
@@ -1165,6 +1202,7 @@
     {
       "id": "museum",
       "name": "박물관",
+      "nameEn": "Museum",
       "lat": "37.64216738964957",
       "lng": "127.10762820154696",
       "category": "학습",
@@ -1173,42 +1211,43 @@
           "floor": -1,
           "description": "기획전시실 / 세미나실",
           "facilities": [
-            { "name": "기획전시실", "category": "학습" },
-            { "name": "세미나실", "category": "학습" }
+            { "name": "기획전시실", "nameEn": "Temporary Exhibition Gallery", "category": "학습" },
+            { "name": "세미나실", "nameEn": "Seminar Room", "category": "학습" }
           ]
         },
         {
           "floor": 1,
           "description": "학예연구실",
-          "facilities": [{ "name": "학예연구실", "category": "연구" }]
+          "facilities": [{ "name": "학예연구실", "nameEn": "Curatorial Office", "category": "연구" }]
         },
         {
           "floor": 2,
           "description": "박물관 - 기증유물실",
-          "facilities": [{ "name": "박물관 - 기증유물실", "category": "학습" }]
+          "facilities": [{ "name": "박물관 - 기증유물실", "nameEn": "Museum - Donated Artifacts Gallery", "category": "학습" }]
         },
         {
           "floor": 3,
           "description": "박물관 - 성경자료실",
-          "facilities": [{ "name": "박물관 - 성경자료실", "category": "학습" }]
+          "facilities": [{ "name": "박물관 - 성경자료실", "nameEn": "Museum - Biblical Materials Gallery", "category": "학습" }]
         },
         {
           "floor": 4,
           "description": "박물관 - 성경고고학자료실",
           "facilities": [
-            { "name": "박물관 - 성경고고학자료실", "category": "학습" }
+            { "name": "박물관 - 성경고고학자료실", "nameEn": "Museum - Biblical Archaeology Gallery", "category": "학습" }
           ]
         },
         {
           "floor": 5,
           "description": "박물관 - 특별전시실",
-          "facilities": [{ "name": "박물관 - 특별전시실", "category": "학습" }]
+          "facilities": [{ "name": "박물관 - 특별전시실", "nameEn": "Museum - Special Exhibition Gallery", "category": "학습" }]
         }
       ]
     },
     {
       "id": "paul",
       "name": "바울관",
+      "nameEn": "Paul Hall",
       "lat": "37.64269044425527",
       "lng": "127.10709642018364",
       "category": "사무",
@@ -1217,52 +1256,52 @@
           "floor": -1,
           "description": "구내서점 / 문구점 / 프랜들리(식당) / 빵집 / 꽃집",
           "facilities": [
-            { "name": "구내서점", "category": "편의" },
-            { "name": "문구점", "category": "편의" },
-            { "name": "프랜들리(식당)", "category": "식당" },
-            { "name": "빵집", "category": "식당" },
-            { "name": "꽃집", "category": "편의" }
+            { "name": "구내서점", "nameEn": "Campus Bookstore", "category": "편의" },
+            { "name": "문구점", "nameEn": "Stationery Store", "category": "편의" },
+            { "name": "프랜들리(식당)", "nameEn": "Friendly (Restaurant)", "category": "식당" },
+            { "name": "빵집", "nameEn": "Bakery", "category": "식당" },
+            { "name": "꽃집", "nameEn": "Flower Shop", "category": "편의" }
           ]
         },
         {
           "floor": 1,
           "description": "학생지원처 / 학사지원실 / 상담지원팀 / 취업진로지원센터 / 모의면접실 / 상담실 / 장애학생휴게실",
           "facilities": [
-            { "name": "학생지원처", "category": "사무" },
-            { "name": "학사지원실", "category": "사무" },
-            { "name": "상담지원팀", "category": "사무" },
-            { "name": "취업진로지원센터", "category": "사무" },
-            { "name": "모의면접실", "category": "학습" },
-            { "name": "상담실", "category": "사무" },
-            { "name": "장애학생휴게실", "category": "편의" }
+            { "name": "학생지원처", "nameEn": "Student Affairs Office", "category": "사무" },
+            { "name": "학사지원실", "nameEn": "Academic Support Office", "category": "사무" },
+            { "name": "상담지원팀", "nameEn": "Counseling Support Team", "category": "사무" },
+            { "name": "취업진로지원센터", "nameEn": "Career Development Center", "category": "사무" },
+            { "name": "모의면접실", "nameEn": "Mock Interview Room", "category": "학습" },
+            { "name": "상담실", "nameEn": "Counseling Room", "category": "사무" },
+            { "name": "장애학생휴게실", "nameEn": "Lounge for Students with Disabilities", "category": "편의" }
           ]
         },
         {
           "floor": 2,
           "description": "경영학과 사무실(201호) / 경영정보학과 사무실(201호) / 강의실",
           "facilities": [
-            { "name": "경영학과 사무실(201호)", "category": "사무" },
-            { "name": "경영정보학과 사무실(201호)", "category": "사무" },
-            { "name": "강의실", "category": "학습" }
+            { "name": "경영학과 사무실(201호)", "nameEn": "Department of Business Administration Office (Room 201)", "category": "사무" },
+            { "name": "경영정보학과 사무실(201호)", "nameEn": "Department of Management Information Systems Office (Room 201)", "category": "사무" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 3,
           "description": "중국어학실 / 유비쿼터스실 / 강의실",
           "facilities": [
-            { "name": "중국어학실", "category": "학습" },
-            { "name": "유비쿼터스실", "category": "학습" },
-            { "name": "강의실", "category": "학습" }
+            { "name": "중국어학실", "nameEn": "Chinese Language Lab", "category": "학습" },
+            { "name": "유비쿼터스실", "nameEn": "Ubiquitous Room", "category": "학습" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
           ]
         },
         {
           "floor": 4,
           "description": "중국어학과 사무실(406호) / 일본어학과 사무실(406호) / 실습실 / 강의실",
           "facilities": [
-            { "name": "중국어학과 사무실(406호)", "category": "사무" },
-            { "name": "일본어학과 사무실(406호)", "category": "사무" },
-            { "name": "실습실", "category": "학습" },
-            { "name": "강의실", "category": "학습" }
+            { "name": "중국어학과 사무실(406호)", "nameEn": "Department of Chinese Office (Room 406)", "category": "사무" },
+            { "name": "일본어학과 사무실(406호)", "nameEn": "Department of Japanese Office (Room 406)", "category": "사무" },
+            { "name": "실습실", "nameEn": "Lab", "category": "학습" },
+            { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
           ]
         }
       ]
@@ -1270,6 +1309,7 @@
     {
       "id": "student-association",
       "name": "학생회관/대학일자리본부",
+      "nameEn": "Student Center / University Career Center Headquarters",
       "lat": "37.642158890139164",
       "lng": "127.1070673309022",
       "category": "사무",
@@ -1278,42 +1318,42 @@
           "floor": 1,
           "description": "매점(CU편의점) / SU Lounge(학생식당) / 우리은행 현금인출기",
           "facilities": [
-            { "name": "매점(CU편의점)", "category": "편의" },
-            { "name": "SU Lounge(학생식당)", "category": "식당" },
-            { "name": "우리은행 현금인출기", "category": "편의" }
+            { "name": "매점(CU편의점)", "nameEn": "CU Convenience Store", "category": "편의" },
+            { "name": "SU Lounge(학생식당)", "nameEn": "SU Lounge (Student Cafeteria)", "category": "식당" },
+            { "name": "우리은행 현금인출기", "nameEn": "Woori Bank ATM", "category": "편의" }
           ]
         },
         {
           "floor": 2,
           "description": "대학총학생회 / 취업지원팀 / 예비군대대 / 여학생수면실 / 학생휴게실 / 안경점 / 여학생부장실",
           "facilities": [
-            { "name": "대학총학생회", "category": "사무" },
-            { "name": "취업지원팀", "category": "사무" },
-            { "name": "예비군대대", "category": "사무" },
-            { "name": "여학생수면실", "category": "편의" },
-            { "name": "학생휴게실", "category": "편의" },
-            { "name": "안경점", "category": "편의" },
-            { "name": "여학생부장실", "category": "사무" }
+            { "name": "대학총학생회", "nameEn": "General Student Council", "category": "사무" },
+            { "name": "취업지원팀", "nameEn": "Employment Support Team", "category": "사무" },
+            { "name": "예비군대대", "nameEn": "Reserve Forces Battalion", "category": "사무" },
+            { "name": "여학생수면실", "nameEn": "Women's Nap Room", "category": "편의" },
+            { "name": "학생휴게실", "nameEn": "Student Lounge", "category": "편의" },
+            { "name": "안경점", "nameEn": "Optical Shop", "category": "편의" },
+            { "name": "여학생부장실", "nameEn": "Office of the Dean of Women", "category": "사무" }
           ]
         },
         {
           "floor": 3,
           "description": "총대의원회 / 졸업준비위원회 / 학회연합회 / 영자신문사 / 신문사 / 각 동아리방",
           "facilities": [
-            { "name": "총대의원회", "category": "사무" },
-            { "name": "졸업준비위원회", "category": "사무" },
-            { "name": "학회연합회", "category": "사무" },
-            { "name": "영자신문사", "category": "사무" },
-            { "name": "신문사", "category": "사무" },
-            { "name": "각 동아리방", "category": "사무" }
+            { "name": "총대의원회", "nameEn": "Student Council of Representatives", "category": "사무" },
+            { "name": "졸업준비위원회", "nameEn": "Graduation Planning Committee", "category": "사무" },
+            { "name": "학회연합회", "nameEn": "Federation of Academic Societies", "category": "사무" },
+            { "name": "영자신문사", "nameEn": "The Harbinger (English Newspaper Office)", "category": "사무" },
+            { "name": "신문사", "nameEn": "Student Newspaper Office", "category": "사무" },
+            { "name": "각 동아리방", "nameEn": "Student Club Rooms", "category": "사무" }
           ]
         },
         {
           "floor": 4,
           "description": "동아리연합회 / 각 동아리방",
           "facilities": [
-            { "name": "동아리연합회", "category": "사무" },
-            { "name": "각 동아리방", "category": "사무" }
+            { "name": "동아리연합회", "nameEn": "Federation of Student Clubs", "category": "사무" },
+            { "name": "각 동아리방", "nameEn": "Student Club Rooms", "category": "사무" }
           ]
         }
       ]
@@ -1321,6 +1361,7 @@
     {
       "id": "sports-center",
       "name": "체육관(스포츠센터)",
+      "nameEn": "Sports Center",
       "lat": "37.64137085861277",
       "lng": "127.10670362865103",
       "category": "체육",
@@ -1331,15 +1372,16 @@
           "facilities": [
             {
               "name": "수영장 (길이 25m, 넓이 10m, 5레인)",
+              "nameEn": "Swimming Pool (25 m long, 10 m wide, 5 lanes)",
               "category": "체육"
             },
-            { "name": "남ㆍ여 탈의실 및 샤워실", "category": "체육" },
-            { "name": "체력측정실", "category": "체육" },
-            { "name": "운동처방실", "category": "체육" },
-            { "name": "체력관리실", "category": "체육" },
-            { "name": "시청각실", "category": "학습" },
-            { "name": "탁구장", "category": "체육" },
-            { "name": "무도관", "category": "체육" }
+            { "name": "남ㆍ여 탈의실 및 샤워실", "nameEn": "Men's and Women's Locker Rooms and Showers", "category": "체육" },
+            { "name": "체력측정실", "nameEn": "Fitness Assessment Room", "category": "체육" },
+            { "name": "운동처방실", "nameEn": "Exercise Prescription Room", "category": "체육" },
+            { "name": "체력관리실", "nameEn": "Fitness Center", "category": "체육" },
+            { "name": "시청각실", "nameEn": "Audiovisual Room", "category": "학습" },
+            { "name": "탁구장", "nameEn": "Table Tennis Room", "category": "체육" },
+            { "name": "무도관", "nameEn": "Martial Arts Studio", "category": "체육" }
           ]
         },
         {
@@ -1348,20 +1390,21 @@
           "facilities": [
             {
               "name": "주경기장 (농구코트 1면, 배구코트 1면, 배드민턴코트 4면)",
+              "nameEn": "Main Court (1 basketball court, 1 volleyball court, 4 badminton courts)",
               "category": "체육"
             },
-            { "name": "스쿼시장 (코트 3면)", "category": "체육" },
-            { "name": "남ㆍ여 탈의실 및 샤워실", "category": "체육" },
-            { "name": "등록실", "category": "사무" },
-            { "name": "관리지원실", "category": "사무" },
-            { "name": "보건소", "category": "의료" }
+            { "name": "스쿼시장 (코트 3면)", "nameEn": "Squash Courts (3 courts)", "category": "체육" },
+            { "name": "남ㆍ여 탈의실 및 샤워실", "nameEn": "Men's and Women's Locker Rooms and Showers", "category": "체육" },
+            { "name": "등록실", "nameEn": "Registration Office", "category": "사무" },
+            { "name": "관리지원실", "nameEn": "Administrative Support Office", "category": "사무" },
+            { "name": "보건소", "nameEn": "Health Center", "category": "의료" }
           ]
         },
         {
           "floor": 3,
           "description": "주경기장 관람석 (370석)",
           "facilities": [
-            { "name": "주경기장 관람석 (370석)", "category": "체육" }
+            { "name": "주경기장 관람석 (370석)", "nameEn": "Main Court Spectator Seating (370 seats)", "category": "체육" }
           ]
         }
       ]
