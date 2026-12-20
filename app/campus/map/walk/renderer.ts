@@ -473,7 +473,7 @@ export function createWalkRenderer(canvas: HTMLCanvasElement) {
     const skyline = reflectionHeights(scene, buildings);
     const { positions, colors, ranges, indices } = packSceneBuffers(scene);
     const { labels } = scene;
-    const atlas = createLabelAtlas(labels);
+    const atlas = createLabelAtlas(labels, gl.getParameter(gl.MAX_TEXTURE_SIZE));
     const grid = canopyGrid;
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, crowns);

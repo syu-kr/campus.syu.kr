@@ -116,7 +116,7 @@ function paintSurface(ctx: CanvasRenderingContext2D, label: WorldLabel, x: numbe
 }
 
 // Faces share one texture and one draw call. Facade tiles reuse the same atlas as signs.
-export function createLabelAtlas(labels: readonly WorldLabel[]) {
+export function createLabelAtlas(labels: readonly WorldLabel[], maxTextureSize = 4096) {
   const canvas = document.createElement("canvas");
   const keys = labels.map(label => {
     if (label.surface === "brickwork") return [label.surface, label.color, label.width, label.height].join("|");
@@ -124,12 +124,19 @@ export function createLabelAtlas(labels: readonly WorldLabel[]) {
     return [label.text, label.font, label.color, label.onPavement ? "road" : label.width / label.height].join("|");
   });
   const unique = [...new Set(keys)];
-  const cellWidth = 512, cellHeight = 128, columns = unique.length > 16 ? 4 : 2;
+  // Four columns would need a 16384px texture for the 261 distinct tiles.
+  // Pack eight across and fit only the occupied rows into the power-of-two canvas.
+  const cellWidth = 512, cellHeight = 128;
+  const columns = unique.length > 128 ? 8 : unique.length > 16 ? 4 : 2;
   const rows = Math.ceil(unique.length / columns);
-  canvas.width = columns * cellWidth;
-  canvas.height = cellHeight * 2 ** Math.ceil(Math.log2(Math.max(1, rows)));
+  const limit = 2 ** Math.floor(Math.log2(Math.min(4096, maxTextureSize)));
+  const width = columns * cellWidth;
+  canvas.width = Math.min(width, limit);
+  canvas.height = Math.min(cellHeight * 2 ** Math.ceil(Math.log2(Math.max(1, rows))), limit);
+  const height = Math.max(canvas.height, rows * cellHeight);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Cannot draw campus signage");
+  if (width !== canvas.width || height !== canvas.height) ctx.scale(canvas.width / width, canvas.height / height);
   const vertices: number[] = [];
   labels.forEach((label, index) => {
     const slot = unique.indexOf(keys[index]);
@@ -170,7 +177,7 @@ export function createLabelAtlas(labels: readonly WorldLabel[]) {
       const px = x + label.right[0] * dx - (label.onPavement ? label.right[1] * dy : 0);
       const pz = z + label.right[1] * dx + (label.onPavement ? label.right[0] * dy : 0);
       vertices.push(px, label.onPavement ? localY + terrainHeight(px, pz) : y + dy, pz,
-        (cx + (label.mirrorText ? -horizontal : horizontal) * w / 2) / canvas.width, (cy - vertical * h / 2) / canvas.height);
+        (cx + (label.mirrorText ? -horizontal : horizontal) * w / 2) / width, (cy - vertical * h / 2) / height);
     }
   });
   return { canvas, vertices: new Float32Array(vertices) };
