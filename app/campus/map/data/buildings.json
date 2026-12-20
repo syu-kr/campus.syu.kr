@@ -130,7 +130,7 @@
           "floor": 1,
           "description": "시설관리과 / 고시반",
           "facilities": [
-            { "name": "시설관리과", "nameEn": "Facilities Management Division", "category": "사무" },
+            { "name": "시설관리과", "nameEn": "Facilities Management Division", "locationNote": "smithFacilities", "category": "사무" },
             { "name": "고시반", "nameEn": "Exam Preparation Room", "category": "학습" }
           ]
         }
@@ -726,14 +726,15 @@
         },
         {
           "floor": 4,
-          "description": "컴퓨터공학부 사무실(401호) / 컴퓨터학부서버실습실 / 디지털 광고시스템실 / 인쇄영상광고 시스템실 / 컴퓨터학부 프로그래밍 실습실 / 컴퓨터학부 프로젝트 실습실",
+          "description": "컴퓨터공학부 사무실(401호) / 컴퓨터학부서버실습실 / 디지털 광고시스템실 / 인쇄영상광고 시스템실 / 컴퓨터학부 프로그래밍 실습실 / 컴퓨터학부 프로젝트 실습실 / 빅데이터클라우드공학과 조교실(405호)",
           "facilities": [
-            { "name": "컴퓨터공학부 사무실(401호)", "nameEn": "Division of Computer Science and Engineering Office (Room 401)", "aliases": ["컴퓨터학부 사무실(401호)", "Division of Computing Office (Room 401)"], "category": "사무" },
+            { "name": "컴퓨터공학부 사무실(401호)", "nameEn": "Division of Computer Science and Engineering Office (Room 401)", "aliases": ["컴퓨터학부 사무실(401호)", "Division of Computing Office (Room 401)"], "locationNote": "computing", "category": "사무" },
             { "name": "컴퓨터학부서버실습실", "nameEn": "Division of Computing Server Lab", "category": "연구" },
             { "name": "디지털 광고시스템실", "nameEn": "Digital Advertising Systems Lab", "category": "연구" },
             { "name": "인쇄영상광고 시스템실", "nameEn": "Print and Video Advertising Systems Lab", "category": "연구" },
             { "name": "컴퓨터학부 프로그래밍 실습실", "nameEn": "Division of Computing Programming Lab", "category": "연구" },
-            { "name": "컴퓨터학부 프로젝트 실습실", "nameEn": "Division of Computing Project Lab", "category": "연구" }
+            { "name": "컴퓨터학부 프로젝트 실습실", "nameEn": "Division of Computing Project Lab", "category": "연구" },
+            { "name": "빅데이터클라우드공학과 조교실(405호)", "nameEn": "Big Data Cloud Engineering Teaching Assistants' Office (Room 405)", "category": "사무" }
           ]
         },
         {
@@ -997,7 +998,7 @@
           "floor": 3,
           "description": "보건관리학과 사무실(304호) / 실험실습실 / 사회봉사단 / 강의실",
           "facilities": [
-            { "name": "보건관리학과 사무실(304호)", "nameEn": "Department of Public Health Office (Room 304)", "category": "사무" },
+            { "name": "보건관리학과 사무실(304호)", "nameEn": "Department of Public Health Office (Room 304)", "locationNote": "publicHealth", "category": "사무" },
             { "name": "실험실습실", "nameEn": "Teaching Lab", "category": "연구" },
             { "name": "사회봉사단", "nameEn": "Community Service Center", "category": "사무" },
             { "name": "강의실", "nameEn": "Classroom", "category": "학습" }
@@ -1044,7 +1045,7 @@
         },
         {
           "floor": 2,
-          "description": "일반화학 실험실 / 고분자화학연구실 / 분석화학, 물리화학 실험실 / 무기화학연구실 / 유기화학 실험실 / 유기,무기화학 실험실 / 분석화학 연구실 / 물리, 환경화학 실험실",
+          "description": "일반화학 실험실 / 고분자화학연구실 / 분석화학, 물리화학 실험실 / 무기화학연구실 / 유기화학 실험실 / 유기,무기화학 실험실 / 분석화학 연구실 / 물리, 환경화학 실험실 / 화학생명과학과 사무실(204호)",
           "facilities": [
             { "name": "일반화학 실험실", "nameEn": "General Chemistry Lab", "category": "연구" },
             { "name": "고분자화학연구실", "nameEn": "Polymer Chemistry Research Lab", "category": "연구" },
@@ -1053,7 +1054,8 @@
             { "name": "유기화학 실험실", "nameEn": "Organic Chemistry Lab", "category": "연구" },
             { "name": "유기,무기화학 실험실", "nameEn": "Organic and Inorganic Chemistry Lab", "category": "연구" },
             { "name": "분석화학 연구실", "nameEn": "Analytical Chemistry Research Lab", "category": "연구" },
-            { "name": "물리, 환경화학 실험실", "nameEn": "Physical and Environmental Chemistry Lab", "category": "연구" }
+            { "name": "물리, 환경화학 실험실", "nameEn": "Physical and Environmental Chemistry Lab", "category": "연구" },
+            { "name": "화학생명과학과 사무실(204호)", "nameEn": "Department of Chemistry & Life Science Office (Room 204)", "aliases": ["Department of Chemistry and Life Science Office"], "locationNote": "chemistry", "category": "사무" }
           ]
         },
         {
@@ -1124,7 +1126,7 @@
             { "name": "제2연구실", "nameEn": "Research Lab 2", "category": "연구" },
             { "name": "제3연구실", "nameEn": "Research Lab 3", "category": "연구" },
             { "name": "제4연구실", "nameEn": "Research Lab 4", "category": "연구" },
-            { "name": "생명과학과 사무실(407호)", "nameEn": "Department of Life Science Office (Room 407)", "category": "사무" }
+            { "name": "생명과학과 사무실(407호)", "nameEn": "Department of Life Science Office (Room 407)", "locationNote": "lifeScience", "category": "사무" }
           ]
         },
         {
@@ -1504,7 +1506,7 @@
         {
           "floor": 5,
           "description": "박물관 - 특별전시실",
-          "facilities": [{ "name": "박물관 - 특별전시실", "nameEn": "Museum - Special Exhibition Gallery", "category": "학습" }]
+          "facilities": [{ "name": "박물관 - 특별전시실", "nameEn": "Museum - Special Exhibition Gallery", "aliases": ["창조과학실", "Creation Science Room"], "locationNote": "museumGallery", "category": "학습" }]
         }
       ]
     },

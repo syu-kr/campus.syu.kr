@@ -32,6 +32,18 @@ it.each(["ko", "en"] as const)("distinguishes guides from floor directories and 
   expect(screen.getByText(locationNotes.salemGuests)).toBeInTheDocument();
 });
 
+it.each(["ko", "en"] as const)("explains the office and gallery source differences in %s", locale => {
+  const notes = getDictionary(locale).pages.map.locationNotes;
+  for (const [buildingId, key] of [
+    ["smith", "smithFacilities"], ["practice-center-1", "computing"], ["esra", "publicHealth"],
+    ["science-1", "chemistry"], ["science-2", "lifeScience"], ["museum", "museumGallery"],
+  ] as const) {
+    const view = render(<LocaleProvider locale={locale}><FacilityPanel buildingId={buildingId} /></LocaleProvider>);
+    expect(screen.getByText(notes[key])).toBeVisible();
+    view.unmount();
+  }
+});
+
 it.each(["ko", "en"] as const)("labels the dated tenant list and associates it with the selected room (%s)", locale => {
   const building = data.getBuildingById("practice-center-1")!;
   const floorIndex = building.floors.findIndex(f => f.floor === 5);

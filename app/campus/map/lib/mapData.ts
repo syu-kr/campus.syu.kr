@@ -8,7 +8,7 @@ interface Facility {
   nameEn?: string;
   aliases?: string[];
   walkStart?: Destination;
-  locationNote?: "postOffice" | "salemGuests";
+  locationNote?: keyof ReturnType<typeof getDictionary>["pages"]["map"]["locationNotes"];
   category:
     | "식당"
     | "카페"
@@ -165,6 +165,59 @@ export function searchWalkPlaces(query: string) {
   return { exact, partial };
 }
 
+// Only expand explicit ranges in the Korean directory. 5010·5014 is a list,
+// while 101-1 is a single room. Floor numbers always come from the directory.
+function listedRooms(name: string): string[] {
+  const match = /([bB]?)(\d{3,4}(?:-\d+)?)(?:([~·])([bB]?\d{3,4}))?호/.exec(name);
+  if (!match) return [];
+  const [, prefix, number, separator, end] = match;
+  const start = (prefix + number).toLowerCase();
+  if (!separator) return [start];
+  if (separator === "·") return [start, end.toLowerCase()];
+  const last = Number(end.replace(/^b/i, ""));
+  return Array.from({ length: last - Number(number) + 1 }, (_, i) => prefix.toLowerCase() + (Number(number) + i));
+}
+
+// Accept the short part of a shared title such as "제1실습관/창업보육센터".
+// Match the longest name first so "Design Hall" cannot claim "Art & Design Hall".
+const buildingsByTitle = new Map<string, Set<Building>>();
+for (const building of buildings) {
+  const titles = [building.name, building.nameEn ?? "", ...(building.aliases ?? [])];
+  const keys = titles.flatMap(title => [title, ...title.split(/[()/]/)]).map(normalizeMapQuery);
+  for (const key of keys) {
+    if (key.length < 2) continue;
+    const matches = buildingsByTitle.get(key) ?? new Set<Building>();
+    matches.add(building);
+    buildingsByTitle.set(key, matches);
+  }
+}
+const buildingKeys = [...buildingsByTitle.keys()].sort((a, b) => b.length - a.length);
+
+function facilityQuery(query: string) {
+  // Keep room suffixes intact while removing punctuation used in names.
+  let term = query.normalize("NFKC").toLowerCase().replace(/(?<!\d)-|-(?!\d)|[^\p{L}\p{N}-]/gu, "");
+  // A partial building label such as "만나의집 생활관식당" still selects the pin.
+  const scope = buildingKeys.some(key => key.includes(term)) ? undefined
+    : buildingKeys.find(key => term.startsWith(key)) ?? buildingKeys.find(key => term.endsWith(key));
+  if (scope) {
+    term = term.startsWith(scope) ? term.slice(scope.length) : term.slice(0, -scope.length);
+  }
+  const level = /^(?:지하\d층|\d층|b\df|b\d(?!\d)|\df)/.exec(term);
+  let floor: number | undefined;
+  if (level) {
+    floor = Number(level[0].match(/\d/)![0]) * (/^(지하|b)/.test(level[0]) ? -1 : 1);
+    term = term.slice(level[0].length);
+  }
+  // Preserve full labels (e.g. IRB, 402호) before parsing a standalone room.
+  const label = normalizeMapQuery(term);
+  // The B in "IRB 402" is part of the facility name, unlike "B402".
+  const room = /^(?:room|rm)?(b?\d{3,4}(?:-\d+)?)(?!\d)호?/.exec(term)
+    ?? (/[a-z]b\s*\d{3,4}호?$/i.test(query.normalize("NFKC").trim()) ? /(?<=b)(\d{3,4})호?$/.exec(term) : null)
+    ?? /(?<!\d)(?:room|rm)?(b?\d{3,4}(?:-\d+)?)호?$/.exec(term);
+  if (room) term = term.slice(0, room.index) + term.slice(room.index + room[0].length);
+  return { matches: scope ? buildingsByTitle.get(scope) : undefined, floor, label, room: room?.[1], term: normalizeMapQuery(term) };
+}
+
 // Search the static directory by reference so duplicate names retain their floor and panel focus.
 const directory: SearchResult[] = [
   ...buildings.map(building => ({ building })),
@@ -178,6 +231,7 @@ const searchIndex = directory.map(result => {
   return {
     result,
     names: names.map(normalizeMapQuery),
+    rooms: result.facility ? listedRooms(result.facility.name) : [],
     description: normalizeMapQuery(description),
     codes: [...names, description].join(" ").toLowerCase().match(/\b[a-z]{2}\b/g),
   };
@@ -186,16 +240,28 @@ const searchIndex = directory.map(result => {
 export function searchFacilities(query: string): SearchResult[] {
   const key = normalizeMapQuery(query);
   if (!key) return [];
-  const shortCode = key.length === 2 && searchIndex.some(entry => entry.codes?.includes(key));
+  const { matches, floor, label, room, term } = facilityQuery(query);
+  const shortCode = term.length === 2 && searchIndex.some(entry => entry.codes?.includes(term));
   const exact: SearchResult[] = [];
   const prefix: SearchResult[] = [];
   const partial: SearchResult[] = [];
-  for (const { result, names, description, codes } of searchIndex) {
-    if (names.includes(key)) exact.push(result);
+  for (const { result, names, description, codes, rooms } of searchIndex) {
+    if (names.includes(key)) {
+      exact.push(result);
+      continue;
+    }
+    if (matches && (!matches.has(result.building) || !result.facility)) continue;
+    if (floor !== undefined && result.floor?.floor !== floor) continue;
+    if (names.includes(label)) {
+      exact.push(result);
+      continue;
+    }
+    if (room && !rooms.includes(room)) continue;
+    if (!term || names.includes(term)) exact.push(result);
     // Short codes like CU must not match the middle of Faculty.
-    else if (shortCode && !codes?.includes(key)) continue;
-    else if (names.some(name => name.startsWith(key))) prefix.push(result);
-    else if (names.some(name => name.includes(key)) || description.includes(key)) partial.push(result);
+    else if (shortCode && !codes?.includes(term)) continue;
+    else if (names.some(name => name.startsWith(term))) prefix.push(result);
+    else if (names.some(name => name.includes(term)) || description.includes(term)) partial.push(result);
   }
   return [...exact, ...prefix, ...partial];
 }
