@@ -50,7 +50,10 @@ beforeEach(() => {
   vi.mocked(fetchAnnouncementPage).mockReset();
   vi.mocked(fetchAnnouncementPage).mockImplementation(() => new Promise(() => {}));
 });
-afterEach(() => client.clear());
+afterEach(() => {
+  vi.useRealTimers();
+  client.clear();
+});
 
 function page(data = initialPage) {
   return (
@@ -223,6 +226,92 @@ it("resets a searched list to page one while preserving the locale query", () =>
   expect(params.get("search")).toBe("장학");
   expect(params.has("page")).toBe(false);
   expect(params.get("lang")).toBe("en");
+});
+
+it("keeps a copyable address on each edit, but navigates once for the completed search", async () => {
+  vi.useFakeTimers();
+  window.history.replaceState(null, "", "/academic/announcements?lang=en#list");
+  const { rerender } = render(page());
+  const input = screen.getByRole("textbox");
+  for (const query of ["c", "ca", "campus"]) {
+    fireEvent.change(input, { target: { value: query } });
+    expect(new URLSearchParams(window.location.search).get("search")).toBe(query);
+    expect(window.location.hash).toBe("#list");
+    // The App Router reflects native history changes before any RSC response.
+    urlSearch.value = query;
+    rerender(page());
+    await act(() => vi.advanceTimersByTimeAsync(90));
+  }
+  expect(navigation.replace).not.toHaveBeenCalled();
+  expect(fetchAnnouncementPage).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(160));
+  expect(navigation.replace).toHaveBeenCalledTimes(1);
+  expect(navigation.replace).toHaveBeenCalledWith("/academic/announcements?search=campus&lang=en#list", { scroll: false });
+});
+
+it("holds server navigation during composition and discards a late response for a previous term", async () => {
+  vi.useFakeTimers();
+  const { rerender } = render(page());
+  const input = screen.getByRole("textbox");
+  fireEvent.compositionStart(input);
+  fireEvent.change(input, { target: { value: "학" } });
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect(navigation.replace).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "학사" } });
+  fireEvent.compositionEnd(input);
+  urlSearch.value = "학";
+  rerender(page());
+  expect(input).toHaveValue("학사");
+  expect(screen.queryByText("서버 초기 공지")).not.toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(250));
+  expect(navigation.replace).toHaveBeenCalledTimes(1);
+  expect(new URLSearchParams(window.location.search).get("search")).toBe("학사");
+});
+
+it("lets slower same-tab navigation win without cancelling searches for new tabs", async () => {
+  vi.useFakeTimers();
+  render(<>{page()}<a href="/more" onClick={event => event.preventDefault()}><span>더보기</span></a></>);
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "장학" } });
+  fireEvent.click(screen.getByText("더보기"), { ctrlKey: true });
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  expect(navigation.replace).toHaveBeenCalledTimes(1);
+  fireEvent.change(input, { target: { value: "수강" } });
+  fireEvent.click(screen.getByText("더보기"));
+  await act(() => vi.advanceTimersByTimeAsync(750));
+  expect(navigation.replace).toHaveBeenCalledTimes(1);
+});
+
+it("refreshes the server list and metadata when Back restores an interrupted search", () => {
+  const { unmount } = render(page());
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "notice" } });
+  unmount();
+  urlSearch.value = "notice";
+  render(page());
+  expect(navigation.replace).toHaveBeenCalledExactlyOnceWith(
+    "/academic/announcements?search=notice&lang=en", { scroll: false },
+  );
+  expect(screen.getByRole("textbox")).toHaveValue("notice");
+});
+
+it("flushes submit and clear immediately and cancels obsolete work on popstate and unmount", async () => {
+  vi.useFakeTimers();
+  const { unmount } = render(page());
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "등록" } });
+  fireEvent.submit(screen.getByRole("search"));
+  expect(navigation.replace).toHaveBeenCalledTimes(1);
+  fireEvent.change(input, { target: { value: "등록금" } });
+  fireEvent.click(screen.getByRole("button", { name: getDictionary("ko").search.clear }));
+  expect(navigation.replace).toHaveBeenCalledTimes(2);
+  expect(window.location.search).toBe("?lang=en");
+  fireEvent.change(input, { target: { value: "뒤로" } });
+  fireEvent.popState(window);
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  fireEvent.change(input, { target: { value: "이동" } });
+  unmount();
+  await act(() => vi.advanceTimersByTimeAsync(300));
+  expect(navigation.replace).toHaveBeenCalledTimes(2);
 });
 
 it("keeps original notices without exposing source-retention diagnostics or querying source health", () => {

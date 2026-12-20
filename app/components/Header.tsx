@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { WeatherWidget } from "./WeatherWidget";
 import { BrandMark } from "./BrandMark";
 import { Icon } from "./Icon";
+import { NavigationLink } from "./NavigationLink";
 import { NavigationPendingIndicator } from "./NavigationPendingIndicator";
 import { fetchWeather, WEATHER_REFRESH_INTERVAL_MS } from "@/lib/weather";
 import { localizePath, stripLocalePrefix } from "@/lib/i18n/routing";
@@ -96,11 +97,11 @@ function HeaderComponent() {
   };
   return <>
     <header ref={headerRef} className="m3-header">
-      <Link className="m3-brand relative" href={localizePath("/", locale)}
+      <NavigationLink className="m3-brand relative" href={localizePath("/", locale)}
         aria-label={dictionary.navigation.homepageTitle} title={dictionary.navigation.homepageTitle}>
         <BrandMark className="m3-logo" /><span>SYU CAMPUS</span>
         <NavigationPendingIndicator className="-bottom-1 inset-x-4 bg-primary-500" />
-      </Link>
+      </NavigationLink>
       <DesktopNavigation />
       <div className="m3-header-tools">
         <WeatherWidget weather={weatherData} loading={isPending} failed={isError}
@@ -187,18 +188,18 @@ function DesktopNavigation() {
     data-indicator-ready={indicator ? "true" : undefined}>
     <span className="m3-header-active-indicator" aria-hidden="true" data-animate={indicator?.animate ? "true" : "false"}
       style={indicator ? { width: indicator.width, height: indicator.height, opacity: 1, transform: `translate(${indicator.left}px, ${indicator.top}px)` } : { opacity: 0 }} />
-    <Link href={localizePath("/", locale)} data-primary-destination aria-current={section === "/" ? "page" : undefined}>
+    <NavigationLink href={localizePath("/", locale)} data-primary-destination aria-current={section === "/" ? "page" : undefined}>
       {home.label}
-    </Link>
+    </NavigationLink>
     {groups.map((group) => <div className="m3-nav-group" key={group.path}
       onMouseEnter={() => setOpen(group.path)}
       onMouseLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) setOpen(null); }}
       onFocus={() => setOpen(group.path)} onBlur={onBlur} onKeyDown={(event) => onKeyDown(event, group.path)}>
-      <Link href={localizePath(group.path, locale)} data-primary-destination
+      <NavigationLink href={localizePath(group.path, locale)} data-primary-destination
         aria-current={section === group.path ? "page" : undefined} aria-expanded={open === group.path}
         aria-controls={open === group.path ? "m3-menu-" + group.path.slice(1) : undefined} onClick={() => setOpen(null)}>
         {group.label}
-      </Link>
+      </NavigationLink>
       {open === group.path && <div className="m3-menu" id={"m3-menu-" + group.path.slice(1)} aria-label={group.label}>
         {group.items.map(({ path, label, icon }) => path.startsWith("https:") ?
           <a key={path} href={path} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(null)}>

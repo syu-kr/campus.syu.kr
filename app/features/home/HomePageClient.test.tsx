@@ -5,6 +5,7 @@ import { ClientLocaleProvider } from "@/app/components/LocaleContext";
 import type { ShuttleServiceData } from "@/app/campus/bus-info/preview/service-data";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import type { PublicHolidaySnapshot } from "@/types";
+import { homeNoticeSeeds } from "@/lib/server/home-notices";
 import { HomePageClient } from "./HomePageClient";
 import { HomeSearchBar } from "./HomeSearchBar";
 
@@ -80,13 +81,13 @@ afterEach(() => {
   client.clear();
 });
 
-function renderHome(locale: Locale) {
+function renderHome(locale: Locale, seeds = homeNoticeSeeds([], [])) {
   navigation.pathname = locale === "en" ? "/en" : "/";
   render(
     <ClientLocaleProvider locale={locale} dictionary={getDictionary(locale)}>
       <QueryClientProvider client={client}>
         <HomeSearchBar />
-        <HomePageClient initialAnnouncements={[]} initialServiceNotices={[]}
+        <HomePageClient {...seeds}
           initialSchedules={[]} initialPublicHolidays={holidays}
           initialNowIso="2026-10-19T00:00:00.000Z"
           initialOverviewData={{ cafeteria: { menus: [], checkedAt: null, stale: true }, shuttleSchedule }} />
@@ -96,6 +97,34 @@ function renderHome(locale: Locale) {
 }
 
 describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => {
+  it("keeps tab navigation local and accepts full refreshed feeds after compact server seeds", async () => {
+    const announcements = Array.from({ length: 12 }, (_, i) => ({
+      id: "notice-" + i, title: "Campus " + i, date: "2026.10.18", content: "", author: "SYU",
+      isImportant: false, category: "academic" as const,
+    }));
+    const services = Array.from({ length: 12 }, (_, i) => ({
+      id: String(i), slug: "service-" + i, title: (locale === "ko" ? "서비스 " : "Service ") + i, lang: locale,
+      date: "2026-10-01", author: "SYU", excerpt: "Summary " + i,
+    }));
+    const labels = getDictionary(locale).home.notices;
+    renderHome(locale, homeNoticeSeeds(announcements, services));
+    expect(screen.getByText("Campus 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: labels.service }));
+    expect(screen.getByText(services[2].title)).toHaveAttribute("lang", locale);
+    expect(screen.queryByText(services[3].title)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: labels.all }));
+    expect(api.fetchAnnouncementSummary).not.toHaveBeenCalled();
+    expect(fetchServiceNotices).not.toHaveBeenCalled();
+    api.fetchAnnouncementSummary.mockResolvedValue({ items: announcements });
+    fetchServiceNotices.mockResolvedValue(services.map((item, i) =>
+      i === 11 ? { ...item, date: "2026-10-19" } : item));
+    await act(async () => { await Promise.all(["serviceNotices", "announcements"].map(key =>
+      client.invalidateQueries({ queryKey: [key] }))); });
+    expect(await screen.findByText(services[11].title)).toHaveAttribute("lang", locale);
+    expect(client.getQueryData(["announcements", undefined])).toEqual({ items: announcements });
+    expect(client.getQueryData(["serviceNotices", locale])).toHaveLength(12);
+  });
+
   it("renders the M3 overview before shortcuts and refreshes the displayed actual data sources", async () => {
     renderHome(locale);
     const dictionary = getDictionary(locale);

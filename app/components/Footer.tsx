@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { buttonStyles } from "@/app/components/Button";
 import { BrandMark } from "@/app/components/BrandMark";
 import { FooterContactButton } from "@/app/components/FooterContactButton";
 import { FooterShareButton } from "@/app/components/FooterShareButton";
 import { LanguageSelector } from "@/app/components/LanguageSelector";
+import { NavigationLink } from "@/app/components/NavigationLink";
 import { getDictionary, localizePath, type Locale } from "@/lib/i18n";
 
 export function Footer({ locale }: { locale: Locale }) {
@@ -11,7 +11,7 @@ export function Footer({ locale }: { locale: Locale }) {
   const dictionary = getDictionary(locale);
   return <footer className="m3-footer">
     <div>
-      <Link className="m3-brand" href={localizePath("/", locale)}><BrandMark className="m3-logo" /><span>SYU CAMPUS</span></Link>
+      <NavigationLink className="m3-brand" href={localizePath("/", locale)}><BrandMark className="m3-logo" /><span>SYU CAMPUS</span></NavigationLink>
       <p>{dictionary.footer.tagline}</p>
       <p className="text-xs">© {currentYear} SYU KR(Seo Sang Hyeok). All rights reserved.</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -29,12 +29,12 @@ export function Footer({ locale }: { locale: Locale }) {
       </div>
     </div>
     <nav aria-label={dictionary.footer.mainMenu}>
-      <Link href={localizePath("/academic", locale)}>{dictionary.footer.academicInfo}</Link>
-      <Link href={localizePath("/campus", locale)}>{dictionary.footer.campusInfo}</Link>
-      <Link href={localizePath("/more", locale)}>{dictionary.footer.more}</Link>
-      <Link href={localizePath("/terms", locale)}>{dictionary.footer.terms}</Link>
-      <Link href={localizePath("/privacy", locale)}>{dictionary.footer.privacy}</Link>
-      <Link href={localizePath("/more/privacy", locale)}>{dictionary.footer.notificationPrivacy}</Link>
+      <NavigationLink href={localizePath("/academic", locale)}>{dictionary.footer.academicInfo}</NavigationLink>
+      <NavigationLink href={localizePath("/campus", locale)}>{dictionary.footer.campusInfo}</NavigationLink>
+      <NavigationLink href={localizePath("/more", locale)}>{dictionary.footer.more}</NavigationLink>
+      <NavigationLink href={localizePath("/terms", locale)}>{dictionary.footer.terms}</NavigationLink>
+      <NavigationLink href={localizePath("/privacy", locale)}>{dictionary.footer.privacy}</NavigationLink>
+      <NavigationLink href={localizePath("/more/privacy", locale)}>{dictionary.footer.notificationPrivacy}</NavigationLink>
       <FooterContactButton />
       <LanguageSelector />
     </nav>

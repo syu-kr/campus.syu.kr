@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDictionary } from "@/lib/i18n";
 import { Header } from "./Header";
 import { BottomNav } from "./BottomNav";
+import { Footer } from "./Footer";
 import { LocaleProvider } from "./LocaleProvider";
 
 vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
 vi.mock("next/link", () => ({
-  default: ({ prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean }) => { void prefetch; return <a {...props} />; },
+  default: ({ prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean | null }) =>
+    <a {...props} data-prefetch={String(prefetch ?? "auto")} />,
   useLinkStatus: () => ({ pending: false }),
 }));
 vi.mock("./WeatherWidget", () => ({ WeatherWidget: () => null }));
@@ -34,6 +36,37 @@ beforeEach(() => {
 afterEach(() => { breakpointListeners.clear(); vi.unstubAllGlobals(); });
 
 describe("M3 Header and BottomNav", () => {
+  it.each(["ko", "en"] as const)("defers all duplicate navigation links until intent in %s", (locale) => {
+    const prefix = locale === "en" ? "/en" : "";
+    const home = prefix || "/";
+    const primary = [home, ...["/academic", "/campus", "/more"].map(path => prefix + path)];
+    const { container } = render(
+      <LocaleProvider locale={locale}><Header /><BottomNav /><Footer locale={locale} /></LocaleProvider>,
+    );
+    const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href^="/"]'));
+    expect(links.map(link => link.getAttribute("href"))).toEqual([
+      home, ...primary, ...primary, ...primary, prefix + "/terms", prefix + "/privacy", prefix + "/more/privacy",
+    ]);
+    expect(links.every(link => link.dataset.prefetch === "false")).toBe(true);
+
+    const academic = container.querySelector<HTMLAnchorElement>(".m3-bottom-nav a:nth-child(2)")!;
+    fireEvent.pointerEnter(academic, { pointerType: "touch" });
+    expect(links.every(link => link.dataset.prefetch === "false")).toBe(true);
+    fireEvent.pointerCancel(academic, { pointerType: "touch" });
+    expect(academic).toHaveAttribute("data-prefetch", "false");
+    expect(academic.querySelector(".navigation-pending-indicator")).toBeInTheDocument();
+
+    const privacy = container.querySelector<HTMLAnchorElement>(`footer a[href="${prefix}/privacy"]`)!;
+    fireEvent.pointerEnter(privacy, { pointerType: "mouse" });
+    expect(privacy).toHaveAttribute("data-prefetch", "auto");
+    act(() => privacy.focus());
+    fireEvent.pointerLeave(privacy, { pointerType: "mouse" });
+    expect(privacy).toHaveFocus();
+    expect(privacy).toHaveAttribute("data-prefetch", "auto");
+    act(() => privacy.blur());
+    expect(privacy).toHaveAttribute("data-prefetch", "false");
+  });
+
   it("keeps sticky content below the header when enlarged text wraps its tools", () => {
     let height = 128;
     const callbacks: (() => void)[] = [];
@@ -142,11 +175,15 @@ describe("M3 Header and BottomNav", () => {
     const dictionary = getDictionary("en");
     const { container } = render(<LocaleProvider locale="en"><Header /></LocaleProvider>);
     const academic = screen.getByRole("link", { name: dictionary.navigation.academic });
+    fireEvent.keyDown(document.body, { key: "Tab" });
     act(() => academic.focus());
+    expect(academic).toHaveAttribute("data-prefetch", "auto");
     fireEvent.keyDown(academic, { key: "ArrowDown" });
     const first = container.querySelector<HTMLAnchorElement>(".m3-menu a")!;
     await waitFor(() => expect(first).toHaveFocus());
     expect(first).toHaveAttribute("href", "/en/academic/announcements");
+    expect(first).toHaveAttribute("data-prefetch", "false");
+    expect(academic).toHaveAttribute("data-prefetch", "false");
     fireEvent.keyDown(first, { key: "Escape" });
     expect(academic).toHaveFocus();
     expect(academic).toHaveAttribute("aria-expanded", "false");

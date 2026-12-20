@@ -158,24 +158,47 @@ async function localizedContent(slug: string, source: string, locale: Locale) {
   };
 }
 
-/**
- * 모든 서비스 공지 조회 (목록)
- */
-export async function getRepositoryServiceNotices(locale: Locale = "ko"): Promise<ServiceNotice[]> {
+async function loadRepositoryList(locale: Locale) {
   let files: string[];
   try {
     files = (await readdir(NOTICES_DIR)).filter((file) => file.endsWith(".md") && SERVICE_NOTICE_SLUG_PATTERN.test(file.slice(0, -3)));
   } catch (error) {
-    if (isMissingFile(error)) return [];
+    if (isMissingFile(error)) return { notices: [], reusable: false };
     throw error;
   }
+  let reusable = files.length > 0;
   const notices = await Promise.all(files.map(async (file) => {
     const filePath = path.join(NOTICES_DIR, file);
     const content = await readFile(filePath, "utf-8");
     const { metadata, body } = await localizedContent(file.slice(0, -3), content, locale);
+    // Undated files use today's date. Missing or outdated translations fall
+    // back to the original for this read only.
+    if (!metadata.date || (locale === "en" && metadata.lang !== "en")) reusable = false;
     return createServiceNotice(file.replace(".md", ""), metadata, body);
   }));
-  return notices.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  notices.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  return { notices, reusable };
+}
+
+// Only deployed Markdown is immutable. Never retain database overrides,
+// visibility checks, drafts, or the merged list across requests.
+const deployedLists = new Map<Locale, Promise<ServiceNotice[]>>();
+export async function getRepositoryServiceNotices(locale: Locale = "ko"): Promise<ServiceNotice[]> {
+  if (process.env.NODE_ENV !== "production" || process.env.VERCEL !== "1") {
+    return (await loadRepositoryList(locale)).notices;
+  }
+  let pending = deployedLists.get(locale);
+  if (!pending) {
+    pending = loadRepositoryList(locale).then(({ notices, reusable }) => {
+      if (!reusable) deployedLists.delete(locale);
+      return notices;
+    }, error => {
+      deployedLists.delete(locale);
+      throw error;
+    });
+    deployedLists.set(locale, pending);
+  }
+  return (await pending).map(notice => ({ ...notice }));
 }
 
 /**
@@ -206,7 +229,7 @@ export async function getRepositoryServiceNoticeBySlug(
 }
 
 export async function readRepositoryManagedContent(strictEnglish = false): Promise<ManagedContentRecord[]> {
-  const notices = await getRepositoryServiceNotices();
+  const { notices } = await loadRepositoryList("ko");
   return Promise.all(notices.map(async notice => {
     const original = (await getRepositoryServiceNoticeBySlug(notice.slug))!;
     const english = await getRepositoryServiceNoticeBySlug(notice.slug, "en");
