@@ -17,12 +17,14 @@ import {
 
 interface MapViewProps {
   selectedBuilding?: string;
+  selectionVersion?: number;
   highlightedBuilding?: string;
   onBuildingSelect?: (buildingId: string) => void;
 }
 
 export function MapView({
   selectedBuilding,
+  selectionVersion,
   highlightedBuilding,
   onBuildingSelect,
 }: MapViewProps) {
@@ -83,10 +85,8 @@ export function MapView({
       setMap(newMap);
       setLoadState("ready");
 
-      const frame = requestAnimationFrame(() => {
-        newMap.relayout();
-        newMap.setCenter(options.center);
-      });
+      // A search may already have moved the map while the SDK was loading.
+      const frame = requestAnimationFrame(() => newMap.relayout());
       return () => cancelAnimationFrame(frame);
     } catch {
       setLoadState("error");
@@ -106,7 +106,7 @@ export function MapView({
       map.setCenter(moveLatLng);
       map.setLevel(3);
     }
-  }, [selectedBuilding, map]);
+  }, [selectedBuilding, selectionVersion, map]);
 
   useEffect(() => {
     const maps = window.kakao?.maps;

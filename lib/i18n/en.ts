@@ -1424,7 +1424,7 @@ export const enDictionary = {
           salem: "Salem Hall",
           peniel: "Peniel Hall",
           theology: "Theology Hall",
-          theologyBasement: "Theology Hall Lower Courtyard Entrance",
+          theologyBasement: "Theology Hall B1 – Lee Myeong-jun Hall Entrance",
           smith: "Smith Hall",
           samuel: "Samuel Hall",
           samuelRamp: "Samuel Hall Rear Ramp",

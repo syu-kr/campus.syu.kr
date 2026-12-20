@@ -11,7 +11,7 @@ import { Icon } from "@/app/components/Icon";
 import { useDictionary, useLocale } from "@/app/components/LocaleContext";
 import { localizePath } from "@/lib/i18n/routing";
 import { walkFromBuilding } from "./walk/stops";
-import type { FacilitySearchSelection } from "./lib/mapData";
+import { getBuildingById, type FacilitySearchSelection } from "./lib/mapData";
 
 export default function MapPage() {
   const locale = useLocale();
@@ -23,7 +23,10 @@ export default function MapPage() {
   const [searchSelection, setSearchSelection] = useState<FacilitySearchSelection>();
   const desktopFacilityInfoRef = useRef<HTMLDivElement>(null);
   const mobileFacilityInfoRef = useRef<HTMLDivElement>(null);
-  const walkStart = walkFromBuilding(selectedBuilding);
+  const location = searchSelection?.facility;
+  const facility = location && getBuildingById(searchSelection.buildingId)
+    ?.floors[location.floorIndex]?.facilities[location.facilityIndex];
+  const walkStart = facility?.walkStart ?? walkFromBuilding(selectedBuilding);
 
   const handleBuildingSelect = useCallback((buildingId: string) => {
     setSearchSelection(undefined);
@@ -96,6 +99,7 @@ export default function MapPage() {
         <div className="lg:col-span-2 rounded-lg overflow-hidden shadow-lg border border-neutral-200 h-fit">
           <MapView
             selectedBuilding={selectedBuilding}
+            selectionVersion={selectionVersion}
             highlightedBuilding={highlightedBuilding}
             onBuildingSelect={handleBuildingSelect}
           />

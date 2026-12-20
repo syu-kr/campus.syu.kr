@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, useMemo, useRef } from "react";
-import { searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
+import { localizePath } from "@/lib/i18n/routing";
+import { normalizeMapQuery, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
 import { Icon } from "@/app/components/Icon";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
@@ -33,6 +35,10 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
     if (!query.trim()) return [];
     return searchFacilities(query);
   }, [query]);
+  // 동문 also matches 동문회 사무실. Keep the office and offer the gate itself first.
+  const showEastGate = ["동문", "후문", "후문동문", "eastgate", "backgate", "eastgatebackgate"]
+    .includes(normalizeMapQuery(query));
+  const hasResults = showEastGate || results.length > 0;
 
   return (
     <div className="relative" onKeyDown={(event) => {
@@ -42,7 +48,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
       inputRef.current?.focus();
       setIsOpen(false);
     }}>
-      <div className={`relative mb-3 ${isOpen && results.length > 0 ? "z-50" : ""}`}>
+      <div className={`relative mb-3 ${isOpen && hasResults ? "z-50" : ""}`}>
         <div className="flex h-14 items-center gap-2 bg-white border border-neutral-300 rounded-lg px-3 py-1 focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent">
           <Icon
             name="search"
@@ -87,12 +93,22 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
 
       {isOpen && (
         <Card className="absolute top-14 left-0 right-0 z-50 max-h-96 overflow-y-auto shadow-lg">
-          {results.length === 0 ? (
+          {!hasResults ? (
             <div className="p-4 text-center text-neutral-500 text-sm">
               {query ? text.noResults : text.enterQuery}
             </div>
           ) : (
             <div className="divide-y">
+              {showEastGate && (
+                <Link
+                  href={localizePath("/campus/map/walk", locale) + "?from=eastGate"}
+                  prefetch={false}
+                  className="block p-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus:bg-neutral-50"
+                >
+                  {text.walk.eastGate}{" "}
+                  <span className="mt-0.5 block text-xs font-normal text-neutral-600">{text.walk.entry}</span>
+                </Link>
+              )}
               {results.map((result) => {
                 const fixedName = getEnglishBuildingName(result.building.id, locale);
                 const fixedFacilityName = locale === "en" ? result.facility?.nameEn : undefined;
@@ -172,7 +188,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
         </Card>
       )}
 
-      {isOpen && results.length > 0 && (
+      {isOpen && hasResults && (
         <div
           aria-hidden="true"
           className="fixed inset-0 z-40"

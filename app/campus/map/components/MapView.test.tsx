@@ -31,6 +31,38 @@ it("offers a same-page retry and preserves focus on a stable progress status", a
   expect(screen.queryByRole("button", { name: text.retry })).toBeNull();
 });
 
+it("recenters on a repeated selection after panning without recreating the pins", async () => {
+  const sdk = mockKakaoMaps();
+  vi.mocked(loadKakaoMapsSdk).mockResolvedValue(true);
+  const [building, other] = buildings;
+  const view = render(<MapView />);
+  await screen.findByText(getDictionary("ko").pages.map.selectBuilding);
+  act(() => sdk.flushFrames());
+  view.rerender(<MapView selectedBuilding={building.id} selectionVersion={1} />);
+  const target = { lat: Number(building.lat), lng: Number(building.lng) };
+  expect(sdk.map.setCenter).toHaveBeenLastCalledWith(target);
+  sdk.map.setCenter({ lat: Number(other.lat), lng: Number(other.lng) });
+  sdk.map.setLevel(5);
+  view.rerender(<MapView selectedBuilding={building.id} selectionVersion={2} />);
+  expect(sdk.map.setCenter).toHaveBeenLastCalledWith(target);
+  expect(sdk.map.setLevel).toHaveBeenLastCalledWith(3);
+  expect(sdk.markers).toHaveLength(buildings.length);
+});
+
+it("keeps a search made before SDK readiness centered after the first layout", async () => {
+  const sdk = mockKakaoMaps();
+  let finishLoading!: (ready: boolean) => void;
+  vi.mocked(loadKakaoMapsSdk).mockReturnValueOnce(new Promise(resolve => { finishLoading = resolve; }));
+  const view = render(<MapView />);
+  const [building] = buildings;
+  view.rerender(<MapView selectedBuilding={building.id} />);
+  await act(async () => finishLoading(true));
+  act(() => sdk.flushFrames());
+  expect(sdk.map.relayout).toHaveBeenCalled();
+  expect(sdk.map.setCenter).toHaveBeenLastCalledWith({ lat: Number(building.lat), lng: Number(building.lng) });
+  expect(sdk.map.setLevel).toHaveBeenLastCalledWith(3);
+});
+
 it("lets users choose any overlapping pin, then splits the group on zoom and releases overlays", async () => {
   const sdk = mockKakaoMaps();
   const spread = sdk.map.getProjection();

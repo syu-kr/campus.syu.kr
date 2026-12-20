@@ -1,9 +1,12 @@
 import buildingData from "../data/buildings.json";
+import type { Destination } from "../walk/stops";
 
 export interface Facility {
   id: string;
   name: string;
   nameEn?: string;
+  aliases?: string[];
+  walkStart?: Destination;
   category:
     | "식당"
     | "카페"
@@ -75,44 +78,47 @@ export function getBuildingById(id: string): Building | undefined {
   return buildings.find((b) => b.id === id);
 }
 
-// 시설 및 건물명 검색 함수
-export function searchFacilities(query: string): Array<{
+interface SearchResult {
   building: Building;
   floor?: Floor;
-  facility?: Partial<Facility>;
-}> {
-  const queryLower = query.toLowerCase();
-  const results: Array<{
-    building: Building;
-    floor?: Floor;
-    facility?: Partial<Facility>;
-  }> = [];
-  // 건물을 먼저 표시하되, 건물명과 같은 시설도 해당 층으로 이동할 수 있게 남긴다.
-  buildings.forEach((building) => {
-    if (building.name.toLowerCase().includes(queryLower) ||
-        building.nameEn?.toLowerCase().includes(queryLower) ||
-        building.aliases?.some(alias => alias.toLowerCase().includes(queryLower))) {
-      results.push({ building });
-    }
-  });
+  facility?: Facility;
+}
 
-  buildings.forEach((building) => {
-    building.floors.forEach((floor) => {
-      floor.facilities.forEach((facility) => {
-        if (
-          facility.name.toLowerCase().includes(queryLower) ||
-          facility.nameEn?.toLowerCase().includes(queryLower) ||
-          facility.description?.toLowerCase().includes(queryLower)
-        ) {
-          results.push({
-            building,
-            floor,
-            facility,
-          });
-        }
-      });
-    });
-  });
+export function normalizeMapQuery(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
 
-  return results;
+// Search the static directory by reference so duplicate names retain their floor and panel focus.
+const directory: SearchResult[] = [
+  ...buildings.map(building => ({ building })),
+  ...buildings.flatMap(building => building.floors.flatMap(floor =>
+    floor.facilities.map(facility => ({ building, floor, facility })))),
+];
+const searchIndex = directory.map(result => {
+  const item = result.facility ?? result.building;
+  const names = [item.name, item.nameEn ?? "", ...(item.aliases ?? [])];
+  const description = result.facility?.description ?? "";
+  return {
+    result,
+    names: names.map(normalizeMapQuery),
+    description: normalizeMapQuery(description),
+    codes: [...names, description].join(" ").toLowerCase().match(/\b[a-z]{2}\b/g),
+  };
+});
+
+export function searchFacilities(query: string): SearchResult[] {
+  const key = normalizeMapQuery(query);
+  if (!key) return [];
+  const shortCode = key.length === 2 && searchIndex.some(entry => entry.codes?.includes(key));
+  const exact: SearchResult[] = [];
+  const prefix: SearchResult[] = [];
+  const partial: SearchResult[] = [];
+  for (const { result, names, description, codes } of searchIndex) {
+    if (names.includes(key)) exact.push(result);
+    // Short codes like CU must not match the middle of Faculty.
+    else if (shortCode && !codes?.includes(key)) continue;
+    else if (names.some(name => name.startsWith(key))) prefix.push(result);
+    else if (names.some(name => name.includes(key)) || description.includes(key)) partial.push(result);
+  }
+  return [...exact, ...prefix, ...partial];
 }

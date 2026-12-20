@@ -56,6 +56,41 @@ it.each(["ko", "en"] as const)("links to the campus walk in the current language
   }
 });
 
+it.each(["ko", "en"] as const)("uses the searched facility entrance until a new selection (%s)", async locale => {
+  const sdk = mockKakaoMaps();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  const { container } = render(<LocaleProvider locale={locale}><MapPage /></LocaleProvider>);
+  await waitFor(() => expect(sdk.markers).toHaveLength(buildings.length));
+  const text = getDictionary(locale).pages.map;
+  const link = screen.getByRole("link", { name: text.walk.entry });
+  const input = screen.getByRole("textbox");
+  const path = (locale === "en" ? "/en" : "") + "/campus/map/walk?from=";
+  for (const [ko, en, start, index = 0] of [
+    ["부속유치원", "Kindergarten", "kindergarten"],
+    ["운화옥산 세미나실", "Unhwa Oksan", "scienceTwoAnnex"],
+    ["스튜디오", "Studio", "scienceTwoAnnex"],
+    ["이명준홀", "Lee Myeong-jun Hall", "theologyBasement"],
+    ["주차장", "Parking Garage", "scienceThree"],
+    ["다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking"],
+    ["다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking", 1],
+    ["SU 라운지", "su lounge", "studentLounge"],
+    ["CU", "cu", "studentStore"],
+  ] as const) {
+    fireEvent.change(input, { target: { value: locale === "en" ? en : ko } });
+    fireEvent.click(container.querySelectorAll("button h4")[index]);
+    expect(link).toHaveAttribute("href", path + start);
+  }
+  const marker = sdk.markers[buildings.findIndex(b => b.id === "student-association")];
+  const click = sdk.event.addListener.mock.calls.find(([target, event]) => target === marker && event === "click")!;
+  act(() => (click[2] as () => void)());
+  expect(link).toHaveAttribute("href", path + "student");
+
+  fireEvent.change(input, { target: { value: locale === "en" ? "East Gate" : "동문" } });
+  expect(screen.getByRole("link", { name: text.walk.eastGate + " " + text.walk.entry }))
+    .toHaveAttribute("href", path + "eastGate");
+  if (locale === "ko") expect(screen.getByText("동문회 사무실")).toBeInTheDocument();
+});
+
 describe("Campus map marker lifecycle", () => {
   it("keeps all markers on building selection and repeated clicks, and releases their windows and listeners", async () => {
     const sdk = mockKakaoMaps();

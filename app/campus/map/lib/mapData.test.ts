@@ -1,12 +1,53 @@
 import { expect, it } from "vitest";
 import { buildings, searchFacilities } from "./mapData";
+import { directories } from "../walk/stops";
+
+it.each([
+  ["  제 １ 실습관 ", "practice-center-1"],
+  ["practice-building 1", "practice-center-1"],
+  ["아트앤디자인관", "art-design"],
+  ["식영실습관", "food-nutrition-room"],
+  ["어린이집 아름동", "childcare-arum"],
+  ["어린이집 다움동", "childcare-daeum"],
+])("finds %s by its normalized name or walk alias", (query, id) => {
+  expect(searchFacilities(query)[0].building.id).toBe(id);
+});
+
+it.each([
+  ["메카트로닉스실험실", "마케트로닉스실험실"],
+  ["전기·전자 기초 실습실", "전기저자기초실습실"],
+  ["컴퓨터 그래픽 디자인실", "컴퓨터크래픽디자인실"],
+  ["식품영양학과 사무실", "식품여양학과 사무실"],
+  ["약제학연구실", "역제학연구실"],
+])("ranks the exact alias %s first and preserves the original row", (query, original) => {
+  expect(searchFacilities(query)[0].facility?.name).toBe(original);
+});
+
+it("ignores punctuation-only input and keeps short codes out of unrelated words", () => {
+  expect(searchFacilities(" (&) ")).toEqual([]);
+  expect(searchFacilities(" c.u. ").map(r => r.facility?.name)).toEqual(["매점(CU편의점)"]);
+  expect(searchFacilities("faculty").some(r => r.building.id === "foreign-professor-residence")).toBe(true);
+  expect(searchFacilities("약제학연구실")[1].facility?.name).toBe("생물약제학연구실");
+});
+
+it("only assigns facility entrances within their own building and known floor", () => {
+  for (const building of buildings) {
+    for (const floor of building.floors) {
+      for (const { walkStart } of floor.facilities) {
+        if (!walkStart) continue;
+        expect(directories[walkStart]).toBe(building.id);
+        expect(floor.floor).not.toBe("unassigned");
+      }
+    }
+  }
+});
 
 it("keeps the full bilingual directory searchable by building, floor and exact facility", () => {
   const floors = buildings.flatMap(b => b.floors);
   expect(buildings).toHaveLength(40);
   expect(floors.filter(f => f.floor !== "unassigned")).toHaveLength(134);
   expect(floors.filter(f => !f.facilities.length)).toHaveLength(0);
-  expect(floors.flatMap(f => f.facilities)).toHaveLength(490);
+  expect(floors.flatMap(f => f.facilities)).toHaveLength(497);
   expect(floors.filter(f => f.floor === "unassigned").flatMap(f => f.facilities)).toHaveLength(9);
   expect(buildings.filter(b => !b.floors.length).map(b => b.id)).toEqual([
     "foreign-professor-residence", "childcare-arum", "childcare-daeum",
