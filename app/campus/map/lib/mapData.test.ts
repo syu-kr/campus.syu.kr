@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
+import { getDictionary } from "@/lib/i18n";
 import { buildings, searchFacilities, searchWalkPlaces } from "./mapData";
+import { formatMapFloor } from "./mapI18n";
 import { directories } from "../walk/stops";
 
 it.each([
@@ -51,7 +53,7 @@ it("finds each published room independently in ranges, lists and subrooms", () =
   ] as const;
   for (const [id, name, rooms] of groups) {
     for (const room of rooms) {
-      for (const query of [room, room + "호", "Room " + room]) {
+      for (const query of [room, room + "호", room + "호실", "Room " + room, "Rm. " + room]) {
         const hits = searchFacilities(query).filter(r => r.building.id === id && r.facility?.name === name);
         expect(hits, query).toHaveLength(1);
       }
@@ -66,6 +68,24 @@ it("finds each published room independently in ranges, lists and subrooms", () =
 it.each([
   ["제1실습관 401호", "컴퓨터공학부 사무실(401호)"],
   ["제1실습관 401호 컴퓨터공학부", "컴퓨터공학부 사무실(401호)"],
+  ["컴퓨터공학부 제1실습관 401호", "컴퓨터공학부 사무실(401호)"],
+  ["제1실습관 401호 4층", "컴퓨터공학부 사무실(401호)"],
+  ["제1실습관 5011호실", "(주)신잼과학(5011호)"],
+  ["창업보육센터 호실 5011", "(주)신잼과학(5011호)"],
+  ["제1실습관 ５０１１ 호 실", "(주)신잼과학(5011호)"],
+  ["Room No. 5011 Practice Center 1", "(주)신잼과학(5011호)"],
+  ["컴퓨터공학부 401호실 제1실습관 4층", "컴퓨터공학부 사무실(401호)"],
+  ["학생회관 CU 1층", "매점(CU편의점)"],
+  ["학생회관 １층 ＣＵ", "매점(CU편의점)"],
+  ["1F CU Student Center", "매점(CU편의점)"],
+  ["Practice Center 1 Room 401 4F", "컴퓨터공학부 사무실(401호)"],
+  ["401 4F Practice Center 1", "컴퓨터공학부 사무실(401호)"],
+  ["살렘관 B105호실 지하 1층", "손님방(B104~B106호)"],
+  ["Salem Hall Guest Rooms B105 B1", "손님방(B104~B106호)"],
+  ["SAY 별동 지하", "음악학과 연습실(5실)"],
+  ["지하층 연습실 SAY 별동", "음악학과 연습실(5실)"],
+  ["SAY Annex Basement", "음악학과 연습실(5실)"],
+  ["Basement SAY Annex Practice", "음악학과 연습실(5실)"],
   ["제1실습관 컴퓨터공학부", "컴퓨터공학부 사무실(401호)"],
   ["Practice Center 1 4F Room 401", "컴퓨터공학부 사무실(401호)"],
   ["IRB 402호", "생명윤리위원회(IRB, 402호)"],
@@ -88,6 +108,10 @@ it.each([
 
 it("requires all location filters to match without guessing a room or floor", () => {
   expect(searchFacilities("제1실습관 2층 309호")).toEqual([]);
+  for (const term of ["SAY 별동 지하 1층", "SAY Annex B1", "SAY Annex 1F", "SAY 별동 101호실",
+    "살렘관 105호실 지하", "온실 101호실", "제1실습관 309호실 2층", "Room 401 Practice Center 1 3F"]) {
+    expect(searchFacilities(term), term).toEqual([]);
+  }
   expect(searchFacilities("에덴관 1층 독서실")).toEqual([]);
   expect(searchFacilities("제1실습관 405호 컴퓨터공학부")).toEqual([]);
   expect(searchFacilities("제1과학관 407호")).toEqual([]);
@@ -96,16 +120,20 @@ it("requires all location filters to match without guessing a room or floor", ()
   expect(new Set(searchFacilities("여학생생활관 2층").map(r => r.building.id))).toEqual(new Set(["eden", "beniuel"]));
 });
 
-it("keeps compound searches on the same bilingual directory row", () => {
+it.each(["ko", "en"] as const)("finds the same %s row in every order of building, floor and name", locale => {
+  const text = getDictionary(locale).pages.map;
   for (const building of buildings) {
+    const title = locale === "ko" ? building.name : building.nameEn;
     for (const floor of building.floors) {
-      const n = floor.floor;
+      const level = floor.floor === "unassigned" ? "" : formatMapFloor(floor.floor, locale, text);
       for (const facility of floor.facilities) {
-        for (const [title, level, label] of [
-          [building.name, typeof n === "number" ? (n < 0 ? "지하" : "") + Math.abs(n) + "층" : "", facility.name],
-          [building.nameEn, typeof n === "number" ? (n < 0 ? "B" + -n : n + "F") : "", facility.nameEn],
-        ]) {
-          for (const query of new Set([[title, label].join(" "), [title, level, label].filter(Boolean).join(" ")])) {
+        const label = locale === "ko" ? facility.name : facility.nameEn;
+        for (const pair of [[title, label], [label, title]]) {
+          const queries = [pair.join(" ")];
+          if (level) {
+            queries.push([level, ...pair].join(" "), [pair[0], level, pair[1]].join(" "), [...pair, level].join(" "));
+          }
+          for (const query of queries) {
             expect(searchFacilities(query).some(r => r.facility === facility), query).toBe(true);
           }
         }
