@@ -2,7 +2,7 @@ import { drawLabSidePath, labSidePath } from "./labSidePath";
 import { designSidePath } from "./designEntrance";
 import { paulNorthFrame } from "./paulNorthEntrance";
 import { complexSunkenOpening } from "./complexSunkenEntrance";
-import { pavedWalk } from "./pavedWalk";
+import { pavedApron, pavedWalk } from "./pavedWalk";
 import { gardenApproach, gardenBand, gardenCenter, gardenPaving } from "./churchPenielLandscape";
 import type { WorldPoint } from "./campusWorld";
 import geography from "./campus-geometry.json";
@@ -186,15 +186,19 @@ const terraceTables = [
 
 // VR 35-1 and the orthophoto put the curved red course east of the tables.
 // The pale runs point to the stair head, ending at a warm threshold.
+const [headLeft, headRight] = complexSunkenOpening;
+const headDx = headRight.x - headLeft.x, headDz = headRight.z - headLeft.z;
+const upperFrame = frame((headLeft.x + headRight.x) / 2, (headLeft.z + headRight.z) / 2, Math.atan2(-headDz, headDx));
+const upperWidth = Math.hypot(headDx, headDz), upperDepth = 16.8;
+export const upperCourt = pavedApron(rectanglePoints(upperFrame, 0, -upperDepth / 2, upperWidth, upperDepth), 0.054);
+
 function drawUpperCourt(mesh: WorldMesh) {
-  const [a, b] = complexSunkenOpening;
-  const at = frame((a.x + b.x) / 2, (a.z + b.z) / 2, Math.atan2(a.z - b.z, b.x - a.x));
-  const width = Math.hypot(b.x - a.x, b.z - a.z);
-  mesh.withPaving(pavingAlong("slab", a, b), () => {
-    rect(mesh, at, 0, -8.4, width, 16.8, 0.054, 0xc6c3b9);
+  const at = upperFrame, width = upperWidth;
+  mesh.withPaving(pavingAlong("slab", headLeft, headRight), () => {
+    rect(mesh, at, 0, -upperDepth / 2, width, upperDepth, upperCourt.height, 0xc6c3b9);
     for (let i = 0; i < 10; i++) {
       const u = i - 4.5;
-      rect(mesh, at, u, -8.4, 0.48, 16.8, 0.056, i % 2 ? 0xe5c9a4 : 0xe2ded3);
+      rect(mesh, at, u, -upperDepth / 2, 0.48, upperDepth, 0.056, i % 2 ? 0xe5c9a4 : 0xe2ded3);
       if (i % 3 === 0) rect(mesh, at, u + 0.33, -8.1, 0.18, 4.5, 0.057, 0x887f75);
     }
     rect(mesh, at, 0, -1.38, width, 0.22, 0.057, 0xe9e1cb);

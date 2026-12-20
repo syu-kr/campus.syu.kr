@@ -148,7 +148,7 @@ function sample(key, station, x, z) {
   return mark("review");
 }
 
-const totals = {}, summary = [];
+const totals = { review: 0 }, summary = [];
 for (const { key, points } of lines) {
   const counts = {};
   let length = 0;
@@ -174,10 +174,8 @@ if (process.argv.includes("--check")) {
   assert.equal(flagged.length, samples - totals.within - totals.outside);
   assert(flagged.some(row => row.key === "S16" && row.reason === "cut"));
   assert(flagged.some(row => row.key === "R27" && row.reason === "foliage"));
-  const reviewLimits = { R23: 68, R28: 22, R29: 9, R35: 14, S16: 43 };
-  for (const { key, review = 0 } of summary) {
-    assert(review <= (reviewLimits[key] ?? 0), key + " review count " + review);
-  }
+  assert.equal(totals.review, 0, "unresolved paving heights: " +
+    JSON.stringify(summary.filter(line => line.review)));
   for (const row of flagged) {
     if (row.reason !== "blocked") assert(Math.abs(row.correctedMm) <= 80, JSON.stringify(row));
   }

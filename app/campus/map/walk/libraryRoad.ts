@@ -1,5 +1,6 @@
 import type { WorldPoint } from "./campusWorld";
 import { drawParkingLine } from "./parkingMarkings";
+import { pavedApron } from "./pavedWalk";
 import { pavingAlong } from "./pavementFinish";
 import { drawPlazaTree } from "./plazaGrove";
 import { drawLibraryPromenade, libraryRoadFrame as north, libraryRoadYaw as yaw } from "./libraryPromenade";
@@ -61,13 +62,31 @@ function kerb(mesh: WorldMesh, at: Frame, path: readonly Pair[]) {
   }
 }
 
+// The three road ribbons meet under one continuous asphalt patch.
+const libraryBend = pavedApron([[-116.15, 464], [-113.5, 461], [-109.6, 461.55], [-99.8, 467.2],
+  [-94.4, 473.5], [-97.58, 480.45], [-100.65, 488.1], [-110.65, 484.28], [-106.8, 476.3], [-110.8, 471.5], [-117.9, 469.2]]
+  .map(([x, z]) => ({ x, z })), 0.054);
+
+// The fill extends under the library road. Meet the flat lanes before
+// their painted panels, retaining the separate branch east of the kerb.
+const panelStation = 4.12, eastKerb = 2.76;
+const laneStart = plan(north, eastKerb, panelStation - 1);
+export function libraryBendHeight(x: number, z: number) {
+  const h = libraryBend.heightAt(x, z);
+  if (!h) return 0;
+  const dx = x - laneStart.x, dz = z - laneStart.z;
+  const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  const along = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  const distance = Math.max(across, -along);
+  // Projected float32 paint vertices can land a few micrometres outside the edge.
+  return distance < 0.0001 ? 0 : Math.min(h, libraryBend.height * distance / 0.75);
+}
+
 function drawBend(mesh: WorldMesh) {
   mesh.batch("ground");
   mesh.withPaving(pavingAlong("asphalt", points[0]), () => {
     // Cover the cut ends of the three ribbons *before* painting the crossing.
-    mesh.floor([[-116.15, 464], [-113.5, 461], [-109.6, 461.55], [-99.8, 467.2],
-      [-94.4, 473.5], [-97.58, 480.45], [-100.65, 488.1], [-110.65, 484.28], [-106.8, 476.3], [-110.8, 471.5], [-117.9, 469.2]]
-      .map(([x, z]) => ({ x, z })), 0.054, asphalt);
+    mesh.floor(libraryBend.points, libraryBend.height, asphalt);
   });
   // Tangent to the existing Solomon centreline. Turn towards the median
   // just before the white bars, leaving the eastern service road unlined.
@@ -77,8 +96,8 @@ function drawBend(mesh: WorldMesh) {
   stripes(mesh, approach, -2.78, 2.35, 0);
   // 1212021738 facing 155° also shows the return-lane panel. Stop at
   // both sides of the median instead of painting continuously across it.
-  stripes(mesh, north, -2.33, 2.76, 4.12);
-  stripes(mesh, north, -9.18, -4.43, 4.12);
+  stripes(mesh, north, -2.33, eastKerb, panelStation);
+  stripes(mesh, north, -9.18, -4.43, panelStation);
   mesh.batch("solid", points[0]);
   mesh.floor(points, 0.126, 0x809657);
   kerb(mesh, north, [...outline, outline[0]]);
