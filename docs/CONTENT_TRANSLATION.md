@@ -140,3 +140,31 @@ Google Translate가 이 기능의 번역을 제공한다. [Cloud Translation](ht
 모의 회귀는 기존 위치 교체·원문 복귀·캐시 재사용·보호 숫자 거부·fallback·저장소 실패·개인 입력 제외를 확인한다. 실제 공개 문구의 소량 번역 성공·반복 요청의 추가 예약 0·오류 후 복구는 별도로 확인하며 과거 테스트 수나 `available:true`로 대신하지 않는다. 한도를 소진하거나 일반 사용자 입력을 보내 시험하지 않는다.
 
 학사 용어·지원 조건·긴 본문 품질, 실제 청구·예산 알림·quota·TTL 물리 삭제는 운영 확인 대상이다. Google 일일 quota의 Pacific Time 초기화와 앱 UTC 예산은 다르며 예산 알림은 자동 과금 차단이 아니다. 브라우저 번역 교체는 초기 HTML·OG·검색 스니펫의 영어 출력을 보장하지 않으므로 서버 metadata·canonical·hreflang·본문 언어를 따로 검사한다. 데이터 연결 전환은 [전환 절차](FIREBASE_CUTOVER.md)를 따른다.
+
+## P3 시설 정보 최신성 대조
+
+2026년 12월 20일에 [P2 반영본](https://github.com/syu-kr/campus.syu.kr/blob/ff569b48bbd2a743ad27b42eccc71df822803d10/app/campus/map/data/buildings.json)과 학교 자료를 대조했다. 기존 496건 중 부서·학과 12건과 제1실습관 5층 18건의 한영 표기를 갱신했다. 층 미확인 9건과 현장 확인 목록은 유지했다.
+
+### 부서와 학과 사무실
+
+| 검토 대상 | 이전 안내 | 이번 안내와 근거 |
+| --- | --- | --- |
+| 백주년기념관 부서 3곳 | 입학처·재무처 1층, 기획처 2층 | [행정본부](https://www.syu.ac.kr/about-sahmyook/organization-department/administrative-organizations/)에서 입학처 107호, 재무처 102호, 기획처 201호를 확인했다. |
+| 사무처 소속 3개 팀 | 백주년기념관 총무과에 건축·구매와 인사를 함께 표시하고 제1실습관에 안전관리팀과 영선팀을 표시했다. | [사무처 담당업무](https://www.syu.ac.kr/about-sahmyook/organization-department/administrative-organizations/business-affairs-jobs-in-charge/)의 2026년 4월 15일 자료에 따라 총무인사팀은 백주년기념관 106호, 건축·안전관리팀은 같은 건물 103호, 영선 업무를 맡는 시설관리팀은 제1실습관 205호에 표시했다. |
+| 바울관 학사지원 | 학사지원실 1층 | 행정본부 안내와 [2026학년도 2학기 성적 공지](https://www.syu.ac.kr/blog/성적-2026년-2학기-k-mooc-이수증-제출-안내/)의 서류 제출처가 학사지원팀 101호로 일치한다. |
+| 제1실습관 2곳 | 유아교육과 3층, 컴퓨터학부 401호 | [유아교육과 사무실](https://www.syu.ac.kr/ece/department-introduction/assistant/)은 305호다. [컴퓨터공학부](https://cse.syu.ac.kr/)와 [조교실 연락처](https://www.syu.ac.kr/about-sahmyook/college-guide/campus-tour-application/)가 일치하는 401호는 유지하고 [현 학부명](https://www.syu.ac.kr/eng/division-of-computer-science-and-engineering/)을 반영했다. 405호로 옮겼다고 볼 근거는 부족하다. |
+| 제3과학관 3곳 | 물리치료학과 1층, 간호학과 2층, 약학과 3층 | 학과 사무실 안내에서 [물리치료학과 101호](https://www.syu.ac.kr/pt/department-introduction/assistant/), [간호학과 201호](https://www.syu.ac.kr/nursing/department-introduction/organization-chart/), [약학과 315호](https://www.syu.ac.kr/pharmacy/department/ta-and-office/)를 확인했다. |
+
+부서와 학부의 옛 명칭은 검색 별칭으로 남겼다. 스미스관 1층 시설관리과와 제1실습관의 현 시설관리팀이 같은 부서인지, 기존 사무실이 폐쇄됐는지는 확인되지 않았다. 스미스관 자료와 아트앤디자인관 교환실은 유지했다. [P2에서 보류한 위치](#p2-학교-자료별-위치-대조)도 호실을 임의로 합치지 않았다.
+
+### 제1실습관 5층 창업보육센터
+
+기존 18개 상호에는 호실이나 기준일이 없었다. [산학협력단 입주기업 명단](https://www.syu.ac.kr/rnd/incubator-center/입주기업/)의 최종수정일 **2025년 7월 16일**을 `directoryAsOf`에 기록했다. 5002~5021호의 20개 호실이 19행에 나뉘어 있다. 오픈버스 스튜디오의 5010호와 5014호를 한 행으로 합치고 오픈테크트리의 5015~5016호를 그대로 유지해 18개 상호로 표시한다. [학교 지도 18번](https://www.syu.ac.kr/about-sahmyook/college-guide/campusmap/)과 [킴매트의 5005호 주소](https://kimmat.co.kr/29)로 건물과 층을 대조했다. 명단에 없는 옛 상호는 새 기업의 검색 별칭으로 쓰지 않는다. 공식 영문 상호가 불분명한 경우 음역이나 설명식 안내명을 사용했다.
+
+[2026년 8월 입주기업 모집 공고](https://www.smes.go.kr/binet/board/editViewPop.do?boardID=RECRUIT&postSeq=999830120)에는 모집 규모만 1실로 나와 있다. 호실과 선정 결과는 알 수 없어 현재 입주나 공실을 확정할 수 없다. 대강당 지하의 [학생창업보육센터 모집 공고](https://www.syu.ac.kr/blog/2026년도-학생창업보육센터-입주팀-모집공고/)는 별도 시설에 해당한다.
+
+### 정기 대조 절차
+
+1. 매 학기 시작 전과 조직 개편·이전 공지가 나왔을 때 해당 부서의 담당업무, 학과 사무실 주소와 최근 방문 공지를 비교한다. 건물과 호실이 다르면 근거별 날짜와 유보 이유를 남긴다.
+2. 입주 명단이 갱신되면 최신 호실표와 입주 결과를 대조한다. 상호와 호실을 함께 비교하고 중복·누락된 호실은 별도로 검토한다. 기준일은 원문 명단의 최종수정일을 사용한다.
+3. 한영 시설명·호실, 검색 별칭, 층 요약, 건물별 시설 수를 함께 점검한다. 이전 위치의 중복 검색과 출발점 연결도 확인한다. 공개 자료로 층이나 출입구가 확인되지 않으면 기존 미확인 분류를 유지한다.

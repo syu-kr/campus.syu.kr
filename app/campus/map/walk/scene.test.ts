@@ -4,7 +4,7 @@ import { insideRing } from "./groundMovement";
 import { lakeTrailFinish } from "./lakePaving";
 import { reflectionHeights } from "./canopyHeights";
 import { createScene } from "./scene";
-import { encodeScenePositions, packSceneBuffers } from "./sceneBuffers";
+import { encodeScenePositions, interleaveSceneColors, packSceneBuffers } from "./sceneBuffers";
 import { pavingAlong } from "./pavementFinish";
 import { terrainHeight } from "./terrain";
 import { ringArea, triangulate, type Vertex, WorldMesh } from "./worldMesh";
@@ -47,7 +47,7 @@ describe("mapped campus scene", () => {
     expect(packed.indices.slice(12)).toEqual(packed.indices.slice(0, 6));
   });
 
-  it("keeps distant geometry on its own page between two sets of campus vertices", () => {
+  it("keeps distant geometry precise on a compact page of its own", () => {
     const mesh = new WorldMesh();
     // Keep the two nearby quads in separate 96 m culling cells.
     for (const x of [0, -1300, 128]) {
@@ -57,11 +57,26 @@ describe("mapped campus scene", () => {
     const { positions, ranges, indices } = packSceneBuffers(mesh.finish());
     const { pages, low } = encodeScenePositions(positions, ranges);
     expect(ranges.map(r => r.vertexBase)).toEqual([0, 4, 8]);
-    expect([...pages.values()]).toEqual([
-      { offset: 0, bytes: 2 }, { offset: 8, bytes: 3 }, { offset: 20, bytes: 2 },
+    expect([...pages.values()].map(({ offset, bytes }) => [offset, bytes])).toEqual([
+      [0, 1], [4, 1], [8, 1],
     ]);
-    expect(low.byteLength).toBe(28);
+    expect(low.byteLength).toBe(12);
     expect(indices.slice(0, 6)).toEqual(indices.slice(12));
+  });
+
+  it("uses the full local grid and widens if rounding crosses a page boundary", () => {
+    const ranges = [{ layer: "solid" as const, x: 0, z: 0, radius: 1, start: 0, count: 3, vertexBase: 0 }];
+    const positions = new Float32Array([-128, -16, -128, 0, 0, 0, 128 - 1 / 2048, 16 - 1 / 8192, 128 - 1 / 2048]);
+    const { high, low } = encodeScenePositions(positions, ranges);
+    expect([...high]).toEqual([-32768, -32768, -32768, 0, 0, 0, 32767, 32767, 32767]);
+    expect([...low]).toEqual([0, 0, 255]);
+    for (const [axis, limit] of [128, 16, 128].entries()) {
+      const wide = positions.slice();
+      wide[6 + axis] = limit - 0.00001;
+      expect(encodeScenePositions(wide, ranges).low.byteLength).toBe(9);
+    }
+    positions.fill(4096);
+    expect(() => encodeScenePositions(positions, ranges)).toThrow(RangeError);
   });
 
   it("starts a fresh index page after an oversized unindexed solid", () => {
@@ -83,7 +98,8 @@ describe("mapped campus scene", () => {
 
   it("reserves byte 255 for restart and aligns shorts after odd byte runs", () => {
     const counts = [255, 258, 9, 258];
-    const positions = Float32Array.from({ length: 780 * 3 }, (_, i) => i % 3 === 0 ? i / 3 : 0);
+    // Fit a single position page so only the element width changes.
+    const positions = Float32Array.from({ length: 780 * 3 }, (_, i) => i % 3 === 0 ? i / 12 : 0);
     let start = 0;
     const ranges = counts.map(count => {
       const range = { layer: "solid" as const, x: 0, z: 0, radius: 1, start, count };
@@ -213,27 +229,36 @@ describe("mapped campus scene", () => {
     }
     // The label atlas draws two triangles per label, with XYZ and UV per vertex.
     const labelBytes = scene.labels.length * 6 * 5 * Float32Array.BYTES_PER_ELEMENT;
-    const { high, low, pages } = encodeScenePositions(packed.positions, packed.ranges);
-    expect(new Set([...pages.values()].map(page => page.bytes))).toEqual(new Set([2, 3]));
-    let offset = 0, bytes = 0;
+    const encoded = encodeScenePositions(packed.positions, packed.ranges);
+    const { high, low, pages } = encoded;
+    const { data, extraOffset } = interleaveSceneColors(packed.colors, encoded);
+    expect(data.byteLength).toBe(low.byteLength + packed.colors.byteLength);
+    expect(data.byteLength % Int16Array.BYTES_PER_ELEMENT).toBe(0);
+    expect(new Set([...pages.values()].map(page => page.bytes))).toEqual(new Set([1, 3]));
+    let offset = 0, extra = extraOffset, current = pages.get(0)!;
     for (let i = 0; i < packed.positions.length; i += 3) {
       const page = pages.get(i / 3);
-      if (page) expect(page.offset).toBe(offset);
-      if (page) bytes = page.bytes;
-      const a = low[offset], b = low[offset + 1];
-      const decoded = bytes === 2 ? [
-        high[i] * 64 + a % 64,
-        high[i + 1] * 16 + Math.floor(a / 64) + Math.floor(b / 64) * 4 + 22 * 8192,
-        high[i + 2] * 64 + b % 64,
-      ] : [high[i] * 256 + a, high[i + 1] * 256 + b, high[i + 2] * 256 + low[offset + 2]];
+      if (page) {
+        expect(page.offset).toBe(offset);
+        expect(extraOffset + page.offset - i / 3).toBe(extra);
+        current = page;
+      }
+      const rgba = i / 3 * 4, a = data[rgba + 3];
+      const decoded = current.bytes === 1 ? [
+        current.x + high[i] * 8 + a % 8,
+        current.y + high[i + 1] * 4 + Math.floor(a / 8) % 4,
+        current.z + high[i + 2] * 8 + Math.floor(a / 32),
+      ] : [high[i] * 256 + a, high[i + 1] * 256 + data[extra++], high[i + 2] * 256 + data[extra++]];
       for (let k = 0; k < 3; k++) {
+        if (packed.colors[i + k] !== data[rgba + k]) throw new Error("Color mismatch at " + i);
         const scale = k === 1 ? 8192 : 2048;
         if (decoded[k] !== Math.round(packed.positions[i + k] * scale)) throw new Error("Position precision lost at " + i);
       }
-      offset += bytes;
+      offset += current.bytes;
     }
     expect(offset).toBe(low.byteLength);
-    const geometryBytes = high.byteLength + low.byteLength + packed.colors.byteLength + packed.indices.byteLength;
+    expect(extra).toBe(data.byteLength);
+    const geometryBytes = high.byteLength + data.byteLength + packed.indices.byteLength;
     expect(geometryBytes + labelBytes + skyline.byteLength).toBeLessThanOrEqual(8 * 1024 * 1024);
   });
 });

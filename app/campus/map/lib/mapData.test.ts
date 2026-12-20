@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildings, searchFacilities, searchOutdoorPlaces } from "./mapData";
+import { buildings, searchFacilities, searchWalkPlaces } from "./mapData";
 import { directories } from "../walk/stops";
 
 it.each([
@@ -7,7 +7,7 @@ it.each([
   ["제명호 산책로", "lake"], ["Main Gate", "gate"], ["운동장", "futsal"], ["SAY 지름길", "samuelSayPath"],
   ["제３과학관 주차장", "scienceThreeParking"], ["Lake Pavilion", "lakePavilion"],
 ])("finds the outdoor alias %s before partial matches", (query, place) => {
-  expect(searchOutdoorPlaces(query).exact).toEqual([place]);
+  expect(searchWalkPlaces(query).exact).toEqual([place]);
 });
 
 it.each([
@@ -19,6 +19,16 @@ it.each([
 ] as const)("only shows the verified office for %s", (query, id, floor, name) => {
   expect(searchFacilities(query).map(r => [r.building.id, r.floor?.floor, r.facility?.name]))
     .toEqual([[id, floor, name]]);
+});
+
+it("covers the published incubator rooms without carrying over the previous tenant list", () => {
+  const floor = buildings.find(b => b.id === "practice-center-1")!.floors.find(f => f.floor === 5)!;
+  expect(floor.directoryAsOf).toBe("2025-07-16");
+  expect(floor.facilities).toHaveLength(18);
+  const rooms = floor.facilities.flatMap(item => item.name.match(/50\d\d/g) ?? []);
+  expect(rooms.sort()).toEqual(Array.from({ length: 20 }, (_, i) => String(5002 + i)));
+  expect(searchFacilities("에이엠디 랩")).toEqual([]);
+  expect(searchFacilities("5014")[0].facility?.name).toContain("오픈버스 스튜디오");
 });
 
 it("does not send museum visitors to the old library location", () => {

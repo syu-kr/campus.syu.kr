@@ -102,11 +102,12 @@ describe("public content reader boundaries", () => {
     expect(requests()).toEqual([]);
     expect(screen.getByRole("heading", { name: "Practice Center 1 / Business Incubation Center" })).toBeVisible();
     expect(screen.getAllByText("Research").length).toBeGreaterThan(0);
-    const target = screen.getByRole("group", { name: "SC Tech" });
-    expect(target).toHaveAccessibleDescription("5F");
-    expect(screen.getByText("SC Tech")).toHaveAttribute("lang", "en");
+    const tenant = "PCS Co., Ltd. (Room 5021)";
+    const target = screen.getByRole("group", { name: tenant });
+    expect(target).toHaveAccessibleDescription("5F University tenant list dated 2025-07-16. Occupancy may have changed.");
+    expect(screen.getByText(tenant)).toHaveAttribute("lang", "en");
     fireEvent.click(screen.getAllByRole("button", { expanded: true })[floorIndex]);
-    expect(screen.queryByText("SC Tech")).not.toBeInTheDocument();
+    expect(screen.queryByText(tenant)).not.toBeInTheDocument();
     expect(requests()).toEqual([]);
     expect(view.container.querySelectorAll(".m3-public-translation")).toHaveLength(0);
   });

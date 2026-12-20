@@ -10,8 +10,7 @@ import { FacilitySearch } from "./components/FacilitySearch";
 import { Icon } from "@/app/components/Icon";
 import { useDictionary, useLocale } from "@/app/components/LocaleContext";
 import { localizePath } from "@/lib/i18n/routing";
-import { walkFromBuilding } from "./walk/stops";
-import { getBuildingById, type FacilitySearchSelection } from "./lib/mapData";
+import { walkFromSelection, type FacilitySearchSelection } from "./lib/mapData";
 
 export default function MapPage() {
   const locale = useLocale();
@@ -23,10 +22,7 @@ export default function MapPage() {
   const [searchSelection, setSearchSelection] = useState<FacilitySearchSelection>();
   const desktopFacilityInfoRef = useRef<HTMLDivElement>(null);
   const mobileFacilityInfoRef = useRef<HTMLDivElement>(null);
-  const location = searchSelection?.facility;
-  const facility = location && getBuildingById(searchSelection.buildingId)
-    ?.floors[location.floorIndex]?.facilities[location.facilityIndex];
-  const walkStart = facility?.walkStart ?? walkFromBuilding(selectedBuilding);
+  const walkStart = walkFromSelection(selectedBuilding, searchSelection);
 
   const handleBuildingSelect = useCallback((buildingId: string) => {
     setSearchSelection(undefined);

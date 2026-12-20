@@ -12,8 +12,8 @@ const faceZ = -0.076;
 
 type Point = readonly [x: number, z: number];
 const names = {
-  gate: ["정문", "Main Gate"], hall: ["백주년기념관", "Centennial Memorial Hall"],
-  library: ["중앙도서관", "Central Library"], practice: ["제1실습관", "Practice Building 1"],
+  gate: ["정문", "Main Gate"], hall: ["백주년기념관", "Centennial Hall"],
+  library: ["중앙도서관", "Central Library"], practice: ["제1실습관", "Practice Center 1"],
   eastGate: ["후문(동문)", "East Gate"],
   lake: ["제명호", "James Lake"], zion: ["시온관", "Zion Hall"],
 } as const;

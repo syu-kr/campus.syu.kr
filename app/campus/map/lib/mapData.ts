@@ -1,6 +1,6 @@
 import buildingData from "../data/buildings.json";
 import { getDictionary } from "@/lib/i18n";
-import type { Destination } from "../walk/stops";
+import { destinations, directories, walkFromBuilding, type Destination } from "../walk/stops";
 
 interface Facility {
   id: string;
@@ -25,6 +25,7 @@ interface Facility {
 export interface Floor {
   // Some university notices only identify the basement or the building.
   floor: number | "basement" | "unassigned";
+  directoryAsOf?: string;
   description?: string;
   facilities: Facility[];
 }
@@ -80,6 +81,16 @@ export function getBuildingById(id: string): Building | undefined {
   return buildings.find((b) => b.id === id);
 }
 
+export function walkFromSelection(buildingId?: string, selection?: FacilitySearchSelection) {
+  const target = selection?.facility;
+  if (buildingId && target && selection.buildingId === buildingId) {
+    const floor = getBuildingById(buildingId)?.floors[target.floorIndex];
+    const entrance = floor?.facilities[target.facilityIndex]?.walkStart;
+    if (entrance) return entrance;
+  }
+  return walkFromBuilding(buildingId);
+}
+
 interface SearchResult {
   building: Building;
   floor?: Floor;
@@ -91,7 +102,8 @@ function normalizeMapQuery(value: string) {
 }
 
 // Use the same labels as the walk. The main gate is the default camera, not a destination.
-const outdoorAliases = {
+type WalkPlace = Destination | "gate";
+const outdoorAliases: Partial<Record<WalkPlace, string[]>> = {
   gate: ["정문", "소나무길", "Main Gate", "Pine Walk"],
   eastGate: ["동문", "후문", "East Gate", "Back Gate"],
   solomon: ["솔로몬 광장", "Solomon Square"],
@@ -117,22 +129,38 @@ const outdoorAliases = {
   designPath: ["디자인관 지름길", "Design Hall Shortcut"],
   labPath: ["실험동물실 지름길", "Animal Lab Shortcut"],
   danielPlaza: ["다니엘관 광장", "요한관 광장", "Daniel Hall Plaza", "John Hall Plaza"],
-} satisfies Partial<Record<Destination | "gate", string[]>>;
-type OutdoorPlace = keyof typeof outdoorAliases;
-const outdoorIndex = (Object.keys(outdoorAliases) as OutdoorPlace[]).map(place => ({
-  place,
-  names: [getDictionary("ko").pages.map.walk[place], getDictionary("en").pages.map.walk[place],
-    ...outdoorAliases[place]].map(normalizeMapQuery),
-}));
+};
 
-export function searchOutdoorPlaces(query: string) {
+// Keep former entrance labels searchable without replacing the corresponding building pin.
+const entranceAliases: Partial<Record<WalkPlace, string[]>> = {
+  foodLab: ["식영실습관 앞길", "식영관 앞길"],
+  artDesign: ["아트앤디자인관 정문", "Art and Design Hall Main Entrance"],
+  artDesignEast: ["아트앤디자인관 동쪽 출입구", "Art and Design Hall East Entrance"],
+  artDesignWest: ["아트앤디자인관 남서쪽 출입구", "Art and Design Hall Southwest Entrance"],
+  studentStore: ["Student Center CU Entrance"],
+  studentLounge: ["Student Center SU Lounge Entrance"],
+  danielMain: ["Daniel Hall West Entrance"],
+};
+const walkIndex = (["gate", ...destinations] as const).map(place => {
+  const outdoor = outdoorAliases[place];
+  const aliases = outdoor ?? entranceAliases[place] ?? [];
+  const names = [getDictionary("ko").pages.map.walk[place], getDictionary("en").pages.map.walk[place], ...aliases];
+  const buildingId = place === "gate" ? undefined : directories[place];
+  const building = buildingId && walkFromBuilding(buildingId) === place ? getBuildingById(buildingId) : undefined;
+  // Avoid duplicating the normal pin result for a building's own name.
+  const titles = building ? [building.name, building.nameEn ?? ""].map(normalizeMapQuery) : [];
+  const keys = names.map(normalizeMapQuery).filter(key => !titles.some(title => title.startsWith(key)));
+  return { place, names: keys, outdoor: !!outdoor };
+});
+
+export function searchWalkPlaces(query: string) {
   const key = normalizeMapQuery(query);
-  const exact: OutdoorPlace[] = [];
-  const partial: OutdoorPlace[] = [];
+  const exact: WalkPlace[] = [];
+  const partial: WalkPlace[] = [];
   if (key.length < 2 || /^[a-z]{2}$/.test(key)) return { exact, partial };
-  for (const { place, names } of outdoorIndex) {
+  for (const { place, names, outdoor } of walkIndex) {
     if (names.includes(key)) exact.push(place);
-    else if (names.some(name => name.includes(key))) partial.push(place);
+    else if (outdoor && names.some(name => name.includes(key))) partial.push(place);
   }
   return { exact, partial };
 }

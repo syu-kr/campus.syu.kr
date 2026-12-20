@@ -6,6 +6,31 @@
 
 산책에서 제2과학관 서쪽 출입구를 고르면 문 정면의 포장면에서 출발한다. 모델에서 문 앞까지 4m이며, 그대로 전진하면 두 기둥 사이로 계단을 올라간다. 제2과학관 지도 핀의 기본 출발점은 기존 남쪽 현관 쪽이다.
 
+## 현재 출발점과 과거 보행 기록
+
+[출발점 대조표](../../../docs/CAMPUS_WALK_STARTS.md)는 정문 기본 시점 1곳과 선택 가능한 목적지 84곳을 구분한다. 건물 핀은 40개다. 시설 9행은 건물 기본값 대신 별도 접근로 7곳으로 연결한다. 산책 출발점과 거리뷰 촬영 좌표는 용도가 다르다.
+
+| 기준 | 제2과학관 서쪽 출입구 x, z (m) | 시선 방향 (rad) | 용도 |
+| --- | --- | --- | --- |
+| [#432](https://github.com/syu-kr/campus.syu.kr/pull/432) | 5.829, 552.560 | 0.270000 | 과거 화면 대조 전용. 이 위치에서 직진하면 기둥에 닿는다. |
+| [#433](https://github.com/syu-kr/campus.syu.kr/pull/433) 이후 | 2.103, 555.069 | 1.277056 | 현재 서쪽 문 정면. 4m 직진하면 목표 (5.931, 556.227)에 닿는다. |
+
+#432의 72개 시작 시점을 x, z, 방향, 상하각으로 비교하면 71곳은 그대로다. [#440](https://github.com/syu-kr/campus.syu.kr/pull/440)의 야외 12곳은 새 시점이다. 건물 핀 기본값 `scienceTwo`와 서쪽 출입구 `scienceTwoWest`를 나누어 검증한다. [서쪽 출입구 보행 테스트](scienceTwoGeometry.test.ts)는 4cm부터 1m까지 보폭을 바꿔 검사한다.
+
+## 지도와 산책의 이름
+
+[학교 국문 지도](https://www.syu.ac.kr/about-sahmyook/college-guide/campusmap/)와 [영문 지도](https://www.syu.ac.kr/eng/student-life/campus-map/)를 참고했다. 지도에서 별관이나 현관까지 구분한 산책 명칭을 검색하면 그 시점으로 바로 갈 수 있다. 건물 이름만 입력하면 기존 핀과 시설 안내를 사용한다.
+
+| 장소 | 현재 표시 기준 | 검색에 유지한 다른 표기 |
+| --- | --- | --- |
+| 제1실습관 | Practice Center 1 | Practice Building 1, Practical Education Bldg. 1 |
+| 아트&디자인관 | Art & Design Hall | 아트앤디자인관, Art and Design Hall |
+| 식품영양학과 실습실 | Food & Nutrition Lab | 식영실습관, 식영관, Food & Nutrition Hall |
+| 백주년기념관 | Centennial Hall | Centennial Memorial Hall |
+| 외국인교수사택 | Foreign Faculty Housing | Faculty Housing Frontage |
+
+산책 길찾기 이정표는 지도 표기를 사용하고, 사진에서 확인한 건물 명판의 글자는 유지한다. [시설별 명칭과 위치 대조](../../../docs/CONTENT_TRANSLATION.md#p3-시설-정보-최신성-대조)에서 입주 명단 기준일과 유보 사유를 확인할 수 있다.
+
 ## 원자료
 
 2026년 11월 25일 학교 지도, 항공영상, 지상 VR과 거리뷰를 대조한 뒤 모델을 확장했다. 같은 날 조회한 OSM 스냅샷과 확장 모델을 다시 비교했다.
@@ -23,6 +48,10 @@
 보행용으로 단순화한 모형이다. 항공사진과 거리뷰에서 추정한 외벽, 나무, 계단과 경사로는 촬영 시점이나 시야에 따라 실제와 다를 수 있다. 현장 확인이 필요한 문턱, 출입 가능 여부와 무장애 동선은 현장 안내를 따른다.
 
 ## 검증
+
+- 배포 전 `npm run check`에서 [보행 표면 재분류](../../../docs/CAMPUS_WALK_SURFACES.md)를 실행한다. 이어서 전체 단위 테스트에 포함된 [핀·시설·산책 연결 검사](../mapWalk.test.ts)와 지도 페이지의 SDK 모의 클릭 테스트가 실행된다. 별도 실행은 `npm run check:campus-surfaces`와 `npm run check:campus`다. 실서비스의 카카오 SDK와 WebGL 동작은 배포 후 확인한다.
+- 의도적으로 출발점이나 명칭을 변경했다면 `npm run test:unit -- app/campus/map/mapWalk.test.ts --update`로 대조표를 다시 생성한다. 변경된 행의 출입구와 좌표를 검토한 뒤 코드와 함께 반영한다. CI에서는 대조표가 빠지거나 달라지면 실패한다.
+- 장면 버퍼는 지오메트리 정점·색상, 인덱스, 글자 정점, 반사 높이 텍스처를 합산한다. 글꼴 이미지와 프레임버퍼 등 전체 GPU 메모리를 나타내지는 않는다. [위치 압축](sceneBuffers.ts)은 기존 고정소수점 격자를 유지한다. 가까운 정점 묶음은 기준점과 상대 위치를 사용하며 큰 묶음은 축마다 24비트를 사용한다. [장면 테스트](scene.test.ts)에서 모든 정점을 복원하고 8MiB 상한을 검사한다.
 
 - `npm run test:unit -- app/campus/map`은 실제 이동 함수에 OSM 도로의 꼭짓점을 차례로 넣어 정문~중앙부~시온관~제명호와 도서관~제1실습관~동문을 걷는다. 난간이 있는 호안길은 양방향으로 검사하고, 난간이 없는 북안에서도 물에 들어가지 않는지 검사한다. [보행 테스트](groundMovement.test.ts) · [야외시설 테스트](walkOutdoor.test.ts)
 

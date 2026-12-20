@@ -1,7 +1,7 @@
 import { canopyGrid, reflectionHeights } from "./canopyHeights";
 import { makeSurfaceTile, surfaceSize } from "./surfaceTile";
 import { createScene } from "./scene";
-import { encodeScenePositions, packSceneBuffers } from "./sceneBuffers";
+import { encodeScenePositions, interleaveSceneColors, packSceneBuffers } from "./sceneBuffers";
 import { buildings, type WorldPoint } from "./campusWorld";
 import { complexSunkenOpening } from "./complexSunkenEntrance";
 import { danielParkingOpening } from "./danielParkingEntrance";
@@ -13,11 +13,11 @@ import { walkingGroundHeight } from "./walkSurface";
 
 const vertexSource = `
   attribute vec3 position;
-  attribute vec3 remainder;
-  uniform bool compactPage;
+  attribute vec2 remainder;
+  uniform vec4 pageOrigin;
   uniform bool lettering;
   vec3 worldPosition;
-  attribute vec3 color;
+  attribute vec4 color;
   attribute vec2 texCoord;
   uniform vec3 eye;
   uniform vec4 direction;
@@ -55,17 +55,19 @@ const vertexSource = `
   }
 
   void main() {
+    float lowByte = floor(color.a * 255.0 + 0.5);
     // Labels use their original XYZ/UV float buffer, including sub-centimetre sign offsets.
     if (lettering) {
       worldPosition = position;
-    } else if (compactPage) {
-      vec2 top = floor(remainder.xy / 64.0);
-      vec2 fine = remainder.xy - top * 64.0;
-      worldPosition = position * vec3(64.0, 16.0, 64.0) +
-        vec3(fine.x, top.x + 4.0 * top.y + 22.0 * 8192.0, fine.y);
+    } else if (pageOrigin.w > 0.0) {
+      // One byte supplies the bottom 3/2/3 bits of local X/Y/Z.
+      float yz = floor(lowByte / 8.0);
+      float z = floor(lowByte / 32.0);
+      vec3 fine = vec3(lowByte - yz * 8.0, yz - z * 4.0, z);
+      worldPosition = pageOrigin.xyz + position * vec3(8.0, 4.0, 8.0) + fine;
       worldPosition /= vec3(2048.0, 8192.0, 2048.0);
     } else {
-      worldPosition = (position * 256.0 + remainder) / vec3(2048.0, 8192.0, 2048.0);
+      worldPosition = (position * 256.0 + vec3(lowByte, remainder)) / vec3(2048.0, 8192.0, 2048.0);
     }
     vec3 point = worldPosition - eye * (1.0 - backdrop);
     // The camera uses projected east (+x) and north (+z) metres.
@@ -78,7 +80,7 @@ const vertexSource = `
     float depth = ((far + near) * cameraDepth - 2.0 * near * far) / (far - near);
     gl_Position = vec4(right * focal.x, up * focal.y, depth, cameraDepth);
     viewDepth = cameraDepth * (1.0 - backdrop);
-    surfaceColor = color;
+    surfaceColor = color.rgb;
     detailPoint = lettering ? vec4(texCoord, 0.0, 0.0) : vec4(worldPosition, point.y);
     vec2 pavingOffset = worldPosition.xz - pavingFrame.xy;
     vec2 pavingRight = pavingFrame.zw;
@@ -500,13 +502,16 @@ export function createWalkRenderer(canvas: HTMLCanvasElement) {
     gl.bindBuffer(gl.ARRAY_BUFFER, labelBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, atlas.vertices, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    const { high, low, pages } = encodeScenePositions(positions, ranges);
-    const compactPage = gl.getUniformLocation(program, "compactPage");
-    const colorOffset = high.byteLength + low.byteLength;
-    gl.bufferData(gl.ARRAY_BUFFER, colorOffset + colors.byteLength, gl.STATIC_DRAW);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, high);
-    gl.bufferSubData(gl.ARRAY_BUFFER, high.byteLength, low);
-    gl.bufferSubData(gl.ARRAY_BUFFER, colorOffset, colors);
+    const encoded = encodeScenePositions(positions, ranges);
+    const { high, pages } = encoded;
+    const { data, extraOffset } = interleaveSceneColors(colors, encoded);
+    const pageOrigin = gl.getUniformLocation(program, "pageOrigin");
+    // Keep only the numeric offset alive in the draw callback after upload.
+    const positionOffset = data.byteLength;
+    gl.bufferData(gl.ARRAY_BUFFER, high.byteLength + positionOffset, gl.STATIC_DRAW);
+    // RGBA starts on a four-byte boundary. Wide-page pairs and shorts need only two.
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    gl.bufferSubData(gl.ARRAY_BUFFER, positionOffset, high);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     const fine = gl.getAttribLocation(program, "remainder");
@@ -588,9 +593,8 @@ export function createWalkRenderer(canvas: HTMLCanvasElement) {
         gl.depthMask(true);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.enableVertexAttribArray(fine);
         gl.enableVertexAttribArray(rgb);
-        let activeBase = -1, pageBytes = 0;
+        let activeBase = -1, activePage = -1;
         gl.disableVertexAttribArray(uv);
         gl.uniform1i(lettering, 0);
         let previousLayer = "";
@@ -657,15 +661,18 @@ export function createWalkRenderer(canvas: HTMLCanvasElement) {
           const attributeBase = batch.byteBase ?? batch.vertexBase;
           if (attributeBase !== activeBase) {
             activeBase = attributeBase;
-            gl.vertexAttribPointer(pos, 3, gl.SHORT, false, 0, activeBase * 3 * Int16Array.BYTES_PER_ELEMENT);
+            gl.vertexAttribPointer(pos, 3, gl.SHORT, false, 0, positionOffset + activeBase * 3 * Int16Array.BYTES_PER_ELEMENT);
             const page = pages.get(batch.vertexBase)!;
-            if (pageBytes !== page.bytes) {
-              pageBytes = page.bytes;
-              gl.uniform1i(compactPage, pageBytes === 2 ? 1 : 0);
+            if (activePage !== batch.vertexBase) {
+              activePage = batch.vertexBase;
+              gl.uniform4f(pageOrigin, page.x, page.y, page.z, page.bytes === 1 ? 1 : 0);
+              if (page.bytes === 1) gl.disableVertexAttribArray(fine);
+              else gl.enableVertexAttribArray(fine);
             }
-            gl.vertexAttribPointer(fine, page.bytes, gl.UNSIGNED_BYTE, false, 0,
-              high.byteLength + page.offset + (activeBase - batch.vertexBase) * page.bytes);
-            gl.vertexAttribPointer(rgb, 3, gl.UNSIGNED_BYTE, true, 0, colorOffset + activeBase * 3);
+            // Each preceding vertex has already moved one byte to RGBA.
+            if (page.bytes === 3) gl.vertexAttribPointer(fine, 2, gl.UNSIGNED_BYTE, false, 0,
+              extraOffset + page.offset - batch.vertexBase + (activeBase - batch.vertexBase) * 2);
+            gl.vertexAttribPointer(rgb, 4, gl.UNSIGNED_BYTE, true, 0, activeBase * 4);
           }
           if (batch.elementOffset === undefined) gl.drawArrays(gl.TRIANGLES, batch.start - activeBase, batch.count);
           else gl.drawElements(gl.TRIANGLES, batch.count,

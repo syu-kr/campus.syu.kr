@@ -19,6 +19,10 @@ export const outdoorStops = [
 export const destinations = [...mainStops, ...outdoorStops] as const;
 export type Destination = typeof destinations[number];
 
+export function resolveWalkStart(from?: string | string[]) {
+  return destinations.find(id => id === from);
+}
+
 const closeRangeStops = new Set<Destination>([
   ...pathStops,
   "hall", "hallNorth", "library", "practice", "auditorium", "auditoriumEast", "auditoriumWest", "zion", "zionWest", "music", "musicRear", "multiHall", "church", "dining", "eden", "salem", "peniel",
