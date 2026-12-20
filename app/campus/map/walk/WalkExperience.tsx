@@ -7,7 +7,7 @@ import { Button } from "@/app/components/Button";
 import { Icon } from "@/app/components/Icon";
 import { useDictionary, useLocale } from "@/app/components/LocaleContext";
 import { localizePath } from "@/lib/i18n/routing";
-import { startWalk, type WalkPosition } from "./walkControls";
+import { startWalk, type WalkCheckpoint, type WalkPosition } from "./walkControls";
 import { destinations, landmarks, startingView, walkableBoundary, type Destination } from "./campusWorld";
 import { distanceToEdge } from "./groundMovement";
 import { WalkJoystick } from "./WalkJoystick";
@@ -43,6 +43,7 @@ function WalkScene({ canvasRef, controls, from, selected, target, onVisit }: {
 }) {
   const text = useDictionary().pages.map.walk;
   const [attempt, setAttempt] = useState(0);
+  const resume = useRef<WalkCheckpoint | undefined>(undefined);
   const [state, setState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [position, setPosition] = useState<WalkPosition>(() => ({ ...startingView(from), near: null, visited: [] }));
   const ready = state === "ready";
@@ -62,6 +63,8 @@ function WalkScene({ canvasRef, controls, from, selected, target, onVisit }: {
     if (!canvas) return;
     function unavailable(event?: Event) {
       event?.preventDefault();
+      // The controller knows the latest frame, even between UI reports.
+      if (controls.current) resume.current = controls.current.checkpoint();
       controls.current?.dispose();
       controls.current = null;
       onVisit(null);
@@ -82,7 +85,8 @@ function WalkScene({ canvasRef, controls, from, selected, target, onVisit }: {
             previous = { near: next.near, visited: next.visited };
             onVisit(previous);
           }
-        }, from);
+        }, from, resume.current);
+        resume.current = undefined;
         setState("ready");
         revealScene(canvas);
         window.addEventListener("resize", onResize);

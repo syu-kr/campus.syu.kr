@@ -23,7 +23,11 @@ export function loadKakaoMapsSdk(): Promise<boolean> {
     const script = existingScript ?? document.createElement("script");
     let settled = false;
     let pollTimer: number | undefined;
-    const timeout = window.setTimeout(() => finish(isKakaoMapsReady()), 10_000);
+    // With autoload=false the bootstrap must finish before the core can start.
+    // Bound each network stage separately, even when multiple views share it.
+    const deadline = () => window.setTimeout(() => finish(isKakaoMapsReady()), 10_000);
+    let timeout = deadline();
+    let loadingCore = false;
     function finish(loaded: boolean) {
       if (settled) return;
       settled = true;
@@ -42,8 +46,12 @@ export function loadKakaoMapsSdk(): Promise<boolean> {
     }
     function onLoad() {
       try {
-        if (window.kakao?.maps?.load) window.kakao.maps.load(poll);
-        else poll();
+        if (!window.kakao?.maps?.load) return poll();
+        if (loadingCore) return;
+        loadingCore = true;
+        window.clearTimeout(timeout);
+        timeout = deadline();
+        window.kakao.maps.load(poll);
       } catch { finish(false); }
     }
     function onError() { finish(false); }
@@ -53,7 +61,7 @@ export function loadKakaoMapsSdk(): Promise<boolean> {
     else {
       const sdkScript = script as HTMLScriptElement;
       sdkScript.id = "kakao-maps-sdk";
-      sdkScript.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${appKey}&libraries=services&autoload=false`;
+      sdkScript.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${appKey}&autoload=false`;
       sdkScript.async = true;
       try { document.head.appendChild(sdkScript); } catch { finish(false); }
     }

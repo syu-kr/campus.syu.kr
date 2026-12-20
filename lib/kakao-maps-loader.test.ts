@@ -21,6 +21,42 @@ it("shares concurrent requests, caps a script that never completes and permits a
   expect(await retry).toBe(true);expect(vi.getTimerCount()).toBe(0);
 });
 
+it("allows the core map script its own load window and skips the unused services bundle", async () => {
+  const { loadKakaoMapsSdk } = await import("./kakao-maps-loader");
+  const request = loadKakaoMapsSdk();
+  const script = document.querySelector<HTMLScriptElement>("#kakao-maps-sdk")!;
+  const params = new URL(script.src).searchParams;
+  expect.soft(params.has("libraries")).toBe(false);
+  expect(params.get("autoload")).toBe("false");
+  await vi.advanceTimersByTimeAsync(6_100);
+  let ready!: () => void;
+  window.kakao = { maps: { load: (callback: () => void) => { ready = callback; } } as unknown as KakaoMapsNamespace };
+  script.dispatchEvent(new Event("load"));
+  await vi.advanceTimersByTimeAsync(6_100);
+  expect.soft(loadKakaoMapsSdk()).toBe(request);
+  mockKakaoMaps();
+  ready();
+  expect(await request).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("does not let a late SDK callback clear a retry or schedule more polls", async () => {
+  const { loadKakaoMapsSdk } = await import("./kakao-maps-loader");
+  let late!: () => void;
+  window.kakao = { maps: { load: (callback: () => void) => { late = callback; } } as unknown as KakaoMapsNamespace };
+  const first = loadKakaoMapsSdk();
+  document.getElementById("kakao-maps-sdk")!.dispatchEvent(new Event("load"));
+  await vi.advanceTimersByTimeAsync(10_001);
+  expect(await first).toBe(false);
+  const retry = loadKakaoMapsSdk();
+  late();
+  expect(loadKakaoMapsSdk()).toBe(retry);
+  mockKakaoMaps();
+  document.getElementById("kakao-maps-sdk")!.dispatchEvent(new Event("load"));
+  expect(await retry).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it("does not cache a network failure permanently", async () => {
   const { loadKakaoMapsSdk } = await import("./kakao-maps-loader");
   const first = loadKakaoMapsSdk();document.getElementById("kakao-maps-sdk")!.dispatchEvent(new Event("error"));

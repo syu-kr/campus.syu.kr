@@ -2,6 +2,33 @@
 
 도로 중심선 52개와 지름길·진입선 17개의 높이를 대조했다. [기존판](https://github.com/syu-kr/campus.syu.kr/commit/3ffb0e4e6facf178184d3300e77fa93943aef8bb)에서 차이가 52~58mm였던 5개 선형의 156점은 모두 주 포장과 발밑 높이가 일치한다. 도색과 벽돌 띠까지 포함한 차이는 최대 4mm다. 전체 26,861점에서 재분류 후 높이 검토가 필요한 표본은 0점이다.
 
+## 도색 중첩 273점
+
+[#444](https://github.com/syu-kr/campus.syu.kr/pull/444)에서는 포장 패턴이 없는 상부 면 아래에 50mm 이내의 아스팔트가 있으면 모두 `overlay`로 분류했다. 16개 선형의 273점에 걸친 상부 삼각형 95개를 그린 함수를 추적했다. 모두 차로나 주차장에 그린 표시였다. 도색 아래 아스팔트 중 가장 높은 면과 발밑의 차이는 최대 46mm였다. 발밑을 도색 높이로 올리지 않고 기존 보행 높이와 장면을 유지했다.
+
+아래는 모델의 지형 기준 발밑 높이(273점 모두 0mm)에서 각 면까지의 차이다. 숫자는 도색별 표본 수이며 한 시설에 여러 표본이 있다. 같은 색과 높이를 쓰는 표시는 선형과 삼각형의 수평 폭·길이를 함께 확인했다.
+
+| 선형 | 점 | 상부 도색과 표본 수 | 도색(mm) | 하부 아스팔트(mm) |
+| --- | ---: | --- | ---: | ---: |
+| R1 | 2 | [정문 정지선](../app/campus/map/walk/roadApproaches.ts#L181) 2 | 52 | 23 |
+| R2 | 12 | [정문 동쪽 감속 띠](../app/campus/map/walk/roadApproaches.ts#L190) 10, 정지선 2 | 52~55 | 23 |
+| R8 | 1 | [정문 출차 정지선](../app/campus/map/walk/roadApproaches.ts#L94) 1 | 54 | 23 |
+| R12 | 9 | [로터리 도류선](../app/campus/map/walk/avenue.ts#L184) 5, [화살표](../app/campus/map/walk/avenue.ts#L161) 4 | 52 | 30~32 |
+| R13 | 9 | [제2과학관 도류선](../app/campus/map/walk/scienceTwoRotary.ts#L132) 3, [화살표](../app/campus/map/walk/scienceTwoRotary.ts#L67) 6 | 69 | 33 |
+| R14 | 1 | [체육관 사선](../app/campus/map/walk/eastParking.ts#L360) 1 | 56 | 30 |
+| R18 | 17 | 로터리 도류선 4, 화살표 13 | 52 | 23~29 |
+| R20 | 6 | [장애인 주차](../app/campus/map/walk/eastParking.ts#L168) 기호 2·통로 2·구획선 1, [주차선](../app/campus/map/walk/eastParking.ts#L343) 1 | 62~63 | 29~30 |
+| R21 | 5 | 장애인 주차 통로 4·구획선 1 | 63 | 29 |
+| R23 | 119 | 로터리 도류선 1·[동쪽 감속 띠](../app/campus/map/walk/avenue.ts#L152) 8, [학생회관 회전 표시](../app/campus/map/walk/eastParking.ts#L232) 1, [박물관](../app/campus/map/walk/museumLane.ts#L40) 정지선 2·마름모 4, [제3과학관](../app/campus/map/walk/scienceThreeParking.ts#L53) 중앙선 89·[횡단보도](../app/campus/map/walk/scienceThreeParking.ts#L195) 9·정지선 2, 제2과학관 도류선 3 | 52~69 | 23~36 |
+| R24 | 37 | [로터리 북쪽 감속 띠](../app/campus/map/walk/avenue.ts#L149) 9, [도서관 감속 띠](../app/campus/map/walk/libraryRoad.ts#L45) 8·[중앙선](../app/campus/map/walk/libraryRoad.ts#L95) 20 | 52~63 | 23~31 |
+| R27 | 24 | [제2과학관 횡단보도](../app/campus/map/walk/scienceTwoRotary.ts#L138) 6, 주차선 2, [도서관 사선](../app/campus/map/walk/eastParking.ts#L353) 3, [셔틀 승차장](../app/campus/map/walk/shuttleStop.ts#L210) 감속 띠 바탕 6·사선 2·가로선 2, [식당 굽이 칸 표시](../app/campus/map/walk/westParking.ts#L85) 3 | 54~69 | 23~46 |
+| R28 | 8 | 도서관 감속 띠 8 | 63 | 23 |
+| R29 | 8 | 도서관 감속 띠 8 | 63 | 23 |
+| R31 | 13 | [정문 화살표](../app/campus/map/walk/roadApproaches.ts#L95) 13 | 54 | 23 |
+| R33 | 2 | [로터리 정지선](../app/campus/map/walk/avenue.ts#L176) 2 | 52 | 23 |
+
+동서남북 각 25mm 거리에서 273점에 접근해 1,092회 모두 도달했다. R23의 차선분리봉과 겹치는 59점은 위 표에 넣지 않고 아래의 `blocked`로 유지했다. 감속 띠의 실제 돌출 높이나 현장 통행 여부는 이 검사로 확정하지 않는다.
+
 ## 광장과 차로의 포장 높이 156점
 
 각 선형의 시작점에서 기존 초과 표본까지의 거리를 표시했다. R35에는 범위 안에 정상 표본도 있다. 같은 좌표에서 지형 기준 발밑 높이와 화면에 그리는 면의 높이를 다시 비교했다.
@@ -52,6 +79,7 @@ npx vitest run app/campus/map/walk/eastGround.test.ts app/campus/map/walk/pavedA
 - [진단 코드](../scripts/check-campus-walk-surfaces.cjs)는 각 선분을 25cm 이하로 균등 분할해 중점을 검사한다. `R` 번호는 `campusWorld.roads`의 배열 순서, `S` 번호는 `walkOutdoor.outdoorPaths`의 키다. 동문과 호수, 주요 진입선 5곳은 현재 모델의 보정선을 사용한다.
 - 동문 R7은 과거 외곽 진입선 50.83m 대신 현재 전체 중심선 120.235m로 계산한다. 과거 26,543점보다 286점 늘었다. 추가분을 포함한 R7 경계 안 323점은 모두 50mm 이하다.
 - `--details`는 초과 지점별로 선형 시작점부터의 거리 `station`, 모델 좌표 `x`, `z`를 m로 기록한다. `footMm`과 `surfaceMm`은 지형 기준 높이, `gapMm`과 `correctedMm`은 기존과 재분류 후의 표면 높이에서 발밑 높이를 뺀 값이다. `belowMm`은 그 아래 아스팔트와 발밑의 차이다.
+- `approaches`는 네 방향 중 진입 가능한 방향 수다. 도색에는 `marking`과 `source`로 종류와 그리는 코드 위치를 표시한다. 회귀 검사에서는 추적한 30개 도색의 선형, 색상, 높이와 필요한 경우 모양을 확인해 분류한다. 식별하지 못한 면은 `review`에 남고 `--check`가 실패한다. 선형별 도색 집계가 달라지거나 도색 지점의 네 방향 중 하나라도 막히면 다시 대조해야 한다.
 - `--check`는 선형 수, 분류 합계, 누락 면, 선큰과 수관 사례, 재분류된 비충돌 표본의 80mm 초과 여부를 검사한다. 어느 선형에서든 `review`가 1점 이상이면 실패한다. 50mm는 조사 후보를 고르는 기준이고 80mm는 현재 모델의 회귀 감시 한도다. 두 값은 실측치나 보행 안전 기준으로 사용할 수 없다.
 
 ## 26,861점의 분류
@@ -65,7 +93,7 @@ npx vitest run app/campus/map/walk/eastGround.test.ts app/campus/map/walk/pavedA
 | `blocked` | 59 | R23의 280.73~317.62m 구간에서 [제3과학관 차선분리봉 17개](../app/campus/map/walk/scienceThreeParking.ts)와 겹쳐 네 방향 모두 도달하지 못함. [양옆 통행과 분리봉 사이](../app/campus/map/walk/roadPaint.test.ts)는 별도 검사 |
 | `cut` | 37 | S16 선큰에서 [렌더러](../app/campus/map/walk/renderer.ts)가 가리는 상부 포장을 제외하고 [노출된 계단·참](../app/campus/map/walk/complexSunkenEntrance.ts)을 선택하니 168~3,528mm 차이가 모두 0mm로 줄어듦 |
 | `foliage` | 11 | R27 서부 순환로에서 수관 등 `greenery` 재질을 제외하면 최대 절댓값 233mm가 아스팔트 기준 23mm로 줄어듦 |
-| `overlay` | 273 | 포장 패턴이 없는 상부 면은 52~69mm, 그 아래 [아스팔트 패턴](../app/campus/map/walk/pavementFinish.ts)이 있는 면은 23~46mm. 상부 면의 용도는 개별 식별하지 않음 |
+| `overlay` | 273 | 16개 선형의 도색 52~69mm, 그 아래 [아스팔트 패턴](../app/campus/map/walk/pavementFinish.ts)이 있는 면은 23~46mm. 위의 도색별 표 참고 |
 | `review` | 0 | 재분류 이후 남은 포장 높이 검토 대상 |
 | `missing` | 0 | 재분류할 때 비교할 면이 없는 경우 |
 
