@@ -174,7 +174,7 @@ if (process.argv.includes("--check")) {
   assert.equal(flagged.length, samples - totals.within - totals.outside);
   assert(flagged.some(row => row.key === "S16" && row.reason === "cut"));
   assert(flagged.some(row => row.key === "R27" && row.reason === "foliage"));
-  const reviewLimits = { R23: 68, R28: 22, R29: 9, R35: 14, S3: 26, S4: 36, S16: 43 };
+  const reviewLimits = { R23: 68, R28: 22, R29: 9, R35: 14, S16: 43 };
   for (const { key, review = 0 } of summary) {
     assert(review <= (reviewLimits[key] ?? 0), key + " review count " + review);
   }

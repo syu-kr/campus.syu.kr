@@ -43,7 +43,7 @@ import { musicEntranceFootprints } from "./musicEntrance";
 import { musicParkingLandscapeFootprints, musicParkingLandscapeTrunks } from "./musicParkingLandscape";
 import { diningBuildingFootprint, diningBuildingId, westMemorialBuildingId } from "./westBuildingGeometry";
 import { westComplexBuildingFootprints, westComplexEntranceFootprints } from "./westComplexEntrances";
-import { churchPenielLandscapeTrunks } from "./churchPenielLandscape";
+import { churchPenielLandscapeTrunks, gardenBedFootprints } from "./churchPenielLandscape";
 import { residenceDiningEntranceFootprints, residenceDiningTrees } from "./residenceDiningEntrance";
 import { diningZionLandscapeFixtures, diningZionLandscapeFootprints } from "./diningZionLandscape";
 import { edenEntranceFootprints } from "./edenEntrance";
@@ -111,7 +111,7 @@ export const moveOnCampus = createGroundMovement(bounds, walkableBoundary,
     ...practiceEntranceFootprints, ...practiceGreenhouseLandscapeFootprints,
     ...auditoriumEntranceFootprints, ...auditoriumEastFootprints, ...auditoriumNorthwestLandscapeFootprints,
     ...zionEntranceFootprints, ...zionWestFootprints, ...musicEntranceFootprints, ...musicParkingLandscapeFootprints,
-    ...westComplexEntranceFootprints, ...residenceDiningEntranceFootprints, ...diningZionLandscapeFootprints,
+    ...westComplexEntranceFootprints, ...residenceDiningEntranceFootprints, ...diningZionLandscapeFootprints, ...gardenBedFootprints,
     ...edenEntranceFootprints, ...salemEntranceFootprints, ...penielEntranceFootprints,
     ...academicEntranceFootprints, ...smithOuterLandscapeFootprints, ...studentStoreFootprints, ...westParkingFootprints, ...eastStreetFootprints,
     ...theologyBasementFootprints, ...samuelRearRampFootprints, ...samuelGardenEdges,

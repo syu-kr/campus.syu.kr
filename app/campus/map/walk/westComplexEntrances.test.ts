@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { moveOnCampus } from "./campusGround";
 import type { WorldPoint } from "./campusWorld";
+import { gardenApproach, gardenBedFootprints } from "./churchPenielLandscape";
 import { insideRing } from "./groundMovement";
 import { pavementHeightAt } from "./walkSurface";
 import {
@@ -109,7 +110,12 @@ it("walks from the dining-side plaza up the east flight to the upper threshold a
   expect(heights.at(-1)).toBeCloseTo(3.18);
   expect(walk(approach)).toEqual({ x: expect.closeTo(door.x), z: expect.closeTo(door.z) });
   expect(walk(approach.slice().reverse())).toEqual({ x: expect.closeTo(start.x), z: expect.closeTo(start.z) });
-  walk([{ x: -373.3, z: 598.35 }, start, ...approach.slice(1)]);
+  // The former start is inside the southwest bed. Enter the plaza from the
+  // dining side, cross the two paved gaps, and return through them.
+  expect(gardenBedFootprints.some(b => insideRing(-373.3, 598.35, b.points))).toBe(true);
+  const plaza = [gardenApproach(0), gardenApproach(2)].map(([x, z]) => ({ x, z }));
+  const route = [...plaza, ...approach];
+  walk([...route, ...route.slice(0, -1).reverse()]);
   expect(hitsWall(door)).toBe(false);
   const blocked = moveOnCampus(door, -1.5, -1.4);
   expect(Math.hypot(blocked.x - door.x, blocked.z - door.z)).toBeLessThan(0.3);
