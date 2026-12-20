@@ -3,6 +3,9 @@ import { moveOnCampus } from "./campusGround";
 import type { WorldPoint } from "./campusWorld";
 import { drawEastParking } from "./eastParking";
 import { insideRing } from "./groundMovement";
+import { museumEntrance } from "./museumEntrance";
+import { studentStoreEntrance } from "./studentStoreEntrance";
+import { outdoorPaths } from "./walkOutdoor";
 import { pavementHeightAt } from "./walkSurface";
 import { WorldMesh } from "./worldMesh";
 
@@ -107,12 +110,44 @@ it("follows Newstart's south frontage past the posts without joining the wooded 
   expect(pavementHeightAt(151, 349)).toBe(0);
 });
 
-it("joins the southern S15 blocks to the museum approach and leaves the gym ramp outside the shelters", () => {
+const s15 = outdoorPaths.S15.points.map(([x, z]) => ({ x, z }));
+
+it("walks from CU along S15 and back through the southern junction to the museum door", () => {
+  const south = s15[0];
+  const corner = { x: -7.26, z: 394.96 }, curb = { x: -3.43, z: 392.68 };
+  const route = [...studentStoreEntrance.approach].reverse().concat(
+    s15, s15.slice(0, -1).reverse(), corner, curb, museumEntrance.approach);
+  let current = route[0];
+  for (const target of [...route.slice(1), ...route.slice(0, -1).reverse()]) {
+    current = moveOnCampus(current, target.x - current.x, target.z - current.z);
+    expect(Math.hypot(current.x - target.x, current.z - target.z)).toBeLessThan(0.005);
+  }
+
   // The CU apron has its own 45 mm level before the museum's 61 mm blocks.
-  walkBothWays({ x: -10, z: 395.4 }, { x: -7.26, z: 394.96 });
-  expect(pavementHeightAt(-10, 395.4)).toBeCloseTo(0.045);
-  walkBothWays({ x: -7.26, z: 394.96 }, { x: -3.43, z: 392.68 }, 0.061);
-  walkBothWays({ x: -3.43, z: 392.68 }, { x: -1.79, z: 393.29 }, 0.061);
+  expect(pavementHeightAt(south.x, south.z)).toBeCloseTo(0.045);
+  walkBothWays(south, corner);
+  walkBothWays(corner, curb, 0.061);
+  walkBothWays(curb, museumEntrance.approach[0], 0.061);
+  // The former start is still against the shop wall.
+  const stop = moveOnCampus(south, -11 - south.x, 395 - south.z);
+  expect(Math.hypot(stop.x + 11, stop.z - 395)).toBeGreaterThan(0.35);
+});
+
+it("admits every 25 cm S15 midpoint from all four directions regardless of paving height", () => {
+  for (let i = 1; i < s15.length; i++) {
+    const a = s15[i - 1], dx = s15[i].x - a.x, dz = s15[i].z - a.z;
+    const count = Math.ceil(Math.hypot(dx, dz) / 0.25);
+    for (let j = 0; j < count; j++) {
+      const t = (j + 0.5) / count, x = a.x + dx * t, z = a.z + dz * t;
+      for (const [u, v] of [[0.025, 0], [-0.025, 0], [0, 0.025], [0, -0.025]]) {
+        const p = moveOnCampus({ x: x - u, z: z - v }, u, v);
+        expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(1e-6);
+      }
+    }
+  }
+});
+
+it("leaves the gym ramp outside the shelters", () => {
   expect(moveOnCampus({ x: -110.6, z: 363 }, 0, -5).z).toBeGreaterThan(360);
   walkBothWays({ x: -84.66, z: 351.02 }, { x: -96.32, z: 347.43 });
 });
