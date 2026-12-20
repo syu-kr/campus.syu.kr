@@ -1,7 +1,7 @@
 import buildingData from "../data/buildings.json";
 import type { Destination } from "../walk/stops";
 
-export interface Facility {
+interface Facility {
   id: string;
   name: string;
   nameEn?: string;
