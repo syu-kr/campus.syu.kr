@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
 import { moveOnCampus } from "./campusGround";
-import { buildings } from "./campusWorld";
+import { buildings, landmarks, startingView, type WorldPoint } from "./campusWorld";
 import { insideRing } from "./groundMovement";
 import { scienceTwoAnnexEntrance, scienceTwoAnnexId } from "./scienceTwoAnnex";
 import {
   drawScienceTwoBuilding, scienceTwoBuilding, scienceTwoBuildingFootprints, scienceTwoCurbPosts, scienceTwoEntrance,
   scienceTwoWestEntrance,
 } from "./scienceTwoEntrance";
+import { arrivalRadius } from "./stops";
 import { walkingGroundHeight } from "./walkSurface";
 import { openRing, ringArea, WorldMesh } from "./worldMesh";
 
@@ -55,6 +56,23 @@ it("keeps the blue directory in the hedge and the walk to the ramp clear", () =>
   const distance = Math.hypot(hit.x - board.x, hit.z - board.z);
   expect(distance).toBeGreaterThanOrEqual(0.39);
   expect(distance).toBeLessThan(0.59);
+});
+
+// Slow joystick input, keyboard frames up to the 80 ms cap, and the 1 m step button.
+it.each([0.04, 0.08, 7 / 60, 0.56, 1])("walks straight to the west door in %s m increments", step => {
+  const start = startingView("scienceTwoWest"), door = landmarks.scienceTwoWest;
+  const dx = Math.sin(start.yaw), dz = Math.cos(start.yaw);
+  expect(Math.hypot(door.x - start.x, door.z - start.z)).toBeGreaterThan(arrivalRadius("scienceTwoWest"));
+  let at: WorldPoint = start;
+  for (let walked = 0; walked < 4; walked += step) {
+    const stride = Math.min(step, 4 - walked);
+    at = moveOnCampus(at, stride * dx, stride * dz);
+  }
+  expect(Math.hypot(door.x - at.x, door.z - at.z)).toBeLessThan(0.01);
+  expect(walkingGroundHeight(start.x, start.z)).toBeCloseTo(0.04);
+  expect(walkingGroundHeight(at.x, at.z)).toBeCloseTo(0.25);
+  const blocked = moveOnCampus(at, dx, dz);
+  expect(Math.hypot(blocked.x - at.x, blocked.z - at.z)).toBeLessThan(0.25);
 });
 
 it("opens the recessed west doorway and ends the annex route at the surveyed western wall", () => {
