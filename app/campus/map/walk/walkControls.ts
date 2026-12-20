@@ -8,6 +8,7 @@ type WalkAction = "forward" | "backward" | "stepLeft" | "stepRight" | "turnLeft"
 export type WalkPosition = {
   x: number; z: number; yaw: number; near: Destination | null; visited: readonly Destination[];
 };
+export type WalkCheckpoint = Omit<WalkPosition, "near"> & { pitch: number };
 
 const keys: Record<string, WalkAction> = {
   KeyW: "forward", ArrowUp: "forward", KeyS: "backward", ArrowDown: "backward",
@@ -24,14 +25,16 @@ export function nearbyDestination(position: WorldPoint) {
   return near;
 }
 
-export function startWalk(canvas: HTMLCanvasElement, onPosition: (value: WalkPosition) => void, from?: Destination) {
+export function startWalk(canvas: HTMLCanvasElement, onPosition: (value: WalkPosition) => void,
+  from?: Destination, resume?: WalkCheckpoint) {
   const held = new Set<string>();
   const initial = startingView(from);
-  let position: WorldPoint = { x: initial.x, z: initial.z };
+  const view = resume ?? initial;
+  let position: WorldPoint = { x: view.x, z: view.z };
   let pavement = pavementHeightAt(position.x, position.z);
-  let { yaw, pitch } = initial;
+  let { yaw, pitch } = view;
   let stickRight = 0, stickForward = 0, velocityX = 0, velocityZ = 0;
-  let visited: Destination[] = [], lastNear: Destination | null = null;
+  let visited: readonly Destination[] = resume?.visited ?? [], lastNear: Destination | null = null;
   let frame = 0, lastTick = 0, lastReport = -Infinity;
   let drag: { id: number; x: number; y: number } | null = null;
 
@@ -172,6 +175,7 @@ export function startWalk(canvas: HTMLCanvasElement, onPosition: (value: WalkPos
 
   return {
     setStick, step, stopInput, dispose,
+    checkpoint: (): WalkCheckpoint => ({ ...position, yaw, pitch, visited }),
     reset() {
       stopInput();
       position = { x: initial.x, z: initial.z };

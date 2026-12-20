@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createWalkRenderer } from "./renderer";
-import { startWalk } from "./walkControls";
+import { startWalk, type WalkCheckpoint } from "./walkControls";
 import type { Destination } from "./campusWorld";
 
 vi.mock("./renderer", () => ({ createWalkRenderer: vi.fn() }));
@@ -22,7 +22,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(from?: Destination) {
+function setup(from?: Destination, resume?: WalkCheckpoint) {
   const draw = vi.fn(), report = vi.fn();
   vi.mocked(createWalkRenderer).mockReturnValue({ draw, dispose: vi.fn() });
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -35,7 +35,7 @@ function setup(from?: Destination) {
   });
   vi.stubGlobal("cancelAnimationFrame", (token: number) => frames.delete(token));
   const canvas = document.createElement("canvas");
-  const controls = startWalk(canvas, report, from);
+  const controls = startWalk(canvas, report, from, resume);
   disposeAfter.push(controls.dispose);
   function advance(count: number) {
     for (let i = 0; i < count; i++) {
@@ -47,6 +47,26 @@ function setup(from?: Destination) {
   }
   return { controls, canvas, report, advance, draw, camera: () => draw.mock.lastCall![0] };
 }
+
+it("resumes the exact view and visits after context loss without replaying held input", () => {
+  const prior = setup("hall");
+  prior.canvas.setPointerCapture = vi.fn();
+  prior.canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, clientX: 5, clientY: 10 }));
+  prior.canvas.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 80, clientY: 45 }));
+  prior.controls.setStick(0, 1);
+  prior.advance(45);
+  const checkpoint = prior.controls.checkpoint();
+  prior.controls.dispose();
+  const resumed = setup("hall", checkpoint);
+  resumed.advance(20);
+  expect(resumed.camera()).toEqual(prior.camera());
+  expect(resumed.camera().yaw).toBeCloseTo(0.375);
+  expect(resumed.camera().pitch).toBeCloseTo(-0.13);
+  expect(resumed.report.mock.lastCall![0]).toMatchObject({ near: null, visited: ["hall"] });
+  resumed.controls.reset();
+  expect(resumed.camera()).toMatchObject({ x: -30, z: 0, yaw: 0, pitch: 0.045 });
+  expect(resumed.report.mock.lastCall![0]).toMatchObject({ near: "hall", visited: ["hall"] });
+});
 
 it("releases input, observer and renderer when the first draw fails", () => {
   const dispose = vi.fn(), disconnect = vi.fn(), schedule = vi.fn();
