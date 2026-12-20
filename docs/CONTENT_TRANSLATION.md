@@ -5,7 +5,9 @@
 ## 사용자 흐름과 허용 범위
 
 - English 진입 시 표시된 한국어 공개 문구를 기존 제목·본문·목록 위치에 교체한다. 글별 버튼이나 번역문을 덧붙이는 박스는 사용하지 않는다. 한국어로 돌아가면 원문을 표시한다.
-- 캠퍼스 지도에서는 바울관과 제1·2·3과학관 이름을 3D 산책과 같은 `Paul Hall`, `Science Hall 1`, `Science Hall 2`, `Science Hall 3`으로 표시한다. 네 건물명은 번역 요청에서 제외하며 층별 시설명과 설명은 기존대로 자동 번역한다.
+- 캠퍼스 지도에서는 바울관과 제1·2·3과학관 이름을 3D 산책과 같은 `Paul Hall`, `Science Hall 1`, `Science Hall 2`, `Science Hall 3`으로 표시한다. 네 건물명은 번역 요청에서 제외한다.
+- 제1·2·3과학관 14개 층의 시설 90개(27·28·35)는 `buildings.json`의 한국어 `name`과 영문 `nameEn`을 함께 관리한다. 검색 결과와 상세 패널 모두 영문명에 `lang="en"`을 적용하고 자동 번역 요청에서 제외한다. 시설명이 바뀌면 두 값을 함께 검토한다. 영문명이 없는 시설과 별도 설명은 자동 번역하며, 층 설명은 시설 목록이 비어 화면에 표시될 때만 요청한다.
+- 명칭은 [학교 지도](https://www.syu.ac.kr/eng/student-life/campus-map/), [학교 연혁](https://www.syu.ac.kr/eng/about-sahmyook/history-of-sahmyook/), [의명신경과학연구소](https://www.syu.ac.kr/rnd/research-academic-department/research-institute/uimyung-research-institute-for-neuroscience/) 등을 참고했다. 지도 원문의 ‘식품여양학과’는 [식품영양학과](https://www.syu.ac.kr/eng/department-of-food-nutrition/)로, ‘역제학연구실’은 [약제학 수업 자료](https://www.syu.ac.kr/wp-content/uploads/2020/01/수강편람_2020-1학기_20200130일-기준.pdf#page=157)와 같은 층의 생물약제학연구실을 고려해 약제학연구실로 해석했다. `WithBio`와 `Myuboda Co., Ltd.`는 공식 영문 상호가 확인되지 않아 안내용으로 표기했다. 한국어 원문과 층·호실은 유지한다.
 - 페이지 HTML·DOM·입력값을 외부로 보내지 않는다. 브라우저는 공개 출처 ID와 필드명만 보내고 서버가 허용된 원문을 조회한다. 실제 Google 입력은 한글이 있는 공개 문구이며 이미 영어인 문구·순수 숫자는 제외한다.
 - 서버는 `announcement`, `competition`, `cafeteria`, `student-restaurant`, `schedule`, `tip`, `service-notice`, `phone`, `shuttle`, `library`, `map`, `course`, `graduation`, `banner`의 허용 공개 필드만 읽는다. 접힌 영역은 실제 렌더링할 때 처리한다.
 - 문의·미승인 제안·이메일·룸메이트 글/신고·일정 방/참여자·개인 시간표 이름/메모·졸업 입력/진행·localStorage·공유 토큰·관리자 기록은 제외한다. 교수명·전화번호·좌표·학점·ID도 번역 필드에 넣지 않는다.

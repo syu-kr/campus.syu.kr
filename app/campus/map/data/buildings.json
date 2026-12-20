@@ -742,51 +742,51 @@
           "floor": -1,
           "description": "식품영양학과 조리실습실 / 다량조리실 / 식품영양학과 시식실 / 생물학과 표본실 / 조리실습실 / 고체화학연구실",
           "facilities": [
-            { "name": "식품영양학과 조리실습실", "category": "연구" },
-            { "name": "다량조리실", "category": "연구" },
-            { "name": "식품영양학과 시식실", "category": "연구" },
-            { "name": "생물학과 표본실", "category": "연구" },
-            { "name": "조리실습실", "category": "연구" },
-            { "name": "고체화학연구실", "category": "연구" }
+            { "name": "식품영양학과 조리실습실", "nameEn": "Food and Nutrition Teaching Kitchen", "category": "연구" },
+            { "name": "다량조리실", "nameEn": "Quantity Food Production Kitchen", "category": "연구" },
+            { "name": "식품영양학과 시식실", "nameEn": "Food and Nutrition Tasting Room", "category": "연구" },
+            { "name": "생물학과 표본실", "nameEn": "Biology Specimen Room", "category": "연구" },
+            { "name": "조리실습실", "nameEn": "Teaching Kitchen", "category": "연구" },
+            { "name": "고체화학연구실", "nameEn": "Solid-State Chemistry Research Lab", "category": "연구" }
           ]
         },
         {
           "floor": 1,
           "description": "위드바이오 / 식품영양학과 실험실 / 영양생화학 실험실 / 식품여양학과 사무실 / 식영과 조교실 / 공통실험실",
           "facilities": [
-            { "name": "위드바이오", "category": "사무" },
-            { "name": "식품영양학과 실험실", "category": "연구" },
-            { "name": "영양생화학 실험실", "category": "연구" },
-            { "name": "식품여양학과 사무실", "category": "사무" },
-            { "name": "식영과 조교실", "category": "사무" },
-            { "name": "공통실험실", "category": "연구" }
+            { "name": "위드바이오", "nameEn": "WithBio", "category": "사무" },
+            { "name": "식품영양학과 실험실", "nameEn": "Food and Nutrition Lab", "category": "연구" },
+            { "name": "영양생화학 실험실", "nameEn": "Nutritional Biochemistry Lab", "category": "연구" },
+            { "name": "식품여양학과 사무실", "nameEn": "Department of Food and Nutrition Office", "category": "사무" },
+            { "name": "식영과 조교실", "nameEn": "Food and Nutrition Teaching Assistants' Office", "category": "사무" },
+            { "name": "공통실험실", "nameEn": "Shared Lab", "category": "연구" }
           ]
         },
         {
           "floor": 2,
           "description": "일반화학 실험실 / 고분자화학연구실 / 분석화학, 물리화학 실험실 / 무기화학연구실 / 유기화학 실험실 / 유기,무기화학 실험실 / 분석화학 연구실 / 물리, 환경화학 실험실",
           "facilities": [
-            { "name": "일반화학 실험실", "category": "연구" },
-            { "name": "고분자화학연구실", "category": "연구" },
-            { "name": "분석화학, 물리화학 실험실", "category": "연구" },
-            { "name": "무기화학연구실", "category": "연구" },
-            { "name": "유기화학 실험실", "category": "연구" },
-            { "name": "유기,무기화학 실험실", "category": "연구" },
-            { "name": "분석화학 연구실", "category": "연구" },
-            { "name": "물리, 환경화학 실험실", "category": "연구" }
+            { "name": "일반화학 실험실", "nameEn": "General Chemistry Lab", "category": "연구" },
+            { "name": "고분자화학연구실", "nameEn": "Polymer Chemistry Research Lab", "category": "연구" },
+            { "name": "분석화학, 물리화학 실험실", "nameEn": "Analytical and Physical Chemistry Lab", "category": "연구" },
+            { "name": "무기화학연구실", "nameEn": "Inorganic Chemistry Research Lab", "category": "연구" },
+            { "name": "유기화학 실험실", "nameEn": "Organic Chemistry Lab", "category": "연구" },
+            { "name": "유기,무기화학 실험실", "nameEn": "Organic and Inorganic Chemistry Lab", "category": "연구" },
+            { "name": "분석화학 연구실", "nameEn": "Analytical Chemistry Research Lab", "category": "연구" },
+            { "name": "물리, 환경화학 실험실", "nameEn": "Physical and Environmental Chemistry Lab", "category": "연구" }
           ]
         },
         {
           "floor": 3,
           "description": "의명신경과학연구소 / 기초의약과학과사무실 / 보건관리학과 교육실 / 기초의약과학과 / SPF동물실 / 동물사육연구실 / 행동과학연구실",
           "facilities": [
-            { "name": "의명신경과학연구소", "category": "연구" },
-            { "name": "기초의약과학과사무실", "category": "사무" },
-            { "name": "보건관리학과 교육실", "category": "학습" },
-            { "name": "기초의약과학과", "category": "학습" },
-            { "name": "SPF동물실", "category": "연구" },
-            { "name": "동물사육연구실", "category": "연구" },
-            { "name": "행동과학연구실", "category": "연구" }
+            { "name": "의명신경과학연구소", "nameEn": "Uimyung Research Institute for Neuroscience", "category": "연구" },
+            { "name": "기초의약과학과사무실", "nameEn": "Department of Basic Medical Sciences Office", "category": "사무" },
+            { "name": "보건관리학과 교육실", "nameEn": "Public Health Classroom", "category": "학습" },
+            { "name": "기초의약과학과", "nameEn": "Department of Basic Medical Sciences", "category": "학습" },
+            { "name": "SPF동물실", "nameEn": "Specific Pathogen-Free (SPF) Animal Facility", "category": "연구" },
+            { "name": "동물사육연구실", "nameEn": "Animal Husbandry Research Lab", "category": "연구" },
+            { "name": "행동과학연구실", "nameEn": "Behavioral Science Research Lab", "category": "연구" }
           ]
         }
       ]
@@ -802,58 +802,58 @@
           "floor": 1,
           "description": "동물자원학전공 사무실(104호) / AMC한국연합회미디어센터 / 스튜디오 / 수치료실 / 운화옥산 세미나실(옛 국제세미나실)",
           "facilities": [
-            { "name": "동물자원학전공 사무실(104호)", "category": "사무" },
-            { "name": "AMC한국연합회미디어센터", "category": "사무" },
-            { "name": "스튜디오", "category": "학습" },
-            { "name": "수치료실", "category": "의료" },
-            { "name": "운화옥산 세미나실(옛 국제세미나실)", "category": "학습" }
+            { "name": "동물자원학전공 사무실(104호)", "nameEn": "Animal Resources Program Office (Room 104)", "category": "사무" },
+            { "name": "AMC한국연합회미디어센터", "nameEn": "AMC Korean Union Conference Media Center", "category": "사무" },
+            { "name": "스튜디오", "nameEn": "Studio", "category": "학습" },
+            { "name": "수치료실", "nameEn": "Hydrotherapy Room", "category": "의료" },
+            { "name": "운화옥산 세미나실(옛 국제세미나실)", "nameEn": "Unhwa Oksan Seminar Room (formerly International Seminar Room)", "category": "학습" }
           ]
         },
         {
           "floor": 2,
           "description": "동물번식학실 / 동물유전자원연구센터 / (주)뮤보다 / 가축영양사료분석실 / 유가공학실험실 / 발생공학실험실 / 동물생명공학전공 사무실(209호)",
           "facilities": [
-            { "name": "동물번식학실", "category": "연구" },
-            { "name": "동물유전자원연구센터", "category": "연구" },
-            { "name": "(주)뮤보다", "category": "사무" },
-            { "name": "가축영양사료분석실", "category": "연구" },
-            { "name": "유가공학실험실", "category": "연구" },
-            { "name": "발생공학실험실", "category": "연구" },
-            { "name": "동물생명공학전공 사무실(209호)", "category": "사무" }
+            { "name": "동물번식학실", "nameEn": "Animal Reproduction Lab", "category": "연구" },
+            { "name": "동물유전자원연구센터", "nameEn": "Animal Genetic Resources Research Center", "category": "연구" },
+            { "name": "(주)뮤보다", "nameEn": "Myuboda Co., Ltd.", "category": "사무" },
+            { "name": "가축영양사료분석실", "nameEn": "Animal Nutrition and Feed Analysis Lab", "category": "연구" },
+            { "name": "유가공학실험실", "nameEn": "Dairy Processing Lab", "category": "연구" },
+            { "name": "발생공학실험실", "nameEn": "Developmental Biotechnology Lab", "category": "연구" },
+            { "name": "동물생명공학전공 사무실(209호)", "nameEn": "Animal Biotechnology Program Office (Room 209)", "category": "사무" }
           ]
         },
         {
           "floor": 3,
           "description": "일반생물학 실험실 / 공통과학기기실 / 일반생물학 사무실 / 조경제도실 / 잔디토양분석실",
           "facilities": [
-            { "name": "일반생물학 실험실", "category": "연구" },
-            { "name": "공통과학기기실", "category": "연구" },
-            { "name": "일반생물학 사무실", "category": "사무" },
-            { "name": "조경제도실", "category": "학습" },
-            { "name": "잔디토양분석실", "category": "연구" }
+            { "name": "일반생물학 실험실", "nameEn": "General Biology Lab", "category": "연구" },
+            { "name": "공통과학기기실", "nameEn": "Shared Scientific Equipment Room", "category": "연구" },
+            { "name": "일반생물학 사무실", "nameEn": "General Biology Office", "category": "사무" },
+            { "name": "조경제도실", "nameEn": "Landscape Architecture Drafting Room", "category": "학습" },
+            { "name": "잔디토양분석실", "nameEn": "Turfgrass and Soil Analysis Lab", "category": "연구" }
           ]
         },
         {
           "floor": 4,
           "description": "생명과학실험실 / 대학원 실험실 / 제1연구실 / 제2연구실 / 제3연구실 / 제4연구실 / 생명과학과 사무실(407호)",
           "facilities": [
-            { "name": "생명과학실험실", "category": "연구" },
-            { "name": "대학원 실험실", "category": "연구" },
-            { "name": "제1연구실", "category": "연구" },
-            { "name": "제2연구실", "category": "연구" },
-            { "name": "제3연구실", "category": "연구" },
-            { "name": "제4연구실", "category": "연구" },
-            { "name": "생명과학과 사무실(407호)", "category": "사무" }
+            { "name": "생명과학실험실", "nameEn": "Life Science Lab", "category": "연구" },
+            { "name": "대학원 실험실", "nameEn": "Graduate Lab", "category": "연구" },
+            { "name": "제1연구실", "nameEn": "Research Lab 1", "category": "연구" },
+            { "name": "제2연구실", "nameEn": "Research Lab 2", "category": "연구" },
+            { "name": "제3연구실", "nameEn": "Research Lab 3", "category": "연구" },
+            { "name": "제4연구실", "nameEn": "Research Lab 4", "category": "연구" },
+            { "name": "생명과학과 사무실(407호)", "nameEn": "Department of Life Science Office (Room 407)", "category": "사무" }
           ]
         },
         {
           "floor": 5,
           "description": "온실 / 환경디자인원예학과 사무실(505호) / 환경디자인원예학과 실습실 / 컴퓨터실",
           "facilities": [
-            { "name": "온실", "category": "연구" },
-            { "name": "환경디자인원예학과 사무실(505호)", "category": "사무" },
-            { "name": "환경디자인원예학과 실습실", "category": "학습" },
-            { "name": "컴퓨터실", "category": "학습" }
+            { "name": "온실", "nameEn": "Greenhouse", "category": "연구" },
+            { "name": "환경디자인원예학과 사무실(505호)", "nameEn": "Department of Environmental Design and Horticulture Office (Room 505)", "category": "사무" },
+            { "name": "환경디자인원예학과 실습실", "nameEn": "Environmental Design and Horticulture Practice Lab", "category": "학습" },
+            { "name": "컴퓨터실", "nameEn": "Computer Lab", "category": "학습" }
           ]
         }
       ]
@@ -944,68 +944,68 @@
           "floor": -1,
           "description": "우체국 / 주차장",
           "facilities": [
-            { "name": "우체국", "category": "편의" },
-            { "name": "주차장", "category": "편의" }
+            { "name": "우체국", "nameEn": "Post Office", "category": "편의" },
+            { "name": "주차장", "nameEn": "Parking Garage", "category": "편의" }
           ]
         },
         {
           "floor": 1,
           "description": "물리치료학과 사무실 / 물리치료실습실(신경, 기본, 노인, 근골격) / 조경미화 / 대학원공통실험실 / 대학원연구실 / 근전도 및 보행분석실 / 생역학실험실 / 심폐 및 TMJ실험실",
           "facilities": [
-            { "name": "물리치료학과 사무실", "category": "사무" },
+            { "name": "물리치료학과 사무실", "nameEn": "Department of Physical Therapy Office", "category": "사무" },
             {
-              "name": "물리치료실습실(신경, 기본, 노인, 근골격)",
+              "name": "물리치료실습실(신경, 기본, 노인, 근골격)", "nameEn": "Physical Therapy Practice Lab (Neurological, Basic, Geriatric and Musculoskeletal)",
               "category": "의료"
             },
-            { "name": "조경미화", "category": "편의" },
-            { "name": "대학원공통실험실", "category": "연구" },
-            { "name": "대학원연구실", "category": "연구" },
-            { "name": "근전도 및 보행분석실", "category": "연구" },
-            { "name": "생역학실험실", "category": "연구" },
-            { "name": "심폐 및 TMJ실험실", "category": "연구" }
+            { "name": "조경미화", "nameEn": "Landscaping and Grounds Maintenance", "category": "편의" },
+            { "name": "대학원공통실험실", "nameEn": "Shared Graduate Lab", "category": "연구" },
+            { "name": "대학원연구실", "nameEn": "Graduate Research Lab", "category": "연구" },
+            { "name": "근전도 및 보행분석실", "nameEn": "Electromyography and Gait Analysis Lab", "category": "연구" },
+            { "name": "생역학실험실", "nameEn": "Biomechanics Lab", "category": "연구" },
+            { "name": "심폐 및 TMJ실험실", "nameEn": "Cardiopulmonary and TMJ Lab", "category": "연구" }
           ]
         },
         {
           "floor": 2,
           "description": "간호학과 사무실 / 멀티미디어 자율학습실 / 문제중심학습실 / 기초과학실 / 간호학실습실 / 시뮬레이션학습실",
           "facilities": [
-            { "name": "간호학과 사무실", "category": "사무" },
-            { "name": "멀티미디어 자율학습실", "category": "학습" },
-            { "name": "문제중심학습실", "category": "학습" },
-            { "name": "기초과학실", "category": "학습" },
-            { "name": "간호학실습실", "category": "의료" },
-            { "name": "시뮬레이션학습실", "category": "의료" }
+            { "name": "간호학과 사무실", "nameEn": "Department of Nursing Office", "category": "사무" },
+            { "name": "멀티미디어 자율학습실", "nameEn": "Multimedia Self-Study Room", "category": "학습" },
+            { "name": "문제중심학습실", "nameEn": "Problem-Based Learning Room", "category": "학습" },
+            { "name": "기초과학실", "nameEn": "Basic Science Room", "category": "학습" },
+            { "name": "간호학실습실", "nameEn": "Nursing Skills Lab", "category": "의료" },
+            { "name": "시뮬레이션학습실", "nameEn": "Simulation Learning Room", "category": "의료" }
           ]
         },
         {
           "floor": 3,
           "description": "천연물화학연구실 / 공통실험실 / 표본실 / 증류수실 / 국시실 / 임상약학연구실 / 생약학연구실 / 약학과 사무실",
           "facilities": [
-            { "name": "천연물화학연구실", "category": "연구" },
-            { "name": "공통실험실", "category": "연구" },
-            { "name": "표본실", "category": "연구" },
-            { "name": "증류수실", "category": "연구" },
-            { "name": "국시실", "category": "학습" },
-            { "name": "임상약학연구실", "category": "연구" },
-            { "name": "생약학연구실", "category": "연구" },
-            { "name": "약학과 사무실", "category": "사무" }
+            { "name": "천연물화학연구실", "nameEn": "Natural Products Chemistry Research Lab", "category": "연구" },
+            { "name": "공통실험실", "nameEn": "Shared Lab", "category": "연구" },
+            { "name": "표본실", "nameEn": "Specimen Room", "category": "연구" },
+            { "name": "증류수실", "nameEn": "Distilled Water Room", "category": "연구" },
+            { "name": "국시실", "nameEn": "National Licensing Exam Study Room", "category": "학습" },
+            { "name": "임상약학연구실", "nameEn": "Clinical Pharmacy Research Lab", "category": "연구" },
+            { "name": "생약학연구실", "nameEn": "Pharmacognosy Research Lab", "category": "연구" },
+            { "name": "약학과 사무실", "nameEn": "Department of Pharmacy Office", "category": "사무" }
           ]
         },
         {
           "floor": 4,
           "description": "생화학연구실 / 역제학연구실 / 병태생리학연구실 / 면역학연구실 / 세포배양실 / 실습약국 / 미생물학연구실 / 약품분석화학연구실 / 생물약제학연구실 / 예방약학연구실 / 미생물학대학원연구실",
           "facilities": [
-            { "name": "생화학연구실", "category": "연구" },
-            { "name": "역제학연구실", "category": "연구" },
-            { "name": "병태생리학연구실", "category": "연구" },
-            { "name": "면역학연구실", "category": "연구" },
-            { "name": "세포배양실", "category": "연구" },
-            { "name": "실습약국", "category": "의료" },
-            { "name": "미생물학연구실", "category": "연구" },
-            { "name": "약품분석화학연구실", "category": "연구" },
-            { "name": "생물약제학연구실", "category": "연구" },
-            { "name": "예방약학연구실", "category": "연구" },
-            { "name": "미생물학대학원연구실", "category": "연구" }
+            { "name": "생화학연구실", "nameEn": "Biochemistry Research Lab", "category": "연구" },
+            { "name": "역제학연구실", "nameEn": "Pharmaceutics Research Lab", "category": "연구" },
+            { "name": "병태생리학연구실", "nameEn": "Pathophysiology Research Lab", "category": "연구" },
+            { "name": "면역학연구실", "nameEn": "Immunology Research Lab", "category": "연구" },
+            { "name": "세포배양실", "nameEn": "Cell Culture Room", "category": "연구" },
+            { "name": "실습약국", "nameEn": "Training Pharmacy", "category": "의료" },
+            { "name": "미생물학연구실", "nameEn": "Microbiology Research Lab", "category": "연구" },
+            { "name": "약품분석화학연구실", "nameEn": "Pharmaceutical Analysis Research Lab", "category": "연구" },
+            { "name": "생물약제학연구실", "nameEn": "Biopharmaceutics Research Lab", "category": "연구" },
+            { "name": "예방약학연구실", "nameEn": "Preventive Pharmacy Research Lab", "category": "연구" },
+            { "name": "미생물학대학원연구실", "nameEn": "Graduate Microbiology Research Lab", "category": "연구" }
           ]
         }
       ]
