@@ -74,7 +74,8 @@ export const outdoorPaths = {
   S8: { points: [[-471, 417], [-463, 416], [-457, 418], [-452, 424]], width: 2.5, color: brick }, // faculty housing apron
   S9: designSidePath,
   S10: labSidePath,
-  S15: { points: [[-11, 395], [-9, 405], [-8, 417], [-8, 432], [-9, 446]], width: 4.2, color: 0xc2b7a7 },
+  // Follow the CU apron at its junction with the museum paving, clear of the shop's projecting wall.
+  S15: { points: [[-10, 395.4], [-9, 405], [-8, 417], [-8, 432], [-9, 446]], width: 4.2, color: 0xc2b7a7 },
   S16: { points: [[-10, 427], [1, 428], [12, 429], [22, 432]], width: 4.0, color: stone }, // Daniel/Yohan plaza
 } satisfies Record<string, Path>;
 

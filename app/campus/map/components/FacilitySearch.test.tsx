@@ -57,13 +57,17 @@ it.each(["ko", "en"] as const)("distinguishes the west door and the dated direct
   expect(screen.getByText(text.tenantDirectoryAsOf.replace("{date}", "2025-07-16"))).toBeVisible();
 });
 
-it.each(["ko", "en"] as const)("selects the correct floor and facility from a room query in %s", locale => {
+it.each([
+  ["ko", "제1실습관 309호"],
+  ["en", "Practice Center 1 Room 309"],
+  ["ko", "제1실습관 309호실 3층"],
+  ["en", "Room 309 Practice Center 1 3F"],
+] as const)("selects the correct floor and facility in %s for %s", (locale, query) => {
   const onSelect = vi.fn();
   render(<LocaleProvider locale={locale}><FacilitySearch onSelect={onSelect} /></LocaleProvider>);
   const location = buildings.find(b => b.id === "practice-center-1")!;
   const floorIndex = location.floors.findIndex(f => f.floor === 3);
   const facilityIndex = location.floors[floorIndex].facilities.findIndex(f => f.name === "전산교육실 (308~310호)");
-  const query = locale === "ko" ? "제1실습관 309호" : "Practice Center 1 Room 309";
   fireEvent.change(screen.getByRole("textbox"), { target: { value: query } });
   fireEvent.click(screen.getByRole("button", { name: /전산교육실|Computer Training Labs/ }));
   expect(onSelect).toHaveBeenCalledExactlyOnceWith({
