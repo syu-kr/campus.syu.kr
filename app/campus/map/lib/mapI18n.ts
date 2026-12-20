@@ -2,6 +2,18 @@ import type { Dictionary, Locale } from "@/lib/i18n";
 
 type MapDictionary = Dictionary["pages"]["map"];
 
+// Keep these proper names consistent with the 3D entrance labels.
+const englishBuildingNames = new Map([
+  ["paul", "Paul Hall"],
+  ["science-1", "Science Hall 1"],
+  ["science-2", "Science Hall 2"],
+  ["science-3", "Science Hall 3"],
+]);
+
+export function getEnglishBuildingName(id: string, locale: Locale) {
+  return locale === "en" ? englishBuildingNames.get(id) : undefined;
+}
+
 export function formatMapFloor(
   floorNumber: number,
   locale: Locale,

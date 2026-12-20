@@ -49,6 +49,32 @@ it("shows translated result labels with the same building, floor, and facility i
   expect(input).toHaveValue("");
 });
 
+it.each([
+  ["paul", "바울관", "Paul Hall"],
+  ["science-1", "제1과학관", "Science Hall 1"],
+  ["science-2", "제2과학관", "Science Hall 2"],
+  ["science-3", "제3과학관", "Science Hall 3"],
+])("keeps %s in English while translating facilities and preserving Korean search", (id, name, english) => {
+  translated.active = true;
+  const view = render(<LocaleProvider locale="en"><FacilitySearch /></LocaleProvider>);
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: name } });
+  expect(screen.getByRole("heading", { name: english })).toHaveAttribute("lang", "en");
+  expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id }, {});
+
+  const facility = buildings.find(b => b.id === id)!.floors[0].facilities[0];
+  fireEvent.change(input, { target: { value: facility.name } });
+  expect(screen.getByText(english)).toHaveAttribute("lang", "en");
+  expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id }, {
+    "floors.0.facilities.0.name": facility.name,
+  });
+
+  translated.active = false;
+  view.rerender(<LocaleProvider locale="ko"><FacilitySearch /></LocaleProvider>);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: name } });
+  expect(screen.getByRole("heading", { name })).toHaveAttribute("lang", "ko");
+});
+
 it("closes results from the keyboard and keeps the query and input focus", () => {
   const text = getDictionary("ko").pages.map;
   render(<FacilitySearch />);

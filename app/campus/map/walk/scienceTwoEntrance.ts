@@ -86,12 +86,13 @@ export const scienceTwoEntrance = {
     point(south, frontU, -1.02), frontDoor],
 };
 
-const westStart = { ...point(west, 4.65, -1.69), yaw: 0.27, pitch: 0.035 };
-const westDoor = point(west, 1.17, -0.53);
+// Face the glazed door from the apron so straight input clears both porch posts.
+const westDoorU = 1.17, westDoorV = -0.53;
+const westStart = { ...point(west, westDoorU, westDoorV - 4), yaw: westYaw, pitch: 0.035 };
+const westDoor = point(west, westDoorU, westDoorV);
 export const scienceTwoWestEntrance = {
   start: westStart, door: westDoor,
-  approach: [westStart, point(west, 3.44, -2.26), point(west, 1.17, -2.26),
-    point(west, 1.17, -1.52), westDoor],
+  approach: [westStart, point(west, westDoorU, -2.26), point(west, westDoorU, -1.52), westDoor],
 };
 
 // Only the ground-floor west porch is recessed. Preserve its photographed
@@ -420,6 +421,6 @@ export function drawScienceTwoEntrance(mesh: WorldMesh) {
     frontFace(west, mesh, u, u + 0.023, 2.59, 3.29, -1.46, 0x464c4d);
   for (const u of westPosts) mesh.box(west, u, sideTop, -0.94, 0.56, 2.35, 0.56, brick);
   frontFace(west, mesh, -4.39, -0.02, sideTop, 2.60, 0.018, 0x665d50);
-  doors(mesh, west, 1.17, -0.041, sideTop, 2.60);
+  doors(mesh, west, westDoorU, -0.041, sideTop, 2.60);
   doors(mesh, west, -2.99, -0.041, sideTop, 2.28);
 }
