@@ -154,13 +154,32 @@ it.each([
 });
 
 it.each([
-  ["메카트로닉스실험실", "마케트로닉스실험실"],
-  ["전기·전자 기초 실습실", "전기저자기초실습실"],
-  ["컴퓨터 그래픽 디자인실", "컴퓨터크래픽디자인실"],
-  ["식품영양학과 사무실", "식품여양학과 사무실"],
-  ["약제학연구실", "역제학연구실"],
-])("ranks the exact alias %s first and preserves the original row", (query, original) => {
-  expect(searchFacilities(query)[0].facility?.name).toBe(original);
+  ["practice-center-1", 1, "마케트로닉스실험실", "메카트로닉스실험실", "Mechatronics Lab"],
+  ["practice-center-1", 2, "전기저자기초실습실", "전기전자기초실습실", "Basic Electrical and Electronics Lab"],
+  ["design", 1, "컴퓨터크래픽디자인실", "컴퓨터그래픽디자인실", "Computer Graphics Design Lab"],
+  ["science-1", 1, "식품여양학과 사무실", "식품영양학과 사무실(103호)", "Department of Food and Nutrition Office (Room 103)"],
+  ["science-3", 4, "역제학연구실", "약제학연구실", "Pharmaceutics Research Lab"],
+] as const)("preserves the source spelling as a search alias at %s, floor %s", (id, level, original, name, nameEn) => {
+  const result = searchFacilities(original)[0];
+  expect(result).toMatchObject({ building: { id }, floor: { floor: level }, facility: { name, nameEn } });
+  expect(result.facility?.aliases).toContain(original);
+  expect(result.floor?.description).toContain(name);
+  expect(result.floor?.description).not.toContain(original);
+  for (const query of [name, nameEn, `${result.building.name} ${original} ${level}층`]) {
+    expect(searchFacilities(query)[0].facility, query).toBe(result.facility);
+  }
+});
+
+it("keeps partial labels and room 103 scoped to the corresponding directory entry", () => {
+  expect(searchFacilities("전기·전자 기초 실습실")[0].facility?.name).toBe("전기전자기초실습실");
+  expect(searchFacilities("컴퓨터 그래픽 디자인실")[0].facility?.name).toBe("컴퓨터그래픽디자인실");
+  expect(searchFacilities("약제학실")[0].facility?.name).toBe("약제학연구실");
+  const office = searchFacilities("식품영양학과 사무실")[0].facility;
+  for (const query of ["제1과학관 103호실", "제1과학관 식품여양학과 사무실 103호", "Science Hall 1 Room No. 103", "Department of Food and Nutrition Office"]) {
+    expect(searchFacilities(query).map(row => row.facility), query).toEqual([office]);
+  }
+  expect(searchFacilities("식영과 조교실")[0].facility).not.toBe(office);
+  expect(searchFacilities("제1과학관 식영과 조교실 103호")).toEqual([]);
 });
 
 it("ignores punctuation-only input and keeps short codes out of unrelated words", () => {

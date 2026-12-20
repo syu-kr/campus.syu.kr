@@ -11,6 +11,7 @@ it.each([
   ["AI융합교육원", "AI Convergence Education Institute", "paul", 1, 107],
   ["글로컬사회혁신원", "Glocal Social Innovation Institute", "paul", 1, 111],
   ["예비군대대", "Reserve Forces Battalion", "student-association", 2, 208],
+  ["식품영양학과 사무실", "Department of Food and Nutrition Office", "science-1", 1, 103],
   ["이명준홀", "Lee Myeong-jun Hall", "theology", -1, null],
 ] as const)("locates %s by either name without requiring a room number", (ko, en, id, floor, room) => {
   const results = searchFacilities(ko);

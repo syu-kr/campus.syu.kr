@@ -687,13 +687,13 @@
       "floors": [
         {
           "floor": 1,
-          "description": "자동차구조엔진실습실 / 변전실 / 새시다이나모검사실 / 역학실험실 / 마케트로닉스실험실 / 종합제작실 / 차체실습실 / 엔진다이나모실 / CAD, CAM LAB / 메이커스페이스(101호)",
+          "description": "자동차구조엔진실습실 / 변전실 / 새시다이나모검사실 / 역학실험실 / 메카트로닉스실험실 / 종합제작실 / 차체실습실 / 엔진다이나모실 / CAD, CAM LAB / 메이커스페이스(101호)",
           "facilities": [
             { "name": "자동차구조엔진실습실", "nameEn": "Automotive Structure and Engine Lab", "category": "연구" },
             { "name": "변전실", "nameEn": "Electrical Substation", "category": "연구" },
             { "name": "새시다이나모검사실", "nameEn": "Chassis Dynamometer Test Room", "category": "연구" },
             { "name": "역학실험실", "nameEn": "Mechanics Lab", "category": "연구" },
-            { "name": "마케트로닉스실험실", "nameEn": "Mechatronics Lab", "aliases": ["메카트로닉스실험실"], "category": "연구" },
+            { "name": "메카트로닉스실험실", "nameEn": "Mechatronics Lab", "aliases": ["마케트로닉스실험실"], "category": "연구" },
             { "name": "종합제작실", "nameEn": "General Fabrication Workshop", "category": "연구" },
             { "name": "차체실습실", "nameEn": "Auto Body Lab", "category": "연구" },
             { "name": "엔진다이나모실", "nameEn": "Engine Dynamometer Room", "category": "연구" },
@@ -703,11 +703,11 @@
         },
         {
           "floor": 2,
-          "description": "카메카트로닉스학과 사무실 / 피아노실 / 전기저자기초실습실 / 카메카트로닉스응용실습실 / 시설관리팀(205호) / 환경미화팀",
+          "description": "카메카트로닉스학과 사무실 / 피아노실 / 전기전자기초실습실 / 카메카트로닉스응용실습실 / 시설관리팀(205호) / 환경미화팀",
           "facilities": [
             { "name": "카메카트로닉스학과 사무실", "nameEn": "Department of Car Mechatronics Office", "category": "사무" },
             { "name": "피아노실", "nameEn": "Piano Room", "category": "학습" },
-            { "name": "전기저자기초실습실", "nameEn": "Basic Electrical and Electronics Lab", "aliases": ["전기전자기초실습실"], "category": "연구" },
+            { "name": "전기전자기초실습실", "nameEn": "Basic Electrical and Electronics Lab", "aliases": ["전기저자기초실습실"], "category": "연구" },
             { "name": "카메카트로닉스응용실습실", "nameEn": "Applied Car Mechatronics Lab", "category": "연구" },
             { "name": "시설관리팀(205호)", "nameEn": "Facilities Management Team (Room 205)", "aliases": ["영선팀", "Facilities Maintenance Team"], "category": "사무" },
             { "name": "환경미화팀", "nameEn": "Custodial Services Team", "category": "사무" }
@@ -788,7 +788,7 @@
         },
         {
           "floor": 1,
-          "description": "커뮤니케이션디자인학과 사무실(101호) / 건축설계스튜디오 / 포토스튜디오 / 일러스트스튜디오 / 시각디자인작업실 / 컴퓨터크래픽디자인실 / 캐릭터디자인실",
+          "description": "커뮤니케이션디자인학과 사무실(101호) / 건축설계스튜디오 / 포토스튜디오 / 일러스트스튜디오 / 시각디자인작업실 / 컴퓨터그래픽디자인실 / 캐릭터디자인실",
           "facilities": [
             {
               "name": "커뮤니케이션디자인학과 사무실(101호)",
@@ -799,7 +799,7 @@
             { "name": "포토스튜디오", "nameEn": "Photography Studio", "category": "학습" },
             { "name": "일러스트스튜디오", "nameEn": "Illustration Studio", "category": "학습" },
             { "name": "시각디자인작업실", "nameEn": "Visual Design Studio", "category": "학습" },
-            { "name": "컴퓨터크래픽디자인실", "nameEn": "Computer Graphics Design Lab", "aliases": ["컴퓨터그래픽디자인실"], "category": "학습" },
+            { "name": "컴퓨터그래픽디자인실", "nameEn": "Computer Graphics Design Lab", "aliases": ["컴퓨터크래픽디자인실"], "category": "학습" },
             { "name": "캐릭터디자인실", "nameEn": "Character Design Studio", "category": "학습" }
           ]
         },
@@ -1033,12 +1033,12 @@
         },
         {
           "floor": 1,
-          "description": "위드바이오 / 식품영양학과 실험실 / 영양생화학 실험실 / 식품여양학과 사무실 / 식영과 조교실 / 공통실험실",
+          "description": "위드바이오 / 식품영양학과 실험실 / 영양생화학 실험실 / 식품영양학과 사무실(103호) / 식영과 조교실 / 공통실험실",
           "facilities": [
             { "name": "위드바이오", "nameEn": "WithBio", "category": "사무" },
             { "name": "식품영양학과 실험실", "nameEn": "Food and Nutrition Lab", "category": "연구" },
             { "name": "영양생화학 실험실", "nameEn": "Nutritional Biochemistry Lab", "category": "연구" },
-            { "name": "식품여양학과 사무실", "nameEn": "Department of Food and Nutrition Office", "aliases": ["식품영양학과 사무실"], "category": "사무" },
+            { "name": "식품영양학과 사무실(103호)", "nameEn": "Department of Food and Nutrition Office (Room 103)", "aliases": ["식품여양학과 사무실", "식품영양학과 사무실", "Department of Food and Nutrition Office"], "category": "사무" },
             { "name": "식영과 조교실", "nameEn": "Food and Nutrition Teaching Assistants' Office", "category": "사무" },
             { "name": "공통실험실", "nameEn": "Shared Lab", "category": "연구" }
           ]
@@ -1293,10 +1293,10 @@
         },
         {
           "floor": 4,
-          "description": "생화학연구실 / 역제학연구실 / 병태생리학연구실 / 면역학연구실 / 세포배양실 / 실습약국 / 미생물학연구실 / 약품분석화학연구실 / 생물약제학연구실 / 예방약학연구실 / 미생물학대학원연구실",
+          "description": "생화학연구실 / 약제학연구실 / 병태생리학연구실 / 면역학연구실 / 세포배양실 / 실습약국 / 미생물학연구실 / 약품분석화학연구실 / 생물약제학연구실 / 예방약학연구실 / 미생물학대학원연구실",
           "facilities": [
             { "name": "생화학연구실", "nameEn": "Biochemistry Research Lab", "category": "연구" },
-            { "name": "역제학연구실", "nameEn": "Pharmaceutics Research Lab", "aliases": ["약제학연구실"], "category": "연구" },
+            { "name": "약제학연구실", "nameEn": "Pharmaceutics Research Lab", "aliases": ["역제학연구실", "약제학실"], "category": "연구" },
             { "name": "병태생리학연구실", "nameEn": "Pathophysiology Research Lab", "category": "연구" },
             { "name": "면역학연구실", "nameEn": "Immunology Research Lab", "category": "연구" },
             { "name": "세포배양실", "nameEn": "Cell Culture Room", "category": "연구" },
