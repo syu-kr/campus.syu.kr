@@ -18,7 +18,8 @@ export interface Facility {
 }
 
 export interface Floor {
-  floor: number;
+  // Some university notices only identify the basement or the building.
+  floor: number | "basement" | "unassigned";
   description?: string;
   facilities: Facility[];
 }
@@ -37,6 +38,7 @@ export interface Building {
   id: string;
   name: string;
   nameEn?: string;
+  aliases?: string[];
   lat: string | number;
   lng: string | number;
   category: string;
@@ -78,7 +80,8 @@ export function searchFacilities(query: string): Array<{
   // 건물을 먼저 표시하되, 건물명과 같은 시설도 해당 층으로 이동할 수 있게 남긴다.
   buildings.forEach((building) => {
     if (building.name.toLowerCase().includes(queryLower) ||
-        building.nameEn?.toLowerCase().includes(queryLower)) {
+        building.nameEn?.toLowerCase().includes(queryLower) ||
+        building.aliases?.some(alias => alias.toLowerCase().includes(queryLower))) {
       results.push({ building });
     }
   });

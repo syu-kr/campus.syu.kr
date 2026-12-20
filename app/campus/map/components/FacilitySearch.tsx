@@ -159,15 +159,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                             {fixedName ?? translation.text("name", result.building.name)}
                           </h4>
                           <p className="text-xs text-neutral-600 mt-0.5">
-                            {formatMapCountSummary(
-                              result.building.floors.length,
-                              result.building.floors.reduce(
-                                (acc, f) => acc + f.facilities.length,
-                                0,
-                              ),
-                              locale,
-                              text,
-                            )}
+                            {formatMapCountSummary(result.building.floors, locale, text)}
                           </p>
                         </>
                       )}

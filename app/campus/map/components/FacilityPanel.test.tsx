@@ -32,6 +32,20 @@ it.each(data.buildings)("renders $id in both languages without automatic transla
   if (!floors.length) expect(screen.getByText("정보가 없습니다")).toBeVisible();
 });
 
+it.each([
+  ["ko", "지하", "층 미확인", "총 2개 층 · 3개 시설"],
+  ["en", "Basement", "Floor unconfirmed", "Total 2 floors · 3 facilities"],
+] as const)("does not invent a basement number or count an unknown floor in %s", (locale, basement, unassigned, summary) => {
+  const panel = (id: string) => (
+    <LocaleProvider locale={locale}><FacilityPanel key={id} buildingId={id} /></LocaleProvider>
+  );
+  const { rerender } = render(panel("say-annex"));
+  expect(screen.getByRole("button", { name: basement })).toBeVisible();
+  rerender(panel("rodem"));
+  expect(screen.getByRole("button", { name: unassigned })).toBeVisible();
+  expect(screen.getByText(summary)).toBeVisible();
+});
+
 it("keeps automatic translation for unreviewed names and visible floor descriptions only", () => {
   const lookup = vi.spyOn(data, "getBuildingById").mockReturnValue({
     ...data.buildings[0], id: "new", name: "새 건물", nameEn: undefined,
