@@ -34,9 +34,9 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
   const translation = useContentTranslation({ kind: "map", id: building?.id ?? "" }, building ? {
     ...(fixedName ? {} : { name: building.name }),
     ...Object.fromEntries(building.floors.flatMap((floor, floorIndex) => [
-      ...(floor.description ? [[`floors.${floorIndex}.description`, floor.description]] : []),
+      ...(floor.facilities.length === 0 && floor.description ? [[`floors.${floorIndex}.description`, floor.description]] : []),
       ...floor.facilities.flatMap((facility, facilityIndex) => [
-        [`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name],
+        ...(facility.nameEn ? [] : [[`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name]]),
         ...(facility.description ? [[`floors.${floorIndex}.facilities.${facilityIndex}.description`, facility.description]] : []),
       ]),
     ])),
@@ -153,6 +153,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                     </p>
                   ) : (
                     floor.facilities.map((facility, facilityIndex) => {
+                      const fixedFacilityName = locale === "en" ? facility.nameEn : undefined;
                       const isTarget = selectedFacility?.floorIndex === floorIndex
                         && selectedFacility.facilityIndex === facilityIndex;
                       const labelId = `${panelId}-facility-${facilityIndex}`;
@@ -174,8 +175,8 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start gap-2">
-                            <p id={labelId} lang={translation.lang} className="min-w-0 wrap-anywhere font-semibold text-neutral-900 text-sm leading-6">
-                              {translation.text(`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name)}
+                            <p id={labelId} lang={fixedFacilityName ? "en" : translation.lang} className="min-w-0 wrap-anywhere font-semibold text-neutral-900 text-sm leading-6">
+                              {fixedFacilityName ?? translation.text(`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name)}
                             </p>
                             <Badge
                               color={

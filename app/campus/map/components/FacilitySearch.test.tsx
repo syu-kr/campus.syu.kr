@@ -50,11 +50,11 @@ it("shows translated result labels with the same building, floor, and facility i
 });
 
 it.each([
-  ["paul", "바울관", "Paul Hall"],
-  ["science-1", "제1과학관", "Science Hall 1"],
-  ["science-2", "제2과학관", "Science Hall 2"],
-  ["science-3", "제3과학관", "Science Hall 3"],
-])("keeps %s in English while translating facilities and preserving Korean search", (id, name, english) => {
+  ["paul", "바울관", "Paul Hall", ""],
+  ["science-1", "제1과학관", "Science Hall 1", "Food and Nutrition Teaching Kitchen"],
+  ["science-2", "제2과학관", "Science Hall 2", "Animal Resources Program Office (Room 104)"],
+  ["science-3", "제3과학관", "Science Hall 3", "Post Office"],
+])("keeps %s and reviewed facilities in English while preserving Korean search", (id, name, english, label) => {
   translated.active = true;
   const view = render(<LocaleProvider locale="en"><FacilitySearch /></LocaleProvider>);
   const input = screen.getByRole("textbox");
@@ -63,16 +63,30 @@ it.each([
   expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id }, {});
 
   const facility = buildings.find(b => b.id === id)!.floors[0].facilities[0];
+  translated.requests.mockClear();
   fireEvent.change(input, { target: { value: facility.name } });
   expect(screen.getByText(english)).toHaveAttribute("lang", "en");
-  expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id }, {
+  expect(translated.requests).toHaveBeenCalledWith({ kind: "map", id }, label ? {} : {
     "floors.0.facilities.0.name": facility.name,
   });
+  if (label) {
+    expect(screen.getByRole("heading", { name: label })).toHaveAttribute("lang", "en");
+  }
 
   translated.active = false;
   view.rerender(<LocaleProvider locale="ko"><FacilitySearch /></LocaleProvider>);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: name } });
   expect(screen.getByRole("heading", { name })).toHaveAttribute("lang", "ko");
+});
+
+it("selects the original facility by its English name without machine translation", () => {
+  const onSelect = vi.fn();
+  render(<LocaleProvider locale="en"><FacilitySearch onSelect={onSelect} /></LocaleProvider>);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "animal biotechnology program office" } });
+  fireEvent.click(screen.getByRole("button", { name: /Room 209.*Science Hall 2/ }));
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({
+    buildingId: "science-2", facility: { floorIndex: 1, facilityIndex: 6 },
+  });
 });
 
 it("closes results from the keyboard and keeps the query and input focus", () => {

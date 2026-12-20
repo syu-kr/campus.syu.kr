@@ -3,6 +3,7 @@ import buildingData from "../data/buildings.json";
 export interface Facility {
   id: string;
   name: string;
+  nameEn?: string;
   category:
     | "식당"
     | "카페"
@@ -94,6 +95,7 @@ export function searchFacilities(query: string): Array<{
       floor.facilities.forEach((facility) => {
         if (
           facility.name.toLowerCase().includes(queryLower) ||
+          facility.nameEn?.toLowerCase().includes(queryLower) ||
           facility.description?.toLowerCase().includes(queryLower)
         ) {
           results.push({

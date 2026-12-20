@@ -95,12 +95,13 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
             <div className="divide-y">
               {results.map((result) => {
                 const fixedName = getEnglishBuildingName(result.building.id, locale);
+                const fixedFacilityName = locale === "en" ? result.facility?.nameEn : undefined;
                 const floorIndex = result.building.floors.findIndex(floor => floor === result.floor);
                 const facilityIndex = result.floor?.facilities.findIndex(facility => facility === result.facility) ?? -1;
                 const prefix = `floors.${floorIndex}.facilities.${facilityIndex}`;
                 return <PublicContentTranslation key={`${result.building.id}-${floorIndex}-${facilityIndex}`} source={{ kind: "map", id: result.building.id }} content={{
                   ...(fixedName ? {} : { name: result.building.name }),
-                  ...(result.facility?.name ? { [`${prefix}.name`]: result.facility.name } : {}),
+                  ...(result.facility?.name && !fixedFacilityName ? { [`${prefix}.name`]: result.facility.name } : {}),
                   ...(result.facility?.description ? { [`${prefix}.description`]: result.facility.description } : {}),
                 }}>{translation => <button
                   type="button"
@@ -139,8 +140,8 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                     <div className="flex-1 min-w-0">
                       {result.facility ? (
                         <>
-                          <h4 lang={translation.lang} className="font-semibold text-neutral-900 text-sm">
-                            {translation.text(`${prefix}.name`, result.facility.name ?? "")}
+                          <h4 lang={fixedFacilityName ? "en" : translation.lang} className="font-semibold text-neutral-900 text-sm">
+                            {fixedFacilityName ?? translation.text(`${prefix}.name`, result.facility.name ?? "")}
                           </h4>
                           <p className="text-xs text-neutral-600 mt-0.5">
                             <span lang={fixedName ? "en" : translation.lang}>{fixedName ?? translation.text("name", result.building.name)}</span>{" "}
