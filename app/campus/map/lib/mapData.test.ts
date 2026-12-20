@@ -37,6 +37,83 @@ it("does not send museum visitors to the old library location", () => {
   }
 });
 
+it("finds each published room independently in ranges, lists and subrooms", () => {
+  const groups = [
+    ["rodem", "A동 손님방(101~104호)", ["101", "102", "103", "104"]],
+    ["rodem", "A동 손님방(201~204호)", ["201", "202", "203", "204"]],
+    ["salem", "손님방(B104~B106호)", ["B104", "B105", "B106"]],
+    ["zion", "손님방(103~106호)", ["103", "104", "105", "106"]],
+    ["practice-center-1", "전산교육실 (308~310호)", ["308", "309", "310"]],
+    ["practice-center-1", "오픈버스 스튜디오(5010·5014호)", ["5010", "5014"]],
+    ["practice-center-1", "오픈테크트리(5015~5016호)", ["5015", "5016"]],
+    ["food-nutrition-room", "손님방(201~204호)", ["201", "202", "203", "204"]],
+    ["greenhouse", "온실 조교사무실(101-1호)", ["101-1"]],
+  ] as const;
+  for (const [id, name, rooms] of groups) {
+    for (const room of rooms) {
+      for (const query of [room, room + "호", "Room " + room]) {
+        const hits = searchFacilities(query).filter(r => r.building.id === id && r.facility?.name === name);
+        expect(hits, query).toHaveLength(1);
+      }
+    }
+  }
+  expect(searchFacilities("5011호").map(r => r.facility?.name)).toEqual(["(주)신잼과학(5011호)"]);
+  expect(searchFacilities("온실 101호")).toEqual([]);
+  expect(searchFacilities("온실 1011호")).toEqual([]);
+  expect(searchFacilities("살렘관 105호")).toEqual([]);
+});
+
+it.each([
+  ["제1실습관 401호", "컴퓨터공학부 사무실(401호)"],
+  ["제1실습관 401호 컴퓨터공학부", "컴퓨터공학부 사무실(401호)"],
+  ["제1실습관 컴퓨터공학부", "컴퓨터공학부 사무실(401호)"],
+  ["Practice Center 1 4F Room 401", "컴퓨터공학부 사무실(401호)"],
+  ["IRB 402호", "생명윤리위원회(IRB, 402호)"],
+  ["백주년기념관 IRB 402호", "생명윤리위원회(IRB, 402호)"],
+  ["Centennial Hall IRB 402", "생명윤리위원회(IRB, 402호)"],
+  ["Room 401 Practice Building 1", "컴퓨터공학부 사무실(401호)"],
+  ["제１실습관３층３０９호", "전산교육실 (308~310호)"],
+  ["창업보육센터 오픈버스 5014호", "오픈버스 스튜디오(5010·5014호)"],
+  ["학생회관 1층 CU", "매점(CU편의점)"],
+  ["Salem Hall B1 Room B105", "손님방(B104~B106호)"],
+  ["살렘관 지하 1층 손님방", "손님방(B104~B106호)"],
+  ["식영관 203호", "손님방(201~204호)"],
+  ["제1과학관 204호", "화학생명과학과 사무실(204호)"],
+  ["제2과학관 407호", "생명과학과 사무실(407호)"],
+  ["제1실습관 405호", "빅데이터클라우드공학과 조교실(405호)"],
+  ["창조과학실", "박물관 - 특별전시실"],
+])("resolves %s to the original facility row", (query, name) => {
+  expect(searchFacilities(query).map(r => r.facility?.name)).toEqual([name]);
+});
+
+it("requires all location filters to match without guessing a room or floor", () => {
+  expect(searchFacilities("제1실습관 2층 309호")).toEqual([]);
+  expect(searchFacilities("에덴관 1층 독서실")).toEqual([]);
+  expect(searchFacilities("제1실습관 405호 컴퓨터공학부")).toEqual([]);
+  expect(searchFacilities("제1과학관 407호")).toEqual([]);
+  expect(searchFacilities("바울관 201호")).toHaveLength(2);
+  expect(searchFacilities("Room 401").map(r => r.building.id)).toEqual(["baekjuyeon", "practice-center-1"]);
+  expect(new Set(searchFacilities("여학생생활관 2층").map(r => r.building.id))).toEqual(new Set(["eden", "beniuel"]));
+});
+
+it("keeps compound searches on the same bilingual directory row", () => {
+  for (const building of buildings) {
+    for (const floor of building.floors) {
+      const n = floor.floor;
+      for (const facility of floor.facilities) {
+        for (const [title, level, label] of [
+          [building.name, typeof n === "number" ? (n < 0 ? "지하" : "") + Math.abs(n) + "층" : "", facility.name],
+          [building.nameEn, typeof n === "number" ? (n < 0 ? "B" + -n : n + "F") : "", facility.nameEn],
+        ]) {
+          for (const query of new Set([[title, label].join(" "), [title, level, label].filter(Boolean).join(" ")])) {
+            expect(searchFacilities(query).some(r => r.facility === facility), query).toBe(true);
+          }
+        }
+      }
+    }
+  }
+});
+
 it.each([
   ["  제 １ 실습관 ", "practice-center-1"],
   ["practice-building 1", "practice-center-1"],
@@ -82,7 +159,7 @@ it("keeps the full bilingual directory searchable by building, floor and exact f
   expect(buildings).toHaveLength(40);
   expect(floors.filter(f => f.floor !== "unassigned")).toHaveLength(134);
   expect(floors.filter(f => !f.facilities.length)).toHaveLength(0);
-  expect(floors.flatMap(f => f.facilities)).toHaveLength(496);
+  expect(floors.flatMap(f => f.facilities)).toHaveLength(498);
   expect(floors.filter(f => f.floor === "unassigned").flatMap(f => f.facilities)).toHaveLength(9);
   expect(buildings.filter(b => !b.floors.length).map(b => b.id)).toEqual([
     "foreign-professor-residence", "childcare-arum", "childcare-daeum",

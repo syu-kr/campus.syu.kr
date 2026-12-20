@@ -3,6 +3,7 @@ import { designSidePath } from "./designEntrance";
 import { paulNorthFrame } from "./paulNorthEntrance";
 import { complexSunkenOpening } from "./complexSunkenEntrance";
 import { pavedWalk } from "./pavedWalk";
+import { gardenApproach, gardenBand, gardenCenter, gardenPaving } from "./churchPenielLandscape";
 import type { WorldPoint } from "./campusWorld";
 import geography from "./campus-geometry.json";
 import { distanceToEdge, insideRing } from "./groundMovement";
@@ -61,8 +62,10 @@ export const outdoorPaths = {
     const [x,,z] = paulNorthFrame(u, 0, -9.29);
     return [x,z] as XZ;
   }), width: 1.68, color: 0xa9a49a },
-  S3: { points: [[-397, 597], [-380, 599], [-370.5, 599], [-353, 607]], width: 3.2, color: brick },
-  S4: { points: [[-374, 609], [-370.5, 599], [-365, 587]], width: 2.8, color: brick },
+  S3: { points: [[-397, 597], [-380, 599], gardenApproach(2), gardenApproach(0), [-364, 602], [-353, 607]], width: 3.2, color: brick },
+  // Round the western end of the church lawn, outside the blue parking bay.
+  S4: { points: [[-374, 609], gardenApproach(1), gardenApproach(3), [-372.4, 590.25],
+    [-371.1, 588.55], [-368.1, 587.1], [-365, 587]], width: 2.8, color: brick },
   S5: { points: [[-58, 545], [-62, 552], [-65, 562], [-68, 577]], width: 2.7, color: stone },
   S6: { points: [[-59.5, 545], [-49.5, 546.7], [-12.33, 561.07]], width: 2.6, color: brick },
   // Track side of the three trunks, south of the parking row (June 2026, 1212020743).
@@ -273,9 +276,13 @@ function pavers(mesh: WorldMesh) {
   const lip = local(parking, Math.atan2(parking[0] - bend[0], parking[1] - bend[1]));
   rect(mesh, lip, 0, -0.13, rotaryParkWalk.width, 0.25, 0.051, 0xb9b4a8);
   drawPlazaPaving(mesh);
-  const court = local([-370.5, 599.7]);
-  for (const r of [5.4, 3.85, 2.25]) ring(mesh, court, r, r - 0.33, 0.067, 0xddc4a8);
-  disk(mesh, court, 0, 0, 1.84, 0.071, 0x87a06e);
+  // The rest of the court is covered by the brick paving and raised beds.
+  const { outer, inner, height } = gardenBand;
+  const band = (p: WorldPoint): Vertex => [p.x, height, p.z];
+  for (let i = 0; i < outer.length; i++) {
+    const j = (i + 1) % outer.length;
+    mesh.quad(band(inner[i]), band(inner[j]), band(outer[j]), band(outer[i]), 0xddc4a8);
+  }
   for (const crossing of crossings) {
     const at = local(crossing.at, crossing.yaw);
     const step = crossing.bars ? crossing.length / crossing.bars : 0.88;
@@ -369,6 +376,10 @@ function paulStairwell(mesh: WorldMesh) {
 
 // The walk remains outdoors. Smooth each staircase for the camera while the mesh keeps individual treads.
 export function outdoorSurfaceHeight(x: number, z: number) {
+  if (Math.abs(x - gardenCenter.x) < 5.5 && Math.abs(z - gardenCenter.z) < 5.5) {
+    if (insideRing(x, z, gardenPaving.points)) return gardenPaving.height;
+    if (insideRing(x, z, gardenBand.outer) && !insideRing(x, z, gardenBand.inner)) return gardenBand.height;
+  }
   if (x > -14 && x < -4 && z > 432 && z < 438 && insideRing(x, z, deckFootprint)) return 0.071;
   if (x > -18 && x < 0 && z > 416 && z < 436 && insideRing(x, z, terraceFloor)) return 0.054;
   if (x >= -60 && x <= 40 && z >= 363 && z <= 392) {

@@ -185,7 +185,9 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                         role={isTarget ? "group" : undefined}
                         aria-labelledby={isTarget ? labelId : undefined}
                         aria-describedby={isTarget ? descriptions.join(" ") : undefined}
-                        className="flex items-start gap-3 scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height)+12px)] focus-visible:outline-2 focus-visible:outline-primary-600"
+                        className={`flex items-start gap-3 scroll-mt-24 scroll-mb-[calc(var(--bottom-nav-height)+12px)] focus-visible:outline-2 focus-visible:outline-primary-600 ${
+                          isTarget ? "-mx-2 rounded-md border-l-4 border-primary-600 bg-primary-50 py-1 pr-2 pl-1" : ""
+                        }`}
                       >
                         <div
                           className="w-3 h-3 rounded-full flex-shrink-0 mt-1.5"

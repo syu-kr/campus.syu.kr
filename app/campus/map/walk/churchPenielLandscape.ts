@@ -17,18 +17,34 @@ const churchLawn = ring([
   [-369.07, 591.59], [-370.76, 590.36],
 ]);
 const lawnCenter = point(-364.18, 591.96);
-const gardenCenter = point(-370.5, 599.7);
+export const gardenCenter = point(-370.5, 599.7);
 const emergency = point(-358.71, 592.20);
 const emergencyYaw = 0.24;
 const emergencyAt = frame(emergency.x, emergency.z, emergencyYaw);
 
-const gardenWedges = Array.from({ length: 4 }, (_, quarter) => {
-  const angle = quarter * Math.PI / 2 - 0.23;
+// Use the actual brick edges, not the whole circle, as barriers. The four
+// paved gaps and the centre stay open to pedestrians (Kakao 1212020538).
+const approachAngle = -0.23;
+export const gardenBedFootprints = Array.from({ length: 4 }, (_, quarter) => {
+  const angle = quarter * Math.PI / 2 + approachAngle;
   const radial = (radius: number, offset: number) =>
     point(gardenCenter.x + radius * Math.cos(angle + offset), gardenCenter.z + radius * Math.sin(angle + offset));
   const arc = Array.from({ length: 6 }, (_, i) => radial(3.73, 0.174 + i * (Math.PI / 2 - 0.348) / 5));
-  return [radial(0.91, Math.PI / 4), ...arc];
+  return { points: [radial(0.91, Math.PI / 4), ...arc] };
 });
+
+// Waypoints on the paved apron just outside the 3.73 m planting radius.
+export function gardenApproach(quarter: number): Xz {
+  const angle = quarter * Math.PI / 2 + approachAngle;
+  return [gardenCenter.x + 4.6 * Math.cos(angle), gardenCenter.z + 4.6 * Math.sin(angle)];
+}
+
+export const gardenPaving = { points: ellipse(gardenCenter, 4.16, 4.16, 24), height: 0.077 };
+export const gardenBand = {
+  outer: ellipse(gardenCenter, 5.4, 5.4, 42),
+  inner: ellipse(gardenCenter, 5.07, 5.07, 42),
+  height: 0.067,
+};
 
 // The Peniel lane has a continuous low planting edge, interrupted by the
 // large trunks. Its northern pine stands in a small rock ring in the paving.
@@ -109,8 +125,8 @@ function drawChurchGarden(mesh: WorldMesh) {
   rim(mesh, churchLawn, lawnCenter, 0.955, 0.166, 0x91aa52, 0x9f9f94, 0xc3c0ac, 0.045);
 
   mesh.batch("solid", gardenCenter);
-  mesh.floor(ellipse(gardenCenter, 4.16, 4.16, 24), 0.077, 0xc39678);
-  for (const [i, wedge] of gardenWedges.entries()) {
+  mesh.floor(gardenPaving.points, gardenPaving.height, 0xc39678);
+  for (const [i, { points: wedge }] of gardenBedFootprints.entries()) {
     const center = point(wedge.reduce((sum, p) => sum + p.x, 0) / wedge.length,
       wedge.reduce((sum, p) => sum + p.z, 0) / wedge.length);
     rim(mesh, wedge, center, 0.90, 0.231, i % 2 ? 0x98aa6a : 0x8da559, 0x9f8163, 0xc2a681, 0.078);
