@@ -70,7 +70,7 @@ it.each(["ko", "en"] as const)("uses the searched facility entrance until a new 
     ["운화옥산 세미나실", "Unhwa Oksan", "scienceTwoAnnex"],
     ["스튜디오", "Studio", "scienceTwoAnnex"],
     ["이명준홀", "Lee Myeong-jun Hall", "theologyBasement"],
-    ["주차장", "Parking Garage", "scienceThree"],
+    ["주차장", "Parking Garage", "scienceThreeParking"],
     ["다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking"],
     ["다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking", 1],
     ["SU 라운지", "su lounge", "studentLounge"],

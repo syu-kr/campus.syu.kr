@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "@/app/components/Button";
 import { Icon } from "@/app/components/Icon";
 import { useDictionary, useLocale } from "@/app/components/LocaleContext";
@@ -15,21 +15,8 @@ import { WalkMinimap } from "./WalkMinimap";
 import { directories, mainStops, outdoorStops, referenceView } from "./stops";
 import styles from "./walk.module.css";
 
-const FacilityPanel = dynamic(() => import("../components/FacilityPanel").then(module => module.FacilityPanel));
+const LandmarkDirectory = dynamic(() => import("./LandmarkDirectory"));
 const directions = ["forward", "backward", "stepLeft", "stepRight", "turnLeft", "turnRight"] as const;
-const LandmarkDirectory = memo(function LandmarkDirectory({ place, buildingId }: { place: Destination; buildingId: string }) {
-  const text = useDictionary().pages.map.walk;
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mt-4">
-      <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="building" size={18} />
-        {text[place]} · {text.facilities}
-      </Button>
-      {open && <div className="mt-3"><FacilityPanel buildingId={buildingId} /></div>}
-    </div>
-  );
-});
 
 type Visit = Pick<WalkPosition, "near" | "visited">;
 

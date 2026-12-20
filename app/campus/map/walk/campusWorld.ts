@@ -171,6 +171,19 @@ export const landmarks = {
   artDesignEast: artDesignEastEntrance.door, artDesignWest: artDesignWestEntrance.door,
   john: frontages.john.stop, museum: museumEntrance.door,
   basketball: frontages.basketball.stop, futsal: futsalEntrance.landing,
+  // Public viewing points on the tested paths, not entrances to restricted areas.
+  studentTennisEdge: { x: 8.7, z: 606.3 },
+  lakePavilion: { x: -769.97, z: 329.96 },
+  libraryParking: { x: -111.44, z: 573.70 },
+  musicParking: { x: -255.1, z: 606.5 },
+  sportsParking: { x: -47, z: 364.75 },
+  scienceThreeParking: { x: 90.45, z: 440.32 },
+  samuelGrove: { x: -274.52, z: 490.44 },
+  samuelSayPath: { x: -289.08, z: 539.71 },
+  libraryDiagonal: { x: -26.05, z: 512.70 },
+  designPath: { x: -118.4, z: 648 },
+  labPath: { x: -108.4, z: 689.17 },
+  danielPlaza: { x: 1, z: 428 },
 } satisfies Record<string, WorldPoint>;
 
 const views = {
@@ -245,6 +258,20 @@ const views = {
   artDesignEast: artDesignEastEntrance.start, artDesignWest: artDesignWestEntrance.start,
   john: frontages.john.start, museum: museumEntrance.start,
   basketball: frontages.basketball.start, futsal: futsalEntrance.start,
+  // Student court west lane, west pavilion approach and parking aisles R19/R27/S7/968368430.
+  studentTennisEdge: facing({ x: 7.7, z: 601.2 }, landmarks.studentTennisEdge, -0.06),
+  lakePavilion: facing({ x: -773.6, z: 327.9 }, landmarks.lakePavilion, -0.04),
+  libraryParking: facing({ x: -122.5, z: 569.7 }, landmarks.libraryParking, -0.10),
+  musicParking: facing({ x: -264.83, z: 605.09 }, landmarks.musicParking, -0.12),
+  sportsParking: facing({ x: -54, z: 365.65 }, landmarks.sportsParking, -0.08),
+  scienceThreeParking: facing({ x: 82.82, z: 434.81 }, landmarks.scienceThreeParking, -0.08),
+  // Samuel grove, SAY link, library paving and shortcut survey segments S9, S10, S16.
+  samuelGrove: facing({ x: -285.96, z: 499.02 }, landmarks.samuelGrove, -0.04),
+  samuelSayPath: facing({ x: -286.48, z: 531.71 }, landmarks.samuelSayPath, -0.06),
+  libraryDiagonal: facing({ x: -37.15, z: 508.58 }, landmarks.libraryDiagonal, -0.045),
+  designPath: facing({ x: -130, z: 646 }, landmarks.designPath, -0.06),
+  labPath: facing({ x: -96.46, z: 690.95 }, landmarks.labPath, -0.06),
+  danielPlaza: facing({ x: -10, z: 427 }, landmarks.danielPlaza, -0.04),
 };
 
 export function startingView(place?: Destination) {

@@ -1392,7 +1392,7 @@ export const enDictionary = {
       map: {
         title: "Campus Map",
         description:
-          "Find buildings and facilities across the Sahmyook University campus",
+          "Find buildings and facilities or start a 3D walk at an outdoor location.",
         metaDescription:
           "Explore the Sahmyook University campus map and building facilities.",
         walk: {
@@ -1473,6 +1473,18 @@ export const enDictionary = {
           artDesignWest: "Art and Design Hall Southwest Entrance",
           john: "Path by John Hall",
           museum: "Museum Visitor Entrance",
+          studentTennisEdge: "Student Tennis Courts West Lane",
+          lakePavilion: "James Lake West Pavilion",
+          libraryParking: "Central Library North Parking",
+          musicParking: "Music Hall North Parking",
+          sportsParking: "Parking across from the Sports Center",
+          scienceThreeParking: "Science Hall 3 Parking Entrance",
+          samuelGrove: "Samuel Hall Woodland Path",
+          samuelSayPath: "Samuel Hall–SAY Walkway",
+          libraryDiagonal: "Central Library–Roundabout Walkway",
+          designPath: "Design Hall West Shortcut",
+          labPath: "Animal Laboratory Side Path",
+          danielPlaza: "Daniel and John Halls Plaza",
           moreStops: "More destinations",
           campusVr: "University VR tours",
           sources: "Street views and map sources",
@@ -1504,11 +1516,15 @@ export const enDictionary = {
           viewport: "3D walking view",
           current: "Current stop",
           facilities: "View floor directory",
+          buildingGuide: "View building information",
           retry: "Retry 3D view",
         },
         search: "Search",
-        searchPlaceholder:
-          "Search building or facility names (Korean names supported)",
+        searchPlaceholder: "Search buildings, facilities, outdoor places",
+        locationNotes: {
+          postOffice: "The university’s post office page and English map list B1. The facilities overview lists 1F.",
+          salemGuests: "The university’s accommodation guide lists B1. The booking site lists 1F. Check the room number on your reservation.",
+        },
         clearSearch: "Clear search query",
         noResults: "No results found.",
         enterQuery: "Enter a search query.",
