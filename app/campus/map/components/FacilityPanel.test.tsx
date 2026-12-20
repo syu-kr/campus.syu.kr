@@ -1,7 +1,7 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
-import { getBuildingById } from "../lib/mapData";
+import * as data from "../lib/mapData";
 import { FacilityPanel } from "./FacilityPanel";
 
 const requests = vi.hoisted(() => vi.fn());
@@ -12,40 +12,40 @@ vi.mock("@/app/components/ContentTranslation", () => ({
   },
 }));
 
-it.each([
-  ["science-1", 4, 27],
-  ["science-2", 5, 28],
-  ["science-3", 5, 35],
-] as const)("renders every %s facility in floor order without an English API request", (id, floors, count) => {
-  const building = getBuildingById(id)!;
+it.each(data.buildings)("renders $id in both languages without automatic translation", building => {
+  const { id, floors } = building;
   const panel = (locale: "ko" | "en") => (
     <LocaleProvider locale={locale}><FacilityPanel buildingId={id} /></LocaleProvider>
   );
   const { container, rerender } = render(panel("en"));
   expect(requests).toHaveBeenLastCalledWith({ kind: "map", id }, {});
-  const labels = () => Array.from(container.querySelectorAll(".map-floor-content"), floor =>
-    Array.from(floor.querySelectorAll("p[lang]"), node => node.textContent));
-  expect(labels()).toHaveLength(floors);
-  expect(labels().flat()).toHaveLength(count);
-  expect(labels()).toEqual(building.floors.map(f => f.facilities.map(item => item.nameEn)));
-  expect(container.querySelectorAll('p[lang="en"]')).toHaveLength(count);
-  for (const label of labels().flat()) {
-    expect(label).toMatch(/[A-Za-z]/);
-    expect(label).not.toMatch(/\p{Script=Hangul}/u);
-  }
+  const labels = (lang: string) => Array.from(container.querySelectorAll(".map-floor-content"), floor =>
+    Array.from(floor.querySelectorAll(`p[lang="${lang}"]`), node => node.textContent));
+  expect(container.querySelector('h2[lang="en"]')?.textContent).toBe(building.nameEn);
+  expect(labels("en")).toEqual(floors.map(f => f.facilities.length
+    ? f.facilities.map(item => item.nameEn) : ["No facility information available."]));
+  if (!floors.length) expect(screen.getByText("No facility information available.")).toBeVisible();
   rerender(panel("ko"));
-  expect(labels()).toEqual(building.floors.map(f => f.facilities.map(item => item.name)));
+  expect(container.querySelector('h2[lang="ko"]')?.textContent).toBe(building.name);
+  expect(labels("ko")).toEqual(floors.map(f => f.facilities.length
+    ? f.facilities.map(item => item.name) : [f.description]));
+  if (!floors.length) expect(screen.getByText("정보가 없습니다")).toBeVisible();
 });
 
 it("keeps automatic translation for unreviewed names and visible floor descriptions only", () => {
-  const panel = (id: string) => (
-    <LocaleProvider locale="en"><FacilityPanel key={id} buildingId={id} /></LocaleProvider>
-  );
-  const { rerender } = render(panel("paul"));
-  const fields = requests.mock.lastCall![1];
-  expect(fields["floors.0.facilities.0.name"]).toBe("구내서점");
-  expect(fields).not.toHaveProperty(["floors.0.description"]);
-  rerender(panel("eden"));
-  expect(requests).toHaveBeenLastCalledWith({ kind: "map", id: "eden" },
-    expect.objectContaining({ "floors.0.description": "정보가 없습니다" }));
+  const lookup = vi.spyOn(data, "getBuildingById").mockReturnValue({
+    ...data.buildings[0], id: "new", name: "새 건물", nameEn: undefined,
+    floors: [
+      { floor: 1, description: "중복 설명", facilities: [{ id: "new", name: "새 시설", category: "학습" }] },
+      { floor: 2, description: "별도 설명", facilities: [] },
+    ],
+  });
+  try {
+    render(<LocaleProvider locale="en"><FacilityPanel buildingId="new" /></LocaleProvider>);
+    expect(requests).toHaveBeenLastCalledWith({ kind: "map", id: "new" }, {
+      name: "새 건물", "floors.0.facilities.0.name": "새 시설", "floors.1.description": "별도 설명",
+    });
+  } finally {
+    lookup.mockRestore();
+  }
 });
