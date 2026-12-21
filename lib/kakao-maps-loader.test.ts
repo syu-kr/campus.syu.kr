@@ -40,6 +40,56 @@ it("allows the core map script its own load window and skips the unused services
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it("retries the core after the SDK has shared a stalled maps object with daum", async () => {
+  const { loadKakaoMapsSdk } = await import("./kakao-maps-loader");
+  const core = document.createElement("script");
+  core.src = "https://t1.daumcdn.net/mapjsapi/js/main/4.5.34/kakao.js";
+  const stalled = { load: () => document.head.appendChild(core) } as unknown as KakaoMapsNamespace;
+  const kakao = { maps: stalled, other: true };
+  const daum = { maps: stalled, other: true };
+  vi.stubGlobal("daum", daum);
+  try {
+    const first = loadKakaoMapsSdk();
+    window.kakao = kakao;
+    document.getElementById("kakao-maps-sdk")!.dispatchEvent(new Event("load"));
+    core.dispatchEvent(new Event("error"));
+    expect.soft(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(10_001);
+    expect(await first).toBe(false);
+    expect.soft(core.isConnected).toBe(false);
+    const retry = loadKakaoMapsSdk();
+    expect(loadKakaoMapsSdk()).toBe(retry);
+    expect(window.kakao).toBe(kakao);
+    expect(kakao.maps).toBeUndefined();
+    expect(daum.maps).toBeUndefined();
+    expect(daum.other && kakao.other).toBe(true);
+    mockKakaoMaps();
+    document.getElementById("kakao-maps-sdk")!.dispatchEvent(new Event("load"));
+    expect(await retry).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    core.remove();
+  }
+});
+
+it("discards only the timed-out core and preserves a different maps instance", async () => {
+  const { loadKakaoMapsSdk } = await import("./kakao-maps-loader");
+  const first = loadKakaoMapsSdk();
+  const stalled = { load: vi.fn() } as unknown as KakaoMapsNamespace;
+  const other = { load: vi.fn() } as unknown as KakaoMapsNamespace;
+  window.kakao = { maps: stalled };
+  vi.stubGlobal("daum", { maps: other });
+  document.getElementById("kakao-maps-sdk")!.dispatchEvent(new Event("load"));
+  await vi.advanceTimersByTimeAsync(10_001);
+  expect(await first).toBe(false);
+  const retry = loadKakaoMapsSdk();
+  expect(window.kakao.maps).not.toBe(stalled);
+  expect(Reflect.get(window, "daum").maps).toBe(other);
+  mockKakaoMaps();
+  document.getElementById("kakao-maps-sdk")!.dispatchEvent(new Event("load"));
+  expect(await retry).toBe(true);
+});
+
 it("does not let a late SDK callback clear a retry or schedule more polls", async () => {
   const { loadKakaoMapsSdk } = await import("./kakao-maps-loader");
   let late!: () => void;
