@@ -8,6 +8,7 @@ it.each([
   ["솔로몬 광장", "solomon"], ["셔틀 버스", "shuttle"], ["후문", "eastGate"], ["East-GATE", "eastGate"],
   ["제명호 산책로", "lake"], ["Main Gate", "gate"], ["운동장", "futsal"], ["SAY 지름길", "samuelSayPath"],
   ["제３과학관 주차장", "scienceThreeParking"], ["Lake Pavilion", "lakePavilion"],
+  ["３과학관 주차장", "scienceThreeParking"], ["1과학관 안뜰", "scienceOneCourtyard"],
 ])("finds the outdoor alias %s before partial matches", (query, place) => {
   expect(searchWalkPlaces(query).exact).toEqual([place]);
 });
@@ -67,6 +68,22 @@ it("finds each published room independently in ranges, lists and subrooms", () =
 
 it.each([
   ["제1실습관 401호", "컴퓨터공학부 사무실(401호)"],
+  ["1실습관 401호", "컴퓨터공학부 사무실(401호)"],
+  ["1실습관 401 - 4층", "컴퓨터공학부 사무실(401호)"],
+  ["Practice Center 1 Room 401 – 4 F", "컴퓨터공학부 사무실(401호)"],
+  ["103호 1과학관", "식품영양학과 사무실(103호)"],
+  ["2과학관 407호", "생명과학과 사무실(407호)"],
+  ["3과학관 우체국", "우체국"],
+  ["3과학관 B 1층 우체국", "우체국"],
+  ["Science Hall 3 B 1 F Post Office", "우체국"],
+  ["Practice Center 1 Floor 4 Room 401", "컴퓨터공학부 사무실(401호)"],
+  ["4th Floor Practice Center 1 Rm. 401", "컴퓨터공학부 사무실(401호)"],
+  ["4th Floor 1실습관 Rm. 401", "컴퓨터공학부 사무실(401호)"],
+  ["1st Floor 1과학관 103호", "식품영양학과 사무실(103호)"],
+  ["살렘관 B 105호 B1층", "손님방(B104~B106호)"],
+  ["Salem Hall RoomB105 B 1F", "손님방(B104~B106호)"],
+  ["온실 101 - 1호", "온실 조교사무실(101-1호)"],
+  ["Greenhouse Room 101–1", "온실 조교사무실(101-1호)"],
   ["제1실습관 401호 컴퓨터공학부", "컴퓨터공학부 사무실(401호)"],
   ["컴퓨터공학부 제1실습관 401호", "컴퓨터공학부 사무실(401호)"],
   ["제1실습관 401호 4층", "컴퓨터공학부 사무실(401호)"],
@@ -106,10 +123,43 @@ it.each([
   expect(searchFacilities(query).map(r => r.facility?.name)).toEqual([name]);
 });
 
+it("matches abbreviated building names on either side of the facility name", () => {
+  const numbered = buildings.filter(b => /^제\d/.test(b.name));
+  expect(numbered).toHaveLength(4);
+  for (const building of numbered) {
+    const short = building.name.split("/")[0].slice(1);
+    for (const floor of building.floors) {
+      for (const item of floor.facilities) {
+        for (const query of [`${short} ${item.name}`, `${item.name} ${short}`]) {
+          expect(searchFacilities(query).some(r => r.facility === item), query).toBe(true);
+        }
+      }
+    }
+  }
+});
+
+it("keeps basement and above-ground floor searches separate across spellings", () => {
+  for (const building of buildings) {
+    for (const floor of building.floors) {
+      if (typeof floor.floor !== "number") continue;
+      const n = Math.abs(floor.floor);
+      const forms = floor.floor < 0
+        ? [`B${n}층`, `B ${n}층`, `B ${n}F`, `B ${n} F`, `Floor B${n}`]
+        : [`${n} F`, `Floor ${n}`];
+      for (const form of forms) {
+        const query = `${building.name} ${form}`;
+        expect(searchFacilities(query).map(r => r.facility), query).toEqual(floor.facilities);
+      }
+    }
+  }
+});
+
 it("requires all location filters to match without guessing a room or floor", () => {
   expect(searchFacilities("제1실습관 2층 309호")).toEqual([]);
   for (const term of ["SAY 별동 지하 1층", "SAY Annex B1", "SAY Annex 1F", "SAY 별동 101호실",
-    "살렘관 105호실 지하", "온실 101호실", "제1실습관 309호실 2층", "Room 401 Practice Center 1 3F"]) {
+    "살렘관 105호실 지하", "온실 101호실", "제1실습관 309호실 2층", "Room 401 Practice Center 1 3F",
+    "SAY 별동 B 1층", "SAY Annex Floor B1", "2과학관 103호", "1실습관 401호 3 F", "온실 101–2호",
+    "살렘관 B 105호 1 F", "3과학관 B2층 우체국"]) {
     expect(searchFacilities(term), term).toEqual([]);
   }
   expect(searchFacilities("에덴관 1층 독서실")).toEqual([]);

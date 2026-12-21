@@ -101,6 +101,10 @@ function normalizeMapQuery(value: string) {
   return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
+function numberedTitleKeys(key: string) {
+  return /^제\d/.test(key) ? [key, key.slice(1)] : [key];
+}
+
 // Use the same labels as the walk. The main gate is the default camera, not a destination.
 type WalkPlace = Destination | "gate";
 const outdoorAliases: Partial<Record<WalkPlace, string[]>> = {
@@ -149,7 +153,8 @@ const walkIndex = (["gate", ...destinations] as const).map(place => {
   const building = buildingId && walkFromBuilding(buildingId) === place ? getBuildingById(buildingId) : undefined;
   // Avoid duplicating the normal pin result for a building's own name.
   const titles = building ? [building.name, building.nameEn ?? ""].map(normalizeMapQuery) : [];
-  const keys = names.map(normalizeMapQuery).filter(key => !titles.some(title => title.startsWith(key)));
+  const keys = names.map(normalizeMapQuery).filter(key => !titles.some(title => title.startsWith(key)))
+    .flatMap(numberedTitleKeys);
   return { place, names: keys, outdoor: !!outdoor };
 });
 
@@ -183,7 +188,8 @@ function listedRooms(name: string): string[] {
 const buildingsByTitle = new Map<string, Set<Building>>();
 for (const building of buildings) {
   const titles = [building.name, building.nameEn ?? "", ...(building.aliases ?? [])];
-  const keys = titles.flatMap(title => [title, ...title.split(/[()/]/)]).map(normalizeMapQuery);
+  const keys = titles.flatMap(title => [title, ...title.split(/[()/]/)]).map(normalizeMapQuery)
+    .flatMap(numberedTitleKeys);
   for (const key of keys) {
     if (key.length < 2) continue;
     const matches = buildingsByTitle.get(key) ?? new Set<Building>();
@@ -196,8 +202,17 @@ const buildingKeys = [...buildingsByTitle.keys()].sort((a, b) => b.length - a.le
 function facilityQuery(query: string) {
   // Parse before removing spaces: "401 4F" is not room 4014, and the B in IRB 402
   // belongs to the name. Keep the hyphen in 101-1 but not in a building alias.
-  const text = query.normalize("NFKC").toLowerCase().replace(/(?<!\d)-|-(?!\d)|[^\p{L}\p{N}-]+/gu, " ");
-  const level = /지하\s*\d\s*층|(?<![a-z])b\df?(?!\d)|(?<![\d-])\d(?:\s*층|f(?![a-z]))|지하\s*층?|basement/.exec(text);
+  const text = query.normalize("NFKC").toLowerCase()
+    .replace(/(?<=\d{3})\s*[\p{Pd}−]\s*(?=\d)/gu, "-")
+    .replace(/-(?=\d\s*(?:층|f(?![a-z])))/g, " ") // Room 401 - 4F
+    .replace(/(?<!\d)-|-(?!\d)|[^\p{L}\p{N}-]+/gu, " ")
+    .replace(/(?<![a-z])(?:room|rm)(?:\s*no)?(?=b\s*\d{3})/g, "$& ")
+    .replace(/(?<![a-z])b\s+(?=\d)/g, "b")
+    // Consume "4th Floor" before "Floor 1" in "4th Floor 1실습관".
+    .replace(/(?<![\d-])(\d)(?:st|nd|rd|th)\s+floor\b/g, "$1층")
+    .replace(/(?<![a-z])floor\s*(b?\d)(?!\d)/g, "$1층");
+  // A one-digit B level must consume the suffix too. B105 is a room.
+  const level = /지하\s*\d\s*층|(?<![a-z])b\d(?!\d)(?:\s*(?:층|f(?![a-z])))?|(?<![\d-])\d\s*(?:층|f(?![a-z]))|지하\s*층?|basement/.exec(text);
   let floor: Floor["floor"] | undefined;
   if (level) {
     const number = level[0].match(/\d/);
