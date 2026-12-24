@@ -1,0 +1,22 @@
+# Eventarc passes the Firestore CloudEvent as a runtime argument.
+# Only the envelope is forwarded. The application reads the outbox itself.
+main:
+  params: [event]
+  steps:
+    - forward_publication_request:
+        call: http.post
+        args:
+          url: ${sys.get_env("SHUTTLE_DISPATCH_URL")}
+          auth:
+            type: OIDC
+            audience: ${sys.get_env("SHUTTLE_DISPATCH_URL")}
+          timeout: 30
+          headers:
+            ce-type: ${event.type}
+            ce-specversion: ${event.specversion}
+            ce-source: ${event.source}
+            ce-subject: ${event.subject}
+          body: {}
+        result: dispatch
+    - report_result:
+        return: ${dispatch.body}

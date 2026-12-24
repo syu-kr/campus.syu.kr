@@ -17,10 +17,11 @@ permissions:
 jobs:
   publish:
     if: >-
-      github.repository == 'syu-kr/campus.syu.kr' &&
       github.ref == 'refs/heads/main' &&
-      vars.PUBLIC_DATA_BACKEND == 'firebase' &&
-      vars.SHUTTLE_ADMIN_PUBLISH_ENABLED == '1'
+      ((github.repository == 'syu-kr/campus.syu.kr' &&
+        vars.PUBLIC_DATA_BACKEND == 'firebase' && vars.SHUTTLE_ADMIN_PUBLISH_ENABLED == '1') ||
+       (github.repository != 'syu-kr/campus.syu.kr' && github.event_name == 'workflow_dispatch' &&
+        vars.SHUTTLE_PUBLICATION_STAGING == '1' && inputs.request_id != ''))
     concurrency:
       group: public-data-firebase
       cancel-in-progress: false
@@ -65,7 +66,7 @@ jobs:
           npm ci --ignore-scripts --no-audit
 
       - name: Process durable shuttle publication requests
-        if: steps.trusted.outputs.publish == 'true'
+        if: steps.trusted.outputs.publish == 'true' && github.repository == 'syu-kr/campus.syu.kr'
         env:
           SHUTTLE_REQUEST_ID: ${{ inputs.request_id }}
           SHUTTLE_ADMIN_PUBLISH_ENABLED: '1'
@@ -73,4 +74,17 @@ jobs:
           PUBLIC_DATA_BACKEND: firebase
           PUBLIC_DATA_STORAGE_BUCKET: ${{ vars.PUBLIC_DATA_STORAGE_BUCKET }}
           NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+        run: npm exec --no -- ts-node --files --project tsconfig.json scripts/process-shuttle-publications.ts
+
+      - name: Process isolated staging publication request
+        if: steps.trusted.outputs.publish == 'true' && github.repository != 'syu-kr/campus.syu.kr'
+        env:
+          SHUTTLE_REQUEST_ID: ${{ inputs.request_id }}
+          SHUTTLE_ADMIN_PUBLISH_ENABLED: '1'
+          SHUTTLE_PUBLICATION_STAGING: '1'
+          SHUTTLE_STAGING_FIREBASE_PROJECT: ${{ vars.SHUTTLE_STAGING_FIREBASE_PROJECT }}
+          SHUTTLE_STAGING_PUBLIC_ORIGIN: ${{ vars.SHUTTLE_STAGING_PUBLIC_ORIGIN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.SHUTTLE_STAGING_FIREBASE_SERVICE_ACCOUNT }}
+          PUBLIC_DATA_BACKEND: firebase
+          PUBLIC_DATA_STORAGE_BUCKET: ${{ vars.SHUTTLE_STAGING_PUBLIC_DATA_STORAGE_BUCKET }}
         run: npm exec --no -- ts-node --files --project tsconfig.json scripts/process-shuttle-publications.ts

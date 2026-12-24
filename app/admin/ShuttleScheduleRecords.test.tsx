@@ -21,6 +21,16 @@ const data: ShuttleAdminResponse = {
 };
 const handlers = { onSelect: vi.fn(), onReview: vi.fn(), onRetry: vi.fn(), onWithdraw: vi.fn() };
 
+it("offers the existing retry action only for the queued request whose delivery was rejected", () => {
+  const onRetry = vi.fn();
+  const exhausted = { ...queued, id: "exhausted", dispatchRetryable: true };
+  render(<ShuttleScheduleRecords data={{ ...data, requests: [queued, exhausted] }} busy={false} {...handlers} onRetry={onRetry} />);
+  fireEvent.click(screen.getByRole("tab", { name: "발행 요청" }));
+  expect(screen.getByText("자동 발행 요청 전달에 실패했습니다.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "같은 요청 재시도" }));
+  expect(onRetry).toHaveBeenCalledExactlyOnceWith(exhausted.id);
+});
+
 it("filters request and history by exact route/date pairs and keeps legacy results identifiable", () => {
   const legacy = { ...history, id: "legacy", reason: "이전 버전 이력", routeDates: undefined };
   render(<ShuttleScheduleRecords data={{ ...data, requests: [queued], history: [history, legacy] }} busy={false} {...handlers} />);
