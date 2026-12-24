@@ -1,5 +1,6 @@
 @config "../tailwind.config.js";
-@import "tailwindcss";
+/* Use the config's content globs only. Audit and data files are not UI templates. */
+@import "tailwindcss" source(none);
 @import "./styles/m3/foundation.css";
 @import "./styles/m3/styles-home-m3.css";
 @import "./styles/m3/styles-academic-m3.css";
