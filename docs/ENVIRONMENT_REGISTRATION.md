@@ -2,7 +2,7 @@
 
 이 문서는 외부 호출 URL과 민감 값을 코드에서 빼고 어디에 등록해야 하는지 정리합니다. 실제 URL 값은 이 문서에 적지 않습니다.
 
-공지 푸시의 새 예약 설정 및 격리 검증은 [예약 작업 전환 가이드](ACTIONS_SCHEDULE_RECOVERY.md)를 참조합니다.
+셔틀 발행과 공지 푸시의 새 예약 설정 및 격리 검증은 [예약 작업 전환 가이드](ACTIONS_SCHEDULE_RECOVERY.md)를 참조합니다.
 
 2026-10-18 기준 `.env.example`, 설정을 읽는 코드와 `.github/workflows/`를 대조했습니다. 이 문서는 등록 계약이며 실제 Vercel·GitHub·Firebase 설정, 계정·요금제와 운영 배포의 확인 기록은 아닙니다. 민감 값이나 실제 `.env.local` 내용은 공개 문서에 넣지 않습니다.
 
