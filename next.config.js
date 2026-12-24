@@ -129,6 +129,7 @@ const nextConfig = {
     ];
     const sensitiveApiSources = [
       "/api/admin/:path*",
+      "/api/internal/:path*",
       "/api/notifications/:path*",
       "/api/contact",
       "/api/campus-tips/suggestions",
