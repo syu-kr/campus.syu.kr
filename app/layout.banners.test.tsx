@@ -3,11 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { PublicBanner } from "@/types/managed-content";
 
-const request = vi.hoisted(() => ({ pathname: "/", read: vi.fn() }));
+const request = vi.hoisted(() => ({ pathname: "/", read: vi.fn(), inAppNoticeRendered: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-syu-pathname": request.pathname, "x-syu-locale": "ko" }) }));
 vi.mock("@/lib/server/public-managed-content", () => ({ getPublicBanners: request.read }));
 vi.mock("./components/ManagedBanners", () => ({ ManagedBanners: ({ initialBanners }: { initialBanners: PublicBanner[] }) => initialBanners.map(item => <aside key={item.id}>{item.title}</aside>) }));
 vi.mock("./components/Header", () => ({ Header: () => <header /> }));
+vi.mock("./components/InAppBrowserNotice", () => ({ InAppBrowserNotice: () => { request.inAppNoticeRendered(); return null; } }));
 vi.mock("./components/Footer", () => ({ Footer: () => <footer><button>Locale</button></footer> }));
 vi.mock("./components/BottomNav", () => ({ BottomNav: () => <nav id="bottom-navigation" /> }));
 vi.mock("./components/NotificationPermissionPrompt", () => ({ NotificationPermissionPrompt: () => <section className="m3-notification-prompt">Notification setup</section> }));
@@ -19,7 +20,7 @@ vi.mock("next/script", () => ({ default: () => null }));
 
 import RootLayout from "./layout";
 
-beforeEach(() => { request.pathname = "/";request.read.mockReset().mockResolvedValue([]); });
+beforeEach(() => { request.pathname = "/"; request.read.mockReset().mockResolvedValue([]); request.inAppNoticeRendered.mockReset(); });
 
 it("includes a resolved site banner before content in the initial document", async () => {
   let publish!: (value: PublicBanner[]) => void;
@@ -44,10 +45,11 @@ it("places the notification prompt between page content and the footer", async (
   expect(prompt?.nextElementSibling).toBe(document.querySelector("footer"));
 });
 
-it.each(["/admin", "/en/admin", "/campus/roommates", "/en/campus/roommates/new", "/more/meet/private-room", "/en/more/meet/private-room"])("keeps banners and their reads out of excluded route %s", async pathname => {
+it.each(["/admin", "/en/admin", "/campus/roommates", "/en/campus/roommates/new", "/more/meet/private-room", "/en/more/meet/private-room"])("keeps banners, in-app notice, and banner reads out of excluded route %s", async pathname => {
   request.pathname = pathname;
   const html = renderToStaticMarkup(await RootLayout({ children: <p>Private content</p> }));
   expect(request.read).not.toHaveBeenCalled();
+  expect(request.inAppNoticeRendered).not.toHaveBeenCalled();
   expect(html).not.toContain("<aside");
   expect(html).toContain("Private content");
 });

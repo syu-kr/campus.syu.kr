@@ -137,14 +137,18 @@ describe("Manna House source-bound review", () => {
     const review = parseStudentRestaurantReview({ inputs: { ...reviewEvent.inputs, reviewed_menu_json: JSON.stringify(reviewed) } })!;
     const now = new Date("2026-10-16T00:00:00Z");
     const analyze = vi.fn(async (downloaded: StudentRestaurantImage) => reviewedStudentRestaurantMenu(review, downloaded, now));
-    await expect(collectStudentRestaurant({ ...options, forceAnalysis: true, analyze, request: requests(image, header) })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, forceAnalysis: true, analyze, request: requests(image, header) })).resolves.toMatchObject({
+      status: "updated", collectedDate: "2026-10-12", expectedDate: "2026-10-15", source: "analysis",
+    });
     expect(analyze).toHaveBeenCalledTimes(1);
     const published = await readFile(outputPath, "utf8");
     expect(JSON.parse(published)).toEqual({ ...reviewed, updatedAt: now.toISOString() });
     expect(published).not.toMatch(/reviewed_|imageHash|lastModified|source\.invalid|base64/);
     const state = await readFile(statePath, "utf8");
     const automaticAnalyze = vi.fn().mockRejectedValue(new Error("AI must not run for the reviewed image"));
-    await expect(collectStudentRestaurant({ ...options, analyze: automaticAnalyze, request: requests(image, header) })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, analyze: automaticAnalyze, request: requests(image, header) })).resolves.toMatchObject({
+      status: "unchanged", collectedDate: "2026-10-12", expectedDate: "2026-10-15", source: "cache",
+    });
     expect(automaticAnalyze).not.toHaveBeenCalled();
     expect(await readFile(outputPath, "utf8")).toBe(published);
     expect(await readFile(statePath, "utf8")).toBe(state);
@@ -178,12 +182,16 @@ describe("Manna House collection", () => {
   it("analyzes first run, hashes bytes, and skips only a matching successful output pair", async () => {
     const analyze = vi.fn().mockResolvedValue(menu);
     const options = { apiUrl, outputPath, statePath, analyze };
-    await expect(collectStudentRestaurant({ ...options, request: requests(image, "Sun, 11 Oct 2026 22:39:00 GMT") })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, request: requests(image, "Sun, 11 Oct 2026 22:39:00 GMT") })).resolves.toEqual({
+      status: "updated", collectedDate: "2026-10-12", expectedDate: "2026-10-15", source: "analysis", stateUpdated: true,
+    });
     expect(analyze).toHaveBeenCalledWith({ bytes: image, contentType: "image/png", lastModified: "2026-10-11T22:39:00.000Z" });
     const before = await readFile(outputPath, "utf8");
     expect(JSON.parse(before)).toEqual(menu);
     expect(JSON.parse(await readFile(statePath, "utf8"))).toEqual({ analysisVersion: 5, imageHash: studentRestaurantHash(image), analysisContextHash: studentRestaurantHash(JSON.stringify(["2026-10-11T22:39:00.000Z", ""])), outputHash: studentRestaurantHash(before) });
-    await expect(collectStudentRestaurant({ ...options, request: requests(image, "Sun, 11 Oct 2026 22:39:00 GMT") })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, request: requests(image, "Sun, 11 Oct 2026 22:39:00 GMT") })).resolves.toEqual({
+      status: "unchanged", collectedDate: "2026-10-12", expectedDate: "2026-10-15", source: "cache", stateUpdated: false,
+    });
     expect(analyze).toHaveBeenCalledTimes(1);
     expect(await readFile(outputPath, "utf8")).toBe(before);
     expect(before).not.toMatch(/source\.invalid|analysisVersion|lastModified|imageHash|analysisContextHash|outputHash|uploadFileName|base64/);
@@ -193,7 +201,7 @@ describe("Manna House collection", () => {
     const previous = await readFile(outputPath, "utf8");
     await writeFile(statePath, JSON.stringify({ analysisVersion, imageHash: studentRestaurantHash(image), outputHash: studentRestaurantHash(previous) }));
     const analyze = vi.fn().mockResolvedValue(menu);
-    await expect(collectStudentRestaurant({ apiUrl, outputPath, statePath, analyze, request: requests() })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ apiUrl, outputPath, statePath, analyze, request: requests() })).resolves.toMatchObject({ status: "updated" });
     expect(analyze).toHaveBeenCalledTimes(1);
     expect(JSON.parse(await readFile(statePath, "utf8")).analysisVersion).toBe(5);
   });
@@ -202,11 +210,11 @@ describe("Manna House collection", () => {
     const options = { apiUrl, outputPath, statePath, analyze, analysisContext: "fixture-model-a" };
     const header = "Sun, 11 Oct 2026 22:39:00 GMT";
     const nextHeader = "Mon, 12 Oct 2026 22:39:00 GMT";
-    await expect(collectStudentRestaurant({ ...options, request: requests(image, header) })).resolves.toBe("updated");
-    await expect(collectStudentRestaurant({ ...options, request: requests(image, header) })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, request: requests(image, header) })).resolves.toMatchObject({ status: "updated" });
+    await expect(collectStudentRestaurant({ ...options, request: requests(image, header) })).resolves.toMatchObject({ status: "unchanged" });
     expect(analyze).toHaveBeenCalledTimes(1);
-    await expect(collectStudentRestaurant({ ...options, request: requests(image, nextHeader) })).resolves.toBe("updated");
-    await expect(collectStudentRestaurant({ ...options, analysisContext: "fixture-model-b", request: requests(image, nextHeader) })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, request: requests(image, nextHeader) })).resolves.toMatchObject({ status: "updated" });
+    await expect(collectStudentRestaurant({ ...options, analysisContext: "fixture-model-b", request: requests(image, nextHeader) })).resolves.toMatchObject({ status: "updated" });
     expect(analyze).toHaveBeenCalledTimes(3);
     const checkpoint = await readFile(statePath, "utf8");
     expect(JSON.parse(checkpoint).analysisContextHash).toBe(studentRestaurantHash(JSON.stringify(["2026-10-12T22:39:00.000Z", "fixture-model-b"])));
@@ -218,7 +226,7 @@ describe("Manna House collection", () => {
     await collectStudentRestaurant({ ...options, request: requests() });
     const checkpoint = JSON.parse(await readFile(statePath, "utf8"));
     await writeFile(statePath, JSON.stringify({ ...checkpoint, analysisVersion: 3 }));
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toMatchObject({ status: "updated" });
     expect(analyze).toHaveBeenCalledTimes(2);
   });
   it("keeps both weeks cached when the unchanged image is collected in the next week", async () => {
@@ -226,37 +234,98 @@ describe("Manna House collection", () => {
     const twoWeeks = { ...menu, days: [...menu.days, { ...menu.days[0], date: "2026-10-19", lunch: ["다음 주 메뉴"] }] };
     const analyze = vi.fn().mockResolvedValue(twoWeeks);
     const options = { apiUrl, outputPath, statePath, analyze };
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toEqual({
+      status: "updated", collectedDate: "2026-10-19", expectedDate: "2026-10-12", source: "analysis", stateUpdated: true,
+    });
     const before = await readFile(outputPath, "utf8");
     vi.setSystemTime(new Date("2026-10-19T00:00:00Z"));
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toEqual({
+      status: "unchanged", collectedDate: "2026-10-19", expectedDate: "2026-10-19", source: "cache", stateUpdated: false,
+    });
     expect(analyze).toHaveBeenCalledTimes(1);
     expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(twoWeeks);
     expect(await readFile(outputPath, "utf8")).toBe(before);
   });
-  it("rejects stale cached and newly analyzed menus after the KST week changes", async () => {
+  it("skips stale cached and newly analyzed menus, caches staleSkip to avoid repeat OCR, and preserves valid data", async () => {
     const analyze = vi.fn().mockResolvedValue(menu);
     const options = { apiUrl, outputPath, statePath, analyze };
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toMatchObject({ status: "updated", stateUpdated: true });
     const published = await readFile(outputPath, "utf8");
-    const state = await readFile(statePath, "utf8");
+    const state = JSON.parse(await readFile(statePath, "utf8")) as Record<string, unknown>;
 
     vi.setSystemTime(new Date("2026-10-18T14:59:59Z"));
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toEqual({
+      status: "unchanged", collectedDate: "2026-10-12", expectedDate: "2026-10-18", source: "cache", stateUpdated: false,
+    });
     vi.setSystemTime(new Date("2026-10-18T15:00:00Z"));
-    const stale = {
-      failure: "STUDENT_RESTAURANT_STALE_MENU",
-      diagnostic: { stage: "menu_validation", elapsedMs: expect.any(Number) },
-    };
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).rejects.toMatchObject({
-      failure: stale.failure, diagnostic: { stage: "cached_menu_validation" },
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toEqual({
+      status: "skipped_stale", collectedDate: "2026-10-12", expectedDate: "2026-10-19", source: "cache", stateUpdated: false,
     });
     expect(analyze).toHaveBeenCalledTimes(1);
+
     const changed = Buffer.concat([image, Buffer.from([2])]);
-    await expect(collectStudentRestaurant({ ...options, request: requests(changed) })).rejects.toMatchObject(stale);
+    const olderRange = {
+      ...menu,
+      days: [...menu.days, { ...menu.days[0], date: "2026-10-16", lunch: ["금요일 식단"] }],
+    };
+    analyze.mockResolvedValueOnce(olderRange);
+    await expect(collectStudentRestaurant({ ...options, request: requests(changed) })).resolves.toEqual({
+      status: "skipped_stale", collectedDate: "2026-10-16", expectedDate: "2026-10-19", source: "analysis", stateUpdated: true,
+    });
     expect(analyze).toHaveBeenCalledTimes(2);
     expect(await readFile(outputPath, "utf8")).toBe(published);
-    expect(await readFile(statePath, "utf8")).toBe(state);
+    const stateAfterStale = JSON.parse(await readFile(statePath, "utf8")) as Record<string, unknown>;
+    expect(stateAfterStale).toMatchObject({
+      ...state,
+      staleSkip: {
+        analysisVersion: 5,
+        imageHash: studentRestaurantHash(changed),
+        collectedDate: "2026-10-16",
+        latestAnyDate: "2026-10-16",
+      },
+    });
+
+    // Next scheduled run on the same unchanged stale image must hit staleSkip cache without calling paid OCR.
+    await expect(collectStudentRestaurant({ ...options, request: requests(changed) })).resolves.toEqual({
+      status: "skipped_stale", collectedDate: "2026-10-16", expectedDate: "2026-10-19", source: "cache", stateUpdated: false,
+    });
+    expect(analyze).toHaveBeenCalledTimes(2);
+
+    // Original normal checkpoint still matches the original image if the source reverts.
+    await expect(collectStudentRestaurant({ ...options, request: requests(image) })).resolves.toEqual({
+      status: "skipped_stale", collectedDate: "2026-10-12", expectedDate: "2026-10-19", source: "cache", stateUpdated: false,
+    });
+    expect(analyze).toHaveBeenCalledTimes(2);
+
+    // Manual reanalyze_image bypasses staleSkip; once current-week menu arrives, staleSkip is cleared.
+    const nextWeekMenu = { ...menu, weekStart: "2026-10-19", days: [{ date: "2026-10-19", breakfast: [], lunch: ["새 주 식단"], dinner: null }] };
+    analyze.mockResolvedValueOnce(nextWeekMenu);
+    await expect(collectStudentRestaurant({ ...options, forceAnalysis: true, request: requests(changed) })).resolves.toEqual({
+      status: "updated", collectedDate: "2026-10-19", expectedDate: "2026-10-19", source: "analysis", stateUpdated: true,
+    });
+    expect(analyze).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(await readFile(statePath, "utf8"))).not.toHaveProperty("staleSkip");
+  });
+
+  it("caches staleSkip even when no prior public output exists and rejects stale menus when failOnStale is enabled", async () => {
+    vi.setSystemTime(new Date("2026-10-19T00:00:00Z"));
+    const analyze = vi.fn().mockResolvedValue(menu);
+    const options = { apiUrl, outputPath, statePath, analyze };
+
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toEqual({
+      status: "skipped_stale", collectedDate: "2026-10-12", expectedDate: "2026-10-19", source: "analysis", stateUpdated: true,
+    });
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toEqual({
+      status: "skipped_stale", collectedDate: "2026-10-12", expectedDate: "2026-10-19", source: "cache", stateUpdated: false,
+    });
+    expect(analyze).toHaveBeenCalledTimes(1);
+
+    await expect(collectStudentRestaurant({ ...options, forceAnalysis: true, failOnStale: true, request: requests() })).rejects.toMatchObject({
+      failure: "STUDENT_RESTAURANT_INVALID_MENU_DATE",
+      collectedDate: "2026-10-12",
+      diagnostic: { stage: "menu_validation", elapsedMs: expect.any(Number) },
+    });
+    expect(analyze).toHaveBeenCalledTimes(2);
   });
 
   it("recovers missed dates on the same source only after a validated manual reanalysis", async () => {
@@ -267,13 +336,77 @@ describe("Manna House collection", () => {
     await collectStudentRestaurant({ ...options, request: requests() });
     const previous = await readFile(statePath, "utf8");
     vi.setSystemTime(new Date("2026-10-18T15:00:00Z"));
-    await expect(collectStudentRestaurant({ ...options, ...manual, request: requests() })).rejects.toThrow("STUDENT_RESTAURANT_STALE_MENU");
+    await expect(collectStudentRestaurant({ ...options, ...manual, request: requests() })).resolves.toEqual({
+      status: "skipped_stale", collectedDate: "2026-10-12", expectedDate: "2026-10-19", source: "analysis", stateUpdated: false,
+    });
     expect(await readFile(statePath, "utf8")).toBe(previous);
     expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(menu);
-    await expect(collectStudentRestaurant({ ...options, ...manual, request: requests() })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, ...manual, request: requests() })).resolves.toEqual({
+      status: "updated", collectedDate: "2026-10-19", expectedDate: "2026-10-19", source: "analysis", stateUpdated: true,
+    });
     expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(next);
-    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, request: requests() })).resolves.toEqual({
+      status: "unchanged", collectedDate: "2026-10-19", expectedDate: "2026-10-19", source: "cache", stateUpdated: false,
+    });
     expect(analyze).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects future, weekend-only, and unreadable current-week dates while preserving valid data", async () => {
+    const options = { apiUrl, outputPath, statePath };
+    await collectStudentRestaurant({ ...options, analyze: async () => menu, request: requests() });
+    const published = await readFile(outputPath, "utf8");
+    const state = await readFile(statePath, "utf8");
+    const changed = Buffer.concat([image, Buffer.from([2])]);
+
+    const invalidCases = [
+      {
+        now: "2026-10-15T00:00:00Z",
+        candidate: { ...menu, weekStart: "2026-10-19", days: [{ date: "2026-10-19", breakfast: [], lunch: ["다음 주만"], dinner: null }] },
+        expectedDate: "2026-10-19",
+      },
+      {
+        now: "2026-10-15T00:00:00Z",
+        candidate: { ...menu, weekStart: "2027-01-04", days: [{ date: "2027-01-04", breakfast: [], lunch: ["먼 미래"], dinner: null }] },
+        expectedDate: "2027-01-04",
+      },
+      {
+        now: "2026-10-15T00:00:00Z",
+        candidate: { ...menu, weekStart: "2026-10-12", days: [{ date: "2026-10-17", breakfast: [], lunch: ["주말만"], dinner: null }] },
+        expectedDate: "2026-10-17",
+      },
+      {
+        now: "2026-10-16T15:05:00Z",
+        candidate: { ...menu, weekStart: "2026-10-26", days: [{ date: "2026-10-26", breakfast: [], lunch: ["다다음주"], dinner: null }] },
+        expectedDate: "2026-10-26",
+      },
+      {
+        now: "2026-10-18T15:00:00Z",
+        candidate: {
+          ...menu,
+          weekStart: "2026-10-12",
+          days: [
+            { date: "2026-10-12", breakfast: [], lunch: ["지난주"], dinner: null },
+            { date: "2026-10-19", breakfast: null, lunch: null, dinner: null },
+          ],
+        },
+        expectedDate: "2026-10-19",
+      },
+    ];
+
+    for (const entry of invalidCases) {
+      vi.setSystemTime(new Date(entry.now));
+      await expect(collectStudentRestaurant({
+        ...options,
+        analyze: async () => entry.candidate,
+        request: requests(changed),
+      })).rejects.toMatchObject({
+        failure: "STUDENT_RESTAURANT_INVALID_MENU_DATE",
+        collectedDate: entry.expectedDate,
+        diagnostic: { stage: "menu_validation", elapsedMs: expect.any(Number) },
+      });
+      expect(await readFile(outputPath, "utf8")).toBe(published);
+      expect(await readFile(statePath, "utf8")).toBe(state);
+    }
   });
 
   it("accepts a weekend preview of next week's explicitly closed days", async () => {
@@ -284,7 +417,9 @@ describe("Manna House collection", () => {
       days: [{ date: "2026-10-19", breakfast: [], lunch: [], dinner: [] }],
     };
     const options = { apiUrl, outputPath, statePath, analyze: async () => closure, request: requests() };
-    await expect(collectStudentRestaurant(options)).resolves.toBe("updated");
+    await expect(collectStudentRestaurant(options)).resolves.toEqual({
+      status: "updated", collectedDate: "2026-10-19", expectedDate: "2026-10-17", source: "analysis", stateUpdated: true,
+    });
     expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(closure);
   });
 
@@ -303,10 +438,10 @@ describe("Manna House collection", () => {
     const changed = Buffer.concat([image, Buffer.from([2])]);
     const filename = "/uploadimages/sikdan/late-upload.png";
     const request = requests(changed, undefined, filename);
-    await expect(collectStudentRestaurant({ ...options, request })).resolves.toBe("updated");
+    await expect(collectStudentRestaurant({ ...options, request })).resolves.toMatchObject({ status: "updated" });
     expect(request.mock.calls[1][0]).toEqual(new URL(filename, apiUrl.origin));
     expect(JSON.parse(await readFile(outputPath, "utf8"))).toEqual(nextMenu);
-    await expect(collectStudentRestaurant({ ...options, request: requests(changed, undefined, filename) })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, request: requests(changed, undefined, filename) })).resolves.toMatchObject({ status: "unchanged" });
     expect(analyze).toHaveBeenCalledTimes(2);
   });
   it("keeps the successful analysis when only the image filename changes", async () => {
@@ -315,7 +450,7 @@ describe("Manna House collection", () => {
     await collectStudentRestaurant({ ...options, request: requests() });
     const before = await readFile(outputPath, "utf8");
     const request = requests(image, undefined, "/uploadimages/sikdan/renamed.png");
-    await expect(collectStudentRestaurant({ ...options, request })).resolves.toBe("unchanged");
+    await expect(collectStudentRestaurant({ ...options, request })).resolves.toMatchObject({ status: "unchanged" });
     expect(request.mock.calls[1][0]).toEqual(new URL("/uploadimages/sikdan/renamed.png", apiUrl.origin));
     expect(analyze).toHaveBeenCalledTimes(1);
     expect(await readFile(outputPath, "utf8")).toBe(before);

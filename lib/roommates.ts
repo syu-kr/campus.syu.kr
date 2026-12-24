@@ -2,6 +2,7 @@ import type { RoommateHabits, RoommatePostFilters, RoommatePostInput, RoommatePo
 
 export const DAY_MS = 86_400_000;
 export const ROOMMATE_SESSION_COOKIE = "__Host-roommates_session";
+export const ROOMMATE_EMAIL_COOLDOWN_MS = 60_000;
 
 export function areRoommatesEnabled() {
   return process.env.ROOMMATES_ENABLED === "true";

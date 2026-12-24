@@ -14,6 +14,7 @@ import { Footer } from "./components/Footer";
 import { BottomNav } from "./components/BottomNav";
 import { SiteContent } from "./components/SiteContent";
 import { NotificationPermissionPrompt } from "./components/NotificationPermissionPrompt";
+import { InAppBrowserNotice } from "./components/InAppBrowserNotice";
 import { LocaleProvider } from "./components/LocaleProvider";
 import { StructuredDataScript } from "./components/StructuredDataScript";
 import { Providers } from "./providers";
@@ -168,6 +169,7 @@ export default async function RootLayout({
               {children}
             </SiteContent>
             <NotificationPermissionPrompt />
+            {showSiteTopBanners && <InAppBrowserNotice />}
             <Footer locale={locale} />
             <BottomNav />
             <span hidden data-managed-popup-shell-ready />

@@ -485,4 +485,26 @@ describe("local real-handler service round trips", () => {
     expect((await db().collection("user_devices").get()).empty).toBe(true);
     expect((await db().collection("notifications_sent").get()).docs[0].get("failureCount")).toBe(1);
   });
+
+  it("freezes daily push copy and claims a duplicate scheduler slot only once in Firestore", async () => {
+    const slot = dailyPushSlotFromScheduleTime("2026-12-03T23:00:00Z");
+    if (!slot) throw new Error("Fixture should be a Friday 08:00 KST slot");
+    const now = Date.parse("2026-12-04T08:03:00+09:00");
+    const store = createDailyPushStore(db(), slot);
+    const payload = { title: "테스트 제목", body: "테스트 본문", dataVersion: "isolated-source-v1" };
+    await store.prepare(payload);
+    expect(await store.prepare({ ...payload, title: "재호출에서 생성한 문구" })).toEqual({ status: "prepared", payload });
+    const send = vi.fn(async () => "sent" as const);
+    const readSnapshot = vi.fn();
+    const buildCopy = vi.fn();
+    const dependencies = { now: () => now, store, send, readSnapshot, buildCopy };
+    const statuses = await Promise.all([runScheduledDailyPush(slot, dependencies), runScheduledDailyPush(slot, dependencies)]);
+    expect(statuses).toContain("sent");
+    expect(send).toHaveBeenCalledExactlyOnceWith(payload, slot);
+    expect(readSnapshot).not.toHaveBeenCalled();
+    expect(buildCopy).not.toHaveBeenCalled();
+    expect(await store.read()).toEqual({ status: "sent" });
+    expect(await runScheduledDailyPush(slot, { ...dependencies, now: () => now + 86_400_000 })).toBe("expired");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });

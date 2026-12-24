@@ -24,17 +24,18 @@ describe("student restaurant workflow security", () => {
     const secretSteps = workflow.split(/\n      - name:/).filter((step) => step.includes("HAKSIK_API_URL:") || step.includes("OPENAI_API_KEY:"));
     expect(secretSteps).toHaveLength(1);
     expect(secretSteps[0]).toContain("Collect and validate 만나의집 menu");
+    expect(secretSteps[0]).toContain("id: collect");
     expect(secretSteps[0]).toContain("HAKSIK_API_URL: ${{ secrets.HAKSIK_API_URL }}");
     expect(secretSteps[0]).toContain("OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}");
     expect(secretSteps[0]).toContain("run: npm run collect:student-restaurant");
     const storageSteps = workflow.split(/\n      - name:/).filter(step => step.includes("FIREBASE_SERVICE_ACCOUNT:"));
     expect(storageSteps).toHaveLength(2);
     expect(storageSteps[0]).toContain("Restore current public data");
-    expect(storageSteps[1]).toContain("if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND == 'firebase'");
+    expect(storageSteps[1]).toContain("if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND == 'firebase' && steps.collect.outputs.status != 'skipped_stale'");
     expect(storageSteps[1]).toContain("--publish --scope student-restaurant");
   });
 
-  it("keeps manual validation out of publishing, checkpoints, and search notifications", async () => {
+  it("keeps manual validation out of publishing, checkpoints, and search notifications, and keeps stale skips out of publishing", async () => {
     const workflow = await readFile(path.join(process.cwd(), ".github/workflows/student-restaurant.yml"), "utf8");
     expect(workflow).toMatch(/validate_only:\s+description: [^\n]+\s+type: boolean\s+default: false/);
     expect(workflow).toMatch(/reanalyze_image:\s+description: [^\n]+\s+type: boolean\s+default: false/);
@@ -50,11 +51,17 @@ describe("student restaurant workflow security", () => {
     ]) {
       expect(steps.find((step) => step.startsWith(name))).toMatch(/if: [^\n]*inputs\.validate_only != true/);
     }
+    for (const name of [
+      "Publish validated Firebase snapshot",
+      "Prepare public Pages artifact",
+    ]) {
+      expect(steps.find((step) => step.startsWith(name))).toMatch(/if: [^\n]*steps\.collect\.outputs\.status != 'skipped_stale'/);
+    }
     expect(await readFile(path.join(process.cwd(), ".github/workflows/indexnow.yml"), "utf8"))
       .toContain("github.event.workflow_run.display_title != 'Manna House validation only'");
   });
 
-  it("persists only successful internal state after deployment and uploads only prepared public artifacts", async () => {
+  it("persists internal state only after deployment, verified no-op, or newly recorded stale-skip state and uploads only prepared public artifacts", async () => {
     const workflow = await readFile(path.join(process.cwd(), ".github/workflows/student-restaurant.yml"), "utf8");
     const steps = workflow.split(/\n      - name:/);
     const upload = steps.find((step) => step.includes("actions/upload-pages-artifact@"))!;
@@ -63,7 +70,7 @@ describe("student restaurant workflow security", () => {
     const saveIndex = workflow.indexOf("name: Save successful internal image state");
     expect(saveIndex).toBeGreaterThan(workflow.indexOf("uses: actions/deploy-pages@"));
     const save = workflow.slice(saveIndex);
-    expect(save).toContain("if: success() && inputs.validate_only != true && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')");
+    expect(save).toContain("if: success() && inputs.validate_only != true && ((steps.collect.outputs.status != 'skipped_stale' && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')) || (steps.collect.outputs.status == 'skipped_stale' && steps.collect.outputs.state_updated == 'true'))");
     expect(save).toContain("path: .cache/student-restaurant/state.json");
     expect(workflow).not.toMatch(/uses: actions\/cache@|upload-artifact@|set -x|printenv/);
   });

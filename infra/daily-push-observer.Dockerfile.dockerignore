@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!vendor/
+!vendor/**
+!scripts/
+!scripts/observe-daily-push.ts
+!scripts/daily-push-terminal-observation.ts
+!lib/
+!lib/korea-time.ts
+!lib/server/
+!lib/server/daily-push-slot.ts
