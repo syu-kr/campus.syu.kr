@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { getDictionary, type Locale } from "@/lib/i18n";
@@ -6,7 +6,48 @@ import { getRoommateText } from "@/lib/i18n/roommates";
 import { clearPendingEmail, readPendingEmail, savePendingEmail } from "./client";
 import RoommateVerify from "./RoommateVerify";
 
-afterEach(() => { clearPendingEmail(); vi.unstubAllGlobals(); });
+afterEach(() => { clearPendingEmail(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it.each(["ko", "en"] as const)("tracks the accepted address and clears success on a failed resend in %s", async (locale) => {
+  vi.useFakeTimers();
+  const text = getRoommateText(locale);
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ sent: true }))
+    .mockResolvedValueOnce(Response.json({ code: "EMAIL_UNAVAILABLE" }, { status: 503 }));
+  vi.stubGlobal("fetch", request);
+  render(<LocaleProvider locale={locale}><RoommateVerify /></LocaleProvider>);
+  const input = screen.getByLabelText(text.email);
+  fireEvent.change(input, { target: { value: "Student@syuin.ac.kr" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });
+  expect(screen.getByRole("status")).toHaveTextContent(text.sent);
+  expect(screen.getByRole("link", { name: text.openMailbox })).toHaveAttribute("href", "https://outlook.com/syuin.ac.kr");
+  expect(screen.getByRole("link", { name: text.openQuarantine })).toHaveAttribute("href", "https://security.microsoft.com/quarantine?viewid=Email");
+  expect(readPendingEmail()?.email).toBe("student@syuin.ac.kr");
+  expect(screen.getByRole("button", { name: text.resendWait(60) })).toBeDisabled();
+  fireEvent.change(input, { target: { value: "other@syuin.ac.kr" } });
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("button", { name: text.send })).toBeEnabled();
+  fireEvent.change(input, { target: { value: "student@syuin.ac.kr" } });
+  act(() => vi.advanceTimersByTime(59_999));
+  expect(screen.getByRole("button", { name: text.resendWait(1) })).toBeDisabled();
+  expect(request).toHaveBeenCalledTimes(1);
+  act(() => vi.advanceTimersByTime(1));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.resend })); });
+  expect(screen.getByRole("alert")).toHaveTextContent(text.emailUnavailable);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("does not save an address or show success for an unconfirmed API response", async () => {
+  const text = getRoommateText("ko");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ sent: false })));
+  render(<RoommateVerify />);
+  fireEvent.change(screen.getByLabelText(text.email), { target: { value: "student@syuin.ac.kr" } });
+  fireEvent.click(screen.getByRole("button", { name: text.send }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(text.emailUnavailable);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(readPendingEmail()).toBeNull();
+});
 
 it.each(["ko", "en"] as const)("keeps %s verification cancellation below the form and clears only the pending email", (locale: Locale) => {
   const text = getRoommateText(locale);
@@ -25,4 +66,66 @@ it.each(["ko", "en"] as const)("keeps %s verification cancellation below the for
   fireEvent.click(cancel);
   expect(readPendingEmail()).toBeNull();
   expect(request).not.toHaveBeenCalled();
+});
+
+it("restores remaining cooldown and accepted status after reload from pending email", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-04T06:00:00Z"));
+  const text = getRoommateText("ko");
+  savePendingEmail({ email: "student@syuin.ac.kr", remember: true, next: "/campus/roommates" });
+  vi.advanceTimersByTime(25_000);
+  render(<RoommateVerify />);
+  fireEvent.change(screen.getByLabelText(text.email), { target: { value: "student@syuin.ac.kr" } });
+  expect(screen.getByRole("status")).toHaveTextContent(text.sent);
+  expect(screen.getByRole("button", { name: text.resendWait(35) })).toBeDisabled();
+  act(() => vi.advanceTimersByTime(35_000));
+  expect(screen.getByRole("button", { name: text.resend })).toBeEnabled();
+});
+
+it("preserves an accepted address cooldown and status when submitting another address fails", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-04T06:00:00Z"));
+  const text = getRoommateText("ko");
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ sent: true }))
+    .mockResolvedValueOnce(Response.json({ code: "EMAIL_UNAVAILABLE" }, { status: 503 }));
+  vi.stubGlobal("fetch", request);
+  render(<RoommateVerify />);
+  const input = screen.getByLabelText(text.email);
+  fireEvent.change(input, { target: { value: "first@syuin.ac.kr" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });
+  expect(screen.getByRole("button", { name: text.resendWait(60) })).toBeDisabled();
+  act(() => vi.advanceTimersByTime(10_000));
+  fireEvent.change(input, { target: { value: "second@syuin.ac.kr" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });
+  expect(screen.getByRole("alert")).toHaveTextContent(text.emailUnavailable);
+  fireEvent.change(input, { target: { value: "first@syuin.ac.kr" } });
+  expect(screen.getByRole("status")).toHaveTextContent(text.sent);
+  expect(screen.getByRole("button", { name: text.resendWait(50) })).toBeDisabled();
+});
+
+it("locks the submit button from 429 retryAt and uses generic wait copy for limits over 120 seconds", async () => {
+  vi.useFakeTimers();
+  const base = Date.parse("2026-10-04T06:00:00Z");
+  vi.setSystemTime(base);
+  const text = getRoommateText("ko");
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ code: "RATE_LIMITED", retryAt: new Date(base + 45_000).toISOString() }, { status: 429 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: "RATE_LIMITED" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "3600" } }));
+  vi.stubGlobal("fetch", request);
+  const firstRender = render(<RoommateVerify />);
+  fireEvent.change(screen.getByLabelText(text.email), { target: { value: "short@syuin.ac.kr" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });
+  expect(screen.getByRole("button", { name: text.resendWait(45) })).toBeDisabled();
+  firstRender.unmount();
+
+  // Reloading keeps the 429 cooldown via sessionStorage.
+  act(() => vi.advanceTimersByTime(15_000));
+  render(<RoommateVerify />);
+  fireEvent.change(screen.getByLabelText(text.email), { target: { value: "short@syuin.ac.kr" } });
+  expect(screen.getByRole("button", { name: text.resendWait(30) })).toBeDisabled();
+
+  fireEvent.change(screen.getByLabelText(text.email), { target: { value: "hourly@syuin.ac.kr" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });
+  expect(screen.getByRole("button", { name: text.resendWaitLater })).toBeDisabled();
 });
