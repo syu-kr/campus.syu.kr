@@ -55,6 +55,10 @@ it("keeps Korean and English admin pages private and unindexed", async () => {
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
     ]);
   }
+  expect(headers.find((entry) => entry.source === "/api/internal/:path*")?.headers).toContainEqual({
+    key: "Cache-Control",
+    value: "no-store, no-cache, must-revalidate, proxy-revalidate",
+  });
 });
 
 it("applies the UISP asset sandbox after the common API security policy", async () => {
