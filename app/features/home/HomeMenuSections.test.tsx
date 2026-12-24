@@ -147,10 +147,20 @@ describe("home app installation", () => {
     expect(screen.queryByRole("button", { name: "앱 설치" })).not.toBeInTheDocument();
   });
 
-  it.each(["standalone", "ios", "dismissed"])("keeps the card hidden for %s", (mode) => {
+  it.each(["standalone", "ios", "dismissed", "android-in-app", "ios-in-app"])("keeps the card hidden for %s", (mode) => {
     if (mode === "standalone") vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
     if (mode === "ios") vi.stubGlobal("navigator", { standalone: true });
     if (mode === "dismissed") localStorage.setItem("syu-campus:pwa-install-dismissed", "true");
+    if (mode === "android-in-app") {
+      vi.stubGlobal("navigator", {
+        userAgent: "Mozilla/5.0 (Linux; Android 16; K; wv) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36",
+      });
+    }
+    if (mode === "ios-in-app") {
+      vi.stubGlobal("navigator", {
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+      });
+    }
     renderCard();
     expect(screen.queryByRole("button", { name: "앱 설치" })).not.toBeInTheDocument();
   });
