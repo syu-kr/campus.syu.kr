@@ -27,7 +27,7 @@ type Failure = (typeof STAGE_FAILURES)[Stage]
   | "STUDENT_RESTAURANT_OPENAI_RATE_LIMIT_EXCEEDED"
   | "STUDENT_RESTAURANT_DATE_WEEKDAY_MISMATCH"
   | "STUDENT_RESTAURANT_EMPTY_ANALYSIS"
-  | "STUDENT_RESTAURANT_STALE_MENU"
+  | "STUDENT_RESTAURANT_INVALID_MENU_DATE"
   | "STUDENT_RESTAURANT_REVIEW_SOURCE_MISMATCH"
   | "STUDENT_RESTAURANT_REVIEW_DATE_MISMATCH";
 
@@ -38,7 +38,12 @@ interface StageDiagnostic {
 }
 
 export class StudentRestaurantCollectionError extends Error {
-  constructor(readonly failure: Failure, readonly httpStatus?: number, readonly diagnostic?: StageDiagnostic) {
+  constructor(
+    readonly failure: Failure,
+    readonly httpStatus?: number,
+    readonly diagnostic?: StageDiagnostic,
+    readonly collectedDate?: string,
+  ) {
     super(failure);
   }
 }
@@ -50,11 +55,16 @@ export async function studentRestaurantStage<T>(stage: Stage, operation: () => T
   } catch (error) {
     const classified = error instanceof StudentRestaurantCollectionError ? error : undefined;
     if (classified?.diagnostic) throw classified;
-    throw new StudentRestaurantCollectionError(classified?.failure ?? STAGE_FAILURES[stage], classified?.httpStatus, {
-      stage,
-      column,
-      elapsedMs: Math.round(performance.now() - startedAt),
-    });
+    throw new StudentRestaurantCollectionError(
+      classified?.failure ?? STAGE_FAILURES[stage],
+      classified?.httpStatus,
+      {
+        stage,
+        column,
+        elapsedMs: Math.round(performance.now() - startedAt),
+      },
+      classified?.collectedDate,
+    );
   }
 }
 
