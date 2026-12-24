@@ -67,8 +67,8 @@ describe("reviewed reference data publication", () => {
     expect(result.status).not.toBe(0); expect(result.outputs).not.toContain("publish=true");
   });
   it("keeps collection as a reviewed PR and detects content without a last-commit-only diff", () => {
-    expect(monthly).toContain("gh pr create");
-    expect(monthly).toContain('--base main');
+    expect(monthly).toContain('gh api --method POST "repos/$GITHUB_REPOSITORY/pulls"');
+    expect(monthly).toContain("-f base=main");
     expect(monthly).not.toContain("--publish");
     expect(workflow).toContain("npm run data:snapshot -- --publish --scope reference");
     expect(workflow).not.toContain("HEAD^");

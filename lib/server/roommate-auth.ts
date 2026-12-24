@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import type { DecodedIdToken, UserRecord } from "firebase-admin/auth";
 import { getAuth } from "firebase-admin/auth";
 import { initializeFirebaseAdmin } from "@/lib/firebaseAdmin";
-import { areRoommatesEnabled, ROOMMATE_SESSION_COOKIE, RoommateError } from "@/lib/roommates";
+import { areRoommatesEnabled, ROOMMATE_EMAIL_COOLDOWN_MS, ROOMMATE_SESSION_COOKIE, RoommateError } from "@/lib/roommates";
 import { getRateLimitKey } from "@/lib/rate-limit";
 import { admin, getFirestore } from "@/lib/server/firestore";
 import { ApiError, enforceRateLimit, enforceRateLimitKey } from "@/lib/server/http";
@@ -234,7 +234,7 @@ export async function requestRoommateEmailLink(req: Request, emailInput: unknown
   if (locale !== "ko" && locale !== "en") throw new RoommateError(400, "INVALID_LOCALE", "언어 설정이 올바르지 않습니다.");
   const ownerKey = getRoommateOwnerKey(email);
   await enforceRateLimitKey(getRateLimitKey(req, "roommates:mail:ip"), { limit: 100, windowMs: 60 * 60_000 });
-  await enforceRateLimitKey(`roommates:mail:cooldown:${ownerKey}`, { limit: 1, windowMs: 60_000, fixedWindow: false });
+  await enforceRateLimitKey(`roommates:mail:cooldown:${ownerKey}`, { limit: 1, windowMs: ROOMMATE_EMAIL_COOLDOWN_MS, fixedWindow: false });
   await enforceRateLimitKey(`roommates:mail:hour:${ownerKey}`, { limit: 5, windowMs: 60 * 60_000 });
   await enforceRateLimitKey(`roommates:mail:day:${ownerKey}`, { limit: 10, windowMs: DAY_MS, metric: "roommate_mail_requests" });
   const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
@@ -248,11 +248,15 @@ export async function requestRoommateEmailLink(req: Request, emailInput: unknown
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
     });
+    const data = await response.json().catch(() => null) as { email?: unknown; error?: { message?: string } } | null;
     if (!response.ok) {
-      const data = await response.json().catch(() => null) as { error?: { message?: string } } | null;
       const code = data?.error?.message?.split(" : ")[0];
       if (code === "QUOTA_EXCEEDED" || code === "TOO_MANY_ATTEMPTS_TRY_LATER") throw new RoommateError(503, "EMAIL_PROVIDER_LIMIT", "인증 메일 발송 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.");
       throw new RoommateError(503, "EMAIL_UNAVAILABLE", "인증 메일을 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    }
+    // A normal sendOobCode response confirms the recipient, not inbox delivery.
+    if (typeof data?.email !== "string" || data.email.toLowerCase() !== email || data.error) {
+      throw new RoommateError(503, "EMAIL_UNAVAILABLE", "메일 발송 결과를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.");
     }
   } catch (error) {
     if (error instanceof RoommateError) throw error;

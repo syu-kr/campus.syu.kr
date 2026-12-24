@@ -151,7 +151,7 @@ describe("roommate native email API and origin boundary", () => {
     });
     expect(new URL(req.url).hostname).toBe("localhost");
     expect(() => enforceRoommateOrigin(req)).not.toThrow();
-    const fetch = vi.fn().mockResolvedValue(new Response("{}")); vi.stubGlobal("fetch", fetch);
+    const fetch = vi.fn().mockResolvedValue(Response.json({ email: "student@syuin.ac.kr" })); vi.stubGlobal("fetch", fetch);
     await requestRoommateEmailLink(req, "student@syuin.ac.kr", "ko");
     expect(JSON.parse(fetch.mock.calls[0][1].body).continueUrl).toBe("http://127.0.0.1:3000/campus/roommates/verify/finish");
     const rejectedHeaders: Record<string, string>[] = [
@@ -169,7 +169,7 @@ describe("roommate native email API and origin boundary", () => {
     expect(() => enforceRoommateOrigin(new Request("https://campus.syu.kr/api/roommates/auth/session", { headers: { origin: "https://campus.syu.kr", "x-forwarded-host": "evil.test" } }))).not.toThrow();
   });
   it("uses native EMAIL_SIGNIN, a fixed locale finish URL and account/IP counters", async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 200 })); vi.stubGlobal("fetch", fetch);
+    const fetch = vi.fn().mockResolvedValue(Response.json({ email: "Student@syuin.ac.kr" })); vi.stubGlobal("fetch", fetch);
     await requestRoommateEmailLink(request(), "Student@syuin.ac.kr", "en");
     const [url, init] = fetch.mock.calls[0];
     expect(url).toContain("accounts:sendOobCode");
@@ -177,6 +177,16 @@ describe("roommate native email API and origin boundary", () => {
     expect(mocks.limiter.mock.calls).toHaveLength(4);
     expect(mocks.limiter.mock.calls[1][1]).toMatchObject({ fixedWindow: false, windowMs: 60_000 });
     expect(JSON.stringify(mocks.limiter.mock.calls)).not.toContain("student@syuin.ac.kr");
+  });
+  it.each(["{}", "not JSON", '{"email":"other@syuin.ac.kr"}', '{"oobLink":"private-link"}'])("rejects an unconfirmed 200 response without relaying provider details or retrying (%s)", async (body) => {
+    const fetch = vi.fn().mockResolvedValue(new Response(body));
+    vi.stubGlobal("fetch", fetch);
+    const response = await sendLink(jsonRequest("request-link", { email: "student@syuin.ac.kr", locale: "ko" }));
+    expect(response.status).toBe(503);
+    const data = await response.json();
+    expect(data.code).toBe("EMAIL_UNAVAILABLE");
+    expect(JSON.stringify(data)).not.toMatch(/@syuin|private-link/);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
   it("reports provider quota and timeout honestly without retrying or returning an OOB link", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { message: "QUOTA_EXCEEDED" } }), { status: 400 })); vi.stubGlobal("fetch", fetch);
@@ -203,7 +213,7 @@ describe("roommate native email API and origin boundary", () => {
   it("rejects caller-provided completion URLs and returns no email or token in send response", async () => {
     const invalid = await sendLink(jsonRequest("request-link", { email: "student@syuin.ac.kr", locale: "ko", continueUrl: "https://evil.test" }));
     expect(invalid.status).toBe(400);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}")));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ email: "student@syuin.ac.kr" })));
     const sent = await sendLink(jsonRequest("request-link", { email: "student@syuin.ac.kr", locale: "ko" }));
     expect(await sent.json()).toEqual({ sent: true }); expect(sent.headers.get("cache-control")).toBe("private, no-store");
     const error = roommateErrorResponse(new RoommateError(429, "RATE_LIMITED", "17초 후 다시 시도해주세요."));
