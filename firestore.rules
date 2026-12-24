@@ -62,6 +62,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /shuttle_admin_dispatch_outbox/{outboxId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
