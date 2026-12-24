@@ -86,6 +86,26 @@ npm run data:snapshot -- --rollback <retained-version> --expected-current <curre
 
 **Publish Admin Shuttle Schedule**은 현재 main의 push CI 성공을 확인한 뒤 5분 주기로 대기 요청을 확인한다. 같은 워크플로를 `request_id`로 수동 실행할 수 있다. 활성 전환된 요청은 공개 `/api/shuttle-schedule`의 시간표 버전으로 확인하며, 관리 화면에 지연이 표시되면 같은 요청의 공개 확인을 다시 실행한다. 운영의 네트워크·캐시를 포함한 120초 반영 목표는 활성 전환 시점부터 측정한다.
 
+### 소유권 전환 경계와 사전 점검
+
+- 관리자 발행의 활성 전환 트랜잭션(`activateShuttleRequest`)은 `site_public_data/current.shuttleOwnership`에 특별운행은 **ID 단위**, 정규 시간표는 **노선 단위**로 소유권을 기록한다. 정규 편성 하나를 처음 발행하더라도 그 노선의 기본 배열과 나머지 정규 편성은 이후 Git 자동 발행에서 활성본이 우선하므로, 전환 전 해당 노선의 현재 표 전체를 공식 원문과 대조한다.
+- 다중 노선·별도 배차 형식의 복합 특별운행은 관리자 편집 목록에 노출되지 않으므로 기존 Git 검토 경로를 사용한다. 이미 활성 상태인 단순 특별운행을 공식 정정할 때는 새 초안을 만들지 말고 기존 게시본을 열어 같은 ID로 수정해 중복·충돌을 방지한다.
+- 관리자 화면은 25건 단위 커서 페이지네이션과 상태별 추적 요청(`queued`·`processing`·`verifying`·`delayed` 각 최근 10건)을 조회한다. 발행을 새로 열거나 재개하기 전에는 권한 있는 운영자가 Firestore `shuttle_admin_requests` 전체에서 의도하지 않은 대기·처리·확인 중·확인 지연 요청이 남아 있는지 확인한다.
+- 기본 CLI·Actions 워커의 공개 확인 함수(`publicScheduleVersion`)는 운영 `https://campus.syu.kr/api/shuttle-schedule`을 조회한다. 격리된 스테이징 환경에서 발행·확인을 리허설할 때는 `processShuttlePublication(id, readVersion)`의 `readVersion`을 스테이징 API 조회 함수로 연결해 검증한다.
+
+### 장애 대응 및 복구 절차
+
 관리자 복원은 변경 전 셔틀 파일이 있는 불변 snapshot을 읽는다. 자동 복구의 최근 버전 목록과 별개로 관리자 발행 이력이 참조하는 snapshot은 보존 대상이다.
+
+| 상황 | 대응 |
+| --- | --- |
+| 앱 배포 또는 참조 발행 실패 | 관리자 발행 활성화를 보류한다. 앱 커밋·Vercel 배포 상태와 활성 자료 버전을 따로 확인하고, Git 참조 원본 오류는 Git 경로에서 정정한 뒤 참조 발행을 추적한다. |
+| 활성 전환 전 대기 또는 실패 | 대기(`queued`) 상태면 해당 요청을 철회할 수 있다. 활성 전환 전 실패(`failed`)는 원인을 확인하고 관리자 UI에서 동일 요청을 재시도해 같은 ID로 처리한다. 날짜 경과(`elapsed`)나 기준 충돌(`conflict`)은 최신 조건으로 다시 비교한다. |
+| 활성 전환 뒤 공개 확인 지연(`delayed`) | 요청의 활성 전환 기록, Storage 포인터, 공개 `/api/shuttle-schedule`의 `scheduleVersion`과 캐시를 대조한 뒤 동일 ID로 공개 확인을 다시 실행한다. 같은 시간표로 새 요청을 중복 생성하지 않는다. |
+| 잘못된 관리자 셔틀 발행 긴급 중단 | 셔틀 발행 워크플로를 비활성화하고 앱의 `SHUTTLE_ADMIN_PUBLISH_ENABLED`를 끈 새 배포로 신규 접수를 중단한다. 이미 시작·대기 중인 셔틀 실행은 목록을 확인해 필요한 실행만 취소한다. 이후 활성 포인터·요청 상태·15분 실행 잠금(`lease`) 만료를 대조하고, 이미 활성화된 변경은 관리자 이력에서 복원 범위를 비교한다. 발행 경로를 다시 열기 전 무관한 대기 요청을 철회하고 이력이 참조하는 이전 snapshot을 보존한다. |
+| 일일 수집 장애 | `Rollback Crawl Data`는 `--scope daily`로 일일 자료를 복원한다. 직전 활성 버전을 `expected_current`에, 보존 목록의 복구 대상 버전을 `version`에 지정하고 새 `restore-*` 활성 버전에서 셔틀 파일 보존과 공휴일 자료·ETA를 함께 확인한다. |
+| 앱 배포 복구(Vercel Instant Rollback) | 롤백 후 운영 도메인과 적용된 발행 플래그를 확인하고, 정상 배포로 복귀할 때 운영 도메인 자동 할당이 재개됐는지 확인한다. Firebase 활성 상태는 별도로 대조하며, `shuttleOwnership` 이관 이후에는 소유권 필드를 덮어쓰지 않는 발행 코드를 유지하거나 발행 작업을 중지한다. |
+
+전환·복구 기록에는 대상 커밋 SHA, 배포 ID·별칭, 기준·활성 snapshot version/revision, `scheduleVersion`, 승인된 공식 공지, 요청·발행·복원 ID를 남기고 공식 시간표 확인과 실제 차량 관측은 별도 근거로 구분한다.
 
 검증에는 원본 22파일 dry-run, 불변 업로드 재개/충돌, 부분·손상 자료 활성 거부, revision 경쟁, 범위 밖 파일 보존, 수집기 식단 경로 회귀, 기존 졸업 계산·저장·번역·IndexNow 테스트를 사용한다. 실제 버킷/데이터 전환, 리전 간 성능, 최종 빌드 tracing과 운영 자동화 실행 증거는 릴리스 기록에 별도로 남긴다.

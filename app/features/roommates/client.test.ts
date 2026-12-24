@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ROOMMATE_CLEAR_EVENT, RoommateApiError, roommateErrorMessage, clearPendingEmail, readPendingEmail, roommateRequest, safeRoommatePath, savePendingEmail } from "./client";
+import {
+  ROOMMATE_CLEAR_EVENT,
+  RoommateApiError,
+  roommateErrorMessage,
+  clearPendingEmail,
+  readEmailCooldowns,
+  readPendingEmail,
+  roommateRequest,
+  safeRoommatePath,
+  saveEmailCooldown,
+  savePendingEmail,
+} from "./client";
 import { getRoommateText } from "@/lib/i18n/roommates";
 
 describe("roommate browser privacy", () => {
@@ -22,7 +33,7 @@ describe("roommate browser privacy", () => {
     expect(clear).toHaveBeenCalledTimes(1);
     window.removeEventListener(ROOMMATE_CLEAR_EVENT, clear);
   });
-  beforeEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.unstubAllGlobals(); });
   it("allows only internal roommate destinations and keeps the current locale", () => {
     expect(safeRoommatePath("/campus/roommates/abc_123", "en")).toBe("/en/campus/roommates/abc_123");
     for (const value of ["https://evil.example", "//evil.example", "/campus/roommates/verify", "/campus/roommates/x?email=x", "/campus/roommates/../admin", "/en/campus/roommates/verify/finish"]) expect(safeRoommatePath(value, "ko")).toBe("/campus/roommates");
@@ -46,5 +57,27 @@ describe("roommate browser privacy", () => {
     await expect(roommateRequest("posts")).rejects.toMatchObject({ status: 503 }); expect(clear).toHaveBeenCalledTimes(2);
     expect(request.mock.calls[0][1]).toMatchObject({ cache: "no-store", credentials: "same-origin" });
     window.removeEventListener(ROOMMATE_CLEAR_EVENT, clear);
+  });
+  it("falls back to Retry-After header on 429 and prunes or clears session cooldowns", async () => {
+    const now = Date.parse("2026-10-04T06:00:00Z");
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "RATE_LIMITED" }), { status: 429, headers: { "Retry-After": "42" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "RATE_LIMITED" }), { status: 429, headers: { "Retry-After": new Date(now + 120_000).toUTCString() } })));
+    await expect(roommateRequest("auth/request-link", { method: "POST" })).rejects.toMatchObject({
+      status: 429,
+      retryAt: new Date(now + 42_000).toISOString(),
+    });
+    await expect(roommateRequest("auth/request-link", { method: "POST" })).rejects.toMatchObject({
+      status: 429,
+      retryAt: new Date(now + 120_000).toISOString(),
+    });
+    saveEmailCooldown("Student@syuin.ac.kr", now + 60_000, now);
+    expect(readEmailCooldowns(now)).toEqual({ "student@syuin.ac.kr": now + 60_000 });
+    expect(readEmailCooldowns(now + 60_000)).toEqual({});
+    expect(sessionStorage.length).toBe(0);
+    saveEmailCooldown("student@syuin.ac.kr", now + 60_000, now);
+    clearPendingEmail();
+    expect(sessionStorage.length).toBe(0);
   });
 });

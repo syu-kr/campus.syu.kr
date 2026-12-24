@@ -141,13 +141,116 @@ async function optionalRead(file: string): Promise<string | undefined> {
   }
 }
 
-function assertCurrentMenu(menu: StudentRestaurantMenu) {
-  const { year, month, date } = getKoreaDateTimeParts(new Date());
-  const today = new Date(Date.UTC(year, month - 1, date)).toISOString().slice(0, 10);
-  const days = getCafeteriaWeekMenus(menu.days, today);
-  if (!days.some((day) => [day.breakfast, day.lunch, day.dinner].some((meal) => meal !== null))) {
-    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_STALE_MENU");
+export interface StudentRestaurantCollectionResult {
+  status: "updated" | "unchanged" | "skipped_stale";
+  collectedDate: string;
+  expectedDate: string;
+  source: "analysis" | "cache";
+  stateUpdated: boolean;
+}
+
+interface StaleSkipCheckpoint {
+  analysisVersion: number;
+  imageHash: string;
+  analysisContextHash: string;
+  collectedDate: string;
+  latestAnyDate: string;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseStaleSkipCheckpoint(value: unknown): StaleSkipCheckpoint | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const candidate = value as Record<string, unknown>;
+  if (
+    candidate.analysisVersion !== ANALYSIS_VERSION ||
+    typeof candidate.imageHash !== "string" ||
+    typeof candidate.analysisContextHash !== "string" ||
+    typeof candidate.collectedDate !== "string" ||
+    typeof candidate.latestAnyDate !== "string" ||
+    !ISO_DATE.test(candidate.collectedDate) ||
+    !ISO_DATE.test(candidate.latestAnyDate)
+  ) {
+    return undefined;
   }
+  return {
+    analysisVersion: ANALYSIS_VERSION,
+    imageHash: candidate.imageHash,
+    analysisContextHash: candidate.analysisContextHash,
+    collectedDate: candidate.collectedDate,
+    latestAnyDate: candidate.latestAnyDate,
+  };
+}
+
+function buildStateWithStaleSkip(
+  parsedState: Record<string, unknown> | undefined,
+  staleSkip: StaleSkipCheckpoint,
+): string {
+  const next: Record<string, unknown> = {};
+  if (
+    parsedState &&
+    typeof parsedState.analysisVersion === "number" &&
+    typeof parsedState.imageHash === "string" &&
+    typeof parsedState.analysisContextHash === "string" &&
+    typeof parsedState.outputHash === "string"
+  ) {
+    next.analysisVersion = parsedState.analysisVersion;
+    next.imageHash = parsedState.imageHash;
+    next.analysisContextHash = parsedState.analysisContextHash;
+    next.outputHash = parsedState.outputHash;
+  }
+  next.staleSkip = staleSkip;
+  return JSON.stringify(next);
+}
+
+export function getStudentRestaurantExpectedDate(now = new Date()): string {
+  const { year, month, date } = getKoreaDateTimeParts(now);
+  return new Date(Date.UTC(year, month - 1, date)).toISOString().slice(0, 10);
+}
+
+function getWeekStart(date: string): string {
+  const monday = new Date(`${date}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  return monday.toISOString().slice(0, 10);
+}
+
+function isWeekday(date: string): boolean {
+  const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return dayOfWeek !== 0 && dayOfWeek !== 6;
+}
+
+function hasConfirmedMeal(day: StudentRestaurantMenu["days"][number]): boolean {
+  return [day.breakfast, day.lunch, day.dinner].some((meal) => meal !== null);
+}
+
+interface MenuFreshnessEvaluation {
+  freshness: "current" | "stale";
+  collectedDate: string;
+  latestAnyDate: string;
+  expectedDate: string;
+}
+
+function evaluateMenuFreshness(menu: StudentRestaurantMenu, now = new Date()): MenuFreshnessEvaluation {
+  const confirmedDays = menu.days.filter(hasConfirmedMeal);
+  if (!menu.days.length || !confirmedDays.length) {
+    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_EMPTY_ANALYSIS");
+  }
+  const latestAnyDate = menu.days[menu.days.length - 1].date;
+  const confirmedWeekdays = confirmedDays.filter((day) => isWeekday(day.date));
+  if (!confirmedWeekdays.length) {
+    throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_INVALID_MENU_DATE", undefined, undefined, latestAnyDate);
+  }
+  const collectedDate = confirmedWeekdays[confirmedWeekdays.length - 1].date;
+  const expectedDate = getStudentRestaurantExpectedDate(now);
+  const currentWeekDays = getCafeteriaWeekMenus(menu.days, expectedDate);
+  if (currentWeekDays.some(hasConfirmedMeal)) {
+    return { freshness: "current", collectedDate, latestAnyDate, expectedDate };
+  }
+  const expectedWeekStart = getWeekStart(expectedDate);
+  if (latestAnyDate < expectedWeekStart) {
+    return { freshness: "stale", collectedDate, latestAnyDate, expectedDate };
+  }
+  throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_INVALID_MENU_DATE", undefined, undefined, latestAnyDate);
 }
 
 export async function collectStudentRestaurant(options: {
@@ -157,35 +260,108 @@ export async function collectStudentRestaurant(options: {
   analyze: (image: StudentRestaurantImage) => Promise<StudentRestaurantMenu>;
   analysisContext?: string;
   forceAnalysis?: boolean;
+  failOnStale?: boolean;
   request?: typeof fetch;
-}): Promise<"updated" | "unchanged"> {
+}): Promise<StudentRestaurantCollectionResult> {
   const image = await downloadStudentRestaurantImage(options.apiUrl, options.request);
   const imageHash = studentRestaurantHash(image.bytes);
   const analysisContextHash = studentRestaurantHash(JSON.stringify([image.lastModified, options.analysisContext ?? ""]));
   const [previous, state] = await studentRestaurantStage("local_read", async () => [
     await optionalRead(options.outputPath), await optionalRead(options.statePath),
   ]);
-  if (!options.forceAnalysis && previous && state) {
-    let cachedMenu: StudentRestaurantMenu | undefined;
+  let parsedState: Record<string, unknown> | undefined;
+  if (state) {
     try {
-      const checkpoint = JSON.parse(state) as Record<string, unknown>;
-      if (checkpoint.analysisVersion === ANALYSIS_VERSION && checkpoint.imageHash === imageHash &&
-        checkpoint.analysisContextHash === analysisContextHash && checkpoint.outputHash === studentRestaurantHash(previous)) {
-        cachedMenu = parseStudentRestaurantMenu(JSON.parse(previous));
+      const candidate = JSON.parse(state);
+      if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+        parsedState = candidate as Record<string, unknown>;
       }
     } catch { /* A missing or invalid checkpoint must never suppress analysis. */ }
+  }
+  const normalCheckpointMatches = Boolean(
+    previous &&
+    parsedState &&
+    parsedState.analysisVersion === ANALYSIS_VERSION &&
+    parsedState.imageHash === imageHash &&
+    parsedState.analysisContextHash === analysisContextHash &&
+    parsedState.outputHash === studentRestaurantHash(previous),
+  );
+  if (!options.forceAnalysis && normalCheckpointMatches && previous) {
+    let cachedMenu: StudentRestaurantMenu | undefined;
+    try {
+      cachedMenu = parseStudentRestaurantMenu(JSON.parse(previous));
+    } catch { /* A missing or invalid cached menu must never suppress analysis. */ }
     if (cachedMenu) {
-      await studentRestaurantStage("cached_menu_validation", () => assertCurrentMenu(cachedMenu));
-      return "unchanged";
+      const { freshness, collectedDate, expectedDate } = await studentRestaurantStage("cached_menu_validation", () =>
+        evaluateMenuFreshness(cachedMenu));
+      return {
+        status: freshness === "stale" ? "skipped_stale" : "unchanged",
+        collectedDate,
+        expectedDate,
+        source: "cache",
+        stateUpdated: false,
+      };
+    }
+  }
+  const existingStaleSkip = parseStaleSkipCheckpoint(parsedState?.staleSkip);
+  if (
+    !options.forceAnalysis &&
+    !options.failOnStale &&
+    existingStaleSkip &&
+    existingStaleSkip.imageHash === imageHash &&
+    existingStaleSkip.analysisContextHash === analysisContextHash
+  ) {
+    const expectedDate = getStudentRestaurantExpectedDate();
+    if (existingStaleSkip.latestAnyDate < getWeekStart(expectedDate)) {
+      return {
+        status: "skipped_stale",
+        collectedDate: existingStaleSkip.collectedDate,
+        expectedDate,
+        source: "cache",
+        stateUpdated: false,
+      };
     }
   }
   const analysis = await options.analyze(image);
-  const menu = await studentRestaurantStage("menu_validation", () => {
-    const menu = parseStudentRestaurantMenu(analysis);
-    if (!menu.days.length || menu.days.every((day) => [day.breakfast, day.lunch, day.dinner].every((meal) => meal === null))) throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_EMPTY_ANALYSIS");
-    assertCurrentMenu(menu);
-    return menu;
+  const { menu, freshness, collectedDate, latestAnyDate, expectedDate } = await studentRestaurantStage("menu_validation", () => {
+    const parsed = parseStudentRestaurantMenu(analysis);
+    const evaluation = evaluateMenuFreshness(parsed);
+    if (evaluation.freshness === "stale" && options.failOnStale) {
+      throw new StudentRestaurantCollectionError("STUDENT_RESTAURANT_INVALID_MENU_DATE", undefined, undefined, evaluation.collectedDate);
+    }
+    return { menu: parsed, ...evaluation };
   });
+  if (freshness === "stale") {
+    const nextStaleSkip: StaleSkipCheckpoint = {
+      analysisVersion: ANALYSIS_VERSION,
+      imageHash,
+      analysisContextHash,
+      collectedDate,
+      latestAnyDate,
+    };
+    const staleSkipUnchanged = Boolean(
+      existingStaleSkip &&
+      existingStaleSkip.imageHash === nextStaleSkip.imageHash &&
+      existingStaleSkip.analysisContextHash === nextStaleSkip.analysisContextHash &&
+      existingStaleSkip.collectedDate === nextStaleSkip.collectedDate &&
+      existingStaleSkip.latestAnyDate === nextStaleSkip.latestAnyDate,
+    );
+    if (normalCheckpointMatches || staleSkipUnchanged) {
+      return { status: "skipped_stale", collectedDate, expectedDate, source: "analysis", stateUpdated: false };
+    }
+    const nextState = buildStateWithStaleSkip(parsedState, nextStaleSkip);
+    const stateTemp = `${options.statePath}.tmp`;
+    await studentRestaurantStage("local_write", async () => {
+      try {
+        await mkdir(path.dirname(options.statePath), { recursive: true });
+        await writeFile(stateTemp, nextState, { mode: 0o600 });
+        await rename(stateTemp, options.statePath);
+      } finally {
+        await rm(stateTemp, { force: true });
+      }
+    });
+    return { status: "skipped_stale", collectedDate, expectedDate, source: "analysis", stateUpdated: true };
+  }
   const output = `${JSON.stringify(menu, null, 2)}\n`;
   const nextState = JSON.stringify({ analysisVersion: ANALYSIS_VERSION, imageHash, analysisContextHash, outputHash: studentRestaurantHash(output) });
   const outputTemp = `${options.outputPath}.tmp`;
@@ -202,5 +378,5 @@ export async function collectStudentRestaurant(options: {
       await Promise.all([rm(outputTemp, { force: true }), rm(stateTemp, { force: true })]);
     }
   });
-  return "updated";
+  return { status: "updated", collectedDate, expectedDate, source: "analysis", stateUpdated: true };
 }

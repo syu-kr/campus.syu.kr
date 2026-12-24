@@ -164,7 +164,7 @@ function visibleAnnouncement<T extends Announcement>(item: T) {
 
 function isRouteCode(file: string, route: string) {
   // shortcut: Dependencies are explicit; extend this map when adding a page or source.
-  if (file === "proxy.ts" || /^(next\.config\.|app\/(layout\.|globals\.|providers\.|components\/|fonts\/)|lib\/(i18n|utils|korea-time|structured-data|page-metadata|public-routes|push-notifications|firebase)(\.|\/))/.test(file)) return true;
+  if (file === "proxy.ts" || /^(next\.config\.|app\/(layout\.|globals\.|providers\.|components\/|fonts\/)|lib\/(i18n|utils|korea-time|structured-data|page-metadata|public-routes|push-notifications|firebase|in-app-browser)(\.|\/))/.test(file)) return true;
   if (ROUTE_CODE[route]?.some((prefix) => file.startsWith(prefix))) return true;
   const parts = route === "/" ? [] : route.slice(1).split("/");
   const directory = `app/${parts.join("/")}`;
