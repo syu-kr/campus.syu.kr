@@ -88,6 +88,7 @@ jobs:
           fi
 
       - name: Collect and validate 만나의집 menu
+        id: collect
         env:
           HAKSIK_API_URL: ${{ secrets.HAKSIK_API_URL }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -96,13 +97,13 @@ jobs:
 
       - name: Publish validated Firebase snapshot
         id: firebase
-        if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND == 'firebase'
+        if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND == 'firebase' && steps.collect.outputs.status != 'skipped_stale'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: npm run data:snapshot -- --publish --scope student-restaurant
 
       - name: Prepare public Pages artifact
-        if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND != 'firebase'
+        if: inputs.validate_only != true && env.PUBLIC_DATA_BACKEND != 'firebase' && steps.collect.outputs.status != 'skipped_stale'
         id: prepare
         run: npm run prepare:crawl-data-pages -- "$RUNNER_TEMP/crawl-data-pages-${GITHUB_RUN_ID}"
 
@@ -122,9 +123,9 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
-      # Save only after successful deployment, or when the verified public data was unchanged.
+      # Save only after successful deployment, verified no-op, or newly recorded stale-skip state.
       - name: Save successful internal image state
-        if: success() && inputs.validate_only != true && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')
+        if: success() && inputs.validate_only != true && ((steps.collect.outputs.status != 'skipped_stale' && (steps.firebase.outcome == 'success' || steps.deployment.outcome == 'success' || steps.prepare.outputs.changed == 'false')) || (steps.collect.outputs.status == 'skipped_stale' && steps.collect.outputs.state_updated == 'true'))
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/student-restaurant/state.json
