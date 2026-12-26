@@ -82,6 +82,30 @@ it("restores remaining cooldown and accepted status after reload from pending em
   expect(screen.getByRole("button", { name: text.resend })).toBeEnabled();
 });
 
+it("keeps the original send time when changing the remember setting before reload", async () => {
+  vi.useFakeTimers();
+  const text = getRoommateText("ko");
+  const email = "student@syuin.ac.kr";
+  const request = vi.fn().mockResolvedValue(Response.json({ sent: true }));
+  vi.stubGlobal("fetch", request);
+  const firstRender = render(<RoommateVerify />);
+  fireEvent.change(screen.getByLabelText(text.email), { target: { value: email } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });
+  const sentAt = Date.now();
+  act(() => vi.advanceTimersByTime(55_000));
+  fireEvent.click(screen.getByRole("checkbox", { name: text.remember }));
+  expect(readPendingEmail()).toMatchObject({ email, remember: false, savedAt: sentAt });
+  firstRender.unmount();
+
+  render(<RoommateVerify />);
+  fireEvent.change(screen.getByLabelText(text.email), { target: { value: email } });
+  expect(screen.getByRole("checkbox", { name: text.remember })).not.toBeChecked();
+  expect(screen.getByRole("button", { name: text.resendWait(5) })).toBeDisabled();
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(screen.getByRole("button", { name: text.resend })).toBeEnabled();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 it("preserves an accepted address cooldown and status when submitting another address fails", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-04T06:00:00Z"));
@@ -113,17 +137,20 @@ it("locks the submit button from 429 retryAt and uses generic wait copy for limi
     .mockResolvedValueOnce(Response.json({ code: "RATE_LIMITED", retryAt: new Date(base + 45_000).toISOString() }, { status: 429 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: "RATE_LIMITED" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "3600" } }));
   vi.stubGlobal("fetch", request);
-  const firstRender = render(<RoommateVerify />);
+  let view = render(<RoommateVerify />);
   fireEvent.change(screen.getByLabelText(text.email), { target: { value: "short@syuin.ac.kr" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });
   expect(screen.getByRole("button", { name: text.resendWait(45) })).toBeDisabled();
-  firstRender.unmount();
 
-  // Reloading keeps the 429 cooldown via sessionStorage.
-  act(() => vi.advanceTimersByTime(15_000));
-  render(<RoommateVerify />);
-  fireEvent.change(screen.getByLabelText(text.email), { target: { value: "short@syuin.ac.kr" } });
-  expect(screen.getByRole("button", { name: text.resendWait(30) })).toBeDisabled();
+  // A 429 can be the first response, with no successful send in localStorage.
+  for (const remaining of [30, 15]) {
+    view.unmount();
+    act(() => vi.advanceTimersByTime(15_000));
+    view = render(<RoommateVerify />);
+    fireEvent.change(screen.getByLabelText(text.email), { target: { value: "short@syuin.ac.kr" } });
+    expect(screen.getByRole("button", { name: text.resendWait(remaining) })).toBeDisabled();
+    expect(screen.queryByRole("status")).toBeNull();
+  }
 
   fireEvent.change(screen.getByLabelText(text.email), { target: { value: "hourly@syuin.ac.kr" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.send })); });

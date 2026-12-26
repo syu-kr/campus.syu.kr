@@ -18,6 +18,7 @@ import {
   saveEmailCooldown,
   savePendingEmail,
   startEmailCooldown,
+  updatePendingEmailRemember,
 } from "./client";
 import { inputClass, primaryClass } from "./RoommateShared";
 
@@ -47,6 +48,7 @@ export default function RoommateVerify() {
       const pendingUntil = pending.savedAt + ROOMMATE_EMAIL_COOLDOWN_MS;
       if (pendingUntil > current) {
         restoredCooldowns[pending.email] = Math.max(restoredCooldowns[pending.email] ?? 0, pendingUntil);
+        setRemember(pending.remember);
         setAcceptedByAddress((prev) => ({ ...prev, [pending.email]: true }));
       }
     }
@@ -120,7 +122,14 @@ export default function RoommateVerify() {
       <label htmlFor="roommate-email" className="text-sm font-medium">{text.email}</label>
       <input id="roommate-email" type="email" inputMode="email" autoComplete="email" required maxLength={254} readOnly={busy} value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} placeholder="name@syuin.ac.kr" className={inputClass} aria-describedby="roommate-email-help" aria-invalid={error === text.emailInvalid} />
       <p id="roommate-email-help" className="mt-2 text-sm text-neutral-500">{text.emailHint}</p>
-      <label className="mt-5 flex min-h-11 items-center gap-3"><input type="checkbox" disabled={busy} checked={remember} onChange={(event) => { setRemember(event.target.checked); const pending = readPendingEmail(); if (pending && pending.email === address) savePendingEmail({ ...pending, remember: event.target.checked }); }} className="h-4 w-4 accent-primary-600" /><span className="text-sm font-medium">{text.remember}</span></label><p className="mb-5 text-sm text-neutral-500">{text.rememberHelp}</p>
+      <label className="mt-5 flex min-h-11 items-center gap-3">
+        <input type="checkbox" disabled={busy} checked={remember} onChange={(event) => {
+          setRemember(event.target.checked);
+          updatePendingEmailRemember(address, event.target.checked);
+        }} className="h-4 w-4 accent-primary-600" />
+        <span className="text-sm font-medium">{text.remember}</span>
+      </label>
+      <p className="mb-5 text-sm text-neutral-500">{text.rememberHelp}</p>
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
       <button type="submit" disabled={busy || waiting} className={`${primaryClass} w-full`}>
         {busy ? text.submitting : waiting ? (remaining <= MAX_COUNTDOWN_SECONDS ? text.resendWait(remaining) : text.resendWaitLater) : sent ? text.resend : text.send}
