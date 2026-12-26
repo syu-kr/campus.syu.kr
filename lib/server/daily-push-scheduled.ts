@@ -1,7 +1,7 @@
 import { readDailyCrawlDataSnapshot, type CrawlDataSnapshot } from "./crawl-data";
 import { DAILY_PUSH_SOURCES, getDailyPushAnnouncementStats, type DailyPushAnnouncement } from "./daily-push-announcements";
 import { buildDailyPushCopy, type DailyPushCopy } from "./daily-push-copy";
-import { dailyPushWindow, type DailyPushSlot } from "./daily-push-slot";
+import { dailyPushWindow, isDailyPushSourceFresh, type DailyPushSlot } from "./daily-push-slot";
 import { dailyPushNotificationRequest } from "./notification-send-request";
 
 export const PRODUCTION_DAILY_PUSH_ORIGIN = "https://campus.syu.kr";
@@ -40,17 +40,11 @@ export const dailyPushDefaults = {
 export async function inspectDailyPushSources(slot: DailyPushSlot, deps: Pick<ScheduledPushDeps, "now" | "readSnapshot">) {
   const files = Object.entries(DAILY_PUSH_SOURCES);
   const snapshots = await Promise.all(files.map(([, file]) => deps.readSnapshot(file)));
-  // The 05:17 and 10:17 crawls update meals. The evening full crawl refreshes notices.
-  const earliest = Date.parse(`${slot.targetDate}T20:17:00+09:00`);
   const now = deps.now();
   const [first] = snapshots;
-  const fresh = snapshots.every(snapshot => {
-    const lastSuccess = Date.parse(snapshot.sourceHealth?.lastSuccessAt ?? "");
-    return snapshot.source !== "bundled-fallback"
-      && snapshot.source === first.source && snapshot.version === first.version
-      && snapshot.sourceHealth?.status === "fresh"
-      && lastSuccess >= earliest && lastSuccess <= now;
-  });
+  const fresh = snapshots.every(snapshot => snapshot.source !== "bundled-fallback"
+    && snapshot.source === first.source && snapshot.version === first.version
+    && isDailyPushSourceFresh(snapshot.sourceHealth, slot, now));
   if (!fresh) return undefined;
   return {
     dataVersion: first.version,

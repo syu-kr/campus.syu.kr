@@ -23,7 +23,7 @@ export interface PublicDataStore {
   readActive(): Promise<ActivePublicData | null>;
   readObject(key: string, maxBytes: number): Promise<Buffer>;
   createObject(key: string, bytes: Buffer): Promise<void>;
-  compareAndSet(expectedRevision: number | null, manifest: PublicDataManifest, expectedOwnershipRevision?: number): Promise<void>;
+  compareAndSet(expectedRevision: number | null, manifest: PublicDataManifest, expectedOwnershipRevision?: number, beforeWrite?: () => void): Promise<void>;
 }
 
 export class PublicDataVersionConflict extends Error {
@@ -89,12 +89,13 @@ export function firebasePublicDataStore(): PublicDataStore {
     async createObject(key, bytes) {
       await deadline(bucket.file(key).save(bytes, { resumable: false, preconditionOpts: { ifGenerationMatch: 0 }, metadata: { contentType: "application/json; charset=utf-8", cacheControl: "public,max-age=31536000,immutable", metadata: { sha256: digest(bytes) } } }));
     },
-    async compareAndSet(expectedRevision, manifest, expectedOwnershipRevision = 0) {
+    async compareAndSet(expectedRevision, manifest, expectedOwnershipRevision = 0, beforeWrite) {
       await deadline(getFirestore().runTransaction(async transaction => {
         const current = parseActivePublicData((await transaction.get(ref)).data());
         if ((current?.revision ?? null) !== expectedRevision || (current?.shuttleOwnership?.revision ?? 0) !== expectedOwnershipRevision) {
           throw new PublicDataVersionConflict();
         }
+        beforeWrite?.();
         if (current) transaction.update(ref, { manifest, revision: current.revision + 1 });
         else transaction.create(ref, { manifest, revision: 1 });
       }));
@@ -162,9 +163,10 @@ export async function verifyPublicSnapshot(store: PublicDataStore, manifest: Pub
   parsePublicDataManifest(manifest);
   for (const file of Object.keys(manifest.files) as PublicDataFile[]) await readPublicSnapshotFile(store, manifest, file);
 }
-export async function activatePublicSnapshot(store: PublicDataStore, manifest: PublicDataManifest, expected: ActivePublicData | null) {
+export async function activatePublicSnapshot(store: PublicDataStore, manifest: PublicDataManifest, expected: ActivePublicData | null, beforeWrite?: () => void) {
   await verifyPublicSnapshot(store, manifest);
-  await store.compareAndSet(expected?.revision ?? null, manifest, expected?.shuttleOwnership?.revision ?? 0);
+  beforeWrite?.();
+  await store.compareAndSet(expected?.revision ?? null, manifest, expected?.shuttleOwnership?.revision ?? 0, beforeWrite);
   activeCache = undefined;
 }
 export async function readStoredPublicManifest(store: PublicDataStore, version: string) {
