@@ -60,6 +60,12 @@ describe("automatic page translation", () => {
     expect(await screen.findByRole("button", { name: "Retry translation" })).toBeVisible();
     expect(screen.getByRole("status")).toHaveFocus();
   });
+  it("shows only the Korean availability notice when translation requests are rate limited", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({}, { status: 429 })));
+    render(view());
+    expect(await screen.findByRole("button", { name: "Retry translation" })).toBeVisible();
+    expect(screen.getByRole("status").textContent).toBe("Some content is available in Korean only.");
+  });
   it("rejects stale source text instead of replacing the current view", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ title: "서버에서 바뀐 내용" })));
     render(view());
