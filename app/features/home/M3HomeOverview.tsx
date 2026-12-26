@@ -116,10 +116,10 @@ function MannaMeal({ today, isWeekend, firebaseDataEnabled }: { today: string; i
   const dictionary = useDictionary(), text = dictionary.pages.cafeteria, overview = dictionary.home.overview;
   const query = useStudentRestaurantMenu(today, firebaseDataEnabled);
   const day = query.data?.days.find((item) => item.date === today), lunch = day?.lunch;
-  const missingDay = Boolean(query.data && !day);
+  const missingTodayOnly = !day && getCafeteriaWeekMenus(query.data?.days, today).length > 0;
   const message = isWeekend ? text.weekendMessage : !query.isConfigured ? text.studentRestaurant.notConfigured :
     query.isPending ? overview.mealLoading : query.isError ? text.studentRestaurant.errorTitle :
-      !day ? (getCafeteriaWeekMenus(query.data?.days, today).length ? text.missingToday : text.staleMenuTitle) :
+      !day ? (missingTodayOnly ? text.missingToday : text.studentRestaurant.empty) :
         lunch === null ? text.studentRestaurant.unknownMeal :
         !lunch?.length ? text.closedMeal : null;
   return <>
@@ -132,7 +132,7 @@ function MannaMeal({ today, isWeekend, firebaseDataEnabled }: { today: string; i
         </>}</PublicContentTranslation>}
     </>}
     {!isWeekend && <Status state={!query.isConfigured ? "unavailable" : query.isPending || query.isFetching ? "loading" :
-      query.isError ? "error" : missingDay || lunch === null ? "stale" : "fresh"}
+      query.isError ? "error" : missingTodayOnly || lunch === null ? "stale" : "fresh"}
       busy={query.isFetching} onRetry={query.isConfigured && hasRetryableFailure(query) ? () => void query.refetch() : undefined} />}
   </>;
 }
