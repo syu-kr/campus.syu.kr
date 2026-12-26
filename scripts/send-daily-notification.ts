@@ -262,21 +262,41 @@ export async function runDailyNotificationEntry(env: Record<string, string | und
   if (env.DAILY_PUSH_SCHEDULER_MODE !== "cloud") {
     const dryRun = env.DRY_RUN === "true";
     const now = new Date();
-    if (env.GITHUB_EVENT_NAME === "schedule" && !dryRun) {
+    const scheduled = env.GITHUB_EVENT_NAME === "schedule";
+    const recoveryDate = env.GITHUB_EVENT_NAME === "workflow_dispatch" && env.DAILY_PUSH_SLOT_DATE;
+    if (!dryRun && (scheduled || recoveryDate)) {
       const { dedupeKey, koreaDate } = createDailyNotificationContext(now, createPreviousKoreaDayWindow(now));
+      const slot = dailyPushSlotForDate(koreaDate);
+      if (recoveryDate && (recoveryDate !== koreaDate || !slot || dailyPushWindow(slot, now.getTime()) !== "open")) {
+        throw new Error("Manual recovery requires today's open weekday slot (08:00–08:30 KST)");
+      }
+      // A delayed cron event has no original date. Never apply it to a future slot.
+      if (!slot || now.getTime() < slot.scheduledAt) {
+        const status = slot ? "too-early" : "weekend";
+        console.warn(`::warning title=Daily push skipped::${koreaDate} KST, ${status}. No slot consumed.`);
+        return { status };
+      }
       if (await hasConfirmedDelivery(dedupeKey)) {
         console.info("[daily-notification] Prior delivery confirmed", { slotDate: koreaDate });
         return { status: "already-processed" };
       }
-      const slot = dailyPushSlotForDate(koreaDate);
-      if (slot && now.getTime() > slot.scheduledAt + 5 * 60_000) {
+      if (scheduled && now.getTime() > slot.scheduledAt + 5 * 60_000) {
         const delaySeconds = Math.floor((now.getTime() - slot.scheduledAt) / 1000);
         console.warn(`::warning title=Daily push started late::${koreaDate} KST, ${delaySeconds}s after 08:00. Legacy delivery is still enabled.`);
       }
-      if (slot && dailyPushWindow(slot, now.getTime()) === "open" && env.GITHUB_ACTIONS === "true"
-        && env.GITHUB_REPOSITORY === "syu-kr/campus.syu.kr" && env.GITHUB_REF === "refs/heads/main") {
-        return runDailyNotificationJob({ now, send: (stats, context, copy) => sendNotification(stats, context, copy, slot) });
-      }
+      const natural = scheduled && env.GITHUB_ACTIONS === "true"
+        && env.GITHUB_REPOSITORY === "syu-kr/campus.syu.kr" && env.GITHUB_REF === "refs/heads/main";
+      return runDailyNotificationJob({
+        now, dryRun,
+        send: async (stats, context, copy) => {
+          const ready = new Date();
+          if (formatKoreaDate(ready) !== koreaDate) throw new Error("KST date changed before daily push");
+          if (recoveryDate && dailyPushWindow(slot, ready.getTime()) !== "open") {
+            throw new Error("Manual recovery slot closed before daily push");
+          }
+          return sendNotification(stats, context, copy, natural ? slot : undefined);
+        },
+      });
     }
     return runDailyNotificationJob({ dryRun, now });
   }
