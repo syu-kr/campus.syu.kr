@@ -9,7 +9,7 @@ export const SHUTTLE_PUBLICATION_REQUESTS = "shuttle_admin_requests";
 
 const OUTBOX_ID = /^([a-f0-9]{64})-([1-9]\d{0,14})$/;
 const DISPATCH_LEASE_MS = 60_000;
-const QUEUE_WARNING_MS = 10 * 60_000;
+export const SHUTTLE_QUEUE_WARNING_MS = 10 * 60_000;
 const WORKER_ACK_WAIT_MS = 12 * 60_000;
 const MAX_DISPATCH_ATTEMPTS = 6;
 const RECONCILE_LIMIT = 10;
@@ -84,6 +84,18 @@ function firestore() {
   return getFirestore();
 }
 
+// Preserve a single observation at ten minutes even if all six attempts failed sooner.
+function exhaustDispatch(item: OutboxItem, queueWaitMs?: number) {
+  const warned = item.queueWarned || queueWaitMs !== undefined;
+  return {
+    status: "exhausted",
+    dueAt: warned ? FieldValue.delete() : item.createdAt + SHUTTLE_QUEUE_WARNING_MS,
+    ...(warned ? { queueWarned: true } : {}),
+    dispatchAfter: FieldValue.delete(),
+    leaseToken: FieldValue.delete(),
+  };
+}
+
 async function claimShuttlePublicationDispatch(database: Firestore, outboxId: string, token: string) {
   const parsed = OUTBOX_ID.exec(outboxId);
   if (!parsed) throw new Error("Invalid shuttle publication dispatch ID");
@@ -93,22 +105,29 @@ async function claimShuttlePublicationDispatch(database: Firestore, outboxId: st
   return database.runTransaction(async tx => {
     const item = (await tx.get(outbox)).data() as OutboxItem | undefined;
     if (!item) return { state: "missing" } as const;
-    if (item.status === "done" || item.status === "exhausted") return { state: item.status };
     const now = Date.now();
-    if (item.dueAt === undefined || item.dueAt > now) return { state: "waiting" } as const;
+    if (item.status === "done") return { state: "done" } as const;
+    if (item.dueAt === undefined || item.dueAt > now) {
+      return { state: item.status === "exhausted" ? "exhausted" : "waiting" } as const;
+    }
     if (item.requestId !== requestId || item.sequence !== Number(sequence)) {
       throw new Error("Shuttle publication dispatch fields do not match its ID");
     }
     // The courier needs request state only. The timetable body can be hundreds of KiB.
     const [snapshot] = await tx.getAll(requestRef, { fieldMask: ["dispatchSequence", "state", "lease"] });
     const request = snapshot.data() as RequestDispatchState | undefined;
+    const queueAge = Math.max(0, now - item.createdAt);
+    const queueWaitMs = request?.dispatchSequence === item.sequence && request.state === "queued" &&
+      !item.queueWarned && queueAge >= SHUTTLE_QUEUE_WARNING_MS ? queueAge : undefined;
+    const queueWarning = queueWaitMs === undefined ? {} : { queueWarned: true };
+    if (item.status === "exhausted") {
+      tx.update(outbox, { dueAt: FieldValue.delete(), ...queueWarning });
+      return { state: "exhausted", queueWaitMs } as const;
+    }
     if (!request || request.dispatchSequence !== item.sequence || !dispatchableStates.has(request.state)) {
       tx.update(outbox, { status: "done", dueAt: FieldValue.delete(), dispatchAfter: FieldValue.delete(), leaseToken: FieldValue.delete() });
       return { state: "done" } as const;
     }
-    const queueAge = Math.max(0, now - item.createdAt);
-    const queueWaitMs = request.state === "queued" && !item.queueWarned && queueAge >= QUEUE_WARNING_MS ? queueAge : undefined;
-    const queueWarning = queueWaitMs === undefined ? {} : { queueWarned: true };
     if (item.dispatchAfter !== undefined && item.dispatchAfter > now) {
       // The early queue check must leave the original retry deadline in force.
       tx.update(outbox, { dueAt: item.dispatchAfter, dispatchAfter: FieldValue.delete(), ...queueWarning });
@@ -119,7 +138,7 @@ async function claimShuttlePublicationDispatch(database: Firestore, outboxId: st
       return { state: "waiting" } as const;
     }
     if (item.attempts >= MAX_DISPATCH_ATTEMPTS) {
-      tx.update(outbox, { status: "exhausted", dueAt: FieldValue.delete(), dispatchAfter: FieldValue.delete(), leaseToken: FieldValue.delete(), ...queueWarning });
+      tx.update(outbox, exhaustDispatch(item, queueWaitMs));
       return { state: "exhausted", queueWaitMs, exhaustedNow: true } as const;
     }
     const attempts = item.attempts + 1;
@@ -129,7 +148,7 @@ async function claimShuttlePublicationDispatch(database: Firestore, outboxId: st
 }
 
 function nextDispatchSchedule(item: OutboxItem, dispatchAfter: number) {
-  const warningAt = item.createdAt + QUEUE_WARNING_MS;
+  const warningAt = item.createdAt + SHUTTLE_QUEUE_WARNING_MS;
   if (!item.queueWarned && warningAt < dispatchAfter) return { dueAt: warningAt, dispatchAfter };
   return { dueAt: dispatchAfter, dispatchAfter: FieldValue.delete() };
 }
@@ -185,12 +204,10 @@ export async function processShuttlePublicationDispatch(
     }
     const retryDelay = Math.min(15_000 * 2 ** (claimed.attempts - 1), 5 * 60_000);
     tx.update(outbox, {
-      status: exhausted ? "exhausted" : "pending",
       ...(rejected ? { rejectedAttempts } : {}),
       ...(exhausted
-        ? { dueAt: FieldValue.delete(), dispatchAfter: FieldValue.delete() }
-        : nextDispatchSchedule(current, finishedAt + retryDelay)),
-      leaseToken: FieldValue.delete(),
+        ? exhaustDispatch(current)
+        : { status: "pending", ...nextDispatchSchedule(current, finishedAt + retryDelay), leaseToken: FieldValue.delete() }),
     });
     return {
       state: exhausted ? "exhausted" : "retry", attempts: claimed.attempts, providerDurationMs,

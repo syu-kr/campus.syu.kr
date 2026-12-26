@@ -48,6 +48,17 @@ describe("roommate browser privacy", () => {
     savePendingEmail({ email: "student@syuin.ac.kr", remember: true, next: "/campus/roommates" });
     clearPendingEmail(); expect(readPendingEmail()).toBeNull();
   });
+  it("keeps another address's retry limit when the pending email expires", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    savePendingEmail({ email: "first@syuin.ac.kr", remember: true, next: "/campus/roommates" });
+    const now = 1_000_000 + 24 * 3600000;
+    clock.mockReturnValue(now);
+    saveEmailCooldown("second@syuin.ac.kr", now + 45_000);
+    expect(readPendingEmail()).toBeNull();
+    expect(readEmailCooldowns()).toEqual({ "second@syuin.ac.kr": now + 45_000 });
+    clearPendingEmail();
+    expect(readEmailCooldowns()).toEqual({});
+  });
   it("clears private UI for 401 and feature disable, but not an infrastructure outage", async () => {
     const clear = vi.fn(); window.addEventListener(ROOMMATE_CLEAR_EVENT, clear);
     const request = vi.fn().mockResolvedValueOnce(Response.json({ code: "AUTH_UNAVAILABLE" }, { status: 503 })).mockResolvedValueOnce(Response.json({ code: "SESSION_EXPIRED" }, { status: 401 })).mockResolvedValueOnce(Response.json({ code: "FEATURE_DISABLED" }, { status: 503 }));

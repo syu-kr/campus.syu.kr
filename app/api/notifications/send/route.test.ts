@@ -117,10 +117,10 @@ const legacyOpen = "2026-12-06T23:02:00.000Z";
 const legacyHash = hashNotificationRequest({ title: "공지", body: "공지 확인", category: "daily-summary", dedupeKey: `daily-summary:${legacyDate}` });
 const legacyNotification = (body = {}) => scheduledNotification(undefined, { scheduledFor: undefined, legacyScheduledFor: legacyDate, ...body });
 
-function mockDeliveryStore(existingHash?: string, tokens: string[] = []) {
-  const sendLock = { collection: "notification_send_locks" };
+function mockDeliveryStore(existingHash?: string, tokens: string[] = [], overrides = {}) {
+  const sendLock = { collection: "notification_send_locks", set: vi.fn() };
   const transactionSet = vi.fn();
-  const stored = { request_hash: existingHash, status: "sent", data: { tokensCount: 0, successCount: 0, failureCount: 0 } };
+  const stored = { request_hash: existingHash, status: "sent", data: { tokensCount: 0, successCount: 0, failureCount: 0 }, ...overrides };
   collection.mockImplementation((name: string) => ({
     doc: () => name === sendLock.collection ? sendLock : { id: "receipt", collection: name },
     where: () => ({ get: async () => ({ docs: tokens.map(token => ({ id: "fixture-device", get: () => token })) }) }),
@@ -131,6 +131,39 @@ function mockDeliveryStore(existingHash?: string, tokens: string[] = []) {
   }));
   return { sendLock, transactionSet, batchSet, commit };
 }
+
+it("keeps deadline-interrupted deliveries locked with the exact unsent count", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(slotDeadline - 500);
+  const writes = mockDeliveryStore(undefined, Array.from({ length: 501 }, (_, i) => `synthetic-${i}`));
+  send.mockResolvedValueOnce({ successCount: 499, failureCount: 1, invalidTokens: [], unsentCount: 1 });
+  const response = await POST(scheduledNotification());
+  expect(send.mock.calls[0][5]).toBe(slotDeadline);
+  const data = { tokensCount: 501, successCount: 499, failureCount: 1, unsentCount: 1 };
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({ success: false, data });
+  expect(writes.sendLock.set).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ status: "incomplete", data }), { merge: true },
+  );
+  expect(commit).not.toHaveBeenCalled();
+});
+
+it.each([
+  { status: "incomplete" },
+  { data: undefined },
+  { data: { tokensCount: 1, successCount: 1 } },
+  { data: { tokensCount: 1, successCount: 0, failureCount: 0 } },
+  { data: { tokensCount: "0", successCount: 0, failureCount: 0 } },
+  { data: { tokensCount: 0, successCount: 0, failureCount: 0, unsentCount: 1 } },
+])("does not acknowledge or repeat a malformed or interrupted send (%j)", async overrides => {
+  vi.spyOn(Date, "now").mockReturnValue(slotStart);
+  const writes = mockDeliveryStore(legacyHash, [], overrides);
+  const response = await POST(scheduledNotification());
+  expect(response.status).toBe(409);
+  expect(writes.transactionSet).not.toHaveBeenCalled();
+  expect(writes.sendLock.set).not.toHaveBeenCalled();
+  expect(commit).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
 
 it("commits an exact-slot legacy receipt only with the new complete send outcome", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

@@ -62,7 +62,7 @@ describe("daily push terminal observer", () => {
     expect(url.origin).toBe("https://firestore.googleapis.com");
     expect(url.pathname).toBe(`/v1/${baseName}/notifications_scheduled/${keyHash}`);
     expect(url.searchParams.getAll("mask.fieldPaths")).toEqual([
-      "type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt", "requestHash",
+      "type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt", "requestHash", "executedBy",
     ]);
   });
 
@@ -106,7 +106,7 @@ describe("daily push terminal observer", () => {
     const lockUrl = new URL(get.mock.calls[1][0]);
     expect(lockUrl.pathname).toBe(`/v1/${baseName}/notification_send_locks/${keyHash}`);
     expect(lockUrl.searchParams.getAll("mask.fieldPaths")).toEqual([
-      "status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "request_hash",
+      "status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "data.unsentCount", "request_hash",
       "legacy_scheduled_receipt.scheduled_at", "legacy_scheduled_receipt.started_at", "legacy_scheduled_receipt.request_hash",
     ]);
   });
@@ -155,8 +155,15 @@ describe("daily push terminal observer", () => {
     const get = vi.fn().mockResolvedValueOnce(scheduled("success"))
       .mockResolvedValueOnce(sendLock("23", "23", "0", iso(slot.scheduledAt - 1), iso(slot.scheduledAt + 1)));
     expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({
-      state: "before-slot", status: "sent", completedAt: slot.scheduledAt - 1,
+      state: "before-slot", status: "sent", completedAt: slot.scheduledAt - 1, executedBy: "github-actions",
     });
+  });
+
+  it("refuses a contradictory unsent count in an otherwise complete receipt", async () => {
+    const lock = sendLock("23", "23", "0");
+    Object.assign(lock.fields.data.mapValue.fields, { unsentCount: { integerValue: "1" } });
+    const get = vi.fn().mockResolvedValueOnce(scheduled("held")).mockResolvedValueOnce(lock);
+    expect(await readDailyPushTerminalObservation(project, slot, get)).toEqual({ state: "unconfirmed", status: "held" });
   });
 
   it.each([

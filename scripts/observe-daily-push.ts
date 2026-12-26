@@ -44,11 +44,12 @@ function time(value: unknown) {
   return typeof value === "string" ? Date.parse(value) : Number.NaN;
 }
 
-function readOptions(args: string[], now: number): Options {
+function readOptions(args: string[], now: number): Options & { reviewWeekdays: boolean } {
   const { values } = parseArgs({ args, options: {
     mode: { type: "string" }, date: { type: "string" }, project: { type: "string" },
     region: { type: "string" }, job: { type: "string" }, receiver: { type: "string" }, source: { type: "string" },
     scheduled: { type: "boolean", default: false },
+    "review-weekdays": { type: "boolean", default: false },
   } });
   const { mode, project, region, job, receiver, source, scheduled } = values;
   if (scheduled && values.date !== undefined) throw new Error("Choose a date or scheduled mode.");
@@ -56,13 +57,17 @@ function readOptions(args: string[], now: number): Options {
   if ((mode !== "shadow" && mode !== "cloud") || !date || !project || !region || !job) {
     throw new Error("Specify mode, weekday date or scheduled mode, project, region, and job.");
   }
+  const reviewWeekdays = values["review-weekdays"];
+  if (reviewWeekdays && (scheduled || mode !== "shadow")) {
+    throw new Error("Weekday review requires a manual shadow run with an explicit end date.");
+  }
   if (scheduled) {
     const slot = dailyPushSlotForDate(date);
     if (!slot || now < slot.scheduledAt + 5 * MINUTE || now > slot.deadline + 5 * MINUTE) {
       throw new Error("Scheduled observation must run from 08:05 to 08:35 Korea time on a weekday.");
     }
   }
-  return { mode, date, project, region, job, receiver, source };
+  return { mode, date, project, region, job, receiver, source, reviewWeekdays };
 }
 
 async function readLogEntries(read: Read, project: string, filter: string) {
@@ -174,41 +179,44 @@ export async function observeDailyPush(options: Options, read: Read, now = Date.
   const unavailable = { state: "observation-unavailable" } as const;
   const start = !scheduler || !audit ? unavailable : manual ? { state: "manual" as const } :
     milestone(startedAt, slot.scheduledAt + 5 * MINUTE, current);
+  const finishes = attempts?.filter(entry => {
+    const message = object(entry.jsonPayload);
+    return String(message["@type"]).endsWith(".AttemptFinished")
+      && (message.scheduledTime === undefined || slotMatch(message.scheduledTime));
+  }).map(entry => ({ at: time(entry.timestamp), ok: isSchedulerSuccess(entry) })) ?? [];
+  const deliveries = starts?.map((started, index) => {
+    const nextStart = starts[index + 1] ?? Number.POSITIVE_INFINITY;
+    const between = finishes.filter(finish => finish.at >= started && finish.at < nextStart);
+    return between.length === 1 ? between[0] : undefined;
+  }) ?? [];
 
   let shadow;
   if (mode === "shadow") {
     const relay = relayQuery.status === "fulfilled" ? relayQuery.value?.filter(entry =>
       entry.resource?.type === "cloud_run_revision" && entry.resource.labels?.service_name === receiver
       && entry.resource.labels?.location === region && inWindow(entry.timestamp)) : undefined;
-    const finishes = attempts?.filter(entry => {
-      const message = object(entry.jsonPayload);
-      return String(message["@type"]).endsWith(".AttemptFinished")
-        && (message.scheduledTime === undefined || slotMatch(message.scheduledTime));
-    }).map(entry => ({ at: time(entry.timestamp), ok: isSchedulerSuccess(entry) })) ?? [];
-    const deliveries = starts?.map((started, index) => {
-      const nextStart = starts[index + 1] ?? Number.POSITIVE_INFINITY;
-      const between = finishes.filter(finish => finish.at >= started && finish.at < nextStart);
-      return between.length === 1 ? between[0] : undefined;
-    }) ?? [];
     const ready = relay?.flatMap(entry => {
       const app = appPayload(entry);
       if (app.event !== "isolated-notice-shadow" || app.source !== source || app.job !== job || app.slotDate !== date
         || app.status !== "shadow-ready" || !slotMatch(app.scheduleTime) || !inWindow(app.receivedAt)
         || time(entry.timestamp) < time(app.receivedAt)) return [];
       const revision = entry.resource?.labels?.revision_name;
-      const matched = revision && relay.some(request => request.resource?.labels?.revision_name === revision
-        && request.httpRequest?.requestMethod === "POST" && request.httpRequest.requestUrl === target.uri
-        && request.httpRequest?.status === 200 && (!entry.trace || !request.trace || entry.trace === request.trace)
-        && Math.abs(time(request.timestamp) - time(app.receivedAt)) <= 55_000);
-      if (!matched || !starts) return [];
+      if (!revision || !starts) return [];
       const receivedAt = time(app.receivedAt);
       const writtenAt = time(entry.timestamp);
       const relatedFinishes = deliveries.flatMap((finish, index) => {
         const previousFinish = deliveries[index - 1];
         if (!finish?.ok || (index > 0 && !previousFinish)) return [];
-        const earliest = Math.max(starts[index] - LOG_CLOCK_SKEW_MS, previousFinish?.at ?? slot.scheduledAt);
-        return receivedAt >= earliest && receivedAt <= finish.at && writtenAt <= finish.at + LOG_CLOCK_SKEW_MS
-          ? [finish.at] : [];
+        const withinAttempt = (at: number) => at >= starts[index] - LOG_CLOCK_SKEW_MS
+          && (!previousFinish || at > previousFinish.at) && at <= finish.at;
+        if (!withinAttempt(receivedAt) || writtenAt > finish.at + LOG_CLOCK_SKEW_MS) return [];
+        // A prior request on the same revision must not validate a retry.
+        const matching = relay.filter(request => request.resource?.labels?.revision_name === revision
+          && request.httpRequest?.requestMethod === "POST" && request.httpRequest.requestUrl === target.uri
+          && withinAttempt(time(request.timestamp)) && time(request.timestamp) <= receivedAt + LOG_CLOCK_SKEW_MS
+          && (!entry.trace || entry.trace === request.trace)
+          && (!app.traceId || request.trace === `projects/${project}/traces/${app.traceId}`));
+        return matching.length === 1 && matching[0].httpRequest?.status === 200 ? [finish.at] : [];
       });
       return relatedFinishes.length === 1 ? [Math.max(writtenAt, relatedFinishes[0])] : [];
     });
@@ -218,10 +226,43 @@ export async function observeDailyPush(options: Options, read: Read, now = Date.
 
   const terminal = mode === "cloud" ? (terminalQuery.status === "fulfilled"
     ? terminalQuery.value ?? { state: "pending" as const } : unavailable) : undefined;
-  const checks = [start, shadow, terminal].filter(result => result !== undefined);
+  // A manual recovery can complete the same slot even if every scheduled invocation failed.
+  let automatic;
+  if (mode === "cloud" && startAt >= slot.deadline) {
+    const actor = terminalQuery.status === "fulfilled" ? terminalQuery.value?.executedBy : undefined;
+    if (!scheduler || !audit || terminalQuery.status !== "fulfilled") automatic = unavailable;
+    else if (manual || actor === "github-actions-manual") automatic = { state: "manual" as const };
+    else {
+      const acknowledged = actor === "cloud-scheduler" ? deliveries.find(finish => finish?.ok)?.at : undefined;
+      automatic = milestone(acknowledged, slot.deadline - 1, current);
+    }
+  }
+  const checks = [start, shadow, terminal, automatic].filter(result => result !== undefined);
   const outcome = checks.some(result => !["pending", "on-time"].includes(result.state)) ? "attention" :
     checks.some(result => result.state === "pending") ? "pending" : "observed";
-  return { date, mode, attempts: starts?.length, start, shadow, terminal, outcome };
+  return { date, mode, attempts: starts?.length, start, shadow, terminal, automatic, outcome };
+}
+
+async function reviewShadowWeekdays(options: Options, read: Read, now: () => number) {
+  const end = dailyPushSlotForDate(options.date);
+  if (!end || now() < end.deadline) throw new Error("The last weekday slot must have ended.");
+
+  // Exactly ten weekday slots in two Korea-time weeks. Finish each day's reads before starting the next.
+  const slots = [];
+  for (let offset = 13; offset >= 0; offset--) {
+    const date = koreaDateKey(new Date(end.scheduledAt - offset * 86_400_000));
+    if (!dailyPushSlotForDate(date)) continue;
+    try {
+      slots.push(await observeDailyPush({ ...options, date }, read, now));
+    } catch {
+      slots.push({ date, mode: options.mode, outcome: "observation-unavailable" });
+    }
+  }
+  const observedWeekdays = slots.filter(slot => slot.outcome === "observed").length;
+  return {
+    mode: options.mode, startDate: slots[0].date, endDate: end.koreaDate, observedWeekdays, slots,
+    outcome: observedWeekdays === 10 && slots.length === 10 ? "observed" : "attention",
+  };
 }
 
 export async function runDailyPushObservationCli(
@@ -230,10 +271,11 @@ export async function runDailyPushObservationCli(
   now = Date.now,
 ) {
   const scheduled = args.includes("--scheduled");
-  let report: Awaited<ReturnType<typeof observeDailyPush>> | { outcome: "observation-unavailable" };
+  let report: Awaited<ReturnType<typeof observeDailyPush | typeof reviewShadowWeekdays>> | { outcome: "observation-unavailable" };
   try {
-    const options = readOptions(args, now());
-    report = await observeDailyPush(options, reader(options.mode), now);
+    const { reviewWeekdays, ...options } = readOptions(args, now());
+    const observe = reviewWeekdays ? reviewShadowWeekdays : observeDailyPush;
+    report = await observe(options, reader(options.mode), now);
   } catch {
     report = { outcome: "observation-unavailable" };
   }

@@ -54,6 +54,7 @@ type StoredRequest = ShuttleAdminRequestSummary & Pick<PublicationInput, "finger
   lease?: { token: string; expiresAt: number } | null;
   activationRevision?: number;
   dispatchSequence?: number;
+  queuedAt?: number;
 };
 
 type StoredHistory = ShuttleAdminHistory & {
@@ -264,12 +265,16 @@ export async function listShuttleAdminTrackedRequests(ids: string[] = []): Promi
   const states = ["queued", "processing", "verifying", "delayed"] as const;
   const watched = [...new Set(ids)].filter(id => docId.test(id)).slice(0, WATCHED_REQUEST_LIMIT);
   const [active, recent, explicit] = await Promise.all([
-    Promise.all(states.map(state => summary.where("state", "==", state).limit(TRACKED_REQUESTS_PER_STATE).get())),
+    // Active requests only. A per-state limit before sorting would select by hashed document ID.
+    summary.where("state", "in", states).get(),
     summary.orderBy("createdAt", "desc").orderBy(FieldPath.documentId(), "desc").limit(PAGE_SIZE).get(),
     watched.length ? database.getAll(...watched.map(id => requests.doc(id)), { fieldMask: [...requestSummaryFields] }) : [],
   ]);
   const failed = recent.docs.find(document => document.get("state") === "failed");
-  const records: DocumentSnapshot[] = [...active.flatMap(batch => batch.docs), ...(failed ? [failed] : []), ...explicit];
+  const latest = states.flatMap(state => active.docs.filter(document => document.get("state") === state)
+    .sort((a, b) => b.get("createdAt").localeCompare(a.get("createdAt")) || b.id.localeCompare(a.id))
+    .slice(0, TRACKED_REQUESTS_PER_STATE));
+  const records: DocumentSnapshot[] = [...latest, ...(failed ? [failed] : []), ...explicit];
   return [...new Map(records.filter(document => document.exists).map(document => [document.id, requestSummary(document.data() as RequestSummaryFields)])).values()]
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id));
 }
@@ -411,12 +416,13 @@ export async function retryShuttleRequest({ id, uid }: { id: string; uid: string
     }
     const retried = { ...request, state: "queued" as const, error: "", lease: null, dispatchRetryable: undefined };
     const dispatchSequence = (request.dispatchSequence ?? 0) + 1;
+    const queuedAt = Date.now();
     tx.update(ref, {
-      state: retried.state, error: retried.error, lease: null, lastRetryBy: uid,
+      state: retried.state, error: retried.error, lease: null, lastRetryBy: uid, queuedAt,
       ...(request.dispatchRetryable ? { dispatchRetryable: FieldValue.delete() } : {}),
       ...(dispatchEnabled || request.dispatchSequence !== undefined ? { dispatchSequence } : {}),
     });
-    if (dispatchEnabled) createShuttlePublicationOutbox(tx, database, id, dispatchSequence, Date.now());
+    if (dispatchEnabled) createShuttlePublicationOutbox(tx, database, id, dispatchSequence, queuedAt);
     return requestSummary(retried);
   });
 }
@@ -452,14 +458,16 @@ async function claimRequest(id: string) {
   return database.runTransaction(async tx => {
     const request = (await tx.get(ref)).data() as StoredRequest | undefined;
     if (!request || request.activationRevision || request.state !== "queued" && request.state !== "processing") return null;
-    if (request.lease && request.lease.expiresAt > Date.now()) return null;
-    const lease = { token, expiresAt: Date.now() + LEASE_MS };
+    const now = Date.now();
+    if (request.lease && request.lease.expiresAt > now) return null;
+    const lease = { token, expiresAt: now + LEASE_MS };
+    const queueWaitMs = request.state === "queued" ? Math.max(0, now - (request.queuedAt ?? Date.parse(request.createdAt))) : undefined;
     const attempts = request.attempts + 1;
     tx.update(ref, {
       state: "processing", lease, attempts,
       ...(request.dispatchRetryable ? { dispatchRetryable: FieldValue.delete() } : {}),
     });
-    return { ...request, state: "processing" as const, lease, attempts };
+    return { ...request, state: "processing" as const, lease, attempts, queueWaitMs };
   });
 }
 
@@ -546,15 +554,31 @@ async function confirmShuttleRequest(id: string, readVersion: () => Promise<stri
   });
 }
 
+// Re-read after the public pointer cache expires. Keep time for the final 8s HTTP
+// timeout inside the 120s target, without claiming or activating the request again.
+export async function recheckShuttlePublication(
+  id: string, activatedAt: number, readVersion = readPublicShuttleScheduleVersion,
+) {
+  requirePublishing();
+  let request: ShuttleAdminRequestSummary | null = null;
+  for (const offset of [31_000, 105_000]) {
+    const delay = activatedAt + offset - Date.now();
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    request = await confirmShuttleRequest(id, readVersion);
+    if (request?.state !== "delayed") break;
+  }
+  return request;
+}
+
 export async function processShuttlePublication(
   id: string,
   readVersion = readPublicShuttleScheduleVersion,
-  onStage?: (stage: "claimed" | "activated") => void,
+  onStage?: (stage: "claimed" | "activated", queueWaitMs?: number) => void,
 ) {
   requirePublishing();
   const claimed = await claimRequest(id);
   if (claimed) {
-    onStage?.("claimed");
+    onStage?.("claimed", claimed.queueWaitMs);
     try {
       const store = firebasePublicDataStore();
       for (let attempt = 0; ; attempt++) {

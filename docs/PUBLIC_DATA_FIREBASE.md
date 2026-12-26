@@ -90,8 +90,11 @@ npm run data:snapshot -- --rollback <retained-version> --expected-current <curre
 
 - 관리자 발행의 활성 전환 트랜잭션(`activateShuttleRequest`)은 `site_public_data/current.shuttleOwnership`에 특별운행은 **ID 단위**, 정규 시간표는 **노선 단위**로 소유권을 기록한다. 정규 편성 하나를 처음 발행하더라도 그 노선의 기본 배열과 나머지 정규 편성은 이후 Git 자동 발행에서 활성본이 우선하므로, 전환 전 해당 노선의 현재 표 전체를 공식 원문과 대조한다.
 - 다중 노선·별도 배차 형식의 복합 특별운행은 관리자 편집 목록에 노출되지 않으므로 기존 Git 검토 경로를 사용한다. 이미 활성 상태인 단순 특별운행을 공식 정정할 때는 새 초안을 만들지 말고 기존 게시본을 열어 같은 ID로 수정해 중복·충돌을 방지한다.
-- 관리자 화면은 25건 단위 커서 페이지네이션과 상태별 추적 요청(`queued`·`processing`·`verifying`·`delayed` 각 최근 10건)을 조회한다. 발행을 새로 열거나 재개하기 전에는 권한 있는 운영자가 Firestore `shuttle_admin_requests` 전체에서 의도하지 않은 대기·처리·확인 중·확인 지연 요청이 남아 있는지 확인한다.
-- 기본 CLI·Actions 워커의 공개 확인 함수(`publicScheduleVersion`)는 운영 `https://campus.syu.kr/api/shuttle-schedule`을 조회한다. 격리된 스테이징 환경에서 발행·확인을 리허설할 때는 `processShuttlePublication(id, readVersion)`의 `readVersion`을 스테이징 API 조회 함수로 연결해 검증한다.
+- 관리자 화면은 25건 단위 커서 페이지네이션과 상태별 추적 요청(`queued`·`processing`·`verifying`·`delayed` 각 최근 10건)을 조회한다. 추적 API는 네 상태의 요약 필드를 읽어 상태별 생성 시각·문서 ID 내림차순으로 10건씩 고른 뒤 명시적으로 추적하는 요청도 포함한다. 활성 요청 수에 따라 읽기 비용이 늘 수 있다. 발행을 새로 열거나 재개하기 전에는 권한 있는 운영자가 Firestore `shuttle_admin_requests` 전체에서 의도하지 않은 대기·처리·확인 중·확인 지연 요청이 남아 있는지 확인한다.
+- 기본 CLI·Actions 워커의 공개 확인 함수(`readPublicShuttleScheduleVersion`)는 운영 `https://campus.syu.kr/api/shuttle-schedule`을 조회한다. 격리 리허설에서는 [스테이징 전용 저장소·Firebase·공개 URL](SHUTTLE_SCHEDULE_ADMIN.md#github-작업-요청-및-복구)을 설정한다. 워커는 `SHUTTLE_PUBLICATION_STAGING=1`일 때 검증한 `SHUTTLE_STAGING_PUBLIC_ORIGIN`으로만 공개 버전을 확인한다.
+- 워커가 방금 활성화한 요청의 공개 응답이 일치하지 않으면 30초 메모리 캐시 만료를 고려해 활성화 후 31초와 105초에 같은 ID의 공개 확인만 재시도한다. 일치 또는 후속 발행 대체가 확인되면 재시도를 멈춘다. 최종 상태가 `delayed`이면 워커는 실패로 종료하며 다음 실행에서 공개 확인을 이어간다. 기존 지연 요청은 실행당 한 번 확인한다. 로그의 `verificationElapsedMs`는 해당 워커가 직접 활성화한 시점부터 최종 확인까지의 시간이다. 실제 열린 화면 반영은 별도로 측정한다.
+- 기존 예약·수동 발행 워커도 요청 인수 시점까지의 대기 시간(`queueWaitMs`)이 10분 이상이면 Actions에 경고를 기록한다. 관리자가 재시도한 경우에는 마지막 재접수부터 계산한다. 워커가 실행되지 않으면 이 경고도 발생하지 않는다.
+- 자동 전달이 10분 이내에 6회 소진되면 소진 경보를 내고 해당 outbox의 `dueAt`을 생성 후 10분으로 남긴다. 재조정 작업은 해당 시각 이후 동일 세대의 요청이 여전히 대기 중일 때만 지연 경보를 한 번 더 남긴다. 이 확인에서는 GitHub에 재전달하지 않는다.
 
 ### 장애 대응 및 복구 절차
 

@@ -150,6 +150,53 @@ describe("read-only daily push observation", () => {
     expect(await observeDailyPush(options, readFor({ scheduler: first.scheduler, relay: retry.relay }), atDeadline)).toMatchObject({
       attempts: 2, shadow: { state: "on-time", at: slot + 12_067 }, outcome: "observed",
     });
+    const mismatched = { scheduler: first.scheduler, relay: [first.relay[0], retry.relay[1]] };
+    expect(await observeDailyPush(options, readFor(mismatched), atDeadline)).toMatchObject({
+      attempts: 2, shadow: { state: "not-observed" }, outcome: "attention",
+    });
+  });
+
+  it("requires an unambiguous HTTP response and a matching trace when supplied", async () => {
+    const logs = shadowLogs();
+    const observe = () => observeDailyPush(options, readFor(logs), () => slot + 11 * 60_000);
+    logs.relay.push({ ...logs.relay[0], timestamp: iso(950) });
+    expect(await observe()).toMatchObject({ outcome: "attention" });
+    const traceId = "a".repeat(32);
+    const app = JSON.parse(logs.relay[1].textPayload!);
+    logs.relay[1].textPayload = JSON.stringify({ ...app, traceId });
+    expect(await observe()).toMatchObject({ outcome: "attention" });
+    Object.assign(logs.relay[0], { trace: `projects/${options.project}/traces/${traceId}` });
+    expect(await observe()).toMatchObject({ outcome: "observed" });
+  });
+
+  it.each([
+    ["cloud-scheduler", 200, "on-time", "observed"],
+    ["cloud-scheduler", 503, "not-observed", "attention"],
+    ["github-actions-manual", 503, "manual", "attention"],
+    ["github-actions-manual", 200, "manual", "attention"],
+    [undefined, 200, "not-observed", "attention"],
+  ])("separates completed delivery by %s from a Scheduler %i", async (executedBy, response, automatic, outcome) => {
+    const logs = shadowLogs();
+    logs.scheduler[1].jsonPayload.debugInfo = `Original HTTP response code number = ${response}.`;
+    const read = readFor(logs);
+    read.get.mockImplementation(async url => {
+      if (url.startsWith("https://cloudscheduler.googleapis.com/")) return {
+        state: "ENABLED", schedule: "0 8 * * 1-5", timeZone: "Asia/Seoul", name: fullJob,
+        httpTarget: { httpMethod: "POST", uri: "https://campus.syu.kr/api/internal/daily-notification" },
+      };
+      return {
+        name: new URL(url).pathname.slice("/v1/".length), updateTime: iso(5000),
+        fields: {
+          type: { stringValue: "daily-summary" }, status: { stringValue: "sent" },
+          dedupeKey: { stringValue: `daily-summary:${options.date}` }, koreaDate: { stringValue: options.date },
+          targetDate: { stringValue: "2026-12-03" }, scheduledAt: { timestampValue: iso(0) },
+          updatedAt: { timestampValue: iso(5000) }, executedBy: { stringValue: executedBy },
+        },
+      };
+    });
+    expect(await observeDailyPush({ ...options, mode: "cloud" }, read, () => slot + 30 * 60_000)).toMatchObject({
+      terminal: { state: "on-time", status: "sent" }, automatic: { state: automatic }, outcome,
+    });
   });
 
   it("uses the Firestore result after the cloud deadline even when a Scheduler attempt exists", async () => {
@@ -176,6 +223,62 @@ describe("read-only daily push observation", () => {
 describe("scheduled daily push observer", () => {
   const args = ["--mode", "shadow", "--project", options.project, "--region", options.region,
     "--job", options.job, "--receiver", options.receiver, "--source", options.source];
+
+  it.each(["observed", "late", "missing", "manual", "unavailable"])(
+    "reviews exactly ten completed weekdays and fails closed on an %s slot",
+    async scenario => {
+      const dates = ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27",
+        "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+      const read = readFor();
+      const config = read.get.getMockImplementation()!;
+      let current = -1;
+      let logReads = 0;
+      read.get.mockImplementation(async url => {
+        if (current >= 0 && logReads !== 3) throw new Error("Overlapping day queries");
+        current++;
+        logReads = 0;
+        return config(url);
+      });
+      read.listLogs.mockImplementation(async input => {
+        const date = dates[current];
+        const previous = new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
+        const selected = current === 4 ? scenario : "observed";
+        const day = readFor(shadowLogs(selected === "late" ? 6 * 60_000 : 0), selected === "manual" ? fullJob : undefined);
+        const response = await day.listLogs(input);
+        logReads++;
+        if (selected === "unavailable") throw new Error("test log outage");
+        if (selected === "missing") return { entries: [] };
+        return JSON.parse(JSON.stringify(response).replaceAll("2026-12-03", previous).replaceAll("2026-12-04", date));
+      });
+      const result = await runDailyPushObservationCli(
+        [...args, "--review-weekdays", "--date", options.date], () => read, () => slot + 30 * 60_000,
+      );
+      const passed = scenario === "observed";
+      expect(result).toMatchObject({
+        exitCode: passed ? 0 : 2,
+        report: {
+          mode: "shadow", startDate: dates[0], endDate: dates[9], observedWeekdays: passed ? 10 : 9,
+          outcome: passed ? "observed" : "attention", slots: dates.map(date => expect.objectContaining({ date })),
+        },
+      });
+      expect(read.get).toHaveBeenCalledTimes(10);
+      expect(read.listLogs).toHaveBeenCalledTimes(30);
+    },
+  );
+
+  it.each([
+    [...args, "--scheduled"],
+    [...args, "--date", "2026-12-05"],
+    [...args, "--date", options.date],
+    [...args, "--date", "2026-12-07"],
+    ["--mode", "cloud", ...args.slice(2), "--date", "2026-12-03"],
+  ])("rejects invalid or incomplete shadow review before external requests (%s)", async (...input) => {
+    const read = readFor();
+    const result = await runDailyPushObservationCli([...input, "--review-weekdays"], () => read, () => slot + 30 * 60_000 - 1);
+    expect(result).toMatchObject({ exitCode: 2, report: { outcome: "observation-unavailable" } });
+    expect(read.get).not.toHaveBeenCalled();
+    expect(read.listLogs).not.toHaveBeenCalled();
+  });
 
   it.each(["shadow", "cloud"] as const)("requests an OAuth scope accepted by Scheduler in %s mode", async (mode) => {
     const getClient = vi.spyOn(GoogleAuth.prototype, "getClient").mockRejectedValue(new Error("No real credentials in this test"));

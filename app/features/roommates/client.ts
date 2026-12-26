@@ -81,21 +81,34 @@ export function safeRoommatePath(value: unknown, locale: Locale): string {
     ? localizePath(path, locale) : fallback;
 }
 
+function writePendingEmail(value: PendingEmail) {
+  try { localStorage.setItem(EMAIL_KEY, JSON.stringify(value)); } catch { /* User can enter the address again. */ }
+}
 export function savePendingEmail(value: Omit<PendingEmail, "savedAt">) {
-  try { localStorage.setItem(EMAIL_KEY, JSON.stringify({ ...value, savedAt: Date.now() })); } catch { /* User can enter the address again. */ }
+  writePendingEmail({ ...value, savedAt: Date.now() });
+}
+export function updatePendingEmailRemember(email: string, remember: boolean) {
+  const pending = readPendingEmail();
+  if (pending?.email === email) writePendingEmail({ ...pending, remember });
+}
+function removePendingEmailRecord() {
+  try { localStorage.removeItem(EMAIL_KEY); } catch { /* Storage can be unavailable. */ }
 }
 export function clearPendingEmail() {
-  try { localStorage.removeItem(EMAIL_KEY); } catch { /* Storage can be unavailable. */ }
+  removePendingEmailRecord();
   clearEmailCooldowns();
 }
 export function readPendingEmail(): PendingEmail | null {
   try {
-    const value = JSON.parse(localStorage.getItem(EMAIL_KEY) ?? "null") as PendingEmail | null;
+    // A rate-limited request can have a cooldown without a successful send.
+    const raw = localStorage.getItem(EMAIL_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as PendingEmail | null;
     if (!value || typeof value.email !== "string" || typeof value.savedAt !== "number" || Date.now() - value.savedAt >= EMAIL_TTL || value.savedAt > Date.now()) {
-      clearPendingEmail(); return null;
+      removePendingEmailRecord(); return null;
     }
     return { ...value, remember: value.remember !== false };
-  } catch { clearPendingEmail(); return null; }
+  } catch { removePendingEmailRecord(); return null; }
 }
 
 export class RoommateApiError extends Error {

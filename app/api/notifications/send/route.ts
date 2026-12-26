@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
         },
         { merge: true },
       );
-    });
+    }, request.dailySlot?.deadline);
 
     await deleteInvalidTokens(canonicalDevices, result.invalidTokens);
 
@@ -154,6 +154,19 @@ export async function POST(req: NextRequest) {
       successCount: result.successCount,
       failureCount: result.failureCount,
     };
+    if (result.unsentCount) {
+      const partial = { ...data, unsentCount: result.unsentCount };
+      await sendLock?.ref.set({
+        status: "incomplete",
+        data: partial,
+        updated_at: admin.firestore.Timestamp.fromDate(new Date()),
+      }, { merge: true });
+      return NextResponse.json({
+        success: false,
+        error: "예약 시간이 종료되어 남은 알림을 발송하지 않았습니다",
+        data: partial,
+      }, { status: 409 });
+    }
     await recordNotificationResult(db, request, data, sendLock);
 
     return NextResponse.json({
@@ -313,13 +326,13 @@ async function acquireNotificationSendLock(
       const status = String(snapshot.get("status") || "sending");
       if (status === "sent") {
         return {
-          alreadySent: normalizeSendResult(snapshot.get("data")),
+          alreadySent: requireStoredSendResult(snapshot.get("data")),
         };
       }
 
       throw new ApiError(
-        status === "failed"
-          ? "같은 dedupeKey 알림이 이전 실패 상태입니다. 중복 발송 방지를 위해 수동 확인이 필요합니다"
+        status === "failed" || status === "incomplete"
+          ? "같은 dedupeKey 알림을 완료하지 못했습니다. 중복 발송 방지를 위해 수동 확인이 필요합니다"
           : "같은 dedupeKey 알림이 이미 처리 중입니다",
         409,
       );
@@ -434,22 +447,18 @@ async function markNotificationSendLockFailed(
   );
 }
 
-function normalizeSendResult(value: unknown): NotificationSendResult {
-  if (!value || typeof value !== "object") {
-    return { tokensCount: 0, successCount: 0, failureCount: 0 };
+function requireStoredSendResult(value: unknown): NotificationSendResult {
+  const { tokensCount, successCount, failureCount, unsentCount } =
+    (value ?? {}) as Partial<NotificationSendResult> & { unsentCount?: unknown };
+  if (!isCount(tokensCount) || !isCount(successCount) || !isCount(failureCount)
+    || successCount + failureCount !== tokensCount || (unsentCount !== undefined && unsentCount !== 0)) {
+    throw new ApiError("기존 발송 건수를 확인할 수 없습니다. 중복 발송 방지를 위해 수동 확인이 필요합니다", 409);
   }
-
-  const record = value as Partial<NotificationSendResult>;
-  return {
-    tokensCount: readCount(record.tokensCount),
-    successCount: readCount(record.successCount),
-    failureCount: readCount(record.failureCount),
-  };
+  return { tokensCount, successCount, failureCount };
 }
 
-function readCount(value: unknown) {
-  const count = Number(value);
-  return Number.isFinite(count) && count >= 0 ? count : 0;
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
 function hashDedupeKey(dedupeKey: string) {

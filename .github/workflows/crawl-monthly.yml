@@ -4,7 +4,12 @@ on:
   schedule:
     # UTC 매월 1일 15:00, KST 매월 2일 00:00
     - cron: "0 15 1 * *"
-  workflow_dispatch: # 수동 실행 option
+  workflow_dispatch:
+    inputs:
+      check_app_only:
+        description: Check the dedicated App without crawling, pushing or opening a PR
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -24,35 +29,41 @@ jobs:
 
     steps:
       - name: Set timezone to KST
+        if: inputs.check_app_only != true
         run: |
           sudo ln -sf /usr/share/zoneinfo/Asia/Seoul /etc/localtime
           echo "Timezone set to KST: $(date)"
 
       - name: Checkout code
+        if: inputs.check_app_only != true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Python
+        if: inputs.check_app_only != true
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
           python-version: "3.11"
 
       - name: Install dependencies
+        if: inputs.check_app_only != true
         run: pip install -r requirements.txt
 
       - name: Run phone directory crawler
+        if: inputs.check_app_only != true
         run: python scripts/crawl_phone.py
 
       - name: Run academic schedule crawler
+        if: inputs.check_app_only != true
         run: python scripts/crawl_schedule.py
 
       - name: Validate monthly crawl data
+        if: inputs.check_app_only != true
         run: python scripts/check_monthly_crawl_data.py
 
-      - name: Prepare monthly data branch
-        id: monthly_branch
+      - name: Check monthly data changes
+        id: monthly_diff
+        if: inputs.check_app_only != true
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           monthly_files=(public/data/phone-numbers.json public/data/schedules-major.json)
           changes="$(mktemp)"
@@ -74,6 +85,52 @@ jobs:
             echo "No changes to commit."
             exit 0
           fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check monthly App registration
+        if: inputs.check_app_only == true || steps.monthly_diff.outputs.changed == 'true'
+        shell: bash
+        env:
+          HAS_CLIENT_ID: ${{ vars.MONTHLY_PR_APP_CLIENT_ID != '' }}
+          HAS_PRIVATE_KEY: ${{ secrets.MONTHLY_PR_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$HAS_CLIENT_ID" != true || "$HAS_PRIVATE_KEY" != true ]]; then
+            echo "::error::Monthly PR App not configured. Check MONTHLY_PR_APP_CLIENT_ID and MONTHLY_PR_APP_PRIVATE_KEY."
+            printf '## Monthly PR blocked before push\n\n[Register the dedicated App](https://github.com/%s/blob/main/docs/ENVIRONMENT_REGISTRATION.md#monthly-pr-app) and rerun on main.\n' "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Create monthly pull request token
+        if: inputs.check_app_only == true || steps.monthly_diff.outputs.changed == 'true'
+        id: monthly_pr_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MONTHLY_PR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MONTHLY_PR_APP_PRIVATE_KEY }}
+          owner: syu-kr
+          repositories: campus.syu.kr
+          permission-contents: read
+          permission-pull-requests: write
+
+      - name: Verify monthly App access
+        if: inputs.check_app_only == true || steps.monthly_diff.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.monthly_pr_token.outputs.token }}
+        run: |
+          test -n "$GH_TOKEN"
+          gh api --method GET "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --silent
+          gh api --method GET "repos/$GITHUB_REPOSITORY/pulls?per_page=1" --silent
+          echo "Monthly App token issued. Main ref and PR list are readable." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare monthly data branch
+        id: monthly_branch
+        if: inputs.check_app_only != true && steps.monthly_diff.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          monthly_files=(public/data/phone-numbers.json public/data/schedules-major.json)
 
           digest="$(git diff --cached --binary -- "${monthly_files[@]}" | sha256sum | cut -d ' ' -f 1)"
           branch="automation/monthly-reference-data-$digest"
@@ -121,18 +178,6 @@ jobs:
             fi
           fi
           printf 'branch=%s\n' "$branch" >> "$GITHUB_OUTPUT"
-
-      - name: Create monthly pull request token
-        if: steps.monthly_branch.outputs.branch != ''
-        id: monthly_pr_token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.MONTHLY_PR_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MONTHLY_PR_APP_PRIVATE_KEY }}
-          owner: syu-kr
-          repositories: campus.syu.kr
-          permission-contents: read
-          permission-pull-requests: write
 
       - name: Open monthly crawl pull request
         if: steps.monthly_branch.outputs.branch != ''

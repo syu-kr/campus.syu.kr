@@ -4,6 +4,8 @@ GitHub Actions 예약 이벤트는 러너 대기나 플랫폼 지연·누락이 
 
 ## 셔틀 시간표 발행
 
+기존 5분 예약은 실행 시각을 보장하지 않는다. 기존 워커는 요청 인수 시 10분 이상 기다린 경우 Actions 경고를 남긴다. 수동 재시도는 다시 대기열에 넣은 시각부터 계산한다. 이 경고는 워커가 시작해야 기록되므로 긴급한 경우 같은 요청 ID로 수동 실행한다. 새 전달 경로에서는 10분 전에 여섯 번 모두 소진해도 10분 시점에 재조정기가 대기 상태를 한 번 더 확인한다. 이 확인으로 새 발행을 요청하지 않는다.
+
 발행 요청을 만들거나 실패한 요청을 재시도할 때 작은 outbox 레코드를 같은 Firestore 트랜잭션에 기록한다. 레코드는 발행 요청 ID와 순번으로 연결한다. Eventarc가 outbox 생성 이벤트를 Google Workflows에 보내면 [이벤트 전달 정의](../infra/workflows/shuttle-publication-event.yaml)가 인증된 POST로 이벤트 메타데이터만 전달한다. Relay는 지정된 저장소의 `publish-shuttle-admin.yml`에 요청 ID를 넘긴다. 발행 워커가 기존 방식으로 `main`의 push CI, 공용 데이터 발행 잠금, 활성 버전과 소유권 조건을 검사하고 공개 응답을 확인한다. [Firestore Eventarc 트리거](https://docs.cloud.google.com/eventarc/standard/docs/workflows/route-trigger-cloud-firestore) · [Actions workflow dispatch](https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event)
 
 - Stage는 별도 저장소의 기본 브랜치 `main`, 전용 GitHub App, 별도 Firebase와 Storage, 전용 HTTPS 앱을 사용한다. Firebase 프로젝트는 `syu-shuttle-staging-<1~10자리 접미사>` 형식으로 만든다. 운영 worker cron과 staging 수동 worker는 각자 이 조건을 통과해야 한다. staging 저장소는 [셔틀 운영 문서](SHUTTLE_SCHEDULE_ADMIN.md)의 `SHUTTLE_STAGING_*`와 `SHUTTLE_PUBLICATION_STAGING`을 등록한다.
@@ -15,6 +17,8 @@ GitHub Actions 예약 이벤트는 러너 대기나 플랫폼 지연·누락이 
 
 ## 공지 푸시
 
+전환 전에는 기존 GitHub Actions가 발송한다. 이미 성공한 날짜는 건너뛰며, 08:05 KST가 지나 처음 발송을 시도하면 Actions 경고에 지연 시간을 남긴다. 기존 경로는 늦은 최초 발송을 유지한다. Cloud Scheduler와 수동 복구의 예약 발송은 각 FCM 묶음을 시작하기 전에 08:30 마감을 검사한다. 남은 토큰이 있으면 발송 잠금에 `status=incomplete`와 `data.unsentCount`를 기록하고 재발송을 차단한다. 누락·불일치한 건수도 미확인으로 유지한다. 부분 처리 시 각 묶음 기록을 확인하고 전체 잠금을 일괄 해제하지 않는다.
+
 - 후보 Cloud Scheduler는 시간대를 `Asia/Seoul`, 예약을 `0 8 * * 1-5`로 지정한다. 재시도 기간은 30분 이내로 제한한다. `/api/internal/daily-notification`의 전체 HTTPS URL을 OIDC audience로 사용하고 `DAILY_PUSH_SCHEDULER_AUDIENCE`, 숫자 서비스 계정 ID `DAILY_PUSH_SCHEDULER_SUBJECT`, 짧은 잡 ID `DAILY_PUSH_SCHEDULER_JOB`을 등록한다. 인증된 요청의 원래 예약 시각을 읽는다. 평일 08:00 KST 분 안의 초와 소수부는 같은 08:00 슬롯으로 정규화해 날짜, 전날 날짜, 중복 방지 키와 08:30 종료 시각을 결정한다. [스케줄러 예약 식별과 재시도](https://docs.cloud.google.com/scheduler/docs/configuring/deduplicate-job-requests)
 - 인증 Scheduler 잡은 잡과 같은 프로젝트에 속한 호출 계정을 사용한다. 잡을 생성하거나 갱신하는 주체에 해당 호출 계정의 `iam.serviceAccounts.actAs`가 있는지, Google 관리 Scheduler 서비스 에이전트에 `roles/cloudscheduler.serviceAgent`가 있는지 각각 확인한다. [Scheduler 호출 계정과 인증 권한](https://docs.cloud.google.com/scheduler/docs/http-target-auth#set-up-a-service-account)
 - 첫 원격 검증은 검증 환경의 `DAILY_PUSH_SCHEDULER_MODE=shadow`에서 진행한다. 평일 08:00~08:30 KST 범위의 원래 예약으로 읽기만 수행한다. 강제 실행은 예약 헤더가 없거나 다음 예약일 수 있으므로 자연 실행과 구분한다. 인증 불일치, 같은 슬롯 반복, 08:30 또는 익일 도착, 소스 실패와 신선한 0건을 확인한다. 전환 판단 전 10평일 동안 자연 예약을 측정하고 08:05까지 시작, 08:10까지 관측 완료 또는 경보를 확인한다.
@@ -23,6 +27,16 @@ GitHub Actions 예약 이벤트는 러너 대기나 플랫폼 지연·누락이 
 - 평일 08:30 KST에 해당 슬롯의 `sent`, `no-recipients` 또는 기존 처리 기록이 없으면 알린다. `held`, `dispatching`, `record-unconfirmed`는 Cloud Scheduler의 HTTP 2xx 여부와 별도로 발송 잠금과 FCM 결과를 확인한다. 발송 문구는 기존 기본 문구를 사용할 수 있으며 Production에서 AI 문구가 필요할 때만 환경별 OpenAI 키를 등록한다.
 
 ### 독립 관찰
+
+격리 수신기에 `DAILY_PUSH_SHADOW_SOURCE_SHA`로 실제 이미지의 원본 커밋 40자를 지정한다. 수신기는 `isolated-notice-shadow` 이벤트를 남긴다. 관찰기는 같은 시도 구간에서 리비전과 URL이 일치하는 HTTP 요청을 한 건으로 특정하고, 추적 ID가 있으면 함께 대조한다. 재시도 전의 HTTP 200은 성공 근거로 쓰지 않는다.
+
+마지막 대상 평일 08:30 KST 이후 아래 명령으로 해당 날짜까지의 10평일을 순차 확인한다. 날짜는 한국 시간, SHA는 수신기에 등록한 값이다. 수동 실행·지연·누락·조회 오류가 하나라도 있으면 종료 코드는 2다. `observedWeekdays=10`과 각 날짜의 근거, 경보 전달을 확인한 후에만 전환을 검토한다. 이 명령은 설정을 바꾸거나 발송하지 않는다.
+
+```sh
+npm run observe:daily-push -- --review-weekdays --mode shadow --date YYYY-MM-DD --project PROJECT --region REGION --job JOB --receiver CLOUD_RUN_SERVICE --source DEPLOYED_SHA
+```
+
+운영 발송을 인수한 주체는 Firestore의 `executedBy`에 `cloud-scheduler` 또는 `github-actions-manual`로 기록된다. Cloud 모드에서는 08:30 이후 종결 결과(`terminal`)와 자동 실행 근거(`automatic`)를 따로 확인한다. 수동 복구나 기존 Actions 처리 결과만 있는 날은 Cloud Scheduler의 자연 발송 성공으로 집계하지 않는다.
 
 발송 잡과 분리한 실행 주체에서 한국 날짜를 지정해 `npm run observe:daily-push -- --mode shadow --date YYYY-MM-DD --project PROJECT --region REGION --job JOB --receiver CLOUD_RUN_SERVICE --source DEPLOYED_SHA`를 실행한다. 08:05 시작은 Scheduler의 이벤트 시각으로 판단하고, 08:10 shadow 완료는 같은 슬롯의 수신기 결과·HTTP 응답·Scheduler 완료를 대조한다. Cloud Scheduler 예약 헤더는 재시도에도 같은 슬롯을 가리킨다. 감사 기록에 측정 잡의 수동 호출이 있으면 자연 실행 집계에서 제외한다. [실행 로그](https://docs.cloud.google.com/scheduler/docs/viewing-logs) · [수동 실행 감사 로그](https://docs.cloud.google.com/scheduler/docs/audit-logging)
 

@@ -13,8 +13,8 @@ type FirestoreDocument = {
   fields?: Record<string, FirestoreValue>;
 };
 
-const SCHEDULE_FIELDS = ["type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt", "requestHash"];
-const LOCK_FIELDS = ["status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "request_hash",
+const SCHEDULE_FIELDS = ["type", "status", "dedupeKey", "koreaDate", "targetDate", "scheduledAt", "updatedAt", "requestHash", "executedBy"];
+const LOCK_FIELDS = ["status", "dedupe_key", "sent_at", "data.tokensCount", "data.successCount", "data.failureCount", "data.unsentCount", "request_hash",
   "legacy_scheduled_receipt.scheduled_at", "legacy_scheduled_receipt.started_at", "legacy_scheduled_receipt.request_hash"];
 const UNCONFIRMED_STATUSES = ["success", "prepared", "dispatching", "held", "expired", "record-unconfirmed"];
 
@@ -22,6 +22,7 @@ export type DailyPushTerminalObservation = {
   state: "missing" | "unconfirmed" | "on-time" | "late" | "before-slot";
   status?: string;
   completedAt?: number;
+  executedBy?: "cloud-scheduler" | "github-actions-manual" | "github-actions";
 };
 
 function readTimestamp(value: unknown) {
@@ -83,6 +84,9 @@ export async function readDailyPushTerminalObservation(
   const status = fields?.status?.stringValue;
   const outerUnconfirmed = status === "dispatching" || status === "held";
   const requestHash = fields?.requestHash?.stringValue;
+  const recordedActor = fields?.executedBy?.stringValue;
+  const executedBy = status === "success" || !record ? "github-actions"
+    : recordedActor === "cloud-scheduler" || recordedActor === "github-actions-manual" ? recordedActor : undefined;
   if (record && (fields?.type?.stringValue !== "daily-summary" || fields.dedupeKey?.stringValue !== slot.dedupeKey
     || fields.koreaDate?.stringValue !== slot.koreaDate || fields.targetDate?.stringValue !== slot.targetDate)) {
     return { state: "unconfirmed" };
@@ -94,7 +98,7 @@ export async function readDailyPushTerminalObservation(
   if (record && (status === "sent" || status === "no-recipients")) {
     const finishedAt = readCompletionTime(record, "updatedAt", slot.scheduledAt);
     if (finishedAt === undefined) return { state: "unconfirmed" };
-    return completed(slot, status, finishedAt);
+    return { ...completed(slot, status, finishedAt), executedBy };
   }
   if (record && status !== "success" && !outerUnconfirmed) {
     return typeof status === "string" && UNCONFIRMED_STATUSES.includes(status)
@@ -111,12 +115,13 @@ export async function readDailyPushTerminalObservation(
   const total = readCount(counts?.tokensCount);
   if (lock?.fields?.status?.stringValue === "sent" && lock.fields.dedupe_key?.stringValue === slot.dedupeKey
     && (!outerUnconfirmed || lock.fields.request_hash?.stringValue === requestHash)
-    && total !== undefined && readCount(counts?.successCount) === total && readCount(counts?.failureCount) === 0) {
+    && total !== undefined && readCount(counts?.successCount) === total && readCount(counts?.failureCount) === 0
+    && (counts?.unsentCount === undefined || readCount(counts.unsentCount) === 0)) {
     const finishedAt = readCompletionTime(lock, "sent_at", slot.scheduledAt);
     const legacyStart = record ? undefined : readLegacyStart(slot, lock);
     const sentAt = readTimestamp(lock.fields.sent_at?.timestampValue);
     if (finishedAt !== undefined && (record || (legacyStart !== undefined && sentAt !== undefined && sentAt >= legacyStart))) {
-      return completed(slot, total > 0 ? "sent" : "no-recipients", finishedAt);
+      return { ...completed(slot, total > 0 ? "sent" : "no-recipients", finishedAt), executedBy };
     }
   }
   return { state: "unconfirmed", status: typeof status === "string" ? status : undefined };
