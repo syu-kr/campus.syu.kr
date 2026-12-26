@@ -14,16 +14,12 @@ import { Skeleton } from "@/app/components/Skeleton";
 import { StateCard } from "@/app/components/StateCard";
 import { PhoneCallButton } from "@/app/components/PhoneCallButton";
 import { PaginationControls } from "@/app/components/PaginationControls";
-import { StructuredDataScript } from "@/app/components/StructuredDataScript";
 import { Fragment, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPhoneNumbers } from "@/lib/api";
 import { getPhoneDisplayText, matchesPhoneQuery } from "@/lib/phone";
 import { usePagination } from "@/lib/use-pagination";
 import { useUrlSearch } from "@/lib/use-url-search";
-import { createPhoneAnswerSummary, PHONE_DIRECTORY_SOURCE_URL } from "@/lib/academic-aeo";
-import { localizePath } from "@/lib/i18n/routing";
-import { createFAQPageSchema } from "@/lib/structured-data";
 import type { PhoneNumber } from "@/types";
 
 const ONE_HOUR = 60 * 60 * 1000;
@@ -31,12 +27,10 @@ const ONE_DAY = 24 * ONE_HOUR;
 
 type PhonePageClientProps = {
   initialPhoneNumbers: PhoneNumber[];
-  nonce?: string;
 };
 
 export default function PhonePageClient({
   initialPhoneNumbers,
-  nonce,
 }: PhonePageClientProps) {
   const dictionary = useDictionary();
   const locale = useLocale();
@@ -52,7 +46,6 @@ export default function PhonePageClient({
     staleTime: ONE_HOUR,
     gcTime: ONE_DAY,
   });
-  const answerSummary = createPhoneAnswerSummary({ locale, phoneNumbers: phoneData ?? [], text: text.answer });
 
   // 검색 필터링
   const filteredDirectory = useMemo(() => {
@@ -80,30 +73,12 @@ export default function PhonePageClient({
 
   return (
     <Container className="py-6 sm:py-8">
-      <StructuredDataScript
-        id="campus-phone-answer-schema"
-        nonce={nonce}
-        data={createFAQPageSchema({
-          inLanguage: dictionary.meta.inLanguage,
-          mainEntity: [{
-            acceptedAnswerText: answerSummary.answer,
-            questionName: answerSummary.question,
-            citationUrls: [PHONE_DIRECTORY_SOURCE_URL],
-          }],
-          url: `https://campus.syu.kr${localizePath("/campus/phone", locale)}`,
-        })}
-      />
       <div className="mb-8">
         <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
           {text.title}
         </h1>
         <p className="text-neutral-600">{text.description}</p>
       </div>
-
-      <section className="mb-6" aria-labelledby="phone-contact-question">
-        <h2 id="phone-contact-question" className="text-base font-semibold text-neutral-900">{answerSummary.question}</h2>
-        <p className="mt-2 text-sm leading-6 text-neutral-600">{answerSummary.answer}</p>
-      </section>
 
       <SearchBar
         className="mb-6"
@@ -162,9 +137,9 @@ export default function PhonePageClient({
             <PublicContentTranslation key={`${item.department}-${item.phone}`} source={{ kind: "phone", id: String(phoneData?.indexOf(item) ?? -1) }} content={{ department: item.department, ...(item.description ? { description: item.description } : {}) }}>{translation => <Card>
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0 flex-1">
-                  <h3 lang={translation.lang} className="text-lg font-bold text-neutral-900 mb-1">
+                  <h2 lang={translation.lang} className="text-lg font-bold text-neutral-900 mb-1">
                     {translation.text("department", item.department)}
-                  </h3>
+                  </h2>
                   <p className="text-sm text-neutral-600 break-words">
                     {getPhoneDisplayText(item).split(", ").map((number, index) => (
                       <Fragment key={`${number}-${index}`}>
