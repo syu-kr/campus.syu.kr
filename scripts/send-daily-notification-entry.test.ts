@@ -105,6 +105,74 @@ describe("legacy natural runs", () => {
     }));
   });
 
+  it.each([
+    ["2026-12-16T01:27:33", "too-early"],
+    ["2026-12-04T07:59:59", "too-early"],
+    ["2026-12-05T08:01:00", "weekend"],
+    ["2026-12-06T20:27:28", "weekend"],
+  ])("does not consume another date's slot when cron arrives at %s KST", async (time, status) => {
+    vi.setSystemTime(new Date(`${time}+09:00`));
+    await expect(runDailyNotificationEntry(productionSchedule)).resolves.toEqual({ status });
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("Daily push skipped"));
+    expect(mocks.db).not.toHaveBeenCalled();
+    expect(mocks.readNotices).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("allows the actual 08:00 slot after skipping a delayed overnight event", async () => {
+    vi.setSystemTime(new Date("2026-12-04T01:27:33+09:00"));
+    await runDailyNotificationEntry(productionSchedule);
+    vi.setSystemTime(new Date("2026-12-04T08:00:00+09:00"));
+    await runDailyNotificationEntry(productionSchedule);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ dedupeKey, legacyScheduledFor: "2026-12-04" });
+  });
+
+  it("stops a delayed first send if preparing the payload crosses Korean midnight", async () => {
+    vi.setSystemTime(new Date("2026-12-04T23:59:58+09:00"));
+    mocks.readNotices.mockImplementationOnce(async () => {
+      vi.setSystemTime(new Date("2026-12-05T00:00:01+09:00"));
+      return [];
+    });
+    await expect(runDailyNotificationEntry(productionSchedule)).rejects.toThrow("KST date changed");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(writeSummary).not.toHaveBeenCalled();
+  });
+
+  it("checks the dated recovery deadline again after notice reads", async () => {
+    vi.setSystemTime(new Date("2026-12-04T08:29:59+09:00"));
+    mocks.readNotices.mockImplementationOnce(async () => {
+      vi.setSystemTime(new Date("2026-12-04T08:30:00+09:00"));
+      return [];
+    });
+    await expect(runDailyNotificationEntry({
+      ...productionSchedule, GITHUB_EVENT_NAME: "workflow_dispatch", DAILY_PUSH_SLOT_DATE: "2026-12-04",
+    })).rejects.toThrow("slot closed");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(writeSummary).not.toHaveBeenCalled();
+  });
+
+  it.each(["2026-12-03", "2026-12-04", "invalid"])("rejects late or mismatched manual slot %s before sending", async (date) => {
+    await expect(runDailyNotificationEntry({
+      ...productionSchedule, GITHUB_EVENT_NAME: "workflow_dispatch", DAILY_PUSH_SLOT_DATE: date,
+    })).rejects.toThrow("open weekday");
+    expect(mocks.db).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("lets an operator recover a delayed run once in the selected open slot", async () => {
+    vi.setSystemTime(new Date("2026-12-04T08:06:00+09:00"));
+    const manual = { ...productionSchedule, GITHUB_EVENT_NAME: "workflow_dispatch", DAILY_PUSH_SLOT_DATE: "2026-12-04" };
+    await runDailyNotificationEntry(manual);
+    readLock.mockResolvedValue({ data: () => ({
+      status: "sent", dedupe_key: dedupeKey, data: { tokensCount: 1, successCount: 1, failureCount: 0 },
+    }) });
+    await expect(runDailyNotificationEntry(productionSchedule)).resolves.toEqual({ status: "already-processed" });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ dedupeKey });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).not.toHaveProperty("legacyScheduledFor");
+  });
+
   it.each([0, 23])("skips an already confirmed same-day handoff with %d recipients before reading notices", async (count) => {
     readLock.mockResolvedValue({ data: () => ({
       status: "sent", dedupe_key: dedupeKey, data: { tokensCount: count, successCount: count, failureCount: 0 },

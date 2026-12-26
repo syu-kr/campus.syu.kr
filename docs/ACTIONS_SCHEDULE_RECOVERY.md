@@ -17,6 +17,10 @@ GitHub Actions 예약 이벤트는 러너 대기나 플랫폼 지연·누락이 
 
 ## 공지 푸시
 
+GitHub 예약이 주말 또는 평일 08:00 KST 전에 도착하면 `Daily push skipped` 경고를 남긴다. 이때 공지·발송 잠금을 읽거나 당일 키를 사용하지 않는다. 발송 준비 중 한국 날짜가 바뀌어도 API를 호출하지 않는다. 건너뛴 실행은 당일 발송 성공으로 집계하지 않는다.
+
+기존 GitHub 경로에서 평일 08:05까지 예약이 시작되지 않으면 실행 중인 작업과 당일 발송 잠금 및 전날 공지 준비 상태를 먼저 확인한다. 미처리로 확인된 경우에만 `Daily Announcement Notification`의 `main` 수동 실행에서 `slot_date`에 오늘 한국 날짜를 입력하고 `dry_run=false`로 복구한다. 날짜를 지정한 복구는 08:00 이상 08:30 미만에 진입하고 발송 요청 직전에도 같은 범위여야 한다. 수동 복구는 자연 예약으로 표시하지 않는다. 날짜를 비워 두는 기존 일반 수동 모드는 이 복구 제한을 적용하지 않는다. 잠금에 일부 실패나 미확인 결과가 있으면 재발송하지 않는다.
+
 전환 전에는 기존 GitHub Actions가 발송한다. 이미 성공한 날짜는 건너뛰며, 08:05 KST가 지나 처음 발송을 시도하면 Actions 경고에 지연 시간을 남긴다. 기존 경로는 늦은 최초 발송을 유지한다. Cloud Scheduler와 수동 복구의 예약 발송은 각 FCM 묶음을 시작하기 전에 08:30 마감을 검사한다. 남은 토큰이 있으면 발송 잠금에 `status=incomplete`와 `data.unsentCount`를 기록하고 재발송을 차단한다. 누락·불일치한 건수도 미확인으로 유지한다. 부분 처리 시 각 묶음 기록을 확인하고 전체 잠금을 일괄 해제하지 않는다.
 
 - 후보 Cloud Scheduler는 시간대를 `Asia/Seoul`, 예약을 `0 8 * * 1-5`로 지정한다. 재시도 기간은 30분 이내로 제한한다. `/api/internal/daily-notification`의 전체 HTTPS URL을 OIDC audience로 사용하고 `DAILY_PUSH_SCHEDULER_AUDIENCE`, 숫자 서비스 계정 ID `DAILY_PUSH_SCHEDULER_SUBJECT`, 짧은 잡 ID `DAILY_PUSH_SCHEDULER_JOB`을 등록한다. 인증된 요청의 원래 예약 시각을 읽는다. 평일 08:00 KST 분 안의 초와 소수부는 같은 08:00 슬롯으로 정규화해 날짜, 전날 날짜, 중복 방지 키와 08:30 종료 시각을 결정한다. [스케줄러 예약 식별과 재시도](https://docs.cloud.google.com/scheduler/docs/configuring/deduplicate-job-requests)

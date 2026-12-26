@@ -13,7 +13,7 @@ on:
         default: true
         type: boolean
       slot_date:
-        description: Explicit Korean date (YYYY-MM-DD) required for live manual recovery in cloud mode
+        description: Korean date (YYYY-MM-DD) for 08:00–08:30 recovery (required in cloud mode)
         required: false
         type: string
 
