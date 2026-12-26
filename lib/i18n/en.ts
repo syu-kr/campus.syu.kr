@@ -333,7 +333,6 @@ export const enDictionary = {
     },
     academic: {
       title: "Academic Info",
-      description: "Find academic information at a glance",
       metaDescription:
         "Sahmyook University academic information center for schedules, notices, graduation requirements, and timetable tools.",
       menus: {
@@ -362,7 +361,6 @@ export const enDictionary = {
     },
     campus: {
       title: "Campus Info",
-      description: "Find information for campus life",
       metaDescription:
         "Sahmyook University campus information center for cafeteria menus, library, health center, shuttle buses, and campus facilities.",
       menus: {
@@ -576,7 +574,7 @@ export const enDictionary = {
         mobileContinue: "Continue on mobile",
         mobileBack: "Go back",
         mobileGuidanceLabel: "Using this page on mobile",
-        sourceGuidanceLabel: "Assessment basis and source guidance",
+        sourceGuidanceLabel: "Requirements and sources",
         dismissGuidanceLabel: "Dismiss notice",
         changeConfirmTitle: "Reset your entered progress?",
         cancelChanges: "Cancel",
@@ -590,22 +588,9 @@ export const enDictionary = {
         title: "Graduation Requirement Check",
         description:
           "Updated using the 2026 handbook. Review reference requirements for your admission year and department, then compare them with your SU-WINGs credits and non-credit requirements. This result is not an official graduation decision.",
-        sourceNoticePrefix: "The current credit criteria are reference values structured from ",
+        sourceNoticePrefix: "Credit requirements are based on ",
         sourceNoticeSuffix:
-          ". Update times may differ by source. Transfer, department transfer, multi-major, and teaching-track students must check the official sources and department office shown with the result.",
-        answer: {
-          eyebrow: "Key information",
-          title: "How to check graduation requirements",
-          question: "Where can I check Sahmyook University graduation requirements?",
-          body:
-            "Select your admission year, college, department, admission type, and major track to review reference graduation requirements and items that still need confirmation based on {sourceTitle}. The reference was last verified on {lastVerifiedAt}; update times may differ by source. Confirm transfer, department transfer, multi-major, teaching-track requirements, and final graduation approval through the official sources, SU-WINGs, and your department office.",
-          source: "Source: {sourceTitle}",
-          updatedPrefix: "Checked",
-          sourceLabel: "Reference source",
-          verifiedLabel: "Last verified",
-          cautionLabel: "Final confirmation",
-          cautionValue: "Check SU-WINGs and the department office",
-        },
+          ". Sources may be updated at different times. For transfers, changes of major, multiple majors, or teacher training, check the official requirements and confirm them with your department.",
         contactWrongInfo: "Report incorrect information",
         sections: {
           selectionTitle: "1. Select Your Conditions",
@@ -849,12 +834,10 @@ export const enDictionary = {
       },
       competitions: {
         title: "Contests & Competitions",
-        description:
-          "Browse contest, competition, hackathon, and idea challenge notices from official school and department announcements",
         metaDescription:
           "Official Sahmyook University and department notice-based contests, competitions, hackathons, idea challenges, calls, and results",
         sourceNotice:
-          "This page classifies only contest and competition-like posts from official school and department notice data. AI summaries are for quick reference.",
+          "Notices come from the university and its departments. AI summaries are for reference only.",
         searchPlaceholder:
           "Contest, hackathon, competition, idea, winners...",
         countSeparator: " ",
@@ -1263,7 +1246,6 @@ export const enDictionary = {
         restaurantPicker: "Choose a cafeteria",
         suLoungeTitle: "SU-Lounge",
         mannaTab: "Manna House",
-        description: "Check weekly menus for Manna House and SU Lounge",
         metaDescription:
           "Check Sahmyook University weekly cafeteria menus and today's meals.",
         answer: {
@@ -1319,9 +1301,6 @@ export const enDictionary = {
         allergyTitle: "Allergy information:",
         allergyMessage:
           "If you have food allergies, use the listed items as a reference when choosing meals. The data is provider-based, so confirm directly with the cafeteria for severe allergies.",
-        noticeTitle: "Notice:",
-        restaurantNotice:
-          "Use the buttons above to choose SU-Lounge or Manna House and check each cafeteria's operating hours and allergy guidance.",
         todayMenu: "Today's Menu",
         todayMenuAria: "Go to today's menu",
         todayMarker: "Today",

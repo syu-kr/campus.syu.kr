@@ -24,12 +24,6 @@ export type SchemaOrgDocument<TNode extends SchemaOrgNode> = TNode & {
   "@context": typeof SCHEMA_CONTEXT;
 };
 
-export type FAQPageQuestion = {
-  questionName: string;
-  acceptedAnswerText: string;
-  citationUrls?: string[];
-};
-
 export type ArticleSchemaInput = {
   authorName: string;
   datePublished?: string;
@@ -104,32 +98,6 @@ export function createSiteIdentitySchema(locale: Locale): JsonLdValue {
         ],
       },
     ],
-  };
-}
-
-export function createFAQPageSchema({
-  mainEntity,
-  inLanguage,
-  url,
-}: {
-  mainEntity: FAQPageQuestion[];
-  inLanguage: string;
-  url?: string;
-}): SchemaOrgDocument<SchemaOrgNode> {
-  return {
-    "@context": SCHEMA_CONTEXT,
-    "@type": "FAQPage",
-    ...(url ? { url } : {}),
-    inLanguage,
-    mainEntity: mainEntity.map((item) => ({
-      "@type": "Question",
-      name: item.questionName,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: item.acceptedAnswerText,
-        ...(item.citationUrls?.length ? { citation: item.citationUrls } : {}),
-      },
-    })),
   };
 }
 

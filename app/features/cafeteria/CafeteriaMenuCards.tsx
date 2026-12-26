@@ -300,18 +300,6 @@ function splitOperatingHour(value: string) {
   };
 }
 
-export function CafeteriaNoticeCards() {
-  const text = useDictionary().pages.cafeteria;
-
-  return (
-    <div className="mt-8 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3">
-      <p className="text-sm leading-6 text-neutral-700">
-        <strong>{text.noticeTitle}</strong> {text.restaurantNotice}
-      </p>
-    </div>
-  );
-}
-
 export function TodayMenuCardFrame({
   date,
   location,

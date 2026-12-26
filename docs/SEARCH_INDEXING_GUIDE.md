@@ -89,7 +89,7 @@ Each inspected page should show:
 - HTTP 200 for its own URL, not a forced redirect to the other locale.
 - A canonical URL matching the current locale route.
 - `hreflang` alternates for `ko`, `en`, and `x-default`.
-- Structured data scripts for the page answer or site identity when applicable.
+- Structured data scripts for the site identity and announcement articles where applicable.
 - Visible source, verification, or trust metadata on answer-oriented pages.
 - The announcement list and a current valid announcement detail URL expose their primary content and detail links without JavaScript.
 - Configured Naver/Bing verification tags appear in the initial HTML head; unset tags are absent.
@@ -119,8 +119,8 @@ If GSC shows only the English URL, check these in order:
 - Korean announcement source titles, text, and AI summaries remain Korean on the English UI. Source regions use Korean language markup and Article `inLanguage` is `ko-KR`. Navigation and labels remain localized. The English URL is an English reading interface, not a claim that the original notice was translated. Service notice source titles and bodies follow the same rule.
 - KO/EN routes stay self-canonical with reciprocal alternates. A later translation/canonical policy change must update HTML, sitemap, links, and IndexNow together.
 - Public announcement lists/details render content and links on the server. Competitions and campus tips also receive server snapshots and restore validated filters from the URL. Search/filtered variants are noindex with a base canonical; unfiltered page URLs use their own page canonical.
-- Current schema includes site identity, announcement Article, and the graduation FAQ. The phone directory, cafeteria, shuttle, and schedule pages omit FAQ schema.
-- The graduation FAQ and its server-rendered disclosure share the same answer builder. Keep the question and answer accessible in the initial HTML. See [Google's structured data guidelines](https://developers.google.com/search/docs/appearance/structured-data/sd-policies).
+- The site publishes structured data for site identity and announcement articles. No page emits FAQ schema. See [Google's structured data guidelines](https://developers.google.com/search/docs/appearance/structured-data/sd-policies).
+- The graduation page shows the verification date in the header and keeps the reference title and reporting button in a collapsed disclosure. Check that these details remain accessible in the initial HTML.
 - Announcement Article `isBasedOn` uses the same original public notice URL as the visible original-source link; it does not identify SYU CAMPUS as the issuing university. Do not substitute collection infrastructure or a private URL for the original notice. See [Schema.org's isBasedOn definition](https://schema.org/isBasedOn).
 - Google discontinued FAQ rich results starting May 7, 2026. Useful Q&A can remain, but schema count does not guarantee a search feature or GEO result. See [Google's update log](https://developers.google.com/search/updates).
 - Normal UI does not display internal collection logs or generic update messages. Keep the actual meal date/week, announcement publication date, base shuttle update date, and meaningful stale/error/retry states.

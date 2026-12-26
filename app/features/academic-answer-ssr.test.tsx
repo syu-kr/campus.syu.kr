@@ -10,8 +10,7 @@ import GraduationPage from "@/app/academic/graduation/page";
 import { PhonePage } from "./phone/PhonePage";
 import { fetchPhoneNumbers } from "@/lib/api";
 
-const request = vi.hoisted(() => ({ locale: "ko", phones: [] as PhoneNumber[] }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-syu-locale": request.locale, "x-csp-nonce": "test-nonce" }) }));
+const request = vi.hoisted(() => ({ phones: [] as PhoneNumber[] }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/campus/phone", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/server/home-data", () => ({ getHomePhoneNumbers: async () => request.phones }));
 vi.mock("@/lib/server/graduation-data", async importOriginal => ({ ...await importOriginal<object>(), readGraduationReference: async () => bundledGraduationReference }));
@@ -24,21 +23,22 @@ function renderPage(page: React.ReactNode, locale: "ko" | "en") {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
-it.each(["ko", "en"] as const)("serves the graduation schema's exact question and answer inside the existing disclosure without JavaScript in %s", async locale => {
-  request.locale = locale;
+it.each(["ko", "en"] as const)("renders graduation sources and verification details without a FAQ in %s", async locale => {
+  const text = getDictionary(locale).pages.graduation;
+  const { sourceTitle, lastVerifiedAt } = bundledGraduationReference.requirements.metadata;
   const document = renderPage(await GraduationPage(), locale);
-  const script = document.querySelector("#graduation-answer-schema")!;
-  const question = JSON.parse(script.textContent!).mainEntity[0];
-  expect(script.getAttribute("nonce")).toBe("test-nonce");
   const disclosure = document.querySelector(".m3-graduation-source-notice")!;
-  expect(disclosure.querySelector("summary")?.textContent).toBe(question.name);
-  expect(disclosure.querySelector("p")?.textContent).toBe(question.acceptedAnswer.text);
-  expect(question.acceptedAnswer.text).toContain(bundledGraduationReference.requirements.metadata.lastVerifiedAt);
+  expect(disclosure.hasAttribute("open")).toBe(false);
+  expect(disclosure.querySelector("summary")?.textContent).toBe(text.sourceGuidanceLabel);
+  expect(disclosure.querySelector("p")?.textContent).toContain(sourceTitle);
+  expect(disclosure.querySelector("button")?.textContent).toBe(text.contactWrongInfo);
+  expect(document.querySelector("header")?.textContent).toContain(lastVerifiedAt);
+  expect(document.querySelector("header")?.textContent).toContain("SU-WINGs");
+  expect(document.querySelector("#graduation-answer-schema")).toBeNull();
   expect(document.querySelectorAll("h1")).toHaveLength(1);
 });
 
 it.each(["ko", "en"] as const)("renders search directly after the phone directory introduction without a FAQ in %s", async locale => {
-  request.locale = locale;
   const text = getDictionary(locale).pages.phone;
   for (const phones of [
     [{ department: "교무처 학사지원팀", phone: "02-3399-3153", description: "졸업·학적·수업·증명서" }],
@@ -57,7 +57,6 @@ it.each(["ko", "en"] as const)("renders search directly after the phone director
 });
 
 it("hydrates the phone directory and updates the listed number and call link after a refetch", async () => {
-  request.locale = "ko";
   request.phones = [{ department: "교무처 학사지원팀", phone: "02-3399-3153", description: "졸업·학적·수업·증명서" }];
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const page = await PhonePage();

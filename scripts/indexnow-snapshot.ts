@@ -188,7 +188,6 @@ function isRouteCode(file: string, route: string) {
   if (route === "/academic/competitions" && /^lib\/server\/announcement-ai\./.test(file)) return true;
   if (["/", "/campus/bus-info", "/campus/cafeteria"].includes(route) && /^lib\/(cafeteria|shuttle)/.test(file)) return true;
   if (["/", "/academic/schedule", "/academic/graduation", "/campus/bus-info", "/campus/cafeteria", "/campus/library", "/campus/phone"].includes(route) && /^lib\/(home|public-holidays)/.test(file)) return true;
-  if (["/academic/schedule", "/academic/graduation"].includes(route) && /^lib\/academic-aeo/.test(file)) return true;
   if ((route === "/" || route.startsWith("/service/notices")) && /^lib\/(serviceNotices|service-notice-repository)/.test(file)) return true;
   return false;
 }
