@@ -21,6 +21,10 @@ DEFAULT_HEADERS = {
 }
 MAX_HTML_BYTES = 2 * 1024 * 1024
 REQUEST_ATTEMPTS = 3
+_NOTICE_FIRST_PAGES = {
+    "academic": "https://www.syu.ac.kr/academic/academic-notice/",
+    "scholarship": "https://www.syu.ac.kr/academic/scholarship-information/scholarship-notice/",
+}
 
 
 def require_env(name: str) -> str:
@@ -284,9 +288,13 @@ def crawl_notice_board(config: NoticeCrawlerConfig) -> None:
     reached_existing_tail = False
     first_page_checked = False
     first_page_pinned_keys: set[str] = set()
+    first_url = _NOTICE_FIRST_PAGES.get(config.category)
+    # Only the two known boards redirect /page/1/ to their public landing page.
+    use_first_url = first_url and config.base_url.rstrip("/") == f"{first_url}page"
 
     for page in range(1, config.max_pages + 1):
-        soup = request_soup(session, f"{config.base_url}/{page}/")
+        url = first_url if page == 1 and use_first_url else f"{config.base_url}/{page}/"
+        soup = request_soup(session, url)
         if not soup:
             if page == 1:
                 raise RuntimeError(f"{config.label} 첫 페이지 요청 실패")
