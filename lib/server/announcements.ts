@@ -58,6 +58,9 @@ const CATEGORY_ORDER: AnnouncementCategory[] = [
 ];
 const ANNOUNCEMENT_CACHE_TTL_MS = 60 * 1000;
 const announcementDates = new WeakMap<Announcement, number>();
+// Keep at most one normalized snapshot per category. The storage clients return
+// the same immutable array while its published file is unchanged.
+const normalizedSources = new Map<AnnouncementCategory, { data: Announcement[]; source: AnnouncementSource }>();
 let mergedAnnouncements: { sources: AnnouncementSource[]; groups: AnnouncementGroup[] } | undefined;
 const announcementCache = new Map<
   AnnouncementCategory,
@@ -127,7 +130,7 @@ export async function getAnnouncementSummaryWithSources(limit = 12, active?: Act
   );
 
   const items = await attachAnnouncementAiSummaries(
-    groupedAnnouncements(sourceItems).slice(0, limit).map(({ representative }) => representative),
+    groupedAnnouncements(sourceItems, !active).slice(0, limit).map(({ representative }) => representative),
     active,
   );
 
@@ -245,11 +248,24 @@ async function readAnnouncementsFromSource(
     : await readDailyCrawlDataSnapshot<Announcement[]>(fileName);
   const bundled = snapshot.source === "bundled-fallback";
   const sourceHealth = bundled ? undefined : snapshot.sourceHealth;
+  const health: AnnouncementSourceStatus = {
+    category,
+    status: bundled ? "bundled" : sourceHealth?.status ?? "unknown",
+    ...(sourceHealth?.lastSuccessAt ? { lastSuccessAt: sourceHealth.lastSuccessAt } : {}),
+  };
+  // Always re-read the snapshot after the TTL. Reuse derived indexes only
+  // after checking health, and keep pinned home reads out of this cache.
+  const previous = !active && normalizedSources.get(category);
+  if (previous && previous.data === snapshot.data &&
+      previous.source.health.status === health.status &&
+      previous.source.health.lastSuccessAt === health.lastSuccessAt) {
+    return previous.source;
+  }
   const items = snapshot.data.map((item) => ({ ...item, category: item.category || category }));
   let itemsById: Map<string, Announcement> | undefined;
   let categorySortedItems: Announcement[] | undefined;
 
-  return {
+  const source: AnnouncementSource = {
     items,
     get itemsById() {
       if (!itemsById) {
@@ -263,38 +279,36 @@ async function readAnnouncementsFromSource(
     get categorySortedItems() {
       return categorySortedItems ??= [...items].sort(sortAnnouncements);
     },
-    health: {
-      category,
-      status: bundled ? "bundled" : sourceHealth?.status ?? "unknown",
-      ...(sourceHealth?.lastSuccessAt ? { lastSuccessAt: sourceHealth.lastSuccessAt } : {}),
-    },
+    health,
     latestDate: snapshot.data.reduce(
       (latest, item) => (item.date > latest ? item.date : latest),
       "",
     ),
   };
+  if (!active) normalizedSources.set(category, { data: snapshot.data, source });
+  return source;
 }
 
-function groupedAnnouncements(sources: AnnouncementSource[]) {
-  const previousSources = mergedAnnouncements?.sources;
-  if (!previousSources || sources.some((source, index) => source !== previousSources[index])) {
-    const groups: AnnouncementGroup[] = [];
-    const byUrl = new Map<string, AnnouncementGroup>();
-    const ordered = sources.flatMap((source) => source.items).sort(sortAnnouncementsByDate);
-    for (const announcement of ordered) {
-      const key = announcementUrlKey(announcement.url);
-      const existing = key ? byUrl.get(key) : undefined;
-      if (existing) {
-        existing.aliases.push(announcement);
-      } else {
-        const group = { representative: announcement, aliases: [] };
-        groups.push(group);
-        if (key) byUrl.set(key, group);
-      }
+function groupedAnnouncements(sources: AnnouncementSource[], cache = true) {
+  const previous = cache && mergedAnnouncements;
+  if (previous && sources.every((source, index) => source === previous.sources[index])) return previous.groups;
+
+  const groups: AnnouncementGroup[] = [];
+  const byUrl = new Map<string, AnnouncementGroup>();
+  const ordered = sources.flatMap((source) => source.items).sort(sortAnnouncementsByDate);
+  for (const announcement of ordered) {
+    const key = announcementUrlKey(announcement.url);
+    const existing = key ? byUrl.get(key) : undefined;
+    if (existing) {
+      existing.aliases.push(announcement);
+    } else {
+      const group = { representative: announcement, aliases: [] };
+      groups.push(group);
+      if (key) byUrl.set(key, group);
     }
-    mergedAnnouncements = { sources, groups };
   }
-  return mergedAnnouncements!.groups;
+  if (cache) mergedAnnouncements = { sources, groups };
+  return groups;
 }
 
 function matchesQuery(announcement: Announcement, query: string) {
