@@ -200,9 +200,9 @@ Organization 레포 `syu-kr/campus.syu.kr`의 `Settings -> Secrets and variables
 | `CRAWL_DEPARTMENT_COLLEGE_EXCLUDE_URLS` | 선택 | `crawl-daily.yml` | 제외할 단과대학 공식 URL. 여러 개는 쉼표로 구분 |
 | `CRAWL_DEPARTMENT_NOTICE_QUERY_URLS` | 선택 | `crawl-daily.yml` | `var_page`와 `K` 쿼리를 사용하는 공지판 공식 URL. 여러 개는 쉼표로 구분 |
 | `CRAWL_DEPARTMENT_NOTICE_MAX_PAGES` | 선택 | `crawl-daily.yml` | 학과별 공지사항 탐색 페이지 수, 기본값 `3` |
-| `CRAWL_DEPARTMENT_NOTICE_SEARCH_TERMS` | 선택 | `crawl-daily.yml` | 학과별 공지사항 내부 검색 키워드. 쉼표로 구분하며 비워두면 `공모,대회,경진,해커톤` 사용 |
+| `CRAWL_DEPARTMENT_NOTICE_SEARCH_TERMS` | 선택 | `crawl-daily.yml` | 학과별 공지사항 내부 검색 키워드. 쉼표로 구분하며 비워두면 `.env.example`에 기재된 8개 검색어 사용 |
 | `CRAWL_DEPARTMENT_NOTICE_SEARCH_MAX_PAGES` | 선택 | `crawl-daily.yml` | 학과별 공지사항 검색 결과 탐색 페이지 수, 기본값 `2` |
-| `CRAWL_DEPARTMENT_NOTICE_DELAY_SECONDS` | 선택 | `crawl-daily.yml` | 학과 사이트 간 요청 대기 시간(초), 기본값 `0.25` |
+| `CRAWL_DEPARTMENT_NOTICE_DELAY_SECONDS` | 선택 | `crawl-daily.yml` | 요청 시작 간격(초). 일반 요청 후 최소 0.5초, 검색 요청 후 최소 2.6초를 적용하며 더 큰 설정값은 유지 |
 | `CRAWL_CAFETERIA_URL` | 필수 | `crawl-daily.yml` | 학식 메뉴 URL |
 | `CRAWL_PHONE_DIRECTORY_URL` | 필수 | `crawl-monthly.yml` | 전화번호 안내 URL |
 | `CRAWL_ACADEMIC_SCHEDULE_URL` | 필수 | `crawl-monthly.yml` | 학사일정 URL |

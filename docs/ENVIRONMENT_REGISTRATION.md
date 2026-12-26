@@ -227,7 +227,7 @@ URL은 비밀번호는 아니지만 공개 코드에서 감추기 위해 Variabl
 | `CRAWL_DEPARTMENT_NOTICE_MAX_PAGES` | 선택 | `crawl-daily.yml` | 학과별 공지 수집 최대 페이지. `.env.example` 기본값 `3` |
 | `CRAWL_DEPARTMENT_NOTICE_SEARCH_TERMS` | 선택 | `crawl-daily.yml` | 학과 공지 검색어 목록. `.env.example` 참조 |
 | `CRAWL_DEPARTMENT_NOTICE_SEARCH_MAX_PAGES` | 선택 | `crawl-daily.yml` | 검색어별 수집 최대 페이지. `.env.example` 기본값 `2` |
-| `CRAWL_DEPARTMENT_NOTICE_DELAY_SECONDS` | 선택 | `crawl-daily.yml` | 학과 공지 요청 간 지연. `.env.example` 기본값 `0.25`초 |
+| `CRAWL_DEPARTMENT_NOTICE_DELAY_SECONDS` | 선택 | `crawl-daily.yml` | 학과 공지 요청 시작 간격(초). 일반 요청 후 최소 0.5초, 검색 요청 후 최소 2.6초를 적용하며 더 큰 설정값은 유지 |
 | `CRAWL_CAFETERIA_URL` | 필수 | `crawl-daily.yml` | 학식 메뉴 URL |
 | `CRAWL_PHONE_DIRECTORY_URL` | 필수 | `crawl-monthly.yml` | 전화번호 안내 URL |
 | `CRAWL_ACADEMIC_SCHEDULE_URL` | 필수 | `crawl-monthly.yml` | 학사일정 URL |

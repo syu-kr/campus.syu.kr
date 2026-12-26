@@ -45,8 +45,8 @@ jobs:
   crawl:
     if: github.repository == 'syu-kr/campus.syu.kr' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Departments: 15 minutes; eight other sources and AI: 5 each; leave 10 for setup/publication.
-    timeout-minutes: 70
+    # Allow 25 minutes for departments, 5 each for eight other sources and AI, and 10 for setup/publication.
+    timeout-minutes: 80
     permissions:
       contents: read
       pages: read
@@ -55,6 +55,10 @@ jobs:
       version: ${{ steps.prepare.outputs.version }}
       holiday_result: ${{ steps.collect.outputs.holiday_result }}
       holiday_health: ${{ steps.collect.outputs.holiday_health }}
+      department_status: ${{ steps.collect.outputs.department_status }}
+      department_error: ${{ steps.collect.outputs.department_error }}
+      uisp_status: ${{ steps.collect.outputs.uisp_status }}
+      uisp_error: ${{ steps.collect.outputs.uisp_error }}
     env:
       PUBLIC_DATA_BACKEND: ${{ vars.PUBLIC_DATA_BACKEND }}
       PUBLIC_DATA_STORAGE_BUCKET: ${{ vars.PUBLIC_DATA_STORAGE_BUCKET }}
@@ -189,6 +193,45 @@ jobs:
       - name: Deploy crawl data to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+  notice-health:
+    name: Department and UISP notice freshness
+    needs: [crawl, deploy]
+    if: >-
+      !cancelled() &&
+      needs.crawl.result == 'success' &&
+      (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') &&
+      ((github.event_name == 'schedule' && github.event.schedule == '17 11 * * *') ||
+       (github.event_name == 'workflow_dispatch' && inputs.crawl_scope == 'all')) &&
+      (needs.crawl.outputs.department_status != 'fresh' ||
+       (vars.PUBLIC_UISP_ENABLED == 'true' && needs.crawl.outputs.uisp_status != 'fresh'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Report notice health after publication
+        env:
+          DEPARTMENT_STATUS: ${{ needs.crawl.outputs.department_status }}
+          DEPARTMENT_ERROR: ${{ needs.crawl.outputs.department_error }}
+          UISP_ENABLED: ${{ vars.PUBLIC_UISP_ENABLED == 'true' }}
+          UISP_STATUS: ${{ needs.crawl.outputs.uisp_status }}
+          UISP_ERROR: ${{ needs.crawl.outputs.uisp_error }}
+        run: |
+          failed=0
+          report_notice_health() {
+            if [ "$2" = "fresh" ]; then return; fi
+            failed=1
+            if [ "$2" = "stale" ]; then
+              printf '::error title=%s collection stale::%s; preserved previous validated data\n' "$1" "${3:-unknown error}"
+            else
+              printf '::error title=%s collection unconfirmed::No current validation result was reported\n' "$1"
+            fi
+          }
+          report_notice_health Department "$DEPARTMENT_STATUS" "$DEPARTMENT_ERROR"
+          if [ "$UISP_ENABLED" = "true" ]; then
+            report_notice_health UISP "$UISP_STATUS" "$UISP_ERROR"
+          fi
+          exit "$failed"
 
   public-holiday-health:
     name: Public holiday health

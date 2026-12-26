@@ -45,7 +45,8 @@ export function hasIncompleteCrawlOutput(output: string) {
 }
 
 export function runCrawler(source: CrawlSource): Promise<CrawlResult> {
-  const timeoutMs = (source.fileName === "announcements-departments.json" ? 15 : 5) * 60 * 1000;
+  // Department searches share a rate limit across boards. Allow paced reads and bounded retries.
+  const timeoutMs = (source.fileName === "announcements-departments.json" ? 25 : 5) * 60 * 1000;
   const startedAt = Date.now();
   console.log(`[daily-crawl] ${source.fileName}: starting (limit=${timeoutMs / 1000}s)`);
   return new Promise((resolve) => {
@@ -130,6 +131,7 @@ export async function runDailyCrawl(options: {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   const previousHolidayStatus = health["public-holidays.json"]?.status;
+  const noticeOutputs: string[] = [];
 
   // Verify every backup before any child can modify it. Invalid baselines must stop publication.
   const backups = new Map<DailyCrawlDataFile, Buffer>();
@@ -170,6 +172,11 @@ export async function runDailyCrawl(options: {
     } else {
       health[source.fileName] = { status: "fresh", lastAttemptAt, lastSuccessAt: lastAttemptAt };
     }
+    // Only report attempts from this step. Skipped sources can have fresh cached health.
+    if (source.fileName === "announcements-departments.json" || source.fileName === "announcements-uisp.json") {
+      const key = source.fileName === "announcements-departments.json" ? "department" : "uisp";
+      noticeOutputs.push(`${key}_status=${health[source.fileName]!.status}`, `${key}_error=${errorCode ?? ""}`);
+    }
     console.log(`[daily-crawl] ${source.fileName}: ${health[source.fileName]!.status}${errorCode ? ` (${errorCode}; preserved previous bytes)` : ""}`);
   }
 
@@ -177,6 +184,12 @@ export async function runDailyCrawl(options: {
   const temporaryPath = `${healthPath}.${process.pid}.tmp`;
   await writeFile(temporaryPath, `${JSON.stringify({ files: health }, null, 2)}\n`);
   await rename(temporaryPath, healthPath);
+
+  if (options.githubOutputPath && noticeOutputs.length) {
+    await appendFile(options.githubOutputPath, `${noticeOutputs.join("\n")}\n`).catch(() => {
+      console.warn("::warning::Could not report notice health to GitHub Actions. See the daily crawl summary.");
+    });
+  }
 
   const holiday = health["public-holidays.json"];
   if (options.githubOutputPath && holiday && sources.some(({ fileName }) => fileName === "public-holidays.json")) {
