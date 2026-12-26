@@ -61,6 +61,30 @@ function renderManager() {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); sessionStorage.clear(); });
 
+it("shows the same delayed request for manual processing and clears the warning when claimed", async () => {
+  const id = "b".repeat(64);
+  const data: ShuttleAdminResponse = { ...catalogue, manualWorkflowAvailable: true, requests: [{ ...summary, id, queueDelayed: true }] };
+  const fetcher = mockApi(data, () => { throw new Error("Expected only GET"); });
+  renderManager();
+  expect(await screen.findByText(/10분 이상 대기 중/)).toBeVisible();
+  expect(screen.getByText(id)).toBeVisible();
+  expect(screen.getByRole("link", { name: "GitHub 발행 워크플로 열기" })).toHaveAttribute("href",
+    "https://github.com/syu-kr/campus.syu.kr/actions/workflows/publish-shuttle-admin.yml");
+  expect(screen.getByText(/비우면 전체 대기열/)).toBeVisible();
+  data.requests = [{ ...summary, id, state: "processing" }];
+  fireEvent.click(screen.getByRole("button", { name: "목록 다시 불러오기" }));
+  await waitFor(() => expect(screen.queryByText(/10분 이상 대기 중/)).not.toBeInTheDocument());
+  expect(fetcher.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+});
+
+it("keeps production workflow guidance out of other environments", async () => {
+  mockApi({ ...catalogue, manualWorkflowAvailable: false, requests: [{ ...summary, queueDelayed: true }] },
+    () => { throw new Error("Expected only GET"); });
+  renderManager();
+  expect(await screen.findByText(/10분 이상 대기 중/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "GitHub 발행 워크플로 열기" })).not.toBeInTheDocument();
+});
+
 it("saves nonconsecutive dates and previews the saved draft, then retries a lost receipt with the same key", async () => {
   vi.stubGlobal("crypto", webcrypto);
   const data = { ...catalogue };

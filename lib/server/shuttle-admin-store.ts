@@ -10,7 +10,7 @@ import { recoverRegularRestoreScopes, validateCandidateDates, validateRegularPub
 import { matchesShuttleAdminDraft, matchesShuttleAdminRecord } from "../shuttle-admin-record-scope";
 import type { PublicDataFile } from "../public-data-snapshot";
 import { activePublicDataReference, buildPublicDataSnapshotFromActive, firebasePublicDataStore, parseActivePublicData, publicDataFirebaseEnabled, readPublicSnapshotFile, readStoredPublicManifest, uploadPublicSnapshot, verifyPublicSnapshot, type ActivePublicData, type PublicDataStore } from "./public-data-storage";
-import { createShuttlePublicationOutbox, isExhaustedShuttleDispatchRetryable, SHUTTLE_PUBLICATION_REQUESTS, shuttlePublicationDispatchEnabled } from "./shuttle-publication-dispatch";
+import { createShuttlePublicationOutbox, isExhaustedShuttleDispatchRetryable, SHUTTLE_PUBLICATION_REQUESTS, SHUTTLE_QUEUE_WARNING_MS, shuttlePublicationDispatchEnabled } from "./shuttle-publication-dispatch";
 import { shuttleContentVersion as shuttleScheduleVersion } from "./shuttle-snapshot-version";
 
 export { shuttleScheduleVersion };
@@ -117,12 +117,17 @@ function recordScope({ dates, routeIds, routeDates, regularScopes }: ShuttleAdmi
   };
 }
 
-type RequestSummaryFields = ShuttleAdminRequestSummary & { candidate?: Pick<ShuttleAdminCandidate, "regularScopes"> };
+type RequestSummaryFields = ShuttleAdminRequestSummary & { queuedAt?: number; candidate?: Pick<ShuttleAdminCandidate, "regularScopes"> };
+
+function queueAge(request: RequestSummaryFields, now: number) {
+  return Math.max(0, now - (request.queuedAt ?? Date.parse(request.createdAt)));
+}
 
 function requestSummary(request: RequestSummaryFields): ShuttleAdminRequestSummary {
   const { id, state, kind, reason, actorUid, createdAt, error, scheduleVersion } = request;
   return { id, state, kind, reason, actorUid, createdAt,
     ...recordScope({ ...request, regularScopes: request.candidate?.regularScopes ?? request.regularScopes }),
+    ...(state === "queued" && queueAge(request, Date.now()) >= SHUTTLE_QUEUE_WARNING_MS ? { queueDelayed: true } : {}),
     ...(state === "queued" && request.dispatchRetryable && shuttlePublicationDispatchEnabled() ? { dispatchRetryable: true } : {}),
     ...(error ? { error } : {}), ...(scheduleVersion ? { scheduleVersion } : {}) };
 }
@@ -134,7 +139,7 @@ function historySummary(entry: StoredHistory): ShuttleAdminHistory {
 }
 
 const scopeFields = ["dates", "routeIds", "routeDates", "regularScopes"] as const;
-const requestSummaryFields = ["id", "state", "kind", "reason", "actorUid", "createdAt", "error", "scheduleVersion", "dispatchRetryable", ...scopeFields, "candidate.regularScopes"] as const;
+const requestSummaryFields = ["id", "state", "kind", "reason", "actorUid", "createdAt", "queuedAt", "error", "scheduleVersion", "dispatchRetryable", ...scopeFields, "candidate.regularScopes"] as const;
 const historyFields = ["id", "requestId", "kind", "reason", "actorUid", "createdAt", "previousScheduleVersion", "scheduleVersion", "snapshotVersion", "verificationState", ...scopeFields] as const;
 
 export async function getLatestShuttlePublicationTime(): Promise<string | undefined> {
@@ -423,7 +428,7 @@ export async function retryShuttleRequest({ id, uid }: { id: string; uid: string
       ...(dispatchEnabled || request.dispatchSequence !== undefined ? { dispatchSequence } : {}),
     });
     if (dispatchEnabled) createShuttlePublicationOutbox(tx, database, id, dispatchSequence, queuedAt);
-    return requestSummary(retried);
+    return requestSummary({ ...retried, queuedAt });
   });
 }
 
@@ -461,7 +466,7 @@ async function claimRequest(id: string) {
     const now = Date.now();
     if (request.lease && request.lease.expiresAt > now) return null;
     const lease = { token, expiresAt: now + LEASE_MS };
-    const queueWaitMs = request.state === "queued" ? Math.max(0, now - (request.queuedAt ?? Date.parse(request.createdAt))) : undefined;
+    const queueWaitMs = request.state === "queued" ? queueAge(request, now) : undefined;
     const attempts = request.attempts + 1;
     tx.update(ref, {
       state: "processing", lease, attempts,

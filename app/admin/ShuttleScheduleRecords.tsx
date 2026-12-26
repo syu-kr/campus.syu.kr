@@ -411,6 +411,7 @@ export function ShuttleScheduleRecords({ data, selection, busy, onSelect, onRevi
       {hasLegacyDates(request) && <p className="admin-shuttle-meta">이전 기록에는 노선별 날짜 정보가 없습니다.</p>}
       <time dateTime={request.createdAt} className="block text-sm">{formatKstTimestamp(request.createdAt)}</time>
       <small>요청 {request.id}</small>
+      {request.state === "queued" && request.queueDelayed && <p className="text-sm">발행 대기 10분 경과</p>}
       {request.error && <p className="text-sm">{request.error}</p>}
       {request.state === "queued" && request.dispatchRetryable && <p className="text-sm">자동 발행 요청 전달에 실패했습니다.</p>}
       {(request.state === "failed" || request.state === "queued" && request.dispatchRetryable) && <>

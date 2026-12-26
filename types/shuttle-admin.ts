@@ -63,6 +63,7 @@ export type ShuttleAdminRequestSummary = ShuttleAdminRecordScope & {
   createdAt: string;
   error?: string;
   dispatchRetryable?: boolean;
+  queueDelayed?: boolean;
   scheduleVersion?: string;
 };
 
@@ -134,4 +135,5 @@ export type ShuttleAdminResponse = {
   cataloguePolicy?: { calendar: ShuttleSpecialPeriods; holidays: PublicHolidaySnapshot; nowIso: string };
   managedRegularRouteIds?: ShuttleAdminRouteId[];
   publishingEnabled: boolean;
+  manualWorkflowAvailable?: boolean;
 };
