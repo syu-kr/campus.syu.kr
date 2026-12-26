@@ -17,6 +17,7 @@ function reply(status: string, httpStatus = 200, slotDate?: string) {
 }
 
 export async function POST(request: Request) {
+  const receivedAt = new Date().toISOString();
   const mode = process.env.DAILY_PUSH_SCHEDULER_MODE;
   if (mode !== "shadow" && mode !== "cloud") return reply("disabled", 404);
   if (mode === "cloud" && (process.env.VERCEL_ENV !== "production"
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
   if (!await verifySchedulerOidc(request, { audience, subject })) return reply("unauthorized", 401);
   if (request.headers.get("x-cloudscheduler-jobname") !== job) return reply("unexpected-job", 403);
 
-  const slot = dailyPushSlotFromScheduleTime(request.headers.get("x-cloudscheduler-scheduletime"));
+  const scheduleTime = request.headers.get("x-cloudscheduler-scheduletime");
+  const slot = dailyPushSlotFromScheduleTime(scheduleTime);
   if (!slot) return reply("invalid-schedule-time", 400);
 
   const initialWindow = dailyPushWindow(slot, dailyPushDefaults.now());
@@ -52,7 +54,16 @@ export async function POST(request: Request) {
       if (completedWindow !== "open") status = completedWindow;
     }
   }
-  console.info("[daily-notification] scheduler outcome", { status, mode, slotDate: slot.koreaDate, targetDate: slot.targetDate });
+  if (mode === "shadow") {
+    const source = process.env.DAILY_PUSH_SHADOW_SOURCE_SHA || process.env.VERCEL_GIT_COMMIT_SHA || "";
+    const traceId = request.headers.get("x-cloud-trace-context")?.match(/^([a-f0-9]{32})(?:\/|$)/)?.[1];
+    console.info(JSON.stringify({
+      event: "isolated-notice-shadow", source: /^[a-f0-9]{40}$/.test(source) ? source : null,
+      job, slotDate: slot.koreaDate, status, scheduleTime, receivedAt, traceId,
+    }));
+  } else {
+    console.info("[daily-notification] scheduler outcome", { status, mode, slotDate: slot.koreaDate, targetDate: slot.targetDate });
+  }
   const retryable = status === "sources-unavailable" || status === "shadow-sources-unavailable" || status === "processing-unavailable";
   return reply(status, retryable ? 503 : 200, slot.koreaDate);
 }

@@ -17,7 +17,11 @@ function readRecord(data: DocumentData | undefined): DailyPushRecord | undefined
   return { status: "held" };
 }
 
-export function createDailyPushStore(db: Firestore, slot: DailyPushSlot): DailyPushStore {
+export function createDailyPushStore(
+  db: Firestore,
+  slot: DailyPushSlot,
+  executedBy: "cloud-scheduler" | "github-actions-manual" = "cloud-scheduler",
+): DailyPushStore {
   const id = createHash("sha256").update(slot.dedupeKey).digest("hex");
   const ref = db.collection("notifications_scheduled").doc(id);
   return {
@@ -43,7 +47,7 @@ export function createDailyPushStore(db: Firestore, slot: DailyPushSlot): DailyP
         const existing = readRecord((await transaction.get(ref)).data());
         if (existing?.status !== "prepared") return false;
         transaction.update(ref, {
-          status: "dispatching",
+          status: "dispatching", executedBy,
           requestHash: hashNotificationRequest(dailyPushNotificationRequest(existing.payload, slot)),
           updatedAt: Timestamp.now(),
         });

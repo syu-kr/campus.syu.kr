@@ -269,6 +269,10 @@ export async function runDailyNotificationEntry(env: Record<string, string | und
         return { status: "already-processed" };
       }
       const slot = dailyPushSlotForDate(koreaDate);
+      if (slot && now.getTime() > slot.scheduledAt + 5 * 60_000) {
+        const delaySeconds = Math.floor((now.getTime() - slot.scheduledAt) / 1000);
+        console.warn(`::warning title=Daily push started late::${koreaDate} KST, ${delaySeconds}s after 08:00. Legacy delivery is still enabled.`);
+      }
       if (slot && dailyPushWindow(slot, now.getTime()) === "open" && env.GITHUB_ACTIONS === "true"
         && env.GITHUB_REPOSITORY === "syu-kr/campus.syu.kr" && env.GITHUB_REF === "refs/heads/main") {
         return runDailyNotificationJob({ now, send: (stats, context, copy) => sendNotification(stats, context, copy, slot) });
@@ -301,7 +305,9 @@ export async function runDailyNotificationEntry(env: Record<string, string | und
   }
   const send = createDailyPushSender(env.API_URL, env.PUSH_API_KEY);
   const db = await initializeScriptFirestore();
-  const status = await runScheduledDailyPush(slot, { ...dailyPushDefaults, store: createDailyPushStore(db, slot), send });
+  const status = await runScheduledDailyPush(slot, {
+    ...dailyPushDefaults, store: createDailyPushStore(db, slot, "github-actions-manual"), send,
+  });
   console.info("[daily-notification] Manual recovery outcome", { status, slotDate: slot.koreaDate });
   if (status !== "sent" && status !== "already-processed" && status !== "no-recipients") {
     throw new Error(`Daily push slot ${slot.koreaDate}: ${status}`);

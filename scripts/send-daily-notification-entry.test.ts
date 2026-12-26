@@ -66,9 +66,11 @@ it("requires an explicit current weekday slot and a canonical hosted manual run"
 });
 
 it("sends manual recovery through the same schedule core and fixed dedupe key", async () => {
+  mocks.db.mockResolvedValueOnce({});
   mocks.run.mockResolvedValueOnce("sent");
   await expect(runDailyNotificationEntry(liveManualEnv)).resolves.toEqual({ status: "sent" });
   expect(mocks.send).toHaveBeenCalledExactlyOnceWith("https://campus.syu.kr", "fixture-key");
+  expect(mocks.store).toHaveBeenCalledExactlyOnceWith({}, expect.objectContaining({ koreaDate: "2026-12-07" }), "github-actions-manual");
   expect(mocks.run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     koreaDate: "2026-12-07", targetDate: "2026-12-06", dedupeKey: "daily-summary:2026-12-07",
   }), expect.any(Object));
@@ -115,6 +117,16 @@ describe("legacy natural runs", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(writeSummary).not.toHaveBeenCalled();
   });
+
+  it.each([["08:05:00", false], ["08:05:01", true], ["11:55:23", true]] as const)(
+    "reports a late first delivery at %s without scheduling another push", async (time, late) => {
+      vi.setSystemTime(new Date(`2026-12-04T${time}+09:00`));
+      await runDailyNotificationEntry(productionSchedule);
+      const warnings = vi.mocked(console.warn).mock.calls.filter(([line]) => String(line).includes("Daily push started late"));
+      expect(warnings).toHaveLength(late ? 1 : 0);
+      expect(fetch).toHaveBeenCalledOnce();
+    },
+  );
 
   it("preserves the first legacy send after 08:30 when the lock is absent", async () => {
     await expect(runDailyNotificationEntry(legacyEnv)).resolves.toMatchObject({ dryRun: false });

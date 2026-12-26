@@ -31,7 +31,10 @@ beforeEach(() => {
   mocks.now.mockReturnValue(Date.parse("2026-12-06T23:01:00Z"));
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 it("is dormant by default before authenticating or creating a store", async () => {
   vi.stubEnv("DAILY_PUSH_SCHEDULER_MODE", undefined);
@@ -89,6 +92,24 @@ it("checks only source freshness in shadow mode", async () => {
   mocks.now.mockReturnValue(Date.parse("2026-12-07T08:30:00+09:00"));
   expect(await (await POST(request())).json()).toEqual({ status: "expired", slotDate: "2026-12-07" });
   expect(mocks.inspect).toHaveBeenCalledTimes(4);
+});
+
+it("emits a structured, attributable shadow result without request credentials", async () => {
+  vi.stubEnv("DAILY_PUSH_SCHEDULER_MODE", "shadow");
+  vi.stubEnv("DAILY_PUSH_SHADOW_SOURCE_SHA", "a".repeat(40));
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  mocks.inspect.mockResolvedValue({ dataVersion: "test-v1", stats: [] });
+  const response = await POST(trigger({
+    "x-cloud-trace-context": `${"b".repeat(32)}/123;o=1`,
+    authorization: "Bearer fixture",
+  }));
+  expect(response.status).toBe(200);
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.parse(log.mock.calls[0][0])).toEqual({
+    event: "isolated-notice-shadow", source: "a".repeat(40), job: "daily-test",
+    status: "shadow-ready", slotDate: "2026-12-07", scheduleTime: "2026-12-06T23:00:00Z",
+    receivedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), traceId: "b".repeat(32),
+  });
 });
 
 it.each([

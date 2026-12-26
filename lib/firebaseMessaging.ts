@@ -15,6 +15,7 @@ export async function sendFCMMessage(
   body: string,
   data?: Record<string, string>,
   onBatchComplete?: (result: FcmBatchResult) => Promise<void>,
+  deadline?: number,
 ) {
   const messaging = getMessaging(initializeFirebaseAdmin());
   let successCount = 0;
@@ -22,6 +23,10 @@ export async function sendFCMMessage(
   const invalidTokens: string[] = [];
 
   for (let index = 0; index < tokens.length; index += 500) {
+    // Sending and checkpointing the preceding batch may have crossed the cutoff.
+    if (deadline !== undefined && Date.now() >= deadline) {
+      return { successCount, failureCount, invalidTokens, unsentCount: tokens.length - index };
+    }
     const batchTokens = tokens.slice(index, index + 500);
     const response = await messaging.sendEachForMulticast({
       tokens: batchTokens,
