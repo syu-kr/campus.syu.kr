@@ -1,4 +1,4 @@
-import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { cert, getApp, getApps, initializeApp } from "firebase-admin/app";
 import {
   FieldPath,
   FieldValue,
@@ -40,7 +40,7 @@ export function loadEnvLocal() {
   }
 }
 
-export async function initializeScriptFirestore() {
+export async function initializeScriptFirestore(expectedProjectId?: string) {
   loadEnvLocal();
 
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -55,11 +55,21 @@ export async function initializeScriptFirestore() {
     throw new Error("FIREBASE_SERVICE_ACCOUNT는 유효한 JSON이어야 합니다.");
   }
 
+  const overrideProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (expectedProjectId !== undefined) {
+    const configuredProjectId = overrideProjectId || serviceAccount.projectId || serviceAccount.project_id;
+    if (configuredProjectId !== expectedProjectId) {
+      throw new Error("Configured Firebase project differs from the expected project.");
+    }
+  }
+
   if (!getApps().length) {
     initializeApp({
       credential: cert(serviceAccount),
-      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+      projectId: expectedProjectId ?? overrideProjectId,
     });
+  } else if (expectedProjectId !== undefined && getApp().options.projectId !== expectedProjectId) {
+    throw new Error("Initialized Firebase project differs from the expected project.");
   }
 
   return getFirestore();

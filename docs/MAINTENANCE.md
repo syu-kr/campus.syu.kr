@@ -41,12 +41,17 @@
 완료·기각 처리 시 담당자는 연락·검토가 끝났는지 확인하고 전용 `contact`·`user_agent` 필드를 수동 정리합니다. 연락이 계속 필요한 건은 검토 중 상태와 처리 사유를 확인한 뒤 정리 대상에서 제외합니다. 기존 완료·기각 자료도 같은 기준으로 점검합니다. 아래 스크립트는 원문·AI 결과·상태·완료일을 변경하지 않고 이 두 전용 필드만 제거합니다. 기본 실행과 `--dry-run`은 읽기 전용이며 예약 작업에는 연결하지 않습니다.
 
 ```bash
-npx ts-node --project tsconfig.json scripts/cleanup_submission_metadata.ts --dry-run
-npx ts-node --project tsconfig.json scripts/cleanup_submission_metadata.ts --apply
-npx ts-node --project tsconfig.json scripts/cleanup_submission_metadata.ts --dry-run
+npx --no-install ts-node --project tsconfig.json scripts/cleanup_submission_metadata.ts --dry-run
+npx --no-install ts-node --project tsconfig.json scripts/cleanup_submission_metadata.ts --dry-run --project "$EXPECTED_FIREBASE_PROJECT_ID" --selection "$PRIVATE_SELECTION_FILE" --review-output "$PRIVATE_REVIEW_FILE"
+npx --no-install ts-node --project tsconfig.json scripts/cleanup_submission_metadata.ts --apply --project "$EXPECTED_FIREBASE_PROJECT_ID" --selection "$PRIVATE_REVIEW_FILE"
+npx --no-install ts-node --project tsconfig.json scripts/cleanup_submission_metadata.ts --dry-run --project "$EXPECTED_FIREBASE_PROJECT_ID" --selection "$PRIVATE_SELECTION_FILE"
 ```
 
-실행 전 담당자가 서비스 계정의 대상 프로젝트, 완료·기각 대상과 예외, 첫 dry-run의 집계 건수를 확인합니다. 출력은 대상·전용 필드·실제 업데이트 건수뿐이며 문서 ID·본문·연락처·브라우저 값은 출력하지 않습니다. `nonemptyContacts`는 내용이 있는 연락처 수이고 `contactFields`에는 빈 값도 포함됩니다. 적용은 조회 당시 `updateTime`을 전제로 하므로 동시에 재검토·수정한 문서가 있으면 해당 페이지 전체를 중단합니다. 앞서 성공한 페이지는 남을 수 있으므로 실패하면 부분 처리 가능성을 기록하고 상태·예외를 다시 확인한 뒤 dry-run부터 재시작합니다. 적용 후 dry-run의 후보 0과 원문·AI 결과·상태가 보존됐는지를 관리자 조회로 확인합니다. 처리 기록에는 실행 시각·환경·SHA·담당·집계·오류 여부를 남기며 원문이나 식별자를 공개 로그에 복사하지 않습니다.
+첫 dry-run의 집계를 확인한 뒤 담당자는 Firebase 대상 프로젝트, 개별 자료의 완료·기각 상태, 연락·검토 종료 여부와 예외를 확인합니다. 선정한 문서는 `site_inquiries/<문서-ID>` 또는 `campus_tip_suggestions/<문서-ID>` 형식의 경로를 담은 JSON 배열로 준비합니다. 예외가 있는 문서는 배열에서 제외합니다. 경로 목록과 검토 파일은 저장소 밖의 담당자 전용 위치에 둡니다.
+
+두 번째 명령은 선정한 문서를 조회하고 완료·기각 상태에서 정리할 필드가 있는 문서만 새 검토 파일에 담습니다. 검토 파일에는 대상 프로젝트, 문서 경로, 해당 버전의 Firestore 갱신 시각을 기록합니다. 저장소 내부 경로와 기존 파일은 거부합니다. 담당자는 기록된 문서 버전을 검토·승인한 뒤 세 번째 명령에 같은 파일과 프로젝트를 지정합니다. CLI 출력은 집계만 포함합니다. `nonemptyContacts`는 내용이 있는 연락처 수이고 `contactFields`에는 빈 값도 포함됩니다.
+
+승인한 버전 이후로 선택 문서가 바뀌었으면 그 페이지는 적용하기 전에 중단합니다. 적용 조회 이후에 바뀌면 Firestore가 해당 페이지 쓰기를 거부합니다. 앞서 성공한 페이지는 남을 수 있으므로 부분 처리를 기록하고, 재검토 뒤 다시 완료·기각된 건을 포함해 상태와 예외를 확인한 뒤 새 검토 파일을 승인합니다. 마지막 명령으로 남은 대상의 집계를 확인하고, 관리자 조회로 원문·AI 결과·상태·완료일을 확인합니다. 처리 기록에는 실행 시각·환경·SHA·담당·집계·오류 여부를 남깁니다. 문서 식별자와 검토 파일 내용은 공개 로그에 복사하지 않습니다.
 
 원문 보존은 담당자가 완료일과 1년 도래 대상을 수동 점검합니다. 필요한 이력만 남길 때는 제목·본문·URL·메모·AI 결과에 포함된 개인정보도 함께 검토하며, 전용 필드만 삭제한 원문을 그대로 옮기지 않습니다. 법령상 별도 보존이 필요한 경우에는 적용 근거·항목·종료 기준을 확인하고 구분해 보관합니다. 파기 기록에는 처리일·담당·종류·건수·예외 사유를 남기고 본문·연락처를 복사하지 않습니다. 별도 `admin_audit_logs`는 자체 최대 365일 기준과 예약 정리를 따르므로 문의 원문과 한꺼번에 지우지 않습니다. 원문 자동 파기와 이 스크립트에 의한 원문 일괄 삭제는 없습니다.
 
