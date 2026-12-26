@@ -10,6 +10,7 @@ import { Container } from "@/app/components/Container";
 import { AnnouncementDetailSkeleton } from "@/app/components/PageLoadingSkeletons";
 import { StructuredDataScript } from "@/app/components/StructuredDataScript";
 import { AnnouncementDetailArticle } from "../../AnnouncementDetailArticle";
+import { getAnnouncementArticleData } from "../../announcement-article-data";
 import { UispOriginal } from "../../UispOriginal";
 import { getAnnouncementById, getAnnouncementCanonicalPath } from "@/lib/server/announcements";
 import {
@@ -65,6 +66,7 @@ const findAnnouncement = cache(async (category: string, id: string) => {
   }
 });
 const getDetailCanonicalPath = cache(getAnnouncementCanonicalPath);
+const getDetailDescription = cache(getAnnouncementDescription);
 
 export async function generateMetadata({
   params,
@@ -83,7 +85,7 @@ export async function generateMetadata({
     };
   }
 
-  const description = getAnnouncementDescription(announcement);
+  const description = getDetailDescription(announcement);
   const detailPath = getAnnouncementDetailPath(announcement.category, announcement.id);
 
   const canonicalPath = await getDetailCanonicalPath(announcement);
@@ -132,14 +134,13 @@ export default async function AnnouncementDetailPage({ params }: AnnouncementDet
 
 async function AnnouncementDetailContent({ announcement }: { announcement: Announcement }) {
   const { locale, nonce } = await getRequestContext();
-  const { url: originalUrl, ...publicFields } = announcement;
   const isUisp = announcement.category === "uisp";
 
   const dictionary = getDictionary(locale);
   const text = dictionary.pages.announcements;
   const canonicalPath = await getDetailCanonicalPath(announcement);
   const detailUrl = `${SITE_ORIGIN}${localizePath(canonicalPath, hasAnnouncementEnglishAlternate(canonicalPath) ? locale : "ko")}`;
-  const articleDescription = getAnnouncementDescription(announcement);
+  const articleDescription = getDetailDescription(announcement);
   const uispOriginal = isUisp
     ? (
       <Suspense fallback={<p role="status" className="text-neutral-700">{dictionary.errorBoundary.loading}</p>}>
@@ -161,14 +162,14 @@ async function AnnouncementDetailContent({ announcement }: { announcement: Annou
           headline: announcement.title,
           inLanguage: "ko-KR",
           keywords: announcement.aiSummary?.keywords,
-          sourceUrl: isUisp ? getPublicUispNoticeUrl(announcement.id) : originalUrl,
+          sourceUrl: isUisp ? getPublicUispNoticeUrl(announcement.id) : announcement.url,
           url: detailUrl,
         })}
       />
       <Container>
         <div className="py-6 md:py-8">
           <Card className="mb-6 md:mb-8" hover={false}>
-            <AnnouncementDetailArticle announcement={isUisp ? publicFields : announcement} locale={locale} sourceContent={uispOriginal} />
+            <AnnouncementDetailArticle announcement={getAnnouncementArticleData(announcement)} locale={locale} sourceContent={uispOriginal} />
           </Card>
           <Link
             href={localizePath(isUisp ? "/academic/uisp-notices" : "/announcements", locale)}
