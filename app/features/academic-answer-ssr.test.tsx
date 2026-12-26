@@ -8,7 +8,6 @@ import { bundledGraduationReference } from "@/lib/graduation";
 import type { PhoneNumber } from "@/types";
 import GraduationPage from "@/app/academic/graduation/page";
 import { PhonePage } from "./phone/PhonePage";
-import { PHONE_DIRECTORY_SOURCE_URL } from "@/lib/academic-aeo";
 import { fetchPhoneNumbers } from "@/lib/api";
 
 const request = vi.hoisted(() => ({ locale: "ko", phones: [] as PhoneNumber[] }));
@@ -38,30 +37,26 @@ it.each(["ko", "en"] as const)("serves the graduation schema's exact question an
   expect(document.querySelectorAll("h1")).toHaveLength(1);
 });
 
-it.each(["ko", "en"] as const)("serves the phone schema's exact answer and citation without a visible source credit for populated, unmatched and empty directories in %s", async locale => {
+it.each(["ko", "en"] as const)("renders search directly after the phone directory introduction without a FAQ in %s", async locale => {
   request.locale = locale;
+  const text = getDictionary(locale).pages.phone;
   for (const phones of [
     [{ department: "교무처 학사지원팀", phone: "02-3399-3153", description: "졸업·학적·수업·증명서" }],
-    [{ department: "도서관", phone: "02-3399-3055", description: "도서 대출" }],
     [],
   ]) {
     request.phones = phones;
     const document = renderPage(await PhonePage(), locale);
-    const script = document.querySelector("#campus-phone-answer-schema")!;
-    expect(script.getAttribute("nonce")).toBe("test-nonce");
-    const schema = JSON.parse(script.textContent!);
-    expect(schema).toMatchObject({ url: `https://campus.syu.kr${locale === "en" ? "/en" : ""}/campus/phone`, inLanguage: getDictionary(locale).meta.inLanguage });
-    const question = schema.mainEntity[0];
-    const section = document.querySelector('section[aria-labelledby="phone-contact-question"]')!;
-    expect(section.querySelector("h2")?.textContent).toBe(question.name);
-    expect(section.querySelector("p")?.textContent).toBe(question.acceptedAnswer.text);
-    expect(section.querySelector("a")).toBeNull();
-    expect(question.acceptedAnswer.citation).toEqual([PHONE_DIRECTORY_SOURCE_URL]);
-    expect(document.querySelectorAll("h1")).toHaveLength(1);
+    const title = document.querySelector("h1")!;
+    expect(title.textContent).toBe(text.title);
+    expect(title.nextElementSibling?.textContent).toBe(text.description);
+    const search = title.parentElement?.nextElementSibling;
+    expect(search?.getAttribute("role")).toBe("search");
+    expect(search?.querySelector("input")?.placeholder).toBe(text.placeholder);
+    expect(document.querySelector("#campus-phone-answer-schema")).toBeNull();
   }
 });
 
-it("hydrates the phone page and updates its schema and visible answer together after a query refetch", async () => {
+it("hydrates the phone directory and updates the listed number and call link after a refetch", async () => {
   request.locale = "ko";
   request.phones = [{ department: "교무처 학사지원팀", phone: "02-3399-3153", description: "졸업·학적·수업·증명서" }];
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -72,18 +67,15 @@ it("hydrates the phone page and updates its schema and visible answer together a
   document.body.append(container);
   const onRecoverableError = vi.fn();
   const view = render(ui, { container, hydrate: true, onRecoverableError });
-  const answer = () => container.querySelector('section[aria-labelledby="phone-contact-question"] p')!.textContent;
-  const script = () => container.querySelector<HTMLScriptElement>("#campus-phone-answer-schema")!;
-  const schemaAnswer = () => JSON.parse(script().textContent!).mainEntity[0].acceptedAnswer.text;
-  expect(answer()).toContain("02-3399-3153");
-  expect(schemaAnswer()).toBe(answer());
+  const callLink = () => container.querySelector('a[href^="tel:"]')?.getAttribute("href");
+  expect(container.textContent).toContain("02-3399-3153");
+  expect(callLink()).toBe("tel:0233993153");
 
   vi.mocked(fetchPhoneNumbers).mockResolvedValue([{ ...request.phones[0], phone: "02-3399-3154" }]);
   await act(async () => { await client.invalidateQueries({ queryKey: ["phone-numbers"] }); });
-  await waitFor(() => expect(answer()).toContain("02-3399-3154"));
-  expect(schemaAnswer()).toBe(answer());
-  expect(schemaAnswer()).not.toContain("02-3399-3153");
-  expect(script().nonce).toBe("test-nonce");
+  await waitFor(() => expect(container.textContent).toContain("02-3399-3154"));
+  expect(container.textContent).not.toContain("02-3399-3153");
+  expect(callLink()).toBe("tel:0233993154");
   expect(onRecoverableError).not.toHaveBeenCalled();
   view.unmount();
   client.clear();

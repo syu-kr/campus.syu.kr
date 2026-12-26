@@ -1617,26 +1617,6 @@ export const enDictionary = {
         page: "page",
         notice:
           "Notice: For more phone numbers, please refer to the university website.",
-        answer: {
-          eyebrow: "Key information",
-          title: "Campus contact search",
-          question:
-            "Where should I call for Sahmyook University academic records, classes, or certificates?",
-          body:
-            "You can search {count} contacts by department, work description, or phone number. For graduation, academic records, classes, or certificates, check {department} ({description}) at {phone}.",
-          emptyBody:
-            "No contact information is currently available. Check the official university phone directory.",
-          academicUnavailableBody:
-            "The current data does not identify the contact for academic records, classes, or certificates. Check the responsible department in the official university phone directory.",
-          source: "Source: Sahmyook University phone directory",
-          updatedPrefix: "Checked",
-          totalLabel: "Registered contacts",
-          totalValue: "{count} contacts",
-          academicLabel: "Records, classes, certificates",
-          scholarshipLabel: "Scholarships",
-          contactValue: "{department} · {description} · {phone}",
-          noDescription: "No description",
-        },
       },
       gym: {
         title: "Sports Facilities",
