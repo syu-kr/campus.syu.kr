@@ -1,4 +1,5 @@
 name: Daily Crawl - Notices, Cafeteria & Public Holidays
+run-name: ${{ github.event_name == 'schedule' && format('Scheduled crawl ({0})', github.event.schedule) || format('Manual crawl ({0})', inputs.crawl_scope || 'all') }}
 
 on:
   schedule:
@@ -84,9 +85,14 @@ jobs:
 
     steps:
       - name: Set timezone to KST
+        env:
+          CRAWL_EVENT: ${{ github.event_name }}
+          CRAWL_CRON: ${{ github.event.schedule }}
+          CRAWL_SCOPE: ${{ inputs.crawl_scope }}
         run: |
           sudo ln -sf /usr/share/zoneinfo/Asia/Seoul /etc/localtime
           echo "Timezone set to KST: $(date)"
+          printf 'Crawl trigger: event=%s cron=%s scope=%s attempt=%s\n' "$CRAWL_EVENT" "${CRAWL_CRON:--}" "${CRAWL_SCOPE:--}" "$GITHUB_RUN_ATTEMPT"
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
