@@ -210,6 +210,8 @@ it("keeps overlapping bars continuous across weeks and shows the full selected d
   expect(grid.querySelectorAll(".m3-calendar-band")).toHaveLength(5);
   expect(grid.querySelector('[data-kind="holiday"]')).toHaveTextContent("성탄절");
   expect(grid.querySelector("[data-before][data-after]")).toHaveTextContent("동계계절학기");
+  expect(screen.getByRole("heading", { name: "2026년 12월 27일의 일정" })).toBeInTheDocument();
+  expect(detail.querySelectorAll(".m3-schedule-entry")).toHaveLength(2);
   expect(detail).toHaveTextContent("성적확인 및 정정기간");
   fireEvent.click(screen.getByRole("button", { name: /공휴일: 기독탄신일/ }));
   expect(detail.querySelectorAll(".m3-schedule-entry")).toHaveLength(3);
