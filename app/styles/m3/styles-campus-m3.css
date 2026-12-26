@@ -251,7 +251,7 @@
   .m3-content[data-site-route="/campus/library"]>.mx-auto>.mb-6:not(.rounded-card)>.flex{align-items:flex-start;flex-wrap:wrap;gap:12px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card{min-height:124px;padding:22px 18px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(even){border-left:0;}
-  .m3-content[data-site-route="/campus/phone"] .space-y-3 h3{font-size:15px;}
+  .m3-content[data-site-route="/campus/phone"] .space-y-3 h2{font-size:15px;}
   .m3-content[data-site-route="/announcements/[category]/[id]"] .rounded-card{padding:22px;}
   .m3-content[data-site-route="/announcements/[category]/[id]"] h1{font-size:24px;}
 }
