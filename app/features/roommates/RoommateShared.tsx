@@ -25,7 +25,7 @@ export function RoommateHeading({ children, navigationEnabled = true }: { childr
   ];
   return <header className="mb-6">
     <h1 className="mt-2 text-2xl font-bold text-neutral-900 sm:text-3xl">{title}</h1>
-    <p className="mt-2 text-neutral-600">{text.description}</p>
+    {pathname === "/campus/roommates" && <p className="mt-2 text-neutral-600">{text.description}</p>}
     <div className="mt-4 flex items-start justify-between gap-3">
     <nav aria-label={text.title} className="flex flex-wrap gap-2">
       {links.map(({ href, label }) => {

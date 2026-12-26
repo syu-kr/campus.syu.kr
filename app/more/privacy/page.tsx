@@ -120,12 +120,9 @@ export default function NotificationPrivacyPage() {
 
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="mb-2 text-2xl font-bold text-neutral-900 sm:text-3xl">
-          {text.title}
-        </h1>
-        <p className="text-neutral-600">{text.description}</p>
-      </div>
+      <h1 className="mb-8 text-2xl font-bold text-neutral-900 sm:text-3xl">
+        {text.title}
+      </h1>
 
       <div className="grid gap-4">
         <Card hover={false} className="border border-neutral-200">

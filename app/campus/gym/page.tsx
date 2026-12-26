@@ -16,12 +16,9 @@ export default function GymPage() {
 
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
-          {text.title}
-        </h1>
-        <p className="text-neutral-600">{text.description}</p>
-      </div>
+      <h1 className="mb-6 text-2xl font-bold text-neutral-900 sm:text-3xl">
+        {text.title}
+      </h1>
 
       <Card className="mb-6 border border-neutral-200 bg-white" hover={false}>
         <h2 className="text-lg font-bold text-neutral-900 mb-4">
@@ -95,9 +92,6 @@ export default function GymPage() {
         <h2 className="text-lg font-bold text-neutral-900 mb-3">
           {text.program.title}
         </h2>
-        <p className="mb-4 text-sm text-neutral-700">
-          {text.program.description}
-        </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <a
             href="https://www.syu.ac.kr/sportscenter/program/program-guide/"

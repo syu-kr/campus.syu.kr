@@ -29,7 +29,7 @@ export default async function SwNoticesPage({
       initialPage={initialPage}
       initialQuery={listQuery.query}
       title={dictionary.pages.announcements.swTitle}
-      description={dictionary.pages.announcements.swDescription}
+      description={dictionary.pages.announcements.swScope}
       errorMessage={dictionary.pages.announcements.swError}
     />
   );

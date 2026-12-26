@@ -26,6 +26,31 @@ afterEach(() => {
   localStorage.clear();
 });
 
+describe.each(["ko", "en"] as const)("Meet response window (%s)", (locale) => {
+  it.each([
+    { open: true, count: 0 },
+    { open: false, count: 0 },
+    { open: false, count: 1 },
+  ])("matches guidance to open=$open and participants=$count", async ({ open, count }) => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      ...room,
+      room: { ...room.room, acceptingResponses: open, participantCount: count },
+      participants: count ? [{ nickname: "Test", availability: [slot], updatedAt: null }] : [],
+    })));
+    const text = getDictionary(locale).pages.meetRoom;
+    await act(async () => {
+      render(<LocaleProvider locale={locale}><Suspense fallback={null}>
+        <MeetRoomPage params={Promise.resolve({ roomId: "test-room" })} />
+      </Suspense></LocaleProvider>);
+    });
+    await screen.findByRole("heading", { name: room.room.title });
+    expect(screen.queryAllByText(text.inviteEmpty)).toHaveLength(open ? 1 : 0);
+    expect(screen.queryAllByText(text.closedWithoutResponses)).toHaveLength(!open && !count ? 1 : 0);
+    expect(screen.queryAllByText(text.responseClosed)).toHaveLength(!open && count ? 1 : 0);
+    expect(screen.queryAllByText(text.selectHelp)).toHaveLength(open ? 1 : 0);
+  });
+});
+
 it("requires site confirmation before deleting with the original owner token", async () => {
   localStorage.setItem(getMeetOwnerTokenKey("test-room"), "owner-test-token");
   const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => Response.json(init?.method === "DELETE" ? { success: true } : room));

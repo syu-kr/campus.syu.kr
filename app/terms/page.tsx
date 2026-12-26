@@ -282,7 +282,6 @@ function EnglishTermsPage({ accessAnnounced, accessEffective }: { accessAnnounce
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title={revisedTermsAreEffective() ? "Terms of Use" : "Upcoming Terms of Use"}
-        description="SYU CAMPUS Terms of Use."
         noticeTitle="Important Notice"
         noticeTone="red"
         notice="SYU CAMPUS is not an official Sahmyook University service. This English version is provided for convenience; if it differs from the Korean version, the Korean version applies."
@@ -497,7 +496,6 @@ export default async function TermsPage() {
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title={revisedTermsAreEffective() ? "이용약관" : "이용약관 개정안 (시행 예정)"}
-        description="SYU CAMPUS 이용약관입니다."
         noticeTitle="중요 공지"
         noticeTone="red"
         notice="본 서비스는 삼육대학교의 공식 서비스가 아닙니다. 학사·캠퍼스 안내는 참고용이며 학교 공식 웹사이트에서 확인해주세요. 룸메이트 모집글은 이용자가 작성한 내용입니다."

@@ -118,14 +118,13 @@ export const enDictionary = {
       submit: "Run search",
       resultSuffix: "results",
       previewLabel: "shown",
-      previewNotice: "This preview shows up to 100 results, including up to 60 recent notices. Open a category to see all matches.",
+      previewNotice: "Preview of up to 100 results, including up to 60 recent notices.",
       partialFailure: "Some search sources could not be loaded:",
       partialNoResults: "No matches were found in the information we could load. Search again or open the relevant menu to check the missing results.",
       searchSources: { schedules: "Academic schedule", announcements: "Notices", phone: "Contacts" },
       resetToHome: "Clear search / Home",
       noResultsTitle: "No results found",
-      noResultsMessage:
-        "did not match any results. You can search by notice title, schedule name, department, or phone number.",
+      noResultsMessage: "Try a notice title, schedule name, department, or phone number.",
       loadFailedTitle: "Could not load search data",
       loadFailedMessage:
         "Please try again shortly or check your network connection.",
@@ -186,7 +185,6 @@ export const enDictionary = {
           failedWithPrevious: "Update failed · Last: {temperature}°C, {description}",
           stale: "Last report: {temperature}°C, {description}",
         },
-        hint: "Find the campus information you need today",
         semesterEndTomorrow: "Semester ends tomorrow",
         semesterEndCountdown: "{days} days until the semester ends",
         mealTitle: "Today’s meal",
@@ -230,9 +228,8 @@ export const enDictionary = {
         action: "Explore booths, performances, and festival notices",
       },
       relatedLinksTitle: "Main Services",
-      pwaTitle: "Open it like an app if you use it often",
-      pwaDescription:
-        "Add SYU CAMPUS to your home screen for quick access to meals and shuttles. You can also use the website without installing it.",
+      pwaTitle: "Open meals and shuttles from your home screen",
+      pwaDescription: "You can also use the website without installing the app.",
       pwaAction: "Install app",
       pwaHelpAction: "App installation guide",
       pwaInstallHelp: "Open SYU CAMPUS in your browser and add it to your home screen. If you’d like alerts about notices, go to More → Notifications and Privacy and choose Enable notifications.",
@@ -393,7 +390,7 @@ export const enDictionary = {
       description: "Explore additional features",
       menus: {
         serviceTitle: "Service Notices",
-        serviceDescription: "SYU CAMPUS service updates",
+        serviceDescription: "Updates and maintenance",
         meetTitle: "Schedule Poll",
         meetDescription: "Find available times with an invite link",
         privacyTitle: "Notifications and Privacy",
@@ -514,7 +511,6 @@ export const enDictionary = {
         metaTitle: "Service Notices",
         metaDescription: "SYU CAMPUS service notices and updates",
         title: "Service Notices",
-        description: "Check SYU CAMPUS news and service updates.",
         empty: "There are no service notices yet.",
         notFound: "Notice not found.",
         backToList: "Back to list",
@@ -527,7 +523,7 @@ export const enDictionary = {
         metaTitle: "Sahmyook University Academic Schedule | SYU CAMPUS",
         metaDescription: "Check Sahmyook University academic dates for course registration, semester start and end, exams, and other key events.",
         title: "Academic Schedule",
-        description: "Check the 2026 academic schedule",
+        description: "2026 academic year",
         previousMonth: "Previous month",
         nextMonth: "Next month",
         currentMonthSchedules: "Go to this month's schedules",
@@ -581,7 +577,6 @@ export const enDictionary = {
         confirmChanges: "Reset and continue",
         selectionChangeConfirm: "Changing your selection clears entered credits, courses, checklist answers, and plans. Continue?",
         badges: {
-          selfCheck: "Self-check",
           referenceOnly: "Reference only",
           lastVerifiedPrefix: "Last verified",
         },
@@ -628,8 +623,7 @@ export const enDictionary = {
           checklistPlan: "Memo how you will check or complete this item",
         },
         helps: {
-          admissionYear:
-            "Enter your admission year instead of your student number. If you entered in 2024:",
+          admissionYear: "Enter the year you started at the university.",
           majorRequired: "Detailed major selection required",
           transferYear: "Select your academic year when changing departments to apply the handbook's requirements for that year.",
           previousCondition: "Select the previous condition first.",
@@ -810,13 +804,16 @@ export const enDictionary = {
         swDescription:
           "Check SW and AI education, scholarship, and program notices",
         uispDescription: "Check programs, recruitment, and notices from the University Innovation Support Office",
+        swScope: "Software and AI courses, scholarships, and programs",
+        uispScope: "Programs and recruitment",
         swError:
           "Could not load SW-centered university notices. Please try again shortly.",
         uispError: "Could not load university innovation notices. Please try again shortly.",
-        listSearchPlaceholder: "Search by title or author...",
+        listSearchPlaceholder: "Search by title, author, or content",
         foundItems: "items found",
         searchQuery: "query",
         empty: "No results found.",
+        noNotices: "No notices have been posted yet.",
         notFound: "Notice not found.",
         backToList: "Back to list",
         author: "Author:",
@@ -826,8 +823,7 @@ export const enDictionary = {
         detailFallbackTitle: "Notice",
         detailFallbackDescription: "Notice detail",
         detailUnavailable: "We can’t verify this notice right now. Please try again shortly.",
-        detailContentFallback:
-          "This notice needs to be checked in the original source. Open the original notice link below for details.",
+        detailContentFallback: "See the original notice for details.",
         aiInsightTitle: "AI key takeaways",
         sourceNotice:
           "The AI summary is reference information generated from the original notice and collected data. Always confirm applications, submissions, costs, and dates in the original notice.",
@@ -875,7 +871,6 @@ export const enDictionary = {
       },
       timetable: {
         title: "Timetable Builder",
-        desktopHint: "Best on a larger screen",
         presentation: {
           viewLabel: "Timetable view",
           dayList: "Day list",
@@ -896,7 +891,7 @@ export const enDictionary = {
           classTimes: "Class times",
           credits: "Credits",
           viewTimetable: "View timetable",
-          compareDescription: "Compare up to four timetables. Add courses to the selected timetable. Once a course is added, all alternatives save on this device.",
+          compareDescription: "Compare up to four timetables. Courses are added to the selected timetable.",
           printTitle: "All selected classes",
         },
         semesterBase: "timetable data",
@@ -952,8 +947,6 @@ export const enDictionary = {
           "Please try again shortly or check your network connection.",
         retry: "Reload",
         weeklyTimetable: "Weekly Timetable",
-        weeklyTimetableDescription:
-          "Review selected courses by day and period.",
         enterCompareMode: "Use Multiple Timetables",
         leaveCompareMode: "Use One Timetable",
         compareTimetables: "Multiple Timetables",
@@ -1164,14 +1157,9 @@ export const enDictionary = {
         lastUpdated: "Last updated",
         verifiedSource: "University shuttle notice",
         verifiedAt: "Shuttle notice verified",
-        publicTransitTitle: "Public Transit",
-        publicTransitDescription:
-          "Real-time arrivals for buses around Sahmyook University",
+        publicTransitTitle: "Bus arrivals",
         lastRefresh: "Last refresh",
-        transitSourceNotice:
-          "Based on Gyeonggi public data. Actual arrival times may differ.",
-        transitAutoRefresh:
-          "Information refreshes automatically every 10 seconds.",
+        transitSourceNotice: "Seoul and Gyeonggi bus data refreshes every 10 seconds. Actual arrival times may vary.",
         refresh: "Refresh",
         refreshTransit: "Refresh public transit information",
         transitLoadFailed: "Could not load public transit information.",
@@ -1305,13 +1293,11 @@ export const enDictionary = {
         todayMenuAria: "Go to today's menu",
         todayMarker: "Today",
         daySuffix: "",
-        todayMenuRedirect:
-          "Check today's menu in the highlighted section above.",
+        todayMenuRedirect: "Go to today's menu",
       },
       library: {
         title: "Library",
-        description:
-          "Central Library information and reading room seat status",
+        heading: "Central Library",
         metaDescription:
           "Check Sahmyook University Central Library information and reading room seat availability.",
         readingRoomStatus: "Reading Room Status",
@@ -1351,7 +1337,6 @@ export const enDictionary = {
         closed: "Closed",
         noticesTitle: "Notes",
         noticeHoliday: "Closed on legal holidays and Saturdays.",
-        noticeStudyRoom: "Please check the rules before using study rooms.",
         noticeSchedule:
           "Opening schedules may change according to the library calendar, so please check official notices.",
         facilitiesTitle: "Facilities and Services",
@@ -1378,12 +1363,11 @@ export const enDictionary = {
       },
       map: {
         title: "Campus Map",
-        description:
-          "Find buildings and facilities or start a 3D walk at an outdoor location.",
         metaDescription:
           "Explore the Sahmyook University campus map and building facilities.",
         walk: {
           entry: "Take a 3D campus walk",
+          suggestedRoute: "Suggested route",
           title: "3D Campus Walk",
           route: "Follow the pines from the Main Gate to Centennial Hall and the Central Library. Continue from the fountain to Zion Hall and James Lake, or from Practice Center 1 to the East Gate.",
           back: "Back to campus map",
@@ -1486,7 +1470,8 @@ export const enDictionary = {
           turnLeft: "Look left",
           turnRight: "Look right",
           reset: "Back to the start",
-          instructions: "Move with the left joystick and drag the right side to look around. On a keyboard, walk with WASD and turn with ←/→ or drag.",
+          touchInstructions: "Walk with the left joystick and drag the right side to look around.",
+          keyboardInstructions: "Walk with WASD and turn by dragging or pressing ←/→.",
           disclaimer: "The model uses OSM footprints and roads, university panoramas, aerial photos and street views. Building heights, some outlines and changes in level are approximate. Green signs guide the virtual walk.",
           actualGate: "See the gate in Street View",
           unavailable: "The 3D view could not open. Use the campus map to find buildings and facilities.",
@@ -1572,10 +1557,9 @@ export const enDictionary = {
       phone: {
         title: "Contact Search",
         metaTitle: "Phone Directory",
-        description: "Search by department or phone number",
         metaDescription:
           "Search Sahmyook University department and staff contact numbers.",
-        placeholder: "Dept. or phone",
+        placeholder: "Department, service or phone",
         itemsFoundSuffix: "items found",
         searchQuery: "query",
         showingSuffix: "shown",
@@ -1588,12 +1572,10 @@ export const enDictionary = {
         nextPage: "Next page",
         next: "Next",
         page: "page",
-        notice:
-          "Notice: For more phone numbers, please refer to the university website.",
+        directoryLink: "Search the university directory",
       },
       gym: {
         title: "Sports Facilities",
-        description: "Find sports facilities and visitor information",
         metaDescription:
           "Check Sahmyook University sports facilities and Sports Culture Center information.",
         locationContact: "Location and Contact",
@@ -1698,16 +1680,12 @@ export const enDictionary = {
         },
         program: {
           title: "Programs and Details",
-          description:
-            "Use the links below to check sports programs and detailed facility information.",
           programLink: "View Programs",
           facilitiesLink: "Facility Details",
         },
       },
       healthCenter: {
         title: "Health Center",
-        description:
-          "Primary health support for a safe and healthy campus life",
         metaDescription:
           "Check Sahmyook University Health Center location, hours, and services.",
         locationContact: "Location and Contact",
@@ -1745,10 +1723,10 @@ export const enDictionary = {
         ],
         processTitle: "How to Use",
         processSteps: [
-          { num: "01", title: "Visit", desc: "Visit the Health Center" },
-          { num: "02", title: "Record", desc: "Fill out the visit record" },
-          { num: "03", title: "Explain", desc: "Describe your symptoms" },
-          { num: "04", title: "Care", desc: "Receive care or medicine" },
+          { num: "01", title: "Visit the Health Center" },
+          { num: "02", title: "Fill out the visit record" },
+          { num: "03", title: "Describe your symptoms" },
+          { num: "04", title: "Receive care or medicine" },
         ],
         noticesTitle: "Important Notes",
         notices: [
@@ -1776,8 +1754,6 @@ export const enDictionary = {
       },
       campusTips: {
         title: "Campus Tips",
-        description:
-          "Find official links, department channels, and local info you can use right away",
         metaDescription:
           "Official links, department channels, and local references for campus life",
         suggestAction: "Suggest a Tip",
@@ -1839,8 +1815,7 @@ export const enDictionary = {
       },
       campusTipsSuggest: {
         title: "Suggest a Tip",
-        description:
-          "Share useful information or links for campus life. After review, it may be added to the service.",
+        description: "Your tip may be published after review.",
         metaDescription:
           "Suggest a link or note to add to the Campus Tips collection.",
         validationTitle: "Please check your input",
@@ -1885,8 +1860,6 @@ export const enDictionary = {
       },
       notificationPrivacy: {
         title: "Notifications and Privacy",
-        description:
-          "Review notification permissions, analytics, and privacy information in one place.",
         metaDescription:
           "Information about SYU CAMPUS browser notification permissions and analytics tools.",
         statusTitle: "Notification settings",
@@ -1938,8 +1911,7 @@ export const enDictionary = {
         analyticsOptOutLink: "View Google's Analytics opt-out tool",
         privacyPolicyLink: "View Privacy Policy",
         permissionPrincipleTitle: "Permission Request Principle",
-        permissionPrincipleDescription:
-          "Notifications are sent only with your browser permission. Select Enable notifications to set up service notices in this browser.",
+        permissionPrincipleDescription: "We only send service notices if you allow notifications in your browser and subscribe to them.",
         enableError: "Could not set up notifications. Please try again shortly.",
         rateLimited: "Too many requests. Please try again after {time}.",
         disableSuccess:

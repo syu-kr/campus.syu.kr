@@ -74,7 +74,6 @@
 .rowNumbers li { position:relative; display:grid; place-items:center; flex:0 0 44px; width:44px; height:52px; border:1px solid var(--sys-outline); border-radius:6px; background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
 .rowNumbers li[data-selected=true] { background:var(--sys-primary); border-color:var(--sys-primary); color:var(--sys-on-primary); }
 .rowCheck { position:absolute; top:-8px; right:-5px; display:grid; place-items:center; width:18px; height:18px; border:1px solid var(--sys-on-surface); border-radius:50%; background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:12px; }
-.footerHint { margin-top:20px; max-width:52rem; font-size:13px; color:var(--sys-on-surface-variant); line-height:1.7; }
 @media(max-width:639px) {
   .page { padding-block:24px 32px; }
   .header h1 { font-size:26px; }

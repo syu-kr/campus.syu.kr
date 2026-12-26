@@ -77,6 +77,7 @@ export function CafeteriaPageClient({
   );
   const hasOtherWeekMenus = menus.length > 0 && weeklyMenus.length === 0;
   const hasStaleWeeklyMenuData = snapshot.stale || isError || hasOtherWeekMenus;
+  const weeklyUnavailable = !isLoading && hasStaleWeeklyMenuData;
   const hasStaleMenuData = hasStaleWeeklyMenuData || isCafeteriaMenuDataStale(menus, todayInfo.dateStringDash);
   const todayMenu = !hasStaleMenuData && !todayInfo.isWeekend
     ? weeklyMenus.find((menu) => menu.date === todayInfo.dateStringDash)
@@ -113,23 +114,26 @@ export function CafeteriaPageClient({
           ) : (
             <>
               <section id="today-menu" className="scroll-mt-24 md:scroll-mt-40">
-                {(!todayMenu || isCafeteriaClosedDay(todayMenu)) && (
+                {!weeklyUnavailable && (!todayMenu || isCafeteriaClosedDay(todayMenu)) && (
                   <h2 className="mb-4 text-xl font-bold text-neutral-900">{text.todayMenu}</h2>
                 )}
                 {isLoading && <Skeleton count={1} height="200px" />}
+                {!isLoading && todayInfo.isWeekend && (
+                  <StateCard type="info" className="mb-8" message={text.weekendMessage} />
+                )}
+                {weeklyUnavailable && (
+                  <h2 className="mb-4 text-xl font-bold text-neutral-900">{text.weeklyMenu}</h2>
+                )}
                 {isError && (
                   <StateCard
                     type="error"
                     className="mb-8"
                     title={dictionary.home.dashboard.loadFailedTitle}
-                    message={dictionary.home.dashboard.loadFailedMessage}
+                    message={text.staleMenuMessage}
                     action={<Button type="button" onClick={() => refetch()}>{dictionary.home.dashboard.retry}</Button>}
                   />
                 )}
-                {!isLoading && !todayMenu && todayInfo.isWeekend && (
-                  <StateCard type="info" className="mb-8" message={text.weekendMessage} />
-                )}
-                {!isLoading && hasStaleMenuData && !todayInfo.isWeekend && (
+                {!isLoading && !isError && hasStaleMenuData && (weeklyUnavailable || !todayInfo.isWeekend) && (
                   <StateCard type="warning" className="mb-8" title={text.staleMenuTitle} message={text.staleMenuMessage} />
                 )}
                 {!isLoading && !isError && !todayMenu && !todayInfo.isWeekend && !hasStaleMenuData && (
@@ -148,21 +152,18 @@ export function CafeteriaPageClient({
 
               <CafeteriaInfoCards today={todayInfo.dateStringDash} />
 
-              <section className="mb-8" aria-labelledby="su-lounge-weekly-heading">
-                <h2 id="su-lounge-weekly-heading" className="mb-4 text-lg font-bold text-neutral-900">{text.weeklyMenu}</h2>
-                <div className="space-y-6">
-                  {isLoading && <Skeleton count={3} height="200px" />}
-                  {!isLoading && hasStaleWeeklyMenuData && (
-                    <StateCard type="warning" title={text.staleMenuTitle} message={text.staleMenuMessage} />
-                  )}
-                  {!isLoading && !hasStaleWeeklyMenuData && weeklyMenus.length === 0 && (
-                    <StateCard type="info" message={text.emptyWeekly} />
-                  )}
-                  {!isLoading && !hasStaleWeeklyMenuData && weeklyMenus.map((menu) => (
-                    <WeeklyMenuCard key={menu.id} menu={menu} isToday={menu.date === todayInfo.dateStringDash && !todayInfo.isWeekend} />
-                  ))}
-                </div>
-              </section>
+              {!weeklyUnavailable && (
+                <section className="mb-8" aria-labelledby="su-lounge-weekly-heading">
+                  <h2 id="su-lounge-weekly-heading" className="mb-4 text-lg font-bold text-neutral-900">{text.weeklyMenu}</h2>
+                  <div className="space-y-6">
+                    {isLoading && <Skeleton count={3} height="200px" />}
+                    {!isLoading && weeklyMenus.length === 0 && <StateCard type="info" message={text.emptyWeekly} />}
+                    {!isLoading && weeklyMenus.map((menu) => (
+                      <WeeklyMenuCard key={menu.id} menu={menu} isToday={menu.date === todayInfo.dateStringDash && !todayInfo.isWeekend} />
+                    ))}
+                  </div>
+                </section>
+              )}
             </>
           )}
         </div>

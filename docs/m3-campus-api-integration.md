@@ -2,11 +2,19 @@
 
 이 문서는 실제 소스 연결과 운영 환경에서 확인할 항목을 구분한다. 시안의 fixture, API stub, 지도 대체 화면, 고정 시계는 서비스 코드에 이식하지 않았다. API 경로·서버 검증·권한·Firestore 저장 계약은 기존 구현을 사용한다.
 
+## 화면 상태별 안내
+
+- 공지 목록의 검색 범위는 제목·작성자·본문이다. 검색어가 없을 때 빈 게시판과 검색 결과가 없는 상태를 구분한다.
+- SU라운지 주간 식단을 확인할 수 없으면 오늘과 주간 영역에 같은 경고를 반복하지 않는다. 조회 실패 시 한 곳에서 다시 시도할 수 있다.
+- 대중교통 화면에서 서울·경기 버스 정보와 10초 갱신 주기를 안내한다. 선택한 정류장의 실제 갱신 시각과 지연·오류 상태를 함께 확인한다.
+- 룸메이트 인증 링크를 열면 학교 이메일 인증 화면에서 진행 상태를 확인한다. 만료되거나 잘못된 링크를 열었을 때 인증 성공으로 표시하지 않는다.
+- 일정 잡기는 생성 전에 24시간 응답 기한을 안내한다. 마감 후에는 참여를 권하지 않고 응답이 없었는지, 결과를 볼 수 있는지 알려 준다.
+
 ## 연결된 데이터와 작업
 
 | 화면/기능 | 실제 경로 및 데이터 | 변경 후 유지한 조건 |
 | --- | --- | --- |
-| 전체·학사·캠퍼스·장학·SW 공지 | 서버 `getAnnouncementPage`, 브라우저 `/api/announcements` | category, query, page, limit=10, 제목·작성자·본문 검색, 원문 외부 링크, 수집 상태·fallback 안내 |
+| 전체·학사·캠퍼스·장학·SW·대학혁신지원사업단 공지 | 서버 `getAnnouncementPage`, 브라우저 `/api/announcements` | category, query, page, limit=10, 제목·작성자·본문 검색, 원문 외부 링크, 수집 상태·fallback 안내 |
 | 공지 URL·SEO | 화면 URL의 `search`, `page`를 서버·클라이언트가 함께 읽고 Next Router가 서버 데이터·metadata를 함께 갱신 | 언어·기타 query 유지, 검색 변경/초기화 시 1페이지, 번호·이전·다음 실제 href, 수정키 클릭 기본 동작, 비검색 페이지별 canonical/hreflang, 검색 noindex/follow, 일치하는 서버 응답은 브라우저 API로 중복 조회하지 않음 |
 | 문의·제안 | `POST /api/contact` → `site_inquiries` | 기존 5개 문의 유형, title/message/pageUrl/contact/website payload, 필수값·HTTP URL 검증, honeypot, 동일 출처·요청량 제한, 성공 결과·작성 중 복귀 |
 | 꿀팁 제보 | `POST /api/campus-tips/suggestions` → `campus_tip_suggestions` | 기존 category, title/description/url/tags/note/contact/website payload, 필수값·URL 검증, 동일 출처·요청량 제한 |

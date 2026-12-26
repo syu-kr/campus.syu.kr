@@ -84,6 +84,7 @@ it.each(["ko", "en"] as const)("uses the searched facility entrance until a new 
   const click = sdk.event.addListener.mock.calls.find(([target, event]) => target === marker && event === "click")!;
   act(() => (click[2] as () => void)());
   expect(link).toHaveAttribute("href", path + "student");
+  expect(link).toHaveAccessibleName(text.walk.student + " · " + text.walk.entry);
 
   fireEvent.change(input, { target: { value: locale === "en" ? "East Gate" : "동문" } });
   expect(screen.getByRole("link", { name: text.walk.eastGate + " " + text.walk.entry }))

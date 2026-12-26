@@ -454,7 +454,9 @@ export default function MeetRoomPage({ params }: PageProps) {
                 locale,
                 text.missingDeadline,
               )}${text.responseOpenSuffix}`
-            : text.responseClosed}
+            : data.participants.length === 0
+              ? text.closedWithoutResponses
+              : text.responseClosed}
         </div>
         <p className="mt-2 text-xs text-neutral-500">
           {text.invitePrivacyNotice}
@@ -516,9 +518,9 @@ export default function MeetRoomPage({ params }: PageProps) {
               <h2 className="text-base font-semibold text-neutral-900">
                 {isClosed ? text.resultTitle : text.selectTitle}
               </h2>
-              <p className="text-sm text-neutral-600 mt-1">
-                {isClosed ? text.resultHelp : text.selectHelp}
-              </p>
+              {!isClosed && (
+                <p className="text-sm text-neutral-600 mt-1">{text.selectHelp}</p>
+              )}
             </div>
 
             <div
@@ -731,7 +733,7 @@ export default function MeetRoomPage({ params }: PageProps) {
                   </div>
                 ))}
               </div>
-            ) : (
+            ) : !isClosed && (
               <p className="text-sm text-neutral-600">{text.inviteEmpty}</p>
             )}
           </Card>

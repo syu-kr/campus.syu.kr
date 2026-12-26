@@ -155,7 +155,10 @@ export default function WalkExperience({ from }: { from?: Destination }) {
       </Link>
       <header className={styles.heading}>
         <h1>{text.title}</h1>
-        <p>{text.route}</p>
+        <details className={styles.alternative}>
+          <summary>{text.suggestedRoute}</summary>
+          <p>{text.route}</p>
+        </details>
       </header>
       <section aria-label={text.viewport} className={styles.card}>
         <WalkScene canvasRef={canvasRef} controls={controls} from={from} selected={selected}
@@ -201,7 +204,10 @@ export default function WalkExperience({ from }: { from?: Destination }) {
         </div>
       </section>
       <div className={styles.footer}>
-        <p id="walk-instructions">{text.instructions}</p>
+        <p id="walk-instructions">
+          <span className={styles.touchInstructions}>{text.touchInstructions}</span>
+          <span className={styles.keyboardInstructions}>{text.keyboardInstructions}</span>
+        </p>
         <Button variant="ghost" disabled={!ready} onClick={() => {
           setSelected(from ?? null);
           controls.current?.reset();

@@ -29,7 +29,6 @@ export default async function AcademicAnnouncementsPage({
       initialPage={initialPage}
       initialQuery={listQuery.query}
       title={dictionary.pages.announcements.academicTitle}
-      description={dictionary.pages.announcements.academicDescription}
       errorMessage={dictionary.pages.announcements.academicError}
     />
   );

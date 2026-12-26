@@ -143,20 +143,13 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
 
   return (
     <Container className="py-6 sm:py-8" onCompositionStartCapture={searchNavigation.onCompositionStartCapture} onCompositionEndCapture={searchNavigation.onCompositionEndCapture}>
-      <div className="mb-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
-              {text.title}
-            </h1>
-            <p className="text-neutral-600">{text.description}</p>
-          </div>
-          <Button
-            onClick={() => setIsSuggestionModalOpen(true)}
-          >
-            {text.suggestAction}
-          </Button>
-        </div>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">
+          {text.title}
+        </h1>
+        <Button onClick={() => setIsSuggestionModalOpen(true)}>
+          {text.suggestAction}
+        </Button>
       </div>
 
       <SearchBar
@@ -256,6 +249,9 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
         {!isLoading &&
           paginatedTips.map((tip) => {
             const contentKind = getContentKind(tip);
+            const kindIncludesSource =
+              (contentKind === "official-link" && tip.sourceType === "official") ||
+              (contentKind === "public-link" && tip.sourceType === "public");
 
             return (
               <PublicContentTranslation key={tip.id} source={{ kind: "tip", id: tip.id }} content={{
@@ -278,9 +274,11 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
                         <Badge color={getCategoryBadgeColor(tip.category)}>
                           {getCategoryLabel(tip.category, text)}
                         </Badge>
-                        <Badge color={getSourceBadgeColor(tip.sourceType)}>
-                          {getSourceLabel(tip.sourceType, text)}
-                        </Badge>
+                        {!kindIncludesSource && (
+                          <Badge color={getSourceBadgeColor(tip.sourceType)}>
+                            {getSourceLabel(tip.sourceType, text)}
+                          </Badge>
+                        )}
                         <Badge color={getContentKindBadgeColor(contentKind)}>
                           {getContentKindLabel(contentKind, text)}
                         </Badge>

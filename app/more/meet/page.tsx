@@ -173,12 +173,9 @@ export default function MeetCreatePage() {
 
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
-          {text.title}
-        </h1>
-        <p className="text-neutral-600">{text.description}</p>
-      </div>
+      <h1 className="mb-6 text-2xl sm:text-3xl font-bold text-neutral-900">
+        {text.title}
+      </h1>
 
       <div className="m3-selection-track mb-6 grid grid-cols-2 gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-1" data-selection-tone="surface">
         <SlidingIndicator value={mode} />
@@ -211,57 +208,44 @@ export default function MeetCreatePage() {
       </div>
 
       {mode === "join" && (
-        <div className="grid grid-cols-1 gap-4">
-          <Card hover={false}>
-            <form onSubmit={handleJoin} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="join-code"
-                  className="block text-sm font-semibold text-neutral-900 mb-2"
-                >
-                  {text.joinCodeLabel}
-                </label>
-                <input
-                  id="join-code"
-                  type="text"
-                  value={joinCode}
-                  onChange={(event) => setJoinCode(event.target.value)}
-                  required
-                  placeholder={text.joinCodePlaceholder}
-                  aria-invalid={Boolean(joinError)}
-                  aria-describedby={joinError ? "join-code-error" : undefined}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                />
-              </div>
-              {joinError && (
-                <p
-                  id="join-code-error"
-                  role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-                >
-                  {joinError}
-                </p>
-              )}
-              <button
-                type="submit"
-                className="ui-button ui-button-primary w-full rounded-lg bg-primary-600 px-4 py-3 text-sm font-semibold text-white hover:bg-primary-700"
+        <Card hover={false}>
+          <form onSubmit={handleJoin} className="space-y-4">
+            <div>
+              <label
+                htmlFor="join-code"
+                className="block text-sm font-semibold text-neutral-900 mb-2"
               >
-                {text.joinAction}
-              </button>
-            </form>
-          </Card>
-
-          <Card className="bg-neutral-50 border border-neutral-200" hover={false}>
-            <h2 className="text-base font-semibold text-neutral-900 mb-3">
-              {text.joinHelpTitle}
-            </h2>
-            <div className="space-y-2 text-sm text-neutral-700">
-              {text.joinHelpItems.map((item) => (
-                <p key={item}>{item}</p>
-              ))}
+                {text.joinCodeLabel}
+              </label>
+              <input
+                id="join-code"
+                type="text"
+                value={joinCode}
+                onChange={(event) => setJoinCode(event.target.value)}
+                required
+                placeholder={text.joinCodePlaceholder}
+                aria-invalid={Boolean(joinError)}
+                aria-describedby={joinError ? "join-code-error" : undefined}
+                className="w-full rounded-lg border border-neutral-300 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
             </div>
-          </Card>
-        </div>
+            {joinError && (
+              <p
+                id="join-code-error"
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              >
+                {joinError}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="ui-button ui-button-primary w-full rounded-lg bg-primary-600 px-4 py-3 text-sm font-semibold text-white hover:bg-primary-700"
+            >
+              {text.joinAction}
+            </button>
+          </form>
+        </Card>
       )}
 
       {mode === "create" && (
@@ -430,25 +414,18 @@ export default function MeetCreatePage() {
                 </p>
               )}
 
+              <p id="response-window" className="text-sm text-neutral-600">
+                {text.responseWindow}
+              </p>
               <button
                 type="submit"
+                aria-describedby="response-window"
                 disabled={!canSubmit}
                 className="ui-button ui-button-primary w-full rounded-lg bg-primary-600 px-4 py-3 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-300"
               >
                 {isSubmitting ? text.submitting : text.createInvite}
               </button>
             </form>
-          </Card>
-
-          <Card className="bg-neutral-50 border border-neutral-200" hover={false}>
-            <h2 className="text-base font-semibold text-neutral-900 mb-3">
-              {text.flowTitle}
-            </h2>
-            <div className="space-y-3 text-sm text-neutral-700">
-              {text.flowItems.map((item) => (
-                <p key={item}>{item}</p>
-              ))}
-            </div>
           </Card>
 
           {inviteUrl && (

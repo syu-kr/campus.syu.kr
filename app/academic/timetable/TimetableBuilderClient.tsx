@@ -882,9 +882,6 @@ export function TimetableBuilderClient() {
       <div className="mb-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="m3-timetable-desktop-hint mb-2 inline-flex rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
-              {text.desktopHint}
-            </span>
             <h1 className="mb-2 text-2xl font-bold text-neutral-900 sm:text-3xl">
               {text.title}
             </h1>
@@ -1381,14 +1378,9 @@ function TimetableOverviewCard({
       hover={false}
       className="min-w-0 overflow-hidden border border-neutral-200"
     >
-      <div className="mb-4">
-        <h2 className="text-lg font-bold text-neutral-900">
-          {text.weeklyTimetable}
-        </h2>
-        <p className="text-sm text-neutral-500">
-          {text.weeklyTimetableDescription}
-        </p>
-      </div>
+      <h2 className="mb-4 text-lg font-bold text-neutral-900">
+        {text.weeklyTimetable}
+      </h2>
       <AcademicTimetablePresentation
         selectedCourses={selectedCourses}
         conflictCourseIds={conflictCourseIds}

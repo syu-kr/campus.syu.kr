@@ -114,7 +114,7 @@ export function SearchResultsView({
         <StateCard
           type="info"
           title={dictionary.search.noResultsTitle}
-          message={`"${searchQuery}" ${dictionary.search.noResultsMessage}`}
+          message={dictionary.search.noResultsMessage}
           action={
             <Button
               variant="secondary"

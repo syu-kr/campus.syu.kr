@@ -159,12 +159,9 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
   ])));
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
-          {text.title}
-        </h1>
-        <p className="text-neutral-600">{text.description}</p>
-      </div>
+      <h1 className="mb-6 text-2xl font-bold text-neutral-900 sm:text-3xl">
+        {text.heading}
+      </h1>
 
       <Card className="reading-room-card mb-6">
         <div className="mb-1 -mr-3 flex items-center justify-between gap-3">
@@ -386,7 +383,6 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
           </h3>
           <ul className="text-sm text-neutral-700 space-y-1">
             <li>• {text.noticeHoliday}</li>
-            <li>• {text.noticeStudyRoom}</li>
             <li>• {text.noticeSchedule}</li>
           </ul>
         </Card>

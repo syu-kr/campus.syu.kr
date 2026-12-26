@@ -24,7 +24,7 @@ const FIVE_MINUTES = 5 * ONE_MINUTE;
 interface AnnouncementListPageProps {
   category: AnnouncementCategory | "all";
   title: string;
-  description: string;
+  description?: string;
   errorMessage: string;
   initialPage?: AnnouncementPageResponse;
   initialQuery?: string;
@@ -191,10 +191,10 @@ export function AnnouncementListPage({
       onCompositionEndCapture={onCompositionEndCapture}
     >
       <div className="mb-8">
-        <h1 className={`mb-2 text-2xl font-bold text-neutral-900 sm:text-3xl${category === "uisp" ? " max-md:break-keep max-md:text-balance" : ""}`}>
+        <h1 className={`text-2xl font-bold text-neutral-900 sm:text-3xl${category === "uisp" ? " max-md:break-keep max-md:text-balance" : ""}`}>
           {title}
         </h1>
-        <p className="text-neutral-600">{description}</p>
+        {description && <p className="mt-2 text-neutral-600">{description}</p>}
       </div>
 
       <SearchBar
@@ -222,7 +222,9 @@ export function AnnouncementListPage({
           <StateCard
             type={isError ? "error" : "info"}
             message={
-              isError ? errorMessage : dictionary.pages.announcements.empty
+              isError ? errorMessage : searchQuery.trim()
+                ? dictionary.pages.announcements.empty
+                : dictionary.pages.announcements.noNotices
             }
           />
         )}

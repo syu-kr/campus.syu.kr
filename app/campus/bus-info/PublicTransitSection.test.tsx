@@ -96,6 +96,7 @@ describe("public transit details", () => {
     render(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
     await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     const refresh = screen.getByRole("button", { name: getDictionary("ko").pages.busInfo.refreshTransit });
+    expect(screen.getByText(/서울·경기 버스 정보/)).toHaveTextContent("10초마다 갱신");
     refresh.focus();
 
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });

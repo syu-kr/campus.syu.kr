@@ -1,8 +1,6 @@
 export const koMeetPages = {
       meet: {
         title: "일정 잡기",
-        description:
-          "받은 링크로 참여하거나, 새 모임을 만들어 24시간 동안 의견을 받아보세요.",
         metaDescription: "초대 링크로 함께 가능한 시간을 찾는 일정 잡기",
         joinMode: "초대 코드로 참여",
         createMode: "새 방 만들기",
@@ -11,11 +9,6 @@ export const koMeetPages = {
           "https://campus.syu.kr/more/meet/abc... 또는 abc...",
         joinRequired: "초대 링크 또는 코드를 입력해주세요.",
         joinAction: "방에 참여하기",
-        joinHelpTitle: "참여 방법",
-        joinHelpItems: [
-          "모임을 만든 사람이 보내준 링크를 붙여넣으면 바로 들어갈 수 있습니다.",
-          "링크 대신 짧은 초대 코드만 받아도 참여할 수 있습니다.",
-        ],
         titleLabel: "방 제목",
         titlePlaceholder: "팀플 회의 시간 정하기",
         descriptionLabel: "설명",
@@ -30,13 +23,7 @@ export const koMeetPages = {
         createFailed: "방 생성 결과를 확인하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해주세요.",
         submitting: "방 만드는 중...",
         createInvite: "초대 링크 만들기",
-        flowTitle: "이렇게 진행돼요",
-        flowItems: [
-          "모임 이름과 가능한 날짜, 시간을 정하면 공유 링크가 만들어집니다.",
-          "사람들은 링크에서 이름을 입력하고 가능한 시간만 체크하면 됩니다.",
-          "응답은 방을 만든 뒤 24시간 동안만 받고, 이후에는 결과만 볼 수 있습니다.",
-          "모두가 체크한 뒤 가장 많이 겹치는 시간을 바로 확인할 수 있습니다.",
-        ],
+        responseWindow: "방을 만든 뒤 24시간 동안 응답을 받고, 이후에는 결과만 볼 수 있어요.",
         inviteLinkTitle: "초대 링크",
         ownerStorageUnavailable: "이 브라우저에 방 삭제 권한을 저장하지 못했습니다. 초대 링크로 참여할 수 있지만 방을 직접 삭제할 수는 없습니다.",
         invitePrivacyNotice:
@@ -78,7 +65,8 @@ export const koMeetPages = {
         createRoom: "새 방 만들기",
         responseOpenPrefix: "응답 가능:",
         responseOpenSuffix: "까지",
-        responseClosed: "응답 시간이 마감되어 결과만 볼 수 있습니다.",
+        responseClosed: "응답이 마감되어 결과만 볼 수 있어요.",
+        closedWithoutResponses: "응답 없이 마감됐어요.",
         missingDeadline: "마감 시간 정보 없음",
         nickname: "닉네임",
         nicknamePlaceholder: "이름을 입력하세요",
@@ -89,7 +77,6 @@ export const koMeetPages = {
           "같은 닉네임의 기존 응답이 있습니다. 다른 사람의 응답은 수정할 수 없으므로 새 응답으로 저장하려면 닉네임을 다르게 입력하세요.",
         resultTitle: "결과 보기",
         selectTitle: "가능한 시간 선택",
-        resultHelp: "응답이 마감되어 더 이상 수정할 수 없습니다.",
         selectHelp: "칸을 눌러 가능한 시간을 선택하세요. 마우스로는 드래그할 수도 있습니다.",
         time: "시간",
         date: "날짜",
@@ -106,7 +93,7 @@ export const koMeetPages = {
         saveAction: "내 가능 시간 저장",
         bestSlotsTitle: "가장 많이 겹치는 시간",
         availableCountSuffix: "명 가능",
-        noSelectedSlots: "아직 선택된 시간이 없습니다.",
+        noSelectedSlots: "선택된 시간이 없습니다.",
         participantsPrefix: "참여자",
         participantsSuffix: "명",
         inviteEmpty: "초대 링크를 공유해 참여를 받아보세요.",
@@ -149,8 +136,6 @@ export const koMeetPages = {
 export const enMeetPages = {
       meet: {
         title: "Schedule Poll",
-        description:
-          "Join with an invite link or create a room to collect availability for 24 hours.",
         metaDescription: "Find shared available times with an invite link",
         joinMode: "Join with Invite Code",
         createMode: "Create New Room",
@@ -159,11 +144,6 @@ export const enMeetPages = {
           "https://campus.syu.kr/en/more/meet/abc... or abc...",
         joinRequired: "Enter an invite link or code.",
         joinAction: "Join Room",
-        joinHelpTitle: "How to Join",
-        joinHelpItems: [
-          "Paste the link sent by the room creator to enter directly.",
-          "You can also join with only the short invite code.",
-        ],
         titleLabel: "Room title",
         titlePlaceholder: "Choose a team meeting time",
         descriptionLabel: "Description",
@@ -178,13 +158,7 @@ export const enMeetPages = {
         createFailed: "We could not confirm that the room was created. Check your connection and try again.",
         submitting: "Creating room...",
         createInvite: "Create invite link",
-        flowTitle: "How It Works",
-        flowItems: [
-          "Set a room name, candidate dates, and available time range to create a share link.",
-          "Participants enter their name and select only the times they are available.",
-          "Responses are collected for 24 hours after the room is created; after that, only results are shown.",
-          "After everyone responds, you can quickly see the times with the most overlap.",
-        ],
+        responseWindow: "Responses close 24 hours after you create the room. After that, only the results are available.",
         inviteLinkTitle: "Invite Link",
         ownerStorageUnavailable: "This browser could not save your permission to delete the room. The invite link still works, but you will not be able to delete the room yourself.",
         invitePrivacyNotice:
@@ -229,6 +203,7 @@ export const enMeetPages = {
         responseOpenPrefix: "Responses open until",
         responseOpenSuffix: "",
         responseClosed: "Responses are closed. You can only view results.",
+        closedWithoutResponses: "This poll closed without any responses.",
         missingDeadline: "No deadline information",
         nickname: "Nickname",
         nicknamePlaceholder: "Enter your name",
@@ -239,7 +214,6 @@ export const enMeetPages = {
           "A response with this nickname already exists. To save a new response, use a different nickname because other people's responses cannot be edited.",
         resultTitle: "View Results",
         selectTitle: "Select Available Times",
-        resultHelp: "Responses are closed and can no longer be edited.",
         selectHelp: "Tap cells to select available times. With a mouse, you can also drag.",
         time: "Time",
         date: "Date",
@@ -256,7 +230,7 @@ export const enMeetPages = {
         saveAction: "Save my available times",
         bestSlotsTitle: "Most Overlapping Times",
         availableCountSuffix: "available",
-        noSelectedSlots: "No times have been selected yet.",
+        noSelectedSlots: "No times selected.",
         participantsPrefix: "Participants",
         participantsSuffix: "",
         inviteEmpty: "Share the invite link to collect responses.",

@@ -76,10 +76,10 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
 
               {announcement.aiSummary && (
                 <section className="mb-6 rounded-lg border border-primary-100 bg-primary-50/70 p-4">
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <Badge color="blue" size="sm">
-                      {dictionary.labels.aiSummary}
-                    </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-bold text-neutral-900">
+                      {text.aiInsightTitle}
+                    </h2>
                     <Badge
                       color={getAiImportanceColor(
                         announcement.aiSummary.importance,
@@ -93,9 +93,6 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
                       }
                     </Badge>
                   </div>
-                  <h2 className="text-base font-bold text-neutral-900">
-                    {text.aiInsightTitle}
-                  </h2>
                   <p lang={detail("summary") === aiLabels.empty ? locale : translation.lang} className="mt-2 text-sm leading-6 text-neutral-700">
                     {detail("summary")}
                   </p>

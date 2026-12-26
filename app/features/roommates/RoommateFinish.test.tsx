@@ -32,6 +32,7 @@ describe("roommate email link completion", () => {
     savePendingEmail({ email: "student@syuin.ac.kr", remember: false, next: "/campus/roommates/me" });
     show();
     const alert = await screen.findByRole("alert");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^학교 이메일 인증$/);
     expect(alert).toHaveTextContent("이 인증 링크를 사용할 수 없습니다");
     expect(alert).not.toHaveTextContent("private-link"); expect(alert).not.toHaveTextContent("student@syuin.ac.kr");
     expect(mocks.signIn).toHaveBeenCalledTimes(1); expect(fetch).not.toHaveBeenCalled();
