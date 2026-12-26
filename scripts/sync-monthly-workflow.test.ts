@@ -14,6 +14,9 @@ function scriptFor(name: string): string {
   return stepFor(name).split("        run: |\n")[1].replace(/^          /gm, "");
 }
 
+const checkChanges = scriptFor("Check monthly data changes");
+const checkApp = scriptFor("Check monthly App registration");
+const verifyAccess = scriptFor("Verify monthly App access");
 const prepareBranch = scriptFor("Prepare monthly data branch");
 const openPullRequest = scriptFor("Open monthly crawl pull request");
 const reportRecovery = scriptFor("Report manual monthly pull request recovery");
@@ -62,6 +65,11 @@ gh() {
     return 0
   fi
   [[ "$GH_TOKEN" == "app-test-token" ]] || return 94
+  if [[ "$*" == "api --method GET repos/syu-kr/campus.syu.kr/git/ref/heads/main --silent" ||
+        "$*" == "api --method GET repos/syu-kr/campus.syu.kr/pulls?per_page=1 --silent" ]]; then
+    [[ "$MOCK_CASE" != "read-denied" ]] || return 39
+    return 0
+  fi
   if [[ "$1 $2 $3" == "api --method GET" ]]; then
     if [[ "$MOCK_CASE" == "existing" ]] || { [[ "$MOCK_CASE" == "concurrent-create" ]] && grep -q 'gh api --method POST' "$MOCK_TRACE"; }; then
       echo 42
@@ -101,18 +109,26 @@ function run(scenario: string, attempt = "1", changedPath = "public/data/schedul
     GITHUB_REPOSITORY_OWNER: "syu-kr",
     GITHUB_OUTPUT: output,
     GITHUB_STEP_SUMMARY: summary,
+    HAS_CLIENT_ID: String(scenario !== "missing-id"),
+    HAS_PRIVATE_KEY: String(scenario !== "missing-key"),
   };
   const execute = (script: string, token: string, branch = "") =>
     spawnSync(bash, ["--noprofile", "--norc", "-e", "-o", "pipefail", "-c", mocked + script], {
       cwd, encoding: "utf8", env: { ...env, GH_TOKEN: token, MONTHLY_BRANCH: branch },
     });
 
-  let result = execute(prepareBranch, "workflow-test-token");
+  let result = execute(checkChanges, "workflow-test-token");
+  if (result.status === 0 && readFileSync(output, "utf8").includes("changed=true")) {
+    result = execute(checkApp, "");
+    if (result.status === 0) {
+      result = scenario === "token-denied" ? { ...result, status: 38 }
+        : execute(verifyAccess, scenario === "missing-token" ? "" : "app-test-token");
+    }
+    if (result.status === 0) result = execute(prepareBranch, "workflow-test-token");
+  }
   const branch = readFileSync(output, "utf8").match(/^branch=(.+)$/m)?.[1];
   if (result.status === 0 && branch) {
-    result = scenario === "token-denied"
-      ? { ...result, status: 38 }
-      : execute(openPullRequest, scenario === "missing-token" ? "" : "app-test-token", branch);
+    result = execute(openPullRequest, "app-test-token", branch);
     if (result.status !== 0) execute(reportRecovery, "", branch);
   }
   return { ...result, calls: readFileSync(trace, "utf8"), summary: readFileSync(summary, "utf8"), branch };
@@ -128,7 +144,7 @@ describe("reviewed monthly crawl PR", () => {
 
   it("scopes the pinned App token to reading refs and writing pull requests in this repository", () => {
     const token = stepFor("Create monthly pull request token");
-    expect(token).toContain("if: steps.monthly_branch.outputs.branch != ''");
+    expect(token).toContain("if: inputs.check_app_only == true || steps.monthly_diff.outputs.changed == 'true'");
     expect(token).toMatch(/uses: actions\/create-github-app-token@[a-f0-9]{40}/);
     expect(token).toContain("owner: syu-kr");
     expect(token).toContain("repositories: campus.syu.kr");
@@ -138,6 +154,16 @@ describe("reviewed monthly crawl PR", () => {
     expect(stepFor("Open monthly crawl pull request")).toContain("GH_TOKEN: ${{ steps.monthly_pr_token.outputs.token }}");
     expect(stepFor("Report manual monthly pull request recovery")).toContain("if: failure() && steps.monthly_branch.outputs.branch != ''");
     expect(workflow).not.toMatch(/^  pull-requests: write$/m);
+  });
+
+  it("checks App access before push and skips data operations on a check-only dispatch", () => {
+    for (const name of ["Checkout code", "Run phone directory crawler", "Run academic schedule crawler",
+      "Check monthly data changes", "Prepare monthly data branch"]) {
+      expect(stepFor(name)).toContain("if: inputs.check_app_only != true");
+    }
+    expect(stepFor("Open monthly crawl pull request")).toContain("if: steps.monthly_branch.outputs.branch != ''");
+    expect(workflow.indexOf("Verify monthly App access")).toBeLessThan(workflow.indexOf("Prepare monthly data branch"));
+    expect(verifyAccess).not.toContain("POST");
   });
 
   it("creates one data-only branch and reviewed PR", () => {
@@ -155,7 +181,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.calls).toContain(`git ls-remote --heads origin refs/heads/${result.branch}`);
     expect(result.calls.match(/git push /g)).toHaveLength(1);
     expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
-    expect(result.summary).toBe("");
+    expect(result.summary).toContain("Main ref and PR list are readable");
   });
 
   it.each([
@@ -167,7 +193,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.status).toBe(128);
     expect(result.branch).toBeUndefined();
     expect(result.calls.match(/git push /g)).toHaveLength(1);
-    expect(result.calls).not.toMatch(/gh api --method (GET|POST)/);
+    expect(result.calls).not.toMatch(/gh api --method POST|state=open/);
     expect(result.summary).toContain(reason);
     expect(result.summary).toContain(`Expected commit \`${expectedHead}\` on \`refs/heads/automation/monthly-reference-data-`);
     expect(result.summary).not.toContain("open a PR manually");
@@ -200,7 +226,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
     expect(result.stdout).toContain("#42");
-    expect(result.summary).toBe("");
+    expect(result.summary).toContain("Main ref and PR list are readable");
   });
 
   it("does nothing for an unchanged dataset", () => {
@@ -227,11 +253,22 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.calls).not.toMatch(/git (commit|push)|gh api --method POST/);
   });
 
-  it.each([["create-denied", 37], ["token-denied", 38], ["missing-token", 1]] as const)("keeps the data branch and reports the manual path after %s", (scenario, status) => {
+  it.each([["missing-id", 1], ["missing-key", 1], ["token-denied", 38], ["missing-token", 1], ["read-denied", 39]] as const)(
+    "does not leave an orphan branch after %s", (scenario, status) => {
+      const result = run(scenario);
+      expect(result.status).toBe(status);
+      expect(result.branch).toBeUndefined();
+      expect(result.calls).not.toMatch(/git (commit|push)|gh api --method POST/);
+      if (scenario === "missing-id" || scenario === "missing-key") expect(result.summary).toContain("blocked before push");
+    },
+  );
+
+  it("keeps the data branch and reports the manual path after PR creation fails", () => {
+    const scenario = "create-denied";
     const result = run(scenario);
-    expect(result.status).toBe(status);
+    expect(result.status).toBe(37);
     expect(result.calls).toContain("git push");
-    if (scenario !== "create-denied") expect(result.calls).not.toContain("gh api --method POST");
+    expect(result.calls).toContain("gh api --method POST");
     expect(result.summary).toContain("https://github.com/syu-kr/campus.syu.kr/compare/main..." + result.branch + "?expand=1");
   });
 });

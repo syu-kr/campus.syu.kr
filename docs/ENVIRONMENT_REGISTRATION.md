@@ -4,6 +4,8 @@
 
 셔틀 발행과 공지 푸시의 새 예약 설정 및 격리 검증은 [예약 작업 전환 가이드](ACTIONS_SCHEDULE_RECOVERY.md)를 참조합니다.
 
+격리된 Cloud Run 수신기의 `DAILY_PUSH_SHADOW_SOURCE_SHA`에는 빌드에 사용한 Git 커밋 전체 40자(소문자)를 등록합니다. 미설정 시 `VERCEL_GIT_COMMIT_SHA`를 사용합니다. 유효한 SHA가 없으면 관찰기는 해당 수신을 전환 근거로 인정하지 않습니다.
+
 2026-10-18 기준 `.env.example`, 설정을 읽는 코드와 `.github/workflows/`를 대조했습니다. 이 문서는 등록 계약이며 실제 Vercel·GitHub·Firebase 설정, 계정·요금제와 운영 배포의 확인 기록은 아닙니다. 민감 값이나 실제 `.env.local` 내용은 공개 문서에 넣지 않습니다.
 
 ## Vercel Project Environment Variables
@@ -150,13 +152,17 @@ HTTP 개발 페이지에서 Kakao SDK가 불러오는 지도 스크립트와 타
 | `VERCEL_PERSONAL_ACCOUNT_TOKEN` | 필수 | `sync-to-vercel-repo.yml` | 개인 배포 레포에 push 가능한 GitHub token |
 | `MONTHLY_PR_APP_PRIVATE_KEY` | 월간 자동 PR 사용 시 필수 | `crawl-monthly.yml` | 월간 자료 PR 전용 GitHub App의 PEM 개인 키 |
 
+<a id="monthly-pr-app"></a>
+
 ### 월간 크롤러 권한
 
-`crawl-monthly.yml`은 조직 저장소의 `main`에서 전화번호와 학사 일정 JSON 두 파일을 검증합니다. 변경이 있으면 기본 `GITHUB_TOKEN`으로 데이터 브랜치를 올립니다. 변경 해시와 파일이 같은 기존 브랜치와 열린 PR은 재사용합니다.
+`crawl-monthly.yml`은 조직 저장소의 `main`에서 전화번호와 학사 일정 JSON 두 파일을 검증합니다. 변경이 없으면 토큰 발급을 생략합니다. 변경이 있으면 브랜치를 만들기 전에 전용 App의 등록과 권한을 확인합니다.
 
-저장소 관리자는 `syu-kr/campus.syu.kr`에만 월간 PR 전용 GitHub App을 설치하고 저장소 권한 `Pull requests: Read and write`와 `Contents: Read-only`를 부여합니다. Contents 읽기는 비공개 기준·변경 브랜치 조회에 필요합니다. App Client ID는 Actions Variable `MONTHLY_PR_APP_CLIENT_ID`에, PEM 개인 키는 Actions Secret `MONTHLY_PR_APP_PRIVATE_KEY`에 등록합니다. 워크플로는 변경 브랜치를 준비한 뒤 단기 설치 토큰을 발급해 PR 조회와 생성에 사용합니다. 기본 Actions PR 생성·승인 설정과 기존 `main` Ruleset을 유지합니다. [App 설치 토큰](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) · [PR API 권한](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
+1. 저장소 관리자는 `syu-kr/campus.syu.kr`에만 월간 PR 전용 GitHub App을 설치하고 저장소 권한 `Pull requests: Read and write`와 `Contents: Read-only`를 부여합니다. 기본 Actions PR 생성·승인 설정과 기존 `main` Ruleset을 유지합니다.
+2. App Client ID는 [Actions Variable](https://github.com/syu-kr/campus.syu.kr/settings/variables/actions) `MONTHLY_PR_APP_CLIENT_ID`에, PEM 개인 키는 [Actions Secret](https://github.com/syu-kr/campus.syu.kr/settings/secrets/actions) `MONTHLY_PR_APP_PRIVATE_KEY`에 등록합니다. 개인 키를 로그나 PR에 남기지 않습니다.
+3. [월간 워크플로](https://github.com/syu-kr/campus.syu.kr/actions/workflows/crawl-monthly.yml)의 main 수동 실행에서 `check_app_only`를 선택합니다. 크롤링·브랜치 쓰기·PR 생성 없이 두 권한으로 한정한 단기 토큰 발급, main과 PR 목록 조회만 확인합니다. 미등록·발급 실패·조회 실패는 이 단계에서 중단됩니다. [App 설치 토큰](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) · [PR API 권한](https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request)
 
-토큰 발급 또는 PR 조회·생성이 실패하면 워크플로가 실패 상태와 기존 브랜치의 비교 링크를 요약에 남깁니다. 운영자는 그 브랜치에서 PR을 열어 데이터와 필수 검사를 검토합니다. 사람의 검토와 병합 후 `main` CI 및 참조 자료 발행을 확인합니다. 이전 run-attempt 방식으로 연 PR이 남아 있으면 먼저 검토합니다.
+정상 실행에서는 위 확인을 통과한 뒤 기본 `GITHUB_TOKEN`으로 데이터 브랜치를 올립니다. 변경 해시와 파일이 같은 기존 브랜치와 열린 PR은 재사용합니다. 브랜치 준비 후 PR 조회·생성이 실패하면 워크플로가 기존 브랜치의 비교 링크를 요약에 남깁니다. 운영자는 해당 브랜치에서 PR을 열어 자료와 필수 검사를 검토합니다. 병합 후 `main` CI 및 참조 자료 발행을 확인합니다.
 
 ### Firebase 공개 데이터 발행 설정
 
