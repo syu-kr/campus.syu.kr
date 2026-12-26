@@ -27,7 +27,7 @@ export default function ChapelSeatsPageClient() {
   const error = result && result.status !== "found" ? errors[result.status] : undefined;
   const summary = seat ? formatChapelSeatText(text.resultSummary, {
     section: SECTION_LABELS[seat.section], number: seat.number, row: String(seat.row).padStart(2, "0"),
-  }) : error ?? text.initialHint;
+  }) : error;
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,7 +65,7 @@ export default function ChapelSeatsPageClient() {
         </div>
         <Button type="submit">{text.find}</Button>
       </form>
-      <div className={`${styles.result} ${error ? styles.error : ""}`}>
+      <div className={result ? `${styles.result} ${error ? styles.error : ""}` : "sr-only"}>
         <p id="chapel-result" role="status" aria-live="polite" aria-atomic="true">{summary}</p>
         {seat && <>
           <p className={styles.hint}>{text.plateHint}</p>

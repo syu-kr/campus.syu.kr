@@ -169,8 +169,7 @@ export function CompetitionsPageClient({ initialPage, initialQuery = getCompetit
         <h1 className="mb-2 text-2xl font-bold text-neutral-900 sm:text-3xl">
           {text.title}
         </h1>
-        <p className="text-neutral-600">{text.description}</p>
-        <p className="mt-2 text-sm text-neutral-500">{text.sourceNotice}</p>
+        <p className="text-neutral-600">{text.sourceNotice}</p>
       </div>
 
       <SearchBar

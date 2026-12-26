@@ -91,20 +91,24 @@ describe("cafeteria menu content and sources", () => {
     });
   });
 
-  it.each(["ko", "en"] as const)("renders the initial menu once and places source links after the notices in %s", (locale) => {
+  it.each(["ko", "en"] as const)("places the menu and allergy warning between the title and source without duplicate instructions in %s", (locale) => {
     const dictionary = getDictionary(locale);
     const { tree } = page(snapshot, locale);
     const container = document.createElement("div");
     container.innerHTML = renderToString(tree);
     const view = within(container);
+    const title = view.getByRole("heading", { level: 1, name: dictionary.pages.cafeteria.title });
+    const panel = container.querySelector("#cafeteria-panel")!;
     const source = view.getByRole("link", { name: dictionary.pages.cafeteria.answer.source });
-    const notice = view.getByText(dictionary.pages.cafeteria.noticeTitle);
 
+    expect(title.nextElementSibling).toBe(panel);
+    expect(panel).toHaveAttribute("aria-label", dictionary.pages.cafeteria.suLoungeTitle);
+    expect(panel).toHaveTextContent(dictionary.pages.cafeteria.allergyMessage);
     expect(view.queryByRole("button", { name: dictionary.home.overview.refresh })).toBeNull();
     expect(view.getAllByText("비빔밥")).toHaveLength(1);
     expect(view.getByRole("heading", { name: dictionary.pages.cafeteria.todayMenu })).not.toBeNull();
     expect(source).toHaveAttribute("href", "https://www.syu.ac.kr/school-life/facility-information/cafeteria/");
-    expect(notice.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.nextElementSibling).toContainElement(source);
     expect(view.queryByText(dictionary.pages.cafeteria.answer.title)).toBeNull();
     expect(view.queryByText(dictionary.pages.cafeteria.answer.question)).toBeNull();
     expect(view.queryByText(dictionary.answerSummary.basisLabel, { exact: false })).toBeNull();

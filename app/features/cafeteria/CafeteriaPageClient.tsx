@@ -15,7 +15,6 @@ import type { StudentRestaurantInitialData } from "@/app/features/cafeteria/useS
 import {
   CafeteriaClosedCard,
   CafeteriaInfoCards,
-  CafeteriaNoticeCards,
   TodayMenuCard,
   WeeklyMenuCard,
 } from "@/app/features/cafeteria/CafeteriaMenuCards";
@@ -106,10 +105,7 @@ export function CafeteriaPageClient({
       </Container>
 
       <Container className="py-6 sm:py-8">
-        <div className="mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">{text.title}</h1>
-          <p className="text-neutral-600">{text.description}</p>
-        </div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-8">{text.title}</h1>
 
         <div id="cafeteria-panel" role="region" aria-label={activeRestaurant === "su-lounge" ? text.suLoungeTitle : text.mannaTab}>
           {activeRestaurant === "manna" ? (
@@ -170,7 +166,6 @@ export function CafeteriaPageClient({
             </>
           )}
         </div>
-        <CafeteriaNoticeCards />
         {activeRestaurant === "su-lounge" && (
           <SourceAttribution sources={[{
             name: text.answer.source,

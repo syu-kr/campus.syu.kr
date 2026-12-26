@@ -328,7 +328,6 @@ export const koDictionary = {
     },
     academic: {
       title: "학사 정보",
-      description: "학사 관련 정보를 한눈에 확인하세요",
       metaDescription:
         "삼육대학교 학사 정보 센터. 학사일정, 공지사항, 졸업요건 확인 등 핵심 학사 정보를 제공합니다.",
       menus: {
@@ -356,7 +355,6 @@ export const koDictionary = {
     },
     campus: {
       title: "캠퍼스 정보",
-      description: "캠퍼스 생활에 필요한 정보를 확인하세요",
       metaDescription:
         "삼육대학교 캠퍼스 정보 센터. 학식, 도서관, 보건센터, 셔틀버스 및 캠퍼스 시설 정보를 확인하세요.",
       menus: {
@@ -583,22 +581,9 @@ export const koDictionary = {
         title: "졸업요건 자가진단",
         description:
           "2026학년도 요람 기준으로 업데이트했습니다. 입학년도와 소속 조건에 맞는 참고 요건을 확인하고, SU-WINGs의 이수학점과 비학점 조건을 직접 점검하세요. 이 결과는 공식 졸업 판정이 아닙니다.",
-        sourceNoticePrefix: "현재 학점 기준은 ",
+        sourceNoticePrefix: "학점 기준은 ",
         sourceNoticeSuffix:
-          "을 구조화한 참고값입니다. 자료별 갱신 시점이 달라 값이 다를 수 있으며, 편입·전과·다전공·교직 과정은 결과와 함께 표시되는 공식 출처와 학과사무실을 반드시 확인하세요.",
-        answer: {
-          eyebrow: "핵심 안내",
-          title: "졸업요건 확인 방법",
-          question: "삼육대학교 졸업요건은 어디서 확인하나요?",
-          body:
-            "입학년도, 단과대학, 학과, 입학유형, 전공 형태를 선택하면 {sourceTitle} 기준의 참고 졸업요건과 확인 필요 항목을 볼 수 있습니다. 기준 자료의 마지막 검증일은 {lastVerifiedAt}이며, 자료별 갱신 시점은 다를 수 있습니다. 편입·전과·다전공·교직 과정과 최종 졸업 판정은 공식 근거, SU-WINGs 및 학과사무실에서 확인하세요.",
-          source: "출처: {sourceTitle}",
-          updatedPrefix: "확인 시각",
-          sourceLabel: "기준 자료",
-          verifiedLabel: "마지막 검증",
-          cautionLabel: "최종 확인",
-          cautionValue: "SU-WINGs 및 학과사무실 확인 필요",
-        },
+          "을 바탕으로 정리했습니다. 자료마다 갱신 시점이 다를 수 있습니다. 편입·전과·다전공·교직 과정의 요건은 공식 자료와 학과사무실에서 확인하세요.",
         contactWrongInfo: "잘못된 정보 문의하기",
         sections: {
           selectionTitle: "1. 내 조건 선택",
@@ -837,12 +822,9 @@ export const koDictionary = {
       },
       competitions: {
         title: "공모전·대회",
-        description:
-          "학교와 학과 공식 공지에 올라온 공모전, 경진대회, 해커톤 정보를 모아 확인하세요",
         metaDescription:
           "삼육대학교 공식 공지와 학과 공지 기반 공모전, 경진대회, 해커톤, 아이디어톤 모집 및 결과 모음",
-        sourceNotice:
-          "학교·학과 공식 공지 데이터에서 대회·공모전 성격의 글만 분류합니다. AI 요약은 빠른 확인용 참고 정보입니다.",
+        sourceNotice: "학교와 학과의 공지를 모았습니다. AI 요약은 참고용입니다.",
         searchPlaceholder: "공모전, 해커톤, 경진대회, 아이디어, 수상자...",
         countSeparator: "",
         foundItems: "개 항목 찾음",
@@ -1248,7 +1230,6 @@ export const koDictionary = {
         restaurantPicker: "식당 선택",
         suLoungeTitle: "SU-Lounge",
         mannaTab: "만나의 집",
-        description: "만나의집과 SU Lounge의 주간 식단을 확인하세요",
         metaDescription:
           "삼육대학교 주간 식단과 오늘의 학식 정보를 확인하세요.",
         answer: {
@@ -1304,8 +1285,6 @@ export const koDictionary = {
         allergyTitle: "알레르기 정보:",
         allergyMessage:
           "음식 알레르기가 있다면 표시된 항목을 참고하여 식사를 선택하세요. 제공 데이터 기준이므로 중증 알레르기가 있다면 식당에 직접 확인하세요.",
-        noticeTitle: "알림:",
-        restaurantNotice: "상단 버튼으로 SU-Lounge와 만나의 집 식단을 선택하세요. 식당별 운영 시간과 알레르기 안내를 확인하세요.",
         todayMenu: "오늘의 메뉴",
         todayMenuAria: "오늘의 메뉴로 이동",
         todayMarker: "오늘",

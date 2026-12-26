@@ -46,11 +46,10 @@ export default async function MorePage() {
 
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
+      <div className="mb-4">
+        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">
           {dictionary.more.title}
         </h1>
-        <p className="text-neutral-600">{dictionary.more.description}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

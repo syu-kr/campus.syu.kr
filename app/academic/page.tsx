@@ -40,11 +40,10 @@ export default async function AcademicPage() {
 
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
+      <div className="mb-4">
+        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">
           {dictionary.academic.title}
         </h1>
-        <p className="text-neutral-600">{dictionary.academic.description}</p>
       </div>
 
       <AcademicMenuGrid />

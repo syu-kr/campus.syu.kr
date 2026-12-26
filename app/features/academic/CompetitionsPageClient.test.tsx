@@ -45,6 +45,9 @@ it("refreshes on the deadline when the displayed data came from the server page"
 it("preserves source/status options, query values and page reset alongside moving selection markers", () => {
   const text = getDictionary("ko").pages.competitions;
   const { container } = render(<CompetitionsPageClient />);
+  const heading = screen.getByRole("heading", { level: 1, name: text.title });
+  expect(heading.parentElement?.querySelectorAll("p")).toHaveLength(1);
+  expect(screen.getByText(text.sourceNotice)).toBeVisible();
   expect(container.querySelectorAll(".m3-sliding-indicator")).toHaveLength(3);
   expect(container.querySelectorAll('.m3-selection-track[data-selection-tone="tonal"]')).toHaveLength(1);
   fireEvent.click(screen.getByRole("link", { name: "2" }));
