@@ -45,8 +45,8 @@ jobs:
   crawl:
     if: github.repository == 'syu-kr/campus.syu.kr' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Departments: 15 minutes; eight other sources and AI: 5 each; leave 10 for setup/publication.
-    timeout-minutes: 70
+    # Allow 25 minutes for departments, 5 each for eight other sources and AI, and 10 for setup/publication.
+    timeout-minutes: 80
     permissions:
       contents: read
       pages: read
