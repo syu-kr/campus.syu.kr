@@ -4,6 +4,10 @@ GitHub Actions 예약 이벤트는 러너 대기나 플랫폼 지연·누락이 
 
 ## 셔틀 시간표 발행
 
+기존 5분 예약·수동 실행에 더해 동일 저장소의 최신 `main` push CI가 성공하면 대기열을 한 번 더 검사한다. PR·수동 CI·실패·이전 커밋에는 이 경로를 실행하지 않는다. 공용 발행 잠금을 기다린 뒤 최신 `main`과 성공한 push CI 커밋을 다시 대조한다. 새 커밋이 없을 때는 이 경로만으로 대기 시간을 단축할 수 없다.
+
+관리자 화면은 기존 상태 조회에서 최근 접수 후 10분 이상 인수되지 않은 요청을 표시한다. 운영 화면의 발행 워크플로 링크에는 요청 정보를 넣지 않는다. 권한이 있는 운영자는 먼저 상태를 새로 고치고 최신 `main`의 push CI 성공을 확인한 뒤 같은 요청 ID를 `request_id`에 입력한다. 비워 두면 전체 대기열을 처리하므로 개별 복구 시에는 반드시 지정한다. 새 요청을 만들지 않는다.
+
 기존 5분 예약은 실행 시각을 보장하지 않는다. 기존 워커는 요청 인수 시 10분 이상 기다린 경우 Actions 경고를 남긴다. 수동 재시도는 다시 대기열에 넣은 시각부터 계산한다. 이 경고는 워커가 시작해야 기록되므로 긴급한 경우 같은 요청 ID로 수동 실행한다. 새 전달 경로에서는 10분 전에 여섯 번 모두 소진해도 10분 시점에 재조정기가 대기 상태를 한 번 더 확인한다. 이 확인으로 새 발행을 요청하지 않는다.
 
 발행 요청을 만들거나 실패한 요청을 재시도할 때 작은 outbox 레코드를 같은 Firestore 트랜잭션에 기록한다. 레코드는 발행 요청 ID와 순번으로 연결한다. Eventarc가 outbox 생성 이벤트를 Google Workflows에 보내면 [이벤트 전달 정의](../infra/workflows/shuttle-publication-event.yaml)가 인증된 POST로 이벤트 메타데이터만 전달한다. Relay는 지정된 저장소의 `publish-shuttle-admin.yml`에 요청 ID를 넘긴다. 발행 워커가 기존 방식으로 `main`의 push CI, 공용 데이터 발행 잠금, 활성 버전과 소유권 조건을 검사하고 공개 응답을 확인한다. [Firestore Eventarc 트리거](https://docs.cloud.google.com/eventarc/standard/docs/workflows/route-trigger-cloud-firestore) · [Actions workflow dispatch](https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event)

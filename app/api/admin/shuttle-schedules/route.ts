@@ -98,7 +98,7 @@ export async function GET(req: Request) {
   try {
     const { uid } = await requireAdmin(req);
     await enforceRateLimit(req, "admin-shuttle-read", { limit: 120, windowMs: 60_000 });
-    const params = new URL(req.url).searchParams;
+    const { searchParams: params, origin } = new URL(req.url);
     const key = params.get("idempotencyKey");
     if (key !== null) return respond({ request: await getShuttleRequestByKey(uid, shuttleAdminId(key, "idempotencyKey")) });
     const draftId = params.get("draftId");
@@ -139,6 +139,9 @@ export async function GET(req: Request) {
       activeStatuses[draft.id] = ended ? "ended" : routeIds.length ? statusToday : "scheduled";
     }
     const editablePeriodIds = new Set(activeDrafts.flatMap(draft => draft.kind === "special" ? draft.rows.map(row => row.id) : []));
+    const publishingEnabled = shuttleAdminPublishingEnabled();
+    const manualWorkflowAvailable = publishingEnabled && process.env.VERCEL_ENV === "production" && origin === "https://campus.syu.kr" &&
+      process.env.SHUTTLE_DISPATCH_TARGET !== "staging" && process.env.SHUTTLE_PUBLICATION_STAGING !== "1";
     const response: ShuttleAdminResponse = { ...list, activeDrafts, activeStatuses, scheduleVersion: base.scheduleVersion,
       legacyRegular: legacyRegularForAdmin(base.buses),
       archivedSpecials: base.calendar.specialPeriods.filter(period => !editablePeriodIds.has(period.id)),
@@ -146,7 +149,7 @@ export async function GET(req: Request) {
       managedRegularRouteIds: shuttleAdminRouteIds.filter(id => base.active.shuttleOwnership?.regularRouteIds.includes(id)),
       activePublishedAt: base.active.manifest.publishedAt,
       latestShuttlePublishedAt: latestShuttlePublishedAt ?? list.history[0]?.createdAt,
-      publishingEnabled: shuttleAdminPublishingEnabled() };
+      publishingEnabled, manualWorkflowAvailable };
     return respond(response);
   } catch (error) { return failure(error); }
 }

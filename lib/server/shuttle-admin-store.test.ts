@@ -143,6 +143,28 @@ async function publication() {
 }
 
 describe("shuttle publication delivery", () => {
+  it("warns only for queued requests at ten minutes and restarts the clock on retry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const receipt = await enqueueShuttleRequest(await publication());
+    const start = Date.parse(receipt.createdAt);
+    const path = requestPath(receipt.id);
+    const read = async () => (await listShuttleAdminTrackedRequests([receipt.id]))[0];
+    vi.setSystemTime(start + 599_999);
+    expect((await read()).queueDelayed).toBeUndefined();
+    vi.setSystemTime(start + 600_000);
+    expect((await read()).queueDelayed).toBe(true);
+    expect((await read()).dispatchRetryable).toBeUndefined();
+    documents.set(path, { ...documents.get(path), state: "failed" });
+    expect((await read()).queueDelayed).toBeUndefined();
+    const retried = await retryShuttleRequest({ id: receipt.id, uid: "admin" });
+    expect(retried.queueDelayed).toBeUndefined();
+    expect((await read()).queueDelayed).toBeUndefined();
+    vi.setSystemTime(start + 1_200_000);
+    expect((await read()).queueDelayed).toBe(true);
+    documents.set(path, { ...documents.get(path), state: "processing" });
+    expect((await read()).queueDelayed).toBeUndefined();
+  });
+
   it("stores one small outbox per approved request or retry and invalidates older delivery generations", async () => {
     vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "1");
     const input = await publication();

@@ -70,6 +70,31 @@ it.each([401, 403])("protects receipt and draft lookups and submission with HTTP
   expect(mocks.latestPublication).not.toHaveBeenCalled();
 });
 
+it("offers manual production workflow guidance only on the publishing production site", async () => {
+  mocks.active.mockResolvedValue({ buses, calendar, holidays: testServiceData.holidays,
+    active: { manifest: { publishedAt: "2026-11-30T00:00:00.000Z" } }, scheduleVersion: "version" });
+  const site = path.replace("campus.test", "campus.syu.kr");
+  const available = async (url: string) => {
+    const response = await GET(new Request(url + "?view=workbench"));
+    expect(response.status).toBe(200);
+    return (await response.json()).manualWorkflowAvailable;
+  };
+  try {
+    vi.stubEnv("PUBLIC_DATA_BACKEND", "firebase");
+    vi.stubEnv("SHUTTLE_ADMIN_PUBLISH_ENABLED", "1");
+    vi.stubEnv("SHUTTLE_DISPATCH_TARGET", undefined);
+    vi.stubEnv("SHUTTLE_PUBLICATION_STAGING", undefined);
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(await available(site)).toBe(true);
+    expect(await available(path)).toBe(false);
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(await available(site)).toBe(false);
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("SHUTTLE_DISPATCH_TARGET", "staging");
+    expect(await available(site)).toBe(false);
+  } finally { vi.unstubAllEnvs(); }
+});
+
 it("lists the current raw base schedules and omitted historical specials without loading private archive pages", async () => {
   const latestShuttlePublishedAt = "2026-11-29T00:00:00.000Z";
   mocks.latestPublication.mockResolvedValueOnce(latestShuttlePublishedAt);

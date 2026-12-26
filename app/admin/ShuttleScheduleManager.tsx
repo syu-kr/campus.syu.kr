@@ -601,6 +601,7 @@ export function ShuttleScheduleManager({ user, active, onAccessLost }: { user: U
     <Button variant="secondary" disabled={busy} onClick={resolvePendingReceipt}>이전 요청 확인 후 정리</Button>
   </div>;
   const editorError = !review && !deleteOpen && !withdrawId && !conflictReview && error;
+  const delayedRequests = trackedRequests.filter(request => request.state === "queued" && request.queueDelayed);
 
   return <section className="admin-shuttle">
     <header className="admin-content-heading">
@@ -623,6 +624,17 @@ export function ShuttleScheduleManager({ user, active, onAccessLost }: { user: U
     {loading && <p role="status">셔틀 시간표를 확인하는 중입니다.</p>}
     {loadError && <p className="admin-content-error" role="alert">{loadError}</p>}
     {trackingError && <p role="status">발행 요청 상태를 갱신하지 못했습니다.</p>}
+    {data?.publishingEnabled && delayedRequests.length > 0 && <div className="admin-shuttle-status grid gap-2" role="status">
+      <strong>셔틀 발행 요청 {delayedRequests.length}건이 10분 이상 대기 중입니다.</strong>
+      <p>새 요청을 만들지 마세요. 목록을 새로 고쳐 아직 대기 중인지 확인하세요.</p>
+      {data.manualWorkflowAvailable && !trackingError && <>
+        <p>실행 권한이 있으면 최신 main의 CI 성공을 확인하세요.{" "}
+          <a className="underline" href="https://github.com/syu-kr/campus.syu.kr/actions/workflows/publish-shuttle-admin.yml"
+            target="_blank" rel="noopener noreferrer">GitHub 발행 워크플로 열기</a></p>
+        <p>Run workflow에서 main을 선택하고 <code>request_id</code>에 아래 요청 ID를 한 번에 하나씩 입력하세요. 비우면 전체 대기열이 처리됩니다.</p>
+        <ul>{delayedRequests.map(item => <li key={item.id}><code className="select-all break-all">{item.id}</code></li>)}</ul>
+      </>}
+    </div>}
     {notice && <p role="status" className="break-words">{notice}</p>}
     {!review && receiptRecovery}
     {data && <>
