@@ -30,6 +30,27 @@ def board(*rows: str) -> BeautifulSoup:
     return BeautifulSoup("<table><tbody>" + "".join(rows) + "</tbody></table>", "html.parser")
 
 
+def check_notice_page_urls(directory: Path) -> None:
+    academic = "https://www.syu.ac.kr/academic/academic-notice/"
+    scholarship = "https://www.syu.ac.kr/academic/scholarship-information/scholarship-notice/"
+    other = "https://www.syu.ac.kr/academic/other-board/"
+    for index, (category, base, first) in enumerate([
+        ("academic", academic, academic),
+        ("scholarship", scholarship, scholarship),
+        ("academic", other, f"{other}page/1/"),
+        ("scholarship", academic, f"{academic}page/1/"),
+    ]):
+        config = crawler.NoticeCrawlerConfig(
+            category=category, label="page URL fixture", base_url=f"{base}page",
+            output_path=str(directory / f"page-urls-{index}.json"), default_author="교무처", max_pages=2,
+        )
+        with patch.object(crawler, "request_soup", side_effect=[board(row("first")), board(row("second"))]) as fetch:
+            with contextlib.redirect_stdout(io.StringIO()):
+                crawler.crawl_notice_board(config)
+        urls = [call.args[1] for call in fetch.call_args_list]
+        assert urls == [first, f"{base}page/2/"], urls
+
+
 def check_direct_board_discovery() -> None:
     other_board = "https://www.syu.ac.kr/cse/community/notice/page"
     other_home = BeautifulSoup(
@@ -105,6 +126,7 @@ def main() -> None:
         assert crawler.extract_notice_row(source_row, title_config)["title"] == "장학 신청 안내"
 
     with tempfile.TemporaryDirectory(prefix="syu-notice-integrity-") as directory:
+        check_notice_page_urls(Path(directory))
         output = Path(directory) / "notices.json"
         old_items = [
             {"id": "old-pin", "title": "old-pin", "date": "2026.09.01", "author": "교무처", "url": "https://www.syu.ac.kr/blog/old-pin", "category": "academic", "isImportant": False, "isPinned": True},
