@@ -18,6 +18,78 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
+it("rechecks all feeds but reuses the canonical index until one published array changes", async () => {
+  const url = "https://example.org/post?x=1";
+  const canonical = notice("a", "2026.10.05", { title: "같은 글", url });
+  const alias = notice("s", "2026.10.05", { category: "sw", title: canonical.title, url: url + "#top" });
+  const files: Record<string, Announcement[]> = {
+    "announcements-academic.json": [canonical],
+    "announcements-sw.json": [alias],
+  };
+  const empty: Announcement[] = [];
+  mocks.read.mockImplementation(async (file: string) => ({ source: "firebase-storage", data: files[file] ?? empty }));
+  const search = await import("@/lib/announcement-search");
+  const build = vi.spyOn(search, "getAnnouncementCanonicalAliases");
+  try {
+    const { getAnnouncementById, getAnnouncementCanonicalPath } = await import("./announcements");
+    expect(await getAnnouncementCanonicalPath(alias)).toBe("/announcements/academic/a");
+    const first = await getAnnouncementById("sw", alias.id);
+    vi.advanceTimersByTime(60_000);
+    expect(await getAnnouncementCanonicalPath(alias)).toBe("/announcements/academic/a");
+    expect(await getAnnouncementById("sw", alias.id)).toBe(first);
+    expect(mocks.read).toHaveBeenCalledTimes(10);
+    expect(build).toHaveBeenCalledTimes(1);
+
+    files["announcements-academic.json"] = [{ ...canonical, title: "다른 글" }];
+    vi.advanceTimersByTime(60_000);
+    expect(await getAnnouncementCanonicalPath(alias)).toBe("/announcements/sw/s");
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(mocks.read).toHaveBeenCalledTimes(15);
+  } finally {
+    build.mockRestore();
+  }
+});
+
+it("surfaces a failed refresh and retries immediately without serving the old index", async () => {
+  const data = [notice("a", "2026.10.05")];
+  mocks.read.mockResolvedValue({ source: "firebase-storage", data, sourceHealth: { status: "fresh" } });
+  const { getAnnouncementById } = await import("./announcements");
+  const first = await getAnnouncementById("academic", "a");
+  vi.advanceTimersByTime(60_000);
+  mocks.read.mockRejectedValueOnce(new Error("offline"));
+  await expect(getAnnouncementById("academic", "a")).rejects.toThrow("offline");
+  expect(await getAnnouncementById("academic", "a")).toBe(first);
+  expect(mocks.read).toHaveBeenCalledTimes(3);
+});
+
+it("updates collection health even when a feed reuses its array and never treats an outage as absence", async () => {
+  const data = [notice("found", "2026.10.05")];
+  const { getAnnouncementById, getAnnouncementPage } = await import("./announcements");
+  const { AnnouncementSourceUnavailable } = await import("./announcement-unavailable");
+  for (const status of ["fresh", "stale", "bundled", "fresh"] as const) {
+    const source = status === "bundled" ? "bundled-fallback" : "firebase-storage";
+    mocks.read.mockResolvedValue({ source, data, sourceHealth: { status: status === "bundled" ? "fresh" : status } });
+    vi.advanceTimersByTime(60_000);
+    expect((await getAnnouncementPage({ category: "academic" })).sources).toEqual([{ category: "academic", status }]);
+    const missing = getAnnouncementById("academic", "missing", true);
+    if (status === "fresh") await expect(missing).resolves.toBeNull();
+    else await expect(missing).rejects.toBeInstanceOf(AnnouncementSourceUnavailable);
+    expect(await getAnnouncementById("academic", "found", true)).toEqual(data[0]);
+  }
+  expect(mocks.read).toHaveBeenCalledTimes(4);
+});
+
+it("updates the last successful collection time without forcing new data to be published", async () => {
+  const data = [notice("found", "2026.10.05")];
+  const { getAnnouncementPage } = await import("./announcements");
+  for (const lastSuccessAt of ["2026-10-05T00:00:00Z", "2026-10-05T00:01:00Z"]) {
+    mocks.read.mockResolvedValue({ source: "firebase-storage", data, sourceHealth: { status: "fresh", lastSuccessAt } });
+    vi.advanceTimersByTime(60_000);
+    const page = await getAnnouncementPage({ category: "academic" });
+    expect(page.sources).toEqual([{ category: "academic", status: "fresh", lastSuccessAt }]);
+  }
+});
+
 it("serves UISP separately and includes its notices in home, search, details and sitemap", async () => {
   const item = notice("uisp-744", "2026.11.06", { category: "uisp", author: "대학혁신지원사업단" });
   mocks.read.mockImplementation(async (file: string) => ({ source: "bundled-fallback", data: file === "announcements-uisp.json" ? [item] : [] }));
@@ -96,7 +168,7 @@ it("reports the health of each displayed source without inferring dates or forwa
   expect(mocks.read).toHaveBeenCalledTimes(5);
 });
 
-it("uses the health recorded on the pinned Firebase snapshot for the home summary", async () => {
+it("keeps pinned home data and health separate from the regular indexes across expiry", async () => {
   const lastSuccessAt = "2026-10-02T22:00:00Z";
   const active: ActivePublicData = {
     manifest: {
@@ -106,13 +178,36 @@ it("uses the health recorded on the pinned Firebase snapshot for the home summar
     },
     revision: 1,
   };
-  mocks.firebase.mockResolvedValue({ data: [notice("pinned-source", "2026.10.01")] });
-  const { getAnnouncementSummaryWithSources } = await import("./announcements");
+  const live = [notice("a", "2026.10.01", { title: "live" })];
+  const empty: Announcement[] = [];
+  mocks.read.mockImplementation(async (file: string) => ({
+    source: "firebase-storage", data: file === "announcements-academic.json" ? live : empty,
+    sourceHealth: { status: "fresh" },
+  }));
+  mocks.firebase.mockResolvedValue({ data: [notice("a", "2026.10.01", { title: "pinned" })] });
+  const { getAnnouncementSummaryWithSources, getAnnouncementPage } = await import("./announcements");
+  const first = await getAnnouncementPage({ category: "all" });
+  expect(first.items[0].title).toBe("live");
+  mocks.read.mockClear();
   const feed = await getAnnouncementSummaryWithSources(12, active);
-  expect(feed.items[0].id).toBe("pinned-source");
+  expect(feed.items[0].title).toBe("pinned");
   expect(feed.sources[0]).toEqual({ category: "academic", status: "stale", lastSuccessAt });
   expect(mocks.firebase).toHaveBeenCalledExactlyOnceWith("announcements-academic.json", active);
   expect(mocks.read).not.toHaveBeenCalledWith("announcements-academic.json");
+  expect(mocks.attach).toHaveBeenLastCalledWith(expect.any(Array), active);
+
+  vi.advanceTimersByTime(60_000);
+  mocks.read.mockClear();
+  const sorts = vi.spyOn(Array.prototype, "sort");
+  try {
+    const refreshed = await getAnnouncementPage({ category: "all" });
+    expect(sorts).not.toHaveBeenCalled();
+    expect(mocks.read).toHaveBeenCalledTimes(5);
+    expect(refreshed.items[0]).toBe(first.items[0]);
+    expect(refreshed.sources[0].status).toBe("fresh");
+  } finally {
+    sorts.mockRestore();
+  }
 });
 
 it("indexes the first matching detail without sorting and refreshes it with the source", async () => {
