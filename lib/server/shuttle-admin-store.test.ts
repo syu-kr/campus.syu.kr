@@ -5,7 +5,7 @@ import type { ShuttleAdminDraft } from "../../types/shuttle-admin";
 import { publicDataPath } from "../public-data-snapshot";
 import { buildShuttleAdminChange, restoreShuttleAdminChange, shuttleActiveDrafts } from "../shuttle-admin";
 import { buildPublicDataSnapshotFromActive, type ActivePublicData, type PublicDataStore, uploadPublicSnapshot } from "./public-data-storage";
-import { deleteShuttleDraft, enqueueShuttleRequest, getLatestShuttlePublicationTime, getShuttleAdminActive, getShuttleDraft, getShuttleHistory, getShuttleRequestByKey, listShuttleAdminHistoryForRequests, listShuttleAdminPage, listShuttleAdminTrackedRequests, processShuttlePublication, resolveUnreceivedShuttleRequest, retryShuttleRequest, saveShuttleDraft, shuttleScheduleVersion, withdrawShuttleRequest } from "./shuttle-admin-store";
+import { deleteShuttleDraft, enqueueShuttleRequest, getLatestShuttlePublicationTime, getShuttleAdminActive, getShuttleDraft, getShuttleHistory, getShuttleRequestByKey, listShuttleAdminHistoryForRequests, listShuttleAdminPage, listShuttleAdminTrackedRequests, processShuttlePublication, recheckShuttlePublication, resolveUnreceivedShuttleRequest, retryShuttleRequest, saveShuttleDraft, shuttleScheduleVersion, withdrawShuttleRequest } from "./shuttle-admin-store";
 import { processShuttlePublicationDispatch, reconcileShuttlePublicationDispatches, SHUTTLE_PUBLICATION_OUTBOX } from "./shuttle-publication-dispatch";
 
 vi.mock("firebase-admin/firestore", () => ({
@@ -215,6 +215,30 @@ describe("shuttle publication delivery", () => {
     expect(dispatch).toHaveBeenCalledTimes(6);
     expect(documents.get(requestPath(receipt.id))).toMatchObject({ state: "queued" });
   });
+
+  it.each(["queued", "withdrawn", "retried"])("checks the original queue at ten minutes after early exhaustion (%s)", async state => {
+    vi.stubEnv("SHUTTLE_ADMIN_DISPATCH_ENABLED", "1");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const receipt = await enqueueShuttleRequest(await publication());
+    const id = `${receipt.id}-1`;
+    const dispatch = vi.fn(async () => { throw new Error("GitHub unavailable"); });
+    const start = Date.now();
+    for (const seconds of [0, 50, 111, 172, 293, 534]) {
+      vi.setSystemTime(start + seconds * 1000);
+      await processShuttlePublicationDispatch(id, dispatch);
+    }
+    expect(documents.get(outboxPath(id))).toMatchObject({ status: "exhausted", dueAt: start + 600_000 });
+    if (state === "withdrawn") await withdrawShuttleRequest({ id: receipt.id, uid: "admin" });
+    if (state === "retried") documents.set(requestPath(receipt.id), { ...documents.get(requestPath(receipt.id)), dispatchSequence: 2 });
+    vi.setSystemTime(start + 599_999);
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({ scanned: 0 });
+    vi.setSystemTime(start + 600_000);
+    expect((await reconcileShuttlePublicationDispatches(dispatch)).results).toEqual([
+      { state: "exhausted", queueWaitMs: state === "queued" ? 600_000 : undefined },
+    ]);
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({ scanned: 0 });
+    expect(dispatch).toHaveBeenCalledTimes(6);
+  });
 });
 
 describe("admin shuttle publication persistence", () => {
@@ -322,6 +346,44 @@ describe("admin shuttle publication persistence", () => {
     expect((await retryShuttleRequest({ id: receipt.id, uid: "admin" })).state).toBe("published");
     await expect(withdrawShuttleRequest({ id: receipt.id, uid: "admin" })).rejects.toMatchObject({ code: "REQUEST_NOT_QUEUED" });
     expect((await store.readActive())?.revision).toBe(2);
+  });
+
+  it.each([false, true])("reports the current queue wait to the legacy worker (retried %s)", async retried => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const receipt = await enqueueShuttleRequest(await publication());
+    const start = Date.now();
+    if (retried) {
+      vi.setSystemTime(start + 590_000);
+      const path = requestPath(receipt.id);
+      documents.set(path, { ...documents.get(path), state: "failed" });
+      await retryShuttleRequest({ id: receipt.id, uid: "admin" });
+    }
+    vi.setSystemTime(start + 600_000);
+    const onStage = vi.fn();
+    await processShuttlePublication(receipt.id, async () => undefined, onStage);
+    expect(onStage).toHaveBeenCalledWith("claimed", retried ? 10_000 : 600_000);
+    expect(documents.has(outboxPath(`${receipt.id}-1`))).toBe(false);
+  });
+
+  it.each([1, 2, 0])("rechecks the public version after activation without reactivating (match on check %i)", async match => {
+    const receipt = await enqueueShuttleRequest(await publication());
+    const initial = await processShuttlePublication(receipt.id, async () => "old");
+    expect(initial?.state).toBe("delayed");
+    vi.useFakeTimers();
+    const activatedAt = Date.now();
+    const read = vi.fn(async () => "old");
+    if (match === 2) read.mockResolvedValueOnce("old");
+    if (match) read.mockResolvedValueOnce(initial!.scheduleVersion!);
+    const result = recheckShuttlePublication(receipt.id, activatedAt, read);
+    await vi.advanceTimersByTimeAsync(30_999);
+    expect(read).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(74_000);
+    expect((await result)?.state).toBe(match ? "published" : "delayed");
+    expect(read).toHaveBeenCalledTimes(match === 1 ? 1 : 2);
+    expect(documents.get(requestPath(receipt.id))).toMatchObject({ activationRevision: 2, attempts: 1 });
+    expect(documents.get(pointer)?.revision).toBe(2);
   });
 
   it("keeps a withdrawn queued request inert when the worker later receives its ID", async () => {
@@ -602,6 +664,19 @@ describe("paginated shuttle admin records", () => {
     const tracked = await listShuttleAdminTrackedRequests(["old-terminal", "old-queued", "old-terminal", "missing"]);
     expect(tracked.map(item => item.id)).toEqual(["z-recent-failed", "old-verifying", "old-terminal", "old-queued", "old-processing", "old-delayed"]);
     expect((await listShuttleAdminTrackedRequests(["old-failure"])).some(item => item.id === "old-failure")).toBe(true);
+  });
+
+  it("takes each state's newest ten by timestamp and then ID, including newer high document IDs", async () => {
+    for (const state of ["queued", "processing", "verifying", "delayed"]) {
+      for (let index = 0; index < 12; index++) placeRequest(`${state}-${String(index).padStart(2, "0")}`, state);
+      placeRequest(`${state}-00`, state, { createdAt: "2026-12-02T03:00:00.000Z" });
+    }
+    const tracked = await listShuttleAdminTrackedRequests(["queued-01"]);
+    for (const state of ["queued", "processing", "verifying", "delayed"]) {
+      const expected = ["00", "11", "10", "09", "08", "07", "06", "05", "04", "03"];
+      if (state === "queued") expected.push("01");
+      expect(tracked.filter(item => item.state === state).map(item => item.id)).toEqual(expected.map(suffix => `${state}-${suffix}`));
+    }
   });
 
   it("returns all 50 explicitly watched IDs independently of bounded active lookups", async () => {

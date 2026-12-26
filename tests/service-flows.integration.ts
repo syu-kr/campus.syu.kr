@@ -15,7 +15,7 @@ import * as notifications from "@/app/api/notifications/send/route";
 import * as shuttleDispatch from "@/app/api/internal/shuttle-publication-dispatch/route";
 import * as shuttleAdmin from "@/app/api/admin/shuttle-schedules/route";
 import { isPublishedNow, mutateManagedContent, readPublishedManagedContentRecord, readPublishedManagedContentRecords } from "@/lib/server/managed-content";
-import { createShuttlePublicationOutbox, processShuttlePublicationDispatch, ShuttleDispatchProviderError, SHUTTLE_PUBLICATION_OUTBOX, SHUTTLE_PUBLICATION_REQUESTS, type ShuttlePublicationDispatcher } from "@/lib/server/shuttle-publication-dispatch";
+import { createShuttlePublicationOutbox, processShuttlePublicationDispatch, reconcileShuttlePublicationDispatches, ShuttleDispatchProviderError, SHUTTLE_PUBLICATION_OUTBOX, SHUTTLE_PUBLICATION_REQUESTS, type ShuttlePublicationDispatcher } from "@/lib/server/shuttle-publication-dispatch";
 import { runScheduledDailyPush } from "@/lib/server/daily-push-scheduled";
 import { dailyPushSlotFromScheduleTime } from "@/lib/server/daily-push-slot";
 import { createDailyPushStore } from "@/lib/server/daily-push-store";
@@ -147,8 +147,9 @@ describe("local real-handler service round trips", () => {
         state: attempt === 1 && firstAccepted ? "accepted" : attempt === 6 ? "exhausted" : "retry", attempts: attempt,
       });
     }
-    expect((await original.get()).data()).toMatchObject({ status: "exhausted", attempts: 6 });
-    expect((await original.get()).get("dueAt")).toBeUndefined();
+    const exhausted = await original.get();
+    expect(exhausted.data()).toMatchObject({ status: "exhausted", attempts: 6 });
+    expect(exhausted.get("dueAt")).toBe(exhausted.get("createdAt") + 10 * 60_000);
   }
 
   const retryShuttlePublication = (id: string, headers: Record<string, string> = adminHeaders()) => shuttleAdmin.POST(request(shuttleAdminPath, {
@@ -329,26 +330,24 @@ describe("local real-handler service round trips", () => {
     }
   });
 
-  it("freezes daily push copy and claims a duplicate scheduler slot only once in Firestore", async () => {
-    const slot = dailyPushSlotFromScheduleTime("2026-12-03T23:00:00Z");
-    if (!slot) throw new Error("Fixture should be a Friday 08:00 KST slot");
-    const now = Date.parse("2026-12-04T08:03:00+09:00");
-    const store = createDailyPushStore(db(), slot);
-    const payload = { title: "테스트 제목", body: "테스트 본문", dataVersion: "isolated-source-v1" };
-    await store.prepare(payload);
-    expect(await store.prepare({ ...payload, title: "재호출에서 생성한 문구" })).toEqual({ status: "prepared", payload });
-    const send = vi.fn(async () => "sent" as const);
-    const readSnapshot = vi.fn();
-    const buildCopy = vi.fn();
-    const dependencies = { now: () => now, store, send, readSnapshot, buildCopy };
-    const statuses = await Promise.all([runScheduledDailyPush(slot, dependencies), runScheduledDailyPush(slot, dependencies)]);
-    expect(statuses).toContain("sent");
-    expect(send).toHaveBeenCalledExactlyOnceWith(payload, slot);
-    expect(readSnapshot).not.toHaveBeenCalled();
-    expect(buildCopy).not.toHaveBeenCalled();
-    expect(await store.read()).toEqual({ status: "sent" });
-    expect(await runScheduledDailyPush(slot, { ...dependencies, now: () => now + 86_400_000 })).toBe("expired");
-    expect(send).toHaveBeenCalledTimes(1);
+  it("checks a still-queued request once at ten minutes after early exhaustion without dispatching again", async () => {
+    const { original, publication } = await seedShuttleRequest();
+    const dispatch = vi.fn<ShuttlePublicationDispatcher>().mockRejectedValue(rejected());
+    await runShuttleDispatchAttempts(original.id, dispatch);
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({ scanned: 0 });
+    const dueAt = Date.now() - 1;
+    await original.update({ createdAt: dueAt - 10 * 60_000, dueAt });
+    const checks = await Promise.all([reconcileShuttlePublicationDispatches(dispatch), reconcileShuttlePublicationDispatches(dispatch)]);
+    const results = checks.flatMap(check => check.results);
+    expect(results.filter(result => result.queueWaitMs !== undefined)).toEqual([
+      { state: "exhausted", queueWaitMs: expect.any(Number) },
+    ]);
+    expect(results.some(result => result.exhaustedNow)).toBe(false);
+    expect((await original.get()).get("dueAt")).toBeUndefined();
+    expect((await original.get()).get("queueWarned")).toBe(true);
+    expect((await publication.get()).get("dispatchRetryable")).toBe(true);
+    expect(await reconcileShuttlePublicationDispatches(dispatch)).toMatchObject({ scanned: 0 });
+    expect(dispatch).toHaveBeenCalledTimes(6);
   });
 
   it("persists an inquiry, lists it only for an authenticated administrator, and records status history", async () => {
@@ -504,6 +503,8 @@ describe("local real-handler service round trips", () => {
     expect(readSnapshot).not.toHaveBeenCalled();
     expect(buildCopy).not.toHaveBeenCalled();
     expect(await store.read()).toEqual({ status: "sent" });
+    const scheduled = db().collection("notifications_scheduled").doc(createHash("sha256").update(slot.dedupeKey).digest("hex"));
+    expect((await scheduled.get()).data()).toMatchObject({ status: "sent", executedBy: "cloud-scheduler" });
     expect(await runScheduledDailyPush(slot, { ...dependencies, now: () => now + 86_400_000 })).toBe("expired");
     expect(send).toHaveBeenCalledTimes(1);
   });
