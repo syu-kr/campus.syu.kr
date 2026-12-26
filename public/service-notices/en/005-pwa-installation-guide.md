@@ -1,7 +1,7 @@
 ---
 title: "Install SYU CAMPUS and Use It Like an App"
 lang: en
-sourceSha256: a6109933d4c097082ff905a31a17eaede65251340f0e5d2dac61b5776ffc371c
+sourceSha256: 72831e70e66b7affc5a2b6fc9bc31fe6046bae84a52d619f58efc213e8033dbb
 ---
 
 You can use SYU CAMPUS on the web without installing it. If you visit often, add it to your home screen and open it from its icon. This installation method is called a PWA.
@@ -36,7 +36,7 @@ Other browsers, including Samsung Internet, may also offer installation or home 
 
 ## Cannot find an installation button or menu?
 
-If you dismissed the installation card or the install prompt doesn't appear, go to **More → App installation guide** to find the steps for your device. The **Copy address** button appears only when SYU CAMPUS detects an in-app browser.
+If you dismissed the installation card or the install prompt doesn't appear, follow the steps above for your device to install from your browser's menu. The **Copy address** button appears only when SYU CAMPUS detects an in-app browser.
 
 First check that you opened the site in Safari or Chrome rather than inside another app. If you already installed it, check your home screen or app list. If the menu is still missing, check for OS and browser updates. You can also continue using the website without installing it.
 

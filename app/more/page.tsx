@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Container } from "@/app/components/Container";
 import { Card } from "@/app/components/Card";
 import { Icon } from "@/app/components/Icon";
-import { PwaInstallHelpButton } from "@/app/components/PwaInstallHelpButton";
 import {
   LOCALE_HEADER_NAME,
   getDictionary,
@@ -87,31 +86,6 @@ export default async function MorePage() {
           </Link>
         ))}
       </div>
-
-      <Card hover={false} className="mt-6 border border-neutral-200">
-        <h2 className="text-base font-bold text-neutral-900">{dictionary.home.pwaHelpAction}</h2>
-        <p className="mb-3 mt-1 text-sm leading-6 text-neutral-600">{dictionary.home.pwaDescription}</p>
-        <PwaInstallHelpButton />
-      </Card>
-
-      <Card
-        hover={false}
-        className="mt-6 border border-neutral-200 bg-neutral-50"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold text-neutral-900">
-              {dictionary.more.translationTitle}
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-neutral-600">
-              {dictionary.more.translationDescription}
-            </p>
-          </div>
-          <span className="text-primary-600">
-            <Icon name="info" size={24} strokeWidth={1.75} color="currentColor" />
-          </span>
-        </div>
-      </Card>
     </Container>
   );
 }
