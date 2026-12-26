@@ -146,7 +146,7 @@ it("keeps cached headlines, retries only blocked text and translates hidden prev
   render(<LocaleProvider locale="en"><PageTranslationStatus /><HomeNoticeCard notice={{ type: "announcement", data: item }} /></LocaleProvider>);
   expect(await screen.findByRole("heading", { name: "English title" })).toHaveAttribute("lang", "en-x-mtfrom-ko");
   expect(screen.getByText("테스트 요약 내용")).toHaveAttribute("lang", "ko");
-  expect(screen.getByRole("status")).toHaveTextContent("9 AM KST");
+  expect(screen.getByRole("status").textContent).toBe("Some content is available in Korean only.");
   expect(calls).toEqual([[["title"], ["aiSummary.summary"]]]);
   fireEvent.click(screen.getByRole("button", { name: "Retry translation" }));
   expect(await screen.findByText("English aiSummary.summary")).toHaveAttribute("lang", "en-x-mtfrom-ko");
