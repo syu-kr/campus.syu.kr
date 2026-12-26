@@ -317,9 +317,7 @@ export default function SchedulePageClient({
             )}
             {selectedDate && (
               <div className="m3-schedule-selected" aria-live="polite" aria-atomic="true">
-                <h3 className="text-sm font-semibold">
-                  {selectedDateTitle} ({selectedDateSchedules.length})
-                </h3>
+                <h3 className="text-sm font-semibold">{selectedDateTitle}</h3>
                 {selectedDateSchedules.length === 0 && (
                   <p className="text-sm text-neutral-600">{text.noSchedulesOnDate}</p>
                 )}
