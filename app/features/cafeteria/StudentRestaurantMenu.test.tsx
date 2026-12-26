@@ -102,7 +102,7 @@ describe("Manna House menu", () => {
     expect(within(weekly).getByText("월요일 조식")).toBeInTheDocument();
     expect(within(weekly).queryByText("목요일 중식")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "2026-10-12" })).not.toBeInTheDocument();
-    expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
   });
 
   it("provides a keyboard-focusable weekly link back to today's menu", async () => {
@@ -120,17 +120,15 @@ describe("Manna House menu", () => {
   it.each(["ko", "en"] as const)("places the extraction notice first and displays the Haksik app's hours (%s)", async (locale) => {
     const copy = getDictionary(locale).pages.cafeteria;
     renderMenu("2026-10-15", locale);
-    const today = await screen.findByRole("region", { name: copy.todayMenu });
-    const note = screen.getByText(copy.studentRestaurant.extractionNote);
+    const note = await screen.findByText(copy.studentRestaurant.extractionNote);
+    const today = screen.getByRole("region", { name: copy.todayMenu });
     expect(note.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(copy.studentRestaurant.extractionNote)).toHaveLength(1);
-    for (const hours of ["07:40 ~ 08:50", "11:45 ~ 13:20", "16:50 ~ 18:20"]) {
-      expect(screen.getByText(hours)).toBeInTheDocument();
+    const meals = locale === "en" ? ["Breakfast", "Lunch", "Dinner"] : ["아침", "점심", "저녁"];
+    for (const [index, hours] of ["07:40 ~ 08:50", "11:45 ~ 13:20", "16:50 ~ 18:20"].entries()) {
+      expect(screen.getByText(hours).parentElement).toHaveTextContent(meals[index]);
     }
     expect(screen.getByText(copy.studentRestaurant.hoursReference)).toHaveTextContent("학식");
-    for (const meal of locale === "en" ? ["Breakfast", "Lunch", "Dinner"] : ["아침", "점심", "저녁"]) {
-      expect(screen.getByText(meal)).toBeInTheDocument();
-    }
     expect(screen.queryByText(/08:00/)).not.toBeInTheDocument();
     expect(screen.getByText(copy.studentRestaurant.allergyMessage)).toBeInTheDocument();
     expect(within(today).getByRole("heading", { name: copy.todayMenu })).toBeInTheDocument();
@@ -160,33 +158,42 @@ describe("Manna House menu", () => {
     expect(screen.queryByRole("status", { name: text.loading })).not.toBeInTheDocument();
   });
 
-  it("hides a previous week's stored menus and warns instead of substituting them for today", async () => {
-    renderMenu("2026-10-19");
-    expect(await screen.findByText(text.staleTitle)).toBeInTheDocument();
-    const today = screen.getByRole("region", { name: cafeteriaText.todayMenu });
-    expect(within(today).getByText(text.staleMessage)).toBeInTheDocument();
+  it.each([
+    ["2026-10-19", cafeteriaText.todayMenu],
+    ["2026-10-25", cafeteriaText.weeklyMenu],
+  ])("shows one neutral empty state when only a previous week is stored on %s", async (date, section) => {
+    renderMenu(date);
+    const region = screen.getByRole("region", { name: section });
+    expect(await within(region).findByText("금주 식단 데이터가 없습니다.")).toBeInTheDocument();
+    expect(screen.getAllByText(text.empty)).toHaveLength(1);
+    expect(within(region).queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(text.extractionNote)).not.toBeInTheDocument();
     expect(screen.queryByText(cafeteriaText.missingToday)).not.toBeInTheDocument();
     expect(screen.queryByText("월요일 조식")).not.toBeInTheDocument();
     expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /2026-10-/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/2026-10-/)).not.toBeInTheDocument();
   });
 
-  it.each(["ko", "en"] as const)("lets users check the last available date, call or retry and recover without a reload (%s)", async (locale) => {
+  it.each(["ko", "en"] as const)("distinguishes a missing week from a failed refresh and recovers on retry (%s)", async (locale) => {
     const copy = getDictionary(locale);
     const replies = vi.fn().mockRejectedValue(new Error("offline"));
     vi.stubGlobal("fetch", replies);
     renderMenu("2026-10-19", locale, true, undefined, { menu, fetchedAt: Date.now() });
-    expect(screen.getByText("2026-10-15")).toHaveAttribute("datetime", "2026-10-15");
+    expect(screen.getByText(copy.pages.cafeteria.studentRestaurant.empty)).toBeInTheDocument();
+    expect(screen.queryByText("2026-10-15")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /02-3399-3416/ })).toHaveAttribute("href", "tel:0233993416");
     fireEvent.click(screen.getByRole("button", { name: copy.home.overview.refresh }));
     expect(await screen.findByRole("alert")).toHaveTextContent(copy.pages.cafeteria.studentRestaurant.errorMessage);
+    expect(screen.queryByText(copy.pages.cafeteria.studentRestaurant.empty)).not.toBeInTheDocument();
     expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
     replies.mockResolvedValue(Response.json({
       ...menu, days: [{ ...menu.days[0], date: "2026-10-19", lunch: ["Fresh lunch"] }],
     }));
     fireEvent.click(screen.getByRole("button", { name: copy.home.dashboard.retry }));
     expect(await screen.findByText("Fresh lunch")).toBeInTheDocument();
-    expect(screen.queryByText(copy.pages.cafeteria.studentRestaurant.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.pages.cafeteria.studentRestaurant.empty)).not.toBeInTheDocument();
+    expect(screen.getByText(copy.pages.cafeteria.studentRestaurant.extractionNote)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /02-3399-3416/ })).not.toBeInTheDocument();
   });
 
@@ -198,7 +205,7 @@ describe("Manna House menu", () => {
     focusManager.setFocused(true);
     try {
       renderMenu("2026-10-15", "ko", true, undefined, { menu: stale, fetchedAt: Date.now() });
-      expect(screen.getByText(text.staleTitle)).toBeInTheDocument();
+      expect(screen.getByText(text.empty)).toBeInTheDocument();
       await act(async () => { await vi.advanceTimersByTimeAsync(299_999); });
       expect(replies).not.toHaveBeenCalled();
       await act(async () => { await vi.advanceTimersByTimeAsync(101); });
@@ -218,7 +225,7 @@ describe("Manna House menu", () => {
     const today = screen.getByRole("region", { name: cafeteriaText.todayMenu });
     expect(within(today).getByText(cafeteriaText.missingToday)).toBeInTheDocument();
     expect(within(today).queryByText("목요일 중식")).not.toBeInTheDocument();
-    expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
   });
 
   it("hides a future week's stored menus until that week starts", async () => {
@@ -229,7 +236,7 @@ describe("Manna House menu", () => {
     expect(screen.queryByText(cafeteriaText.missingToday)).not.toBeInTheDocument();
     expect(screen.queryByText("월요일 조식")).not.toBeInTheDocument();
     expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
-    expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -244,7 +251,7 @@ describe("Manna House menu", () => {
     renderMenu(today);
     expect(await screen.findByText(visibleMeal)).toBeInTheDocument();
     expect(screen.queryByText(hiddenMeal)).not.toBeInTheDocument();
-    expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
     expect(screen.queryByText(text.upcomingTitle)).not.toBeInTheDocument();
   });
 
@@ -260,7 +267,7 @@ describe("Manna House menu", () => {
     expect(screen.getByText(cafeteriaText.weekendMessage)).toBeInTheDocument();
     expect(screen.queryByText(cafeteriaText.missingToday)).not.toBeInTheDocument();
     expect(screen.queryByText(text.upcomingTitle)).not.toBeInTheDocument();
-    expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
   });
 
   it("keeps this week's menu on Saturday when next week's menu has not arrived", async () => {
@@ -268,7 +275,7 @@ describe("Manna House menu", () => {
 
     expect(await screen.findByText("월요일 조식")).toBeInTheDocument();
     expect(screen.getByText(cafeteriaText.weekendMessage)).toBeInTheDocument();
-    expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
   });
 
   it("hides Sunday from today and the weekly menu while keeping weekday menus", async () => {
@@ -283,7 +290,7 @@ describe("Manna House menu", () => {
     expect(screen.getByText(cafeteriaText.weekendMessage)).toBeInTheDocument();
     expect(screen.queryByText("일요일 조식")).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: cafeteriaText.weeklyMenu })).queryByRole("heading", { name: /일요일.*2026-10-18/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
   });
 
   it("shows the weekend notice while previewing only next week's weekdays below", async () => {
@@ -344,7 +351,7 @@ describe("Manna House menu", () => {
     expect(fetch).toHaveBeenCalledWith("/api/public-data/student-restaurant-1.json", expect.objectContaining({ credentials: "omit", redirect: "error" }));
   });
 
-  it("shows the older Firebase fallback and refreshes it after one minute", async () => {
+  it("hides the older Firebase fallback and refreshes it after one minute", async () => {
     const older = {
       ...menu, weekStart: "2026-10-05",
       days: [{ date: "2026-10-08", breakfast: [], lunch: ["이전 주 식단"], dinner: [] }],
@@ -358,13 +365,14 @@ describe("Manna House menu", () => {
     try {
       renderMenu("2026-10-15", "ko", true);
       await act(async () => { await vi.advanceTimersByTimeAsync(100); });
-      expect(screen.getByText(text.staleTitle)).toBeInTheDocument();
+      expect(screen.getByText(text.empty)).toBeInTheDocument();
+      expect(screen.queryByText("이전 주 식단")).not.toBeInTheDocument();
       expect(screen.queryByText("목요일 중식")).not.toBeInTheDocument();
       expect(replies).toHaveBeenCalledTimes(1);
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
       expect(replies).toHaveBeenCalledTimes(2);
       expect(screen.getByText("목요일 중식")).toBeInTheDocument();
-      expect(screen.queryByText(text.staleTitle)).not.toBeInTheDocument();
+      expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
       expect(replies).toHaveBeenCalledTimes(2);
     } finally {
