@@ -10,9 +10,10 @@ import { announcementTranslationFields, splitPublicContentText } from "@/lib/con
 import { formatDateWithYear, getCategoryColor, getCategoryLabel } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/routing";
 import type { Announcement } from "@/types";
+import type { getAnnouncementArticleData } from "./announcement-article-data";
 
 export function AnnouncementDetailArticle({ announcement, locale, sourceContent }: {
-  announcement: Announcement;
+  announcement: ReturnType<typeof getAnnouncementArticleData>;
   locale: Locale;
   sourceContent?: ReactNode;
 }) {
