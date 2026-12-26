@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 
 interface LegalPageHeaderProps {
   title: string;
-  description: string;
   noticeTitle?: string;
   notice?: string;
   noticeTone?: "blue" | "red";
@@ -21,15 +20,13 @@ const noticeToneClass = {
 
 export function LegalPageHeader({
   title,
-  description,
   noticeTitle,
   notice,
   noticeTone = "blue",
 }: LegalPageHeaderProps) {
   return (
     <div className="mb-8">
-      <h1 className="text-3xl font-bold text-neutral-900 mb-2">{title}</h1>
-      <p className="text-neutral-600">{description}</p>
+      <h1 className="text-3xl font-bold text-neutral-900">{title}</h1>
       {notice && <div
         className={`mt-4 p-4 border rounded-lg ${noticeToneClass[noticeTone]}`}
       >

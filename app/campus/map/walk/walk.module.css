@@ -187,6 +187,11 @@
 .destinations :is(button, select):focus-visible, .alternative summary:focus-visible { outline: 3px solid var(--site-primary); }
 .footer { margin-top: 9px; justify-content: space-between; }
 .footer p { flex: 1 1 300px; }
+.touchInstructions { display: none; }
+@media (pointer: coarse) {
+  .touchInstructions { display: inline; }
+  .keyboardInstructions { display: none; }
+}
 .footer p, .note { font-size: .85rem; }
 .footer button { flex-shrink: 0; }
 .alternative { font-size: .85rem; }

@@ -31,6 +31,22 @@ beforeEach(() => {
   ];
 });
 
+it("uses a single badge when the link type already identifies the source", () => {
+  const text = getDictionary("ko").pages.campusTips;
+  state.tips = [
+    tip("school", "school", "official-link"),
+    { ...tip("public", "finance", "public-link"), sourceType: "public" },
+    tip("channel", "school", "department-channel"),
+  ];
+  render(<CampusTipsPage />);
+  const card = (name: string) => within(screen.getByRole("heading", { name }).closest("a")!);
+  expect(card("school").getByText(text.contentKinds.officialLink)).toBeInTheDocument();
+  expect(card("school").queryByText(text.sources.official)).toBeNull();
+  expect(card("public").getByText(text.contentKinds.publicLink)).toBeInTheDocument();
+  expect(card("public").queryByText(text.sources.public)).toBeNull();
+  expect(card("channel").getByText(text.sources.official)).toBeInTheDocument();
+});
+
 it("preserves search and page/category reset rules while view changes replace available categories", () => {
   const text = getDictionary("ko").pages.campusTips;
   const { container } = render(<CampusTipsPage />);

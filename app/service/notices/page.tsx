@@ -58,7 +58,6 @@ export default async function ServiceNoticesPage({ searchParams = Promise.resolv
     <Container className="service-notices-page">
       <header className="service-notices-header">
         <h1>{text.title}</h1>
-        <p>{text.description}</p>
       </header>
 
       {notices.length === 0 ? (

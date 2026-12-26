@@ -29,7 +29,6 @@ export default async function ScholarshipPage({
       initialPage={initialPage}
       initialQuery={listQuery.query}
       title={dictionary.pages.scholarship.title}
-      description={dictionary.pages.scholarship.description}
       errorMessage={dictionary.pages.announcements.allError}
     />
   );

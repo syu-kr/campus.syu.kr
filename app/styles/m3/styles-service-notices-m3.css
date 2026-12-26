@@ -1,7 +1,6 @@
 .m3-root .service-notices-page{width:100%;max-width:1320px;min-width:0;margin-inline:auto;padding-block:4px 12px}
 .service-notices-header{margin-bottom:28px}
-.service-notices-header h1{margin:0 0 8px;color:var(--sys-on-surface)}
-.service-notices-header p{margin:0;color:var(--sys-on-surface-variant);font-size:15px;line-height:1.7}
+.service-notices-header h1{margin:0;color:var(--sys-on-surface)}
 .service-notices-list{margin:0;padding:0;list-style:none;border:1px solid var(--sys-outline-variant);border-radius:var(--shape-panel);background:var(--sys-surface-lowest)}
 .service-notices-list>li+li{border-top:1px solid var(--sys-outline-variant)}
 .service-notice-row{display:grid;grid-template-columns:112px minmax(0,1fr) 40px;gap:24px;align-items:start;min-height:128px;padding:22px 24px;color:var(--sys-on-surface);text-decoration:none;transition:background-color var(--motion-short,140ms)}

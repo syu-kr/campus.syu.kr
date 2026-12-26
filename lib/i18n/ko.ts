@@ -112,14 +112,13 @@ export const koDictionary = {
       submit: "검색 실행",
       resultSuffix: "검색 결과",
       previewLabel: "건 표시",
-      previewNotice: "최근 공지 최대 60건을 포함해 최대 100건을 보여주는 미리보기입니다. 전체 결과는 각 항목의 전체보기에서 확인하세요.",
+      previewNotice: "미리보기 최대 100건(최근 공지 최대 60건 포함)",
       partialFailure: "일부 검색 정보를 불러오지 못했습니다:",
       partialNoResults: "불러온 정보에서는 검색 결과를 찾지 못했습니다. 확인하지 못한 항목은 다시 검색하거나 해당 메뉴에서 확인해 주세요.",
       searchSources: { schedules: "학사일정", announcements: "공지사항", phone: "연락처" },
       resetToHome: "검색 초기화 / 홈으로",
       noResultsTitle: "검색 결과가 없습니다",
-      noResultsMessage:
-        "와 일치하는 결과가 없습니다. 공지 제목, 일정명, 부서명, 전화번호로 검색할 수 있습니다.",
+      noResultsMessage: "공지 제목, 일정명, 부서명, 전화번호로 다시 검색해 보세요.",
       loadFailedTitle: "검색 정보를 불러오지 못했습니다",
       loadFailedMessage:
         "잠시 후 다시 시도하거나 네트워크 상태를 확인해 주세요.",
@@ -180,7 +179,6 @@ export const koDictionary = {
           failedWithPrevious: "갱신 실패 · 이전 {temperature}°C, {description}",
           stale: "이전 날씨 · {temperature}°C, {description}",
         },
-        hint: "오늘 필요한 캠퍼스 정보를 확인하세요",
         semesterEndTomorrow: "종강까지 D-1",
         semesterEndCountdown: "종강까지 D-{days}",
         mealTitle: "오늘의 학식",
@@ -224,9 +222,8 @@ export const koDictionary = {
         action: "부스맵·공연·축제 공지 확인하기",
       },
       relatedLinksTitle: "주요 서비스 바로가기",
-      pwaTitle: "자주 쓰신다면 앱처럼 열 수 있어요",
-      pwaDescription:
-        "홈 화면에 추가하면 학식·셔틀을 바로 확인할 수 있어요. 설치 없이 웹으로도 이용할 수 있어요.",
+      pwaTitle: "홈 화면에서 학식·셔틀 바로 열기",
+      pwaDescription: "설치 없이 웹으로도 이용할 수 있어요.",
       pwaAction: "앱 설치",
       pwaHelpAction: "앱 설치 안내",
       pwaInstallHelp: "브라우저에서 SYU CAMPUS를 열어 홈 화면에 추가해 보세요. 공지 알림을 받고 싶다면 더보기 → 알림 및 개인정보에서 ‘알림 켜기’를 선택해 주세요.",
@@ -387,7 +384,7 @@ export const koDictionary = {
       description: "추가 기능을 확인하세요",
       menus: {
         serviceTitle: "서비스 공지",
-        serviceDescription: "SYU CAMPUS 서비스 공지",
+        serviceDescription: "업데이트·점검 소식",
         meetTitle: "일정 잡기",
         meetDescription: "초대 링크로 가능한 시간 찾기",
         privacyTitle: "알림 및 개인정보",
@@ -507,7 +504,6 @@ export const koDictionary = {
         metaTitle: "공지사항",
         metaDescription: "SYU CAMPUS 서비스 공지사항",
         title: "서비스 공지",
-        description: "SYU CAMPUS의 소식과 서비스 업데이트를 확인하세요.",
         empty: "아직 서비스 공지가 없습니다.",
         notFound: "공지를 찾을 수 없습니다.",
         backToList: "목록으로 돌아가기",
@@ -520,7 +516,7 @@ export const koDictionary = {
         metaTitle: "삼육대학교 학사일정 | SYU CAMPUS",
         metaDescription: "삼육대학교 학사일정에서 수강신청, 학기 시작과 종료, 시험 등 주요 일정을 확인하세요.",
         title: "학사일정",
-        description: "2026학년도 학사일정을 확인하세요",
+        description: "2026학년도",
         previousMonth: "이전 달",
         nextMonth: "다음 달",
         currentMonthSchedules: "이번 달 일정으로 이동",
@@ -574,7 +570,6 @@ export const koDictionary = {
         confirmChanges: "초기화하고 변경",
         selectionChangeConfirm: "선택 조건을 변경하면 입력한 학점, 과목, 체크리스트와 계획이 초기화됩니다. 변경할까요?",
         badges: {
-          selfCheck: "자가진단",
           referenceOnly: "참고용",
           lastVerifiedPrefix: "마지막 검증",
         },
@@ -620,8 +615,7 @@ export const koDictionary = {
           checklistPlan: "확인 방법이나 이수 계획을 메모하세요",
         },
         helps: {
-          admissionYear:
-            "학번 대신 입학 연도를 입력하세요. 예: 2024년 입학이면",
+          admissionYear: "학번 대신 입학 연도를 입력하세요.",
           majorRequired: "세부전공 선택 필요",
           transferYear: "전과 시점의 학년을 선택하세요. 요람의 학년별 전과 요건을 적용합니다.",
           previousCondition: "이전 조건을 먼저 선택하세요.",
@@ -798,13 +792,16 @@ export const koDictionary = {
         uispAttachments: "첨부파일",
         swDescription: "SW·AI 교육, 장학금 및 프로그램 공지를 확인하세요",
         uispDescription: "대학혁신지원사업단의 프로그램, 모집 및 주요 공지사항을 확인하세요",
+        swScope: "SW·AI 교육, 장학금, 프로그램",
+        uispScope: "프로그램·모집",
         swError:
           "SW중심대학 공지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
         uispError: "대학혁신지원사업단 공지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
-        listSearchPlaceholder: "제목 또는 작성자로 검색...",
+        listSearchPlaceholder: "제목·작성자·본문 검색",
         foundItems: "개 항목 찾음",
         searchQuery: "검색어",
         empty: "검색 결과가 없습니다.",
+        noNotices: "등록된 공지가 없습니다.",
         notFound: "공지를 찾을 수 없습니다.",
         backToList: "목록으로 돌아가기",
         author: "작성자:",
@@ -814,8 +811,7 @@ export const koDictionary = {
         detailFallbackTitle: "공지사항",
         detailFallbackDescription: "공지사항 상세",
         detailUnavailable: "공지 원본을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
-        detailContentFallback:
-          "이 공지는 원문 내용을 직접 확인해야 합니다. 아래 원문 공지 링크에서 상세 내용을 확인하세요.",
+        detailContentFallback: "자세한 내용은 원문 공지에서 확인하세요.",
         aiInsightTitle: "AI 핵심 정리",
         sourceNotice:
           "AI 요약은 원문 공지와 수집 데이터를 바탕으로 만든 참고 정보입니다. 신청, 제출, 비용, 일정은 원문 공지를 반드시 확인하세요.",
@@ -862,7 +858,6 @@ export const koDictionary = {
       },
       timetable: {
         title: "시간표 짜기",
-        desktopHint: "큰 화면에서 더 편해요",
         presentation: {
           viewLabel: "시간표 보기 방식",
           dayList: "요일별 목록",
@@ -883,7 +878,7 @@ export const koDictionary = {
           classTimes: "수업 시간",
           credits: "학점",
           viewTimetable: "시간표 보기",
-          compareDescription: "최대 4개 시간표를 비교하세요. 선택한 시간표에 강의를 추가합니다. 강의를 담으면 모든 안이 이 기기에 자동 저장됩니다.",
+          compareDescription: "최대 4개까지 비교할 수 있어요. 강의는 선택한 시간표에 추가돼요.",
           printTitle: "선택한 전체 수업",
         },
         semesterBase: "시간표를 기준으로 합니다.",
@@ -938,8 +933,6 @@ export const koDictionary = {
           "잠시 후 다시 시도하거나 네트워크 상태를 확인해 주세요.",
         retry: "다시 불러오기",
         weeklyTimetable: "주간 시간표",
-        weeklyTimetableDescription:
-          "교시별 시간과 선택한 강의를 한눈에 확인하세요.",
         enterCompareMode: "여러 시간표로",
         leaveCompareMode: "하나의 시간표로",
         compareTimetables: "여러 시간표",
@@ -1148,14 +1141,9 @@ export const koDictionary = {
         lastUpdated: "최종 업데이트",
         verifiedSource: "학교 운행 안내",
         verifiedAt: "운행 안내 확인",
-        publicTransitTitle: "대중교통 안내",
-        publicTransitDescription:
-          "삼육대학교 주변 버스 실시간 도착 정보",
+        publicTransitTitle: "버스 도착 정보",
         lastRefresh: "마지막 새로고침",
-        transitSourceNotice:
-          "경기도 공공데이터포털 기준이며 실제 도착과 다를 수 있습니다.",
-        transitAutoRefresh:
-          "정보는 10초마다 자동으로 새로고침됩니다.",
+        transitSourceNotice: "서울·경기 버스 정보 · 10초마다 갱신 · 실제 도착 시각과 다를 수 있어요.",
         refresh: "새로고침",
         refreshTransit: "대중교통 정보 새로고침",
         transitLoadFailed: "대중교통 정보를 불러오지 못했습니다.",
@@ -1289,12 +1277,11 @@ export const koDictionary = {
         todayMenuAria: "오늘의 메뉴로 이동",
         todayMarker: "오늘",
         daySuffix: "요일",
-        todayMenuRedirect:
-          "오늘 식단은 위의 오늘의 메뉴에서 확인하세요.",
+        todayMenuRedirect: "오늘 메뉴로 이동",
       },
       library: {
         title: "도서관",
-        description: "삼육대학교 중앙도서관 정보 및 열람실 현황",
+        heading: "중앙도서관",
         metaDescription: "삼육대학교 중앙도서관 정보와 열람실 좌석 현황을 확인하세요.",
         readingRoomStatus: "열람실 현황",
         showRooms: "{count}개 모두 보기",
@@ -1333,7 +1320,6 @@ export const koDictionary = {
         closed: "휴관",
         noticesTitle: "주의사항",
         noticeHoliday: "법정 공휴일, 토요일은 폐관합니다.",
-        noticeStudyRoom: "스터디룸 이용 시 이용규정을 꼭 확인하시기 바랍니다.",
         noticeSchedule:
           "개관일정은 학술정보원 일정에 따라 변경될 수 있으니 공지사항을 확인하시기 바랍니다.",
         facilitiesTitle: "편의시설 및 서비스",
@@ -1358,10 +1344,10 @@ export const koDictionary = {
       },
       map: {
         title: "캠퍼스 지도",
-        description: "건물과 시설을 찾고 야외 장소에서 3D 산책을 시작하세요.",
         metaDescription: "삼육대학교 캠퍼스 지도와 건물별 시설 정보를 확인하세요.",
         walk: {
           entry: "3D 캠퍼스 산책하기",
+          suggestedRoute: "추천 코스",
           title: "3D 캠퍼스 산책",
           route: "정문 소나무길을 따라 백주년기념관과 중앙도서관으로 걸어보세요. 분수대에서 시온관과 제명호로, 제1실습관에서 후문으로 길을 이어갈 수 있어요.",
           back: "캠퍼스 지도로",
@@ -1464,7 +1450,8 @@ export const koDictionary = {
           turnLeft: "왼쪽 보기",
           turnRight: "오른쪽 보기",
           reset: "출발점으로",
-          instructions: "왼쪽 조이스틱을 밀어 걷고, 오른쪽 화면을 드래그해 둘러보세요. PC에서는 WASD로 걷고 드래그나 ←·→로 시선을 돌릴 수 있어요.",
+          touchInstructions: "왼쪽 조이스틱으로 걷고, 오른쪽 화면을 드래그해 둘러보세요.",
+          keyboardInstructions: "WASD로 걷고, 드래그하거나 ←·→ 키로 둘러보세요.",
           disclaimer: "OSM 외곽과 도로, 학교 VR·항공사진·거리뷰를 참고했습니다. 건물 높이, 일부 외곽과 단차는 추정값입니다. 초록색 이정표는 가상 산책용입니다.",
           actualGate: "정문 거리뷰 보기",
           unavailable: "3D 화면을 열 수 없습니다. 캠퍼스 지도에서 건물과 시설을 확인하세요.",
@@ -1550,9 +1537,8 @@ export const koDictionary = {
       phone: {
         title: "연락처 검색",
         metaTitle: "전화번호부",
-        description: "부서 또는 전화번호로 검색하세요",
         metaDescription: "삼육대학교 부서 및 담당자 연락처를 검색하세요.",
-        placeholder: "부서명 또는 전화번호로 검색...",
+        placeholder: "부서·업무·전화번호 검색",
         itemsFoundSuffix: "개 항목 찾음",
         searchQuery: "검색어",
         showingSuffix: "개 표시",
@@ -1565,11 +1551,10 @@ export const koDictionary = {
         nextPage: "다음 페이지",
         next: "다음",
         page: "페이지",
-        notice: "안내: 더 많은 전화번호는 학교 홈페이지를 참고하세요.",
+        directoryLink: "학교 전화번호부에서 찾기",
       },
       gym: {
         title: "체육시설",
-        description: "체육시설 위치와 이용 안내를 확인하세요",
         metaDescription:
           "삼육대학교 체육시설과 체육문화센터 이용 정보를 확인하세요.",
         locationContact: "위치 및 연락처",
@@ -1672,15 +1657,12 @@ export const koDictionary = {
         },
         program: {
           title: "프로그램 및 자세한 정보",
-          description:
-            "다양한 체육 프로그램과 상세한 이용 정보는 아래 버튼을 눌러 확인하세요.",
           programLink: "프로그램 보기",
           facilitiesLink: "시설 상세정보",
         },
       },
       healthCenter: {
         title: "건강증진센터",
-        description: "건강한 대학생활을 위한 1차 건강관리를 지원합니다",
         metaDescription:
           "삼육대학교 건강증진센터 위치, 운영시간, 제공 서비스를 확인하세요.",
         locationContact: "위치 및 연락처",
@@ -1709,10 +1691,10 @@ export const koDictionary = {
         ],
         processTitle: "이용절차",
         processSteps: [
-          { num: "01", title: "방문", desc: "보건실 방문" },
-          { num: "02", title: "기록", desc: "방문기록지 작성" },
-          { num: "03", title: "설명", desc: "증상 설명" },
-          { num: "04", title: "처치", desc: "처치 및 의약품 제공" },
+          { num: "01", title: "보건실 방문" },
+          { num: "02", title: "방문기록지 작성" },
+          { num: "03", title: "증상 설명" },
+          { num: "04", title: "처치 및 의약품 제공" },
         ],
         noticesTitle: "주요 안내",
         notices: [
@@ -1740,8 +1722,6 @@ export const koDictionary = {
       },
       campusTips: {
         title: "캠퍼스 꿀팁",
-        description:
-          "학교생활에 바로 필요한 공식 링크, 학과 채널, 생활 정보를 정리했어요",
         metaDescription:
           "학교생활에 필요한 공식 링크, 학과 채널, 생활 정보 링크 모음",
         suggestAction: "꿀팁 제보하기",
@@ -1803,8 +1783,7 @@ export const koDictionary = {
       },
       campusTipsSuggest: {
         title: "꿀팁 제보하기",
-        description:
-          "학교생활에 도움이 되는 정보나 링크를 알려주세요. 검토 후 서비스에 반영될 수 있습니다.",
+        description: "제보는 검토 후 반영될 수 있어요.",
         metaDescription:
           "캠퍼스 꿀팁 자료에 추가할 링크와 내용을 제보하는 페이지입니다.",
         validationTitle: "입력 내용을 확인해주세요",
@@ -1848,7 +1827,6 @@ export const koDictionary = {
       },
       notificationPrivacy: {
         title: "알림 및 개인정보",
-        description: "알림 권한, 분석 도구, 개인정보 안내를 한곳에서 확인하세요.",
         metaDescription:
           "SYU CAMPUS의 브라우저 알림 권한과 분석 도구 사용 안내입니다.",
         statusTitle: "알림 설정 상태",
@@ -1899,8 +1877,7 @@ export const koDictionary = {
         analyticsOptOutLink: "Google 애널리틱스 차단 도구 보기",
         privacyPolicyLink: "개인정보처리방침 보기",
         permissionPrincipleTitle: "권한 요청 원칙",
-        permissionPrincipleDescription:
-          "알림은 사용자가 브라우저에서 허용한 경우에만 보냅니다. ‘알림 켜기’를 누르면 이 브라우저에서 서비스 공지를 받을 수 있도록 설정합니다.",
+        permissionPrincipleDescription: "브라우저에서 알림을 허용하고 수신을 신청한 경우에만 서비스 공지를 보냅니다.",
         enableError: "알림을 설정하지 못했습니다. 잠시 후 다시 시도해주세요.",
         rateLimited: "요청이 많아 잠시 기다려야 합니다. {time} 이후 다시 시도해주세요.",
         disableSuccess:

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
+import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { announcementTranslationFields, splitPublicContentText } from "@/lib/content-translation";
 import { getDictionary } from "@/lib/i18n";
 import type { Announcement } from "@/types";
@@ -42,9 +43,13 @@ it("keeps original text, translations and visible AI fields while omitting inges
     summary: "신청 요약", target: "재학생", deadline: "오늘", requiredAction: "신청서 제출",
     keywords: ["장학", "교육"], importance: "high",
   });
-  const { container } = render(<AnnouncementDetailArticle announcement={data} locale="en" />);
+  const { container } = render(
+    <LocaleProvider locale="en"><AnnouncementDetailArticle announcement={data} locale="en" /></LocaleProvider>,
+  );
   expect(container.querySelector(".whitespace-pre-wrap")?.textContent).toBe(source.content);
   expect(screen.getByText("신청 요약")).toBeVisible();
+  expect(screen.getByRole("heading", { name: getDictionary("en").pages.announcements.aiInsightTitle })).toBeVisible();
+  expect(screen.queryByText(getDictionary("en").labels.aiSummary)).not.toBeInTheDocument();
   expect(screen.getByRole("link")).toHaveAttribute("href", source.url);
   const parts = splitPublicContentText(source.content);
   expect(parts.length).toBeGreaterThan(1);

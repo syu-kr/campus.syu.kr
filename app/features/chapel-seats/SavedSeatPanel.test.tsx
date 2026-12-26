@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { lookupSeat } from "@/lib/chapel-seats/lookup";
 import { SAVED_SEAT_KEY, saveSeat } from "@/lib/chapel-seats/storage";
+import { getDictionary } from "@/lib/i18n";
 import { SavedSeatPanel } from "./SavedSeatPanel";
 
 function seat(section: string, number: string) {
@@ -14,6 +15,16 @@ const onRestore = vi.fn();
 beforeEach(() => localStorage.clear());
 
 describe("saved seat action messages", () => {
+  it("shows the assignment reminder only while a seat is saved", () => {
+    const hint = getDictionary("ko").pages.chapelSeats.assignmentHint;
+    render(<SavedSeatPanel selected={seat("na", "53")} searchKey="na:53" onRestore={onRestore} />);
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "이 기기에 저장" }));
+    expect(screen.getByText(hint)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "저장 삭제" }));
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it("clears save and replacement messages on input/result changes without reviving them or changing storage", () => {
     const na = seat("na", "53"), da = seat("da", "66");
     const view = render(<SavedSeatPanel selected={na} searchKey="na:53" onRestore={onRestore} />);

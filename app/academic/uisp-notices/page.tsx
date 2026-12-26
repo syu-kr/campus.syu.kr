@@ -29,7 +29,7 @@ export default async function UispNoticesPage({
       initialPage={initialPage}
       initialQuery={listQuery.query}
       title={dictionary.pages.announcements.uispTitle}
-      description={dictionary.pages.announcements.uispDescription}
+      description={dictionary.pages.announcements.uispScope}
       errorMessage={dictionary.pages.announcements.uispError}
     />
   );

@@ -75,7 +75,6 @@ export default function ChapelSeatsPageClient() {
       <SeatMap key={seat?.id ?? "overview"} selected={seat} />
       {seat && <SeatRow seat={seat} />}
       <SavedSeatPanel selected={seat} searchKey={`${section}:${number}`} onRestore={restore} />
-      <p className={styles.footerHint}>{text.assignmentHint}</p>
     </Container>
   );
 }

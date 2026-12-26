@@ -314,6 +314,20 @@ describe("timetable recovery and mobile editing", () => {
     expect(input).toHaveValue("테스트");
   });
 
+  it("does not promise automatic saving in comparison mode when storage is unavailable", () => {
+    const text = getDictionary("ko").pages.timetable;
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => { throw new Error("Storage blocked"); });
+    try {
+      render(<TimetableBuilderClient />);
+      fireEvent.click(screen.getAllByRole("button", { name: text.enterCompareMode })[0]);
+      expect(screen.getByText(text.draftStorageUnavailable)).toBeVisible();
+      expect(screen.getByText(text.presentation.compareDescription)).not.toHaveTextContent("저장");
+      expect(screen.queryByText(text.draftAutoSaveNotice)).not.toBeInTheDocument();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it("compares up to four plans on mobile and keeps courses in their chosen plan", () => {
     const { container } = render(<TimetableBuilderClient />);
     fireEvent.click(screen.getAllByRole("button", { name: "여러 시간표로" })[0]);

@@ -138,7 +138,9 @@ describe("cafeteria menu content and sources", () => {
     vi.mocked(fetchCafeteriaSnapshot).mockRejectedValueOnce(new Error("offline"));
     await act(async () => { await client.invalidateQueries({ queryKey: ["cafeteria-weekly-snapshot"] }); });
     await waitFor(() => expect(screen.getByText(getDictionary("ko").home.dashboard.loadFailedTitle)).toBeInTheDocument());
-    expect(screen.getAllByRole("status").some((status) => status.textContent?.includes(text.staleMenuMessage))).toBe(true);
+    expect(screen.getByRole("alert")).toHaveTextContent(text.staleMenuMessage);
+    expect(screen.getAllByText(text.staleMenuMessage)).toHaveLength(1);
+    expect(screen.queryByText(text.staleMenuTitle)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: getDictionary("ko").home.dashboard.retry })).toBeVisible();
     expect(screen.queryByText("비빔밥")).not.toBeInTheDocument();
     expect(container.querySelector("time")).toBeNull();
@@ -147,7 +149,8 @@ describe("cafeteria menu content and sources", () => {
   it("warns about stale data and keeps unknown source confirmation times hidden", () => {
     const { tree } = page({ ...snapshot, checkedAt: null, stale: true });
     const { container } = render(tree);
-    expect(screen.getAllByRole("status").some((status) => status.textContent?.includes(text.staleMenuMessage))).toBe(true);
+    expect(screen.getByRole("status")).toHaveTextContent(text.staleMenuMessage);
+    expect(screen.getAllByText(text.staleMenuTitle)).toHaveLength(1);
     expect(screen.queryByText(new RegExp(getDictionary("ko").answerSummary.unknownCheckedAt))).not.toBeInTheDocument();
     expect(screen.queryByText("비빔밥")).not.toBeInTheDocument();
     expect(container.querySelector(`time[datetime='${checkedAt}']`)).toBeNull();

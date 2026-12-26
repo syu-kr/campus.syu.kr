@@ -32,6 +32,10 @@ it.each(["automatic", "retry"])("keeps the walk on %s WebGL recovery and still r
   vi.mocked(createWalkRenderer).mockReturnValue({ draw, dispose });
   const text = getDictionary("ko").pages.map.walk;
   const { container } = render(<WalkExperience from="fountain" />);
+  const route = screen.getByText(text.suggestedRoute);
+  expect(screen.getByText(text.route)).not.toBeVisible();
+  fireEvent.click(route);
+  expect(screen.getByText(text.route)).toBeVisible();
   paint();
   const initial = draw.mock.lastCall![0];
   const canvas = container.querySelector("canvas")!;

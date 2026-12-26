@@ -38,7 +38,7 @@ it.each(["ko", "en"] as const)("renders graduation sources and verification deta
   expect(document.querySelectorAll("h1")).toHaveLength(1);
 });
 
-it.each(["ko", "en"] as const)("renders search directly after the phone directory introduction without a FAQ in %s", async locale => {
+it.each(["ko", "en"] as const)("puts search after the phone title and offers a directory link only for empty results in %s", async locale => {
   const text = getDictionary(locale).pages.phone;
   for (const phones of [
     [{ department: "교무처 학사지원팀", phone: "02-3399-3153", description: "졸업·학적·수업·증명서" }],
@@ -48,10 +48,12 @@ it.each(["ko", "en"] as const)("renders search directly after the phone director
     const document = renderPage(await PhonePage(), locale);
     const title = document.querySelector("h1")!;
     expect(title.textContent).toBe(text.title);
-    expect(title.nextElementSibling?.textContent).toBe(text.description);
-    const search = title.parentElement?.nextElementSibling;
+    const search = title.nextElementSibling;
     expect(search?.getAttribute("role")).toBe("search");
     expect(search?.querySelector("input")?.placeholder).toBe(text.placeholder);
+    const directoryLink = document.querySelector('a[href="https://www.syu.ac.kr/about-sahmyook/college-guide/phone-number/"]');
+    if (phones.length) expect(directoryLink).toBeNull();
+    else expect(directoryLink?.textContent).toBe(text.directoryLink);
     expect(document.querySelector("#campus-phone-answer-schema")).toBeNull();
   }
 });

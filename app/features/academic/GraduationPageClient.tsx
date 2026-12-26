@@ -470,7 +470,6 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
 
       <header className="mb-8">
         <div className="mb-3 flex flex-wrap gap-2">
-          <Badge color="blue">{text.badges.selfCheck}</Badge>
           <Badge color="yellow">{text.badges.referenceOnly}</Badge>
           <Badge color="gray">
             {text.badges.lastVerifiedPrefix} {metadata.lastVerifiedAt}
@@ -553,7 +552,6 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
               />
               <p className="mt-2 text-xs leading-5 text-neutral-500">
                 {text.helps.admissionYear}
-                <span className="font-semibold text-neutral-700"> 2024</span>
               </p>
             </FieldLabel>
 

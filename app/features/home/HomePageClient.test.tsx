@@ -210,6 +210,7 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
 
     await act(async () => { finishSearch({ items: [], failedSources: [] }); });
     expect(await screen.findByRole("heading", { name: dictionary.search.noResultsTitle })).toBeInTheDocument();
+    expect(screen.getByText(dictionary.search.noResultsMessage)).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: dictionary.search.label })).toHaveValue("unmatched-query");
   });

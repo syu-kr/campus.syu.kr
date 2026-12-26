@@ -272,7 +272,6 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title="Privacy Policy"
-        description="Privacy policy for the SYU CAMPUS service."
         notice="This English version is provided for convenience. If it differs from the Korean Privacy Policy, the Korean version applies."
       />
 
@@ -647,7 +646,6 @@ export default async function PrivacyPage() {
     <Container className="py-6 sm:py-8">
       <LegalPageHeader
         title="개인정보처리방침"
-        description="SYU CAMPUS 서비스 개인정보처리방침입니다."
       />
 
       {!retentionEffective && <SubmissionRetentionNotice locale="ko" />}

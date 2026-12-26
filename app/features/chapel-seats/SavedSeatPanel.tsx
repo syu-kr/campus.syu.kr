@@ -65,6 +65,7 @@ export function SavedSeatPanel({ selected, searchKey, onRestore }: {
       {stored && <p className={styles.hint}>{formatChapelSeatText(text.savedAt, { date })}</p>}
       {stored?.needsConfirmation && <p className={styles.hint}>{text.savedNeedsConfirmation}</p>}
       {stored && !stored.seat && <p className={styles.hint}>{text.savedMissing}</p>}
+      {stored?.seat && !stored.needsConfirmation && <p className={styles.hint}>{text.assignmentHint}</p>}
     </div>
     <div className={styles.actions}>
       {stored?.seat && <Button variant="secondary" onClick={() => onRestore(stored.seat!)}>{text.restore}</Button>}

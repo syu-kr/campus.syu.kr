@@ -121,12 +121,9 @@ export default function PublicTransitSection() {
       <div className="mb-6 rounded-lg border border-neutral-200 bg-white p-4 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-1">
+            <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-3">
               {text.publicTransitTitle}
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-600 mb-3">
-              {text.publicTransitDescription}
-            </p>
             {!isLoading && (
               <LiveDataStatusBadge
                 locale={locale}
@@ -138,8 +135,6 @@ export default function PublicTransitSection() {
             )}
             <p className="mt-2 text-xs leading-5 text-neutral-500">
               {text.transitSourceNotice}
-              <br />
-              {text.transitAutoRefresh}
             </p>
           </div>
           <button

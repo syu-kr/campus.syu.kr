@@ -426,9 +426,9 @@ it.each(["ko", "en"] as const)("uses the singular countdown on the day before th
     .toHaveAttribute("href", locale === "ko" ? "/academic/schedule" : "/en/academic/schedule");
 });
 
-it.each(["2026-03-02", "2026-12-15"])("falls back to the home hint outside the semester on %s", date => {
-  render(view("ko", initial, new Date(`${date}T00:00:00Z`), schedules as AcademicSchedule[]));
-  expect(screen.getByText(text.hint)).toBeInTheDocument();
+it.each(["2026-03-02", "2026-12-15"])("omits the countdown without filler outside the semester on %s", date => {
+  const { container } = render(view("ko", initial, new Date(`${date}T00:00:00Z`), schedules as AcademicSchedule[]));
+  expect(container.querySelector(".m3-home-intro > span")).toBeNull();
   expect(screen.queryByRole("link", { name: /종강까지/ })).not.toBeInTheDocument();
 });
 

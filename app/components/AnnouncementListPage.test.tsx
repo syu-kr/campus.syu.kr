@@ -55,13 +55,24 @@ afterEach(() => {
   client.clear();
 });
 
-function page(data = initialPage) {
+function page(data = initialPage, initialQuery = "") {
   return (
     <QueryClientProvider client={client}>
-      <AnnouncementListPage category="academic" title="학사공지" description="설명" errorMessage="조회 실패" initialPage={data} />
+      <AnnouncementListPage category="academic" title="학사공지" errorMessage="조회 실패" initialPage={data} initialQuery={initialQuery} />
     </QueryClientProvider>
   );
 }
+
+it.each([
+  ["", "등록된 공지가 없습니다."],
+  ["장학", "검색 결과가 없습니다."],
+])("distinguishes a board with no notices from an empty search for '%s'", (query, message) => {
+  urlSearch.value = query;
+  render(page({ ...initialPage, items: [], total: 0, totalPages: 0 }, query));
+  expect(screen.getByText(message)).toBeVisible();
+  expect(screen.getByPlaceholderText("제목·작성자·본문 검색")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "학사공지" }).nextElementSibling).toBeNull();
+});
 
 it("renders initial notices and safe original links without a duplicate detail link or browser request", () => {
   const html = renderToStaticMarkup(page());

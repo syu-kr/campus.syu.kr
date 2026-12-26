@@ -60,27 +60,19 @@ export default function MapPage() {
 
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <Icon
-              name="map"
-              size={28}
-              color="rgb(37, 99, 235)"
-              title={text.title}
-            />
-            <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">
-              {text.title}
-            </h1>
-          </div>
-          <p className="text-neutral-600">{text.description}</p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Icon name="map" size={28} color="rgb(37, 99, 235)" />
+          <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">
+            {text.title}
+          </h1>
         </div>
         <Link
           href={localizePath("/campus/map/walk", locale) + (walkStart ? "?from=" + walkStart : "")}
           prefetch={false}
           className={buttonStyles()}
         >
-          {text.walk.entry}
+          {walkStart && `${text.walk[walkStart]} · `}{text.walk.entry}
           <Icon name="chevron-right" size={16} />
         </Link>
       </div>

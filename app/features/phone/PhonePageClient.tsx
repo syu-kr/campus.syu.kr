@@ -73,12 +73,9 @@ export default function PhonePageClient({
 
   return (
     <Container className="py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
-          {text.title}
-        </h1>
-        <p className="text-neutral-600">{text.description}</p>
-      </div>
+      <h1 className="mb-6 text-2xl font-bold text-neutral-900 sm:text-3xl">
+        {text.title}
+      </h1>
 
       <SearchBar
         className="mb-6"
@@ -129,6 +126,14 @@ export default function PhonePageClient({
           <Card>
             <div className="py-8 text-center text-neutral-500">
               {text.empty}
+              <a
+                className="mx-auto mt-2 block w-fit text-primary-700 underline underline-offset-4"
+                href="https://www.syu.ac.kr/about-sahmyook/college-guide/phone-number/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {text.directoryLink}
+              </a>
             </div>
           </Card>
         ) : (
@@ -180,12 +185,6 @@ export default function PhonePageClient({
           </p>
         </div>
       )}
-
-      <Card className="mt-8 bg-blue-50 border border-blue-200">
-        <p className="text-sm text-blue-900">
-          {text.notice}
-        </p>
-      </Card>
     </Container>
   );
 }
