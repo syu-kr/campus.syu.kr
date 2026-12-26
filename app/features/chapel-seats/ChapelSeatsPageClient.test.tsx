@@ -30,13 +30,21 @@ describe("chapel seat finder", () => {
 
   it("clears a previous selection on editing and never highlights an unconfirmed number", () => {
     render(<ChapelSeatsPageClient />);
+    expect(screen.getByText("구역과 번호를 입력하면 대강당 좌석 위치를 알려드려요.")).toBeVisible();
+    const status = document.getElementById("chapel-result");
+    expect(status).toHaveAttribute("role", "status");
+    expect(status).toBeEmptyDOMElement();
     find("ga", "53");
+    expect(status).toHaveTextContent("가열 53번");
     expect(screen.getByRole("region", { name: "선택한 줄" })).toBeVisible();
     fireEvent.change(screen.getByLabelText("좌석 번호"), { target: { value: "9" } });
+    expect(status).toBeEmptyDOMElement();
     expect(screen.queryByRole("region", { name: "선택한 줄" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "이 기기에 저장" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "위치 찾기" }));
-    expect(screen.getByText(/현재 도면에서 해당 번호의 위치를 확인할 수 없어요/)).toBeVisible();
+    expect(status).toHaveTextContent("현재 도면에서 해당 번호의 위치를 확인할 수 없어요");
+    expect(status).toBeVisible();
+    expect(screen.getByLabelText("좌석 번호")).toHaveAttribute("aria-describedby", "chapel-result");
     expect(screen.getByLabelText("좌석 번호")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("button", { name: "좌석 확대" })).toBeDisabled();
     expect(screen.queryByRole("region", { name: "선택한 줄" })).not.toBeInTheDocument();
@@ -177,6 +185,8 @@ describe("chapel seat finder", () => {
 
   it("supports English while preserving the real Korean section label", () => {
     render(<ClientLocaleProvider locale="en" dictionary={enDictionary}><ChapelSeatsPageClient /></ClientLocaleProvider>);
+    expect(screen.getByText(enDictionary.pages.chapelSeats.description)).toBeVisible();
+    expect(document.getElementById("chapel-result")).toBeEmptyDOMElement();
     fireEvent.change(screen.getByLabelText("Section"), { target: { value: "na" } });
     fireEvent.change(screen.getByLabelText("Seat number"), { target: { value: "53" } });
     fireEvent.click(screen.getByRole("button", { name: "Find seat" }));
