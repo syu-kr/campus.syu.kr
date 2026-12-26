@@ -9,6 +9,34 @@ const healthJob = workflow.split("\n  public-holiday-health:\n")[1];
 const report = healthJob.split("        run: |\n")[1].replace(/^          /gm, "");
 const bash = process.platform === "win32" ? path.join(process.env.ProgramFiles ?? "C:/Program Files", "Git/bin/bash.exe") : "bash";
 
+describe("daily crawl trigger", () => {
+  const step = workflow.split("      - name: Set timezone to KST\n")[1].split("      - name: Checkout code")[0];
+  const log = step.trim().split("\n").at(-1)!.trim();
+
+  it("names each schedule by its UTC cron and manual runs by their selected scope", () => {
+    expect(workflow).toContain("run-name: ${{ github.event_name == 'schedule' && format('Scheduled crawl ({0})', github.event.schedule) || format('Manual crawl ({0})', inputs.crawl_scope || 'all') }}");
+    expect(step).toContain("CRAWL_EVENT: ${{ github.event_name }}");
+    expect(step).toContain("CRAWL_CRON: ${{ github.event.schedule }}");
+    expect(step).toContain("CRAWL_SCOPE: ${{ inputs.crawl_scope }}");
+    expect(log).not.toContain("${{");
+  });
+
+  it.each([
+    ["schedule", "17 11 * * *", ""],
+    ["schedule", "17 20 * * *", ""],
+    ["schedule", "17 1 * * *", ""],
+    ["workflow_dispatch", "", "all"],
+    ["workflow_dispatch", "", "holidays"],
+  ])("logs event %s, cron %j, scope %j and retry number without expanding stars", (event, cron, scope) => {
+    const output = spawnSync(bash, ["--noprofile", "--norc", "-eu", "-c", log], {
+      encoding: "utf8",
+      env: { ...process.env, CRAWL_EVENT: event, CRAWL_CRON: cron, CRAWL_SCOPE: scope, GITHUB_RUN_ATTEMPT: "2" },
+    });
+    expect(output.status, output.stderr).toBe(0);
+    expect(output.stdout.trim()).toBe(`Crawl trigger: event=${event} cron=${cron || "-"} scope=${scope || "-"} attempt=2`);
+  });
+});
+
 describe("department and UISP notice freshness", () => {
   const job = workflow.split("\n  notice-health:\n")[1].split("\n  public-holiday-health:\n")[0];
   const script = job.split("        run: |\n")[1].replace(/^          /gm, "");
