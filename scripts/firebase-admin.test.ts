@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { deleteApp, initializeApp } from "firebase-admin/app";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initializeScriptFirestore, loadEnvLocal } from "./firebase-admin";
 
@@ -56,5 +57,22 @@ describe("maintenance script local environment", () => {
   it("redacts exported malformed credentials before SDK initialization", async () => {
     vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "fixture-private malformed JSON");
     await expect(initializeScriptFirestore()).rejects.toThrow(/^FIREBASE_SERVICE_ACCOUNT는 유효한 JSON이어야 합니다\.$/);
+  });
+
+  it("requires an expected project to match the credential or explicit target", async () => {
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", '{"project_id":"demo-configured"}');
+    await expect(initializeScriptFirestore("demo-different")).rejects.toThrow("Configured Firebase project differs");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", "demo-override");
+    await expect(initializeScriptFirestore("demo-configured")).rejects.toThrow("Configured Firebase project differs");
+  });
+
+  it("does not reuse a previously initialized Firebase app for a different target", async () => {
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", '{"project_id":"demo-expected"}');
+    const app = initializeApp({ projectId: "demo-different" });
+    try {
+      await expect(initializeScriptFirestore("demo-expected")).rejects.toThrow("Initialized Firebase project differs");
+    } finally {
+      await deleteApp(app);
+    }
   });
 });
