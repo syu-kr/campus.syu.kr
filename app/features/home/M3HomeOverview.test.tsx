@@ -341,7 +341,10 @@ it.each(["fresh", "missing", "loading"] as const)("does not offer forced refresh
   else expect(fetchMenu).not.toHaveBeenCalled();
   if (state === "missing") {
     const copy = getDictionary("ko").pages.cafeteria;
-    expect(screen.getByText(copy.staleMenuTitle)).toBeInTheDocument();
+    const message = screen.getByText(copy.studentRestaurant.empty);
+    expect(message).toBeInTheDocument();
+    expect(message.closest("section")).not.toHaveTextContent(text.status.stale);
+    expect(screen.queryByText(copy.staleMenuTitle)).not.toBeInTheDocument();
     expect(screen.queryByText(copy.missingToday)).not.toBeInTheDocument();
   }
 });
