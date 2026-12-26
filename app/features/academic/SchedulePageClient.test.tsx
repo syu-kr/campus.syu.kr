@@ -60,8 +60,14 @@ describe("academic calendar public holidays", () => {
     ]} />);
 
     const holidayButton = screen.getByRole("button", { name: /공휴일: 한글날, 시험/ });
-    expect(within(holidayButton).getByText(text.label)).toBeInTheDocument();
-    expect(within(holidayButton).getByText("시험")).toBeInTheDocument();
+    expect(holidayButton).toHaveAttribute("data-holiday", "true");
+    expect(holidayButton).toHaveTextContent(/^9$/);
+    expect(holidayButton).toHaveAccessibleName(/시험: 중간고사, 일정: 보강/);
+    const week = holidayButton.parentElement!;
+    expect(week.querySelector('[data-kind="holiday"]')).toHaveTextContent("한글날");
+    expect(week.querySelector('[data-kind="exam"]')).toHaveTextContent("중간고사");
+    expect(week.querySelector('[data-kind="schedule"]')).toHaveTextContent("보강");
+    expect(within(week).getByText("10").closest("button")).not.toHaveAttribute("data-holiday");
     expect(holidayButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByRole("heading", { name: "한글날" })).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "보강" })).toBeInTheDocument();
@@ -132,7 +138,8 @@ describe("academic schedule content and sources", () => {
 
     fireEvent.change(screen.getByRole("textbox", { name: "일정 검색..." }), { target: { value: "없는 검색어" } });
     expect(screen.queryByRole("heading", { name: "변경된 시험" })).not.toBeInTheDocument();
-    expect(screen.getByText("변경된 시험")).toBeInTheDocument();
+    expect(view.container.querySelector(".m3-schedule-selected")).toHaveTextContent("변경된 시험");
+    expect(view.container.querySelector(".m3-calendar-band")).toHaveTextContent("변경된 시험");
     expect(screen.getByRole("link", { name: "학사일정" })).toBeInTheDocument();
   });
 
@@ -175,17 +182,56 @@ describe("academic schedule content and sources", () => {
   });
 });
 
-it("keeps full English calendar labels when the day uses a compact marker", () => {
+it("keeps full English calendar labels when the day uses a compact bar", () => {
   render(<LocaleProvider locale="en"><SchedulePageClient
     initialDateStringDot="2026.10.09" initialNowIso="2026-10-09T03:00:00Z"
     initialPublicHolidays={holidaySnapshot({ holidays: [{ date: "2026-10-09", names: ["한글날"] }] })}
     initialSchedules={[{ id: "event", title: "행사", startDate: "2026.10.09", endDate: "2026.10.09", category: "event" }]}
   /></LocaleProvider>);
   const day = screen.getByRole("button", { name: /Public holiday: Hangeul Day, Schedule/ });
-  expect(day.querySelector('[data-kind="holiday"]')).toHaveTextContent("Public holiday");
-  expect(day.querySelector('[data-kind="schedule"]')).toHaveTextContent("Schedule");
+  expect(day.parentElement!.querySelector('[data-kind="holiday"]')).toHaveTextContent("Hangeul Day");
+  expect(day.parentElement!.querySelector('[data-kind="schedule"]')).toHaveTextContent("행사");
   fireEvent.click(day);
   expect(day).toHaveAttribute("aria-pressed", "true");
+});
+
+it("keeps overlapping bars continuous across weeks and shows the full selected date after a month change", () => {
+  const { container } = render(<SchedulePageClient
+    initialDateStringDot="2026.12.27" initialNowIso="2026-12-27T03:00:00Z"
+    initialPublicHolidays={holidaySnapshot({ holidays: [{ date: "2026-12-25", names: ["기독탄신일"] }] })}
+    initialSchedules={[
+      { id: "winter", title: "동계계절학기", startDate: "2026.12.21", endDate: "2027.01.12", category: "event" },
+      { id: "grades", title: "성적확인 및 정정기간", startDate: "2026.12.22", endDate: "2026.12.28", category: "event" },
+      { id: "christmas", title: "성탄절", startDate: "2026.12.25", endDate: "2026.12.25", category: "event" },
+    ]}
+  />);
+  const grid = container.querySelector(".m3-calendar-month-grid")!;
+  const detail = container.querySelector(".m3-schedule-selected")!;
+  expect(grid.querySelectorAll(".m3-calendar-band")).toHaveLength(5);
+  expect(grid.querySelector('[data-kind="holiday"]')).toHaveTextContent("성탄절");
+  expect(grid.querySelector("[data-before][data-after]")).toHaveTextContent("동계계절학기");
+  expect(detail).toHaveTextContent("성적확인 및 정정기간");
+  fireEvent.click(screen.getByRole("button", { name: /공휴일: 기독탄신일/ }));
+  expect(detail.querySelectorAll(".m3-schedule-entry")).toHaveLength(3);
+  expect(detail).toHaveTextContent("기독탄신일");
+  fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
+  fireEvent.click(within(grid as HTMLElement).getByText("12"));
+  expect(detail).toHaveTextContent("동계계절학기");
+  expect(detail).not.toHaveTextContent("성적확인 및 정정기간");
+});
+
+it("counts only hidden events for each date and lets the user read all items", () => {
+  const { container } = render(<SchedulePageClient
+    initialDateStringDot="2026.10.01" initialNowIso="2026-10-01T03:00:00Z"
+    initialPublicHolidays={holidaySnapshot()}
+    initialSchedules={Array.from({ length: 4 }, (_, i) => ({
+      id: String(i), title: `행사 ${i}`, startDate: "2026.10.09", endDate: "2026.10.09", category: "event",
+    }))}
+  />);
+  expect(container.querySelectorAll(".m3-calendar-band[data-overflow]")).toHaveLength(2);
+  expect(screen.getByText("+2")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /공휴일: 한글날/ }));
+  expect(container.querySelectorAll(".m3-schedule-entry")).toHaveLength(5);
 });
 
 it("uses fixed English holiday names in list and calendar labels without changing Korean search matching", () => {

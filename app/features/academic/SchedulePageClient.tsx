@@ -13,17 +13,22 @@ import { fetchAcademicSchedules, fetchPublicHolidays } from "@/lib/api";
 import { emptyPublicHolidays, formatPublicHolidayName, getPublicHoliday, mergePublicHolidays } from "@/lib/public-holidays";
 import { getKoreaNow, getTodayInfo } from "@/lib/home";
 import { formatDateRange } from "@/lib/utils";
-import { useState, useMemo, useEffect } from "react";
+import { Fragment, useState, useMemo, useEffect } from "react";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { useUrlSearch } from "@/lib/use-url-search";
 import type { AcademicSchedule, AnswerSource } from "@/types";
 import type { PublicHolidaySnapshot } from "@/types/public-holidays";
+import { buildScheduleCalendar, calendarDaySchedules, calendarLabels, isPublicHoliday } from "./schedule-calendar";
 import "./academic-schedule.css";
 import "@/app/components/page-motion.css";
 
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
 const FIVE_MINUTES = 5 * 60 * 1000;
+
+function scheduleKind(schedule: AcademicSchedule) {
+  return isPublicHoliday(schedule) ? "holiday" : schedule.category === "exam" ? "exam" : "schedule";
+}
 
 type SchedulePageClientProps = {
   initialDateStringDot: string;
@@ -42,7 +47,9 @@ export default function SchedulePageClient({
   const locale = useLocale();
   const text = dictionary.pages.academicSchedule;
   const holidayText = dictionary.publicHolidays;
-  const scheduleTitle = (schedule: AcademicSchedule) => schedule.id.startsWith("public-holiday-") ? schedule.title.split(" · ").map(name => formatPublicHolidayName(name, locale)).join(" · ") : schedule.title;
+  const scheduleTitle = (schedule: AcademicSchedule) => isPublicHoliday(schedule)
+    ? schedule.title.split(" · ").map(name => formatPublicHolidayName(name, locale)).join(" · ")
+    : schedule.title;
   const [now, setNow] = useState(() => new Date(initialNowIso));
   const { data: academicSchedules, isLoading, isError, refetch } = useQuery({
     queryKey: ["schedules"],
@@ -126,162 +133,12 @@ export default function SchedulePageClient({
     return months;
   }, [schedules]);
 
-  const selectedDateSchedules = useMemo(() => {
-    if (!schedules || !selectedDate) return [];
-    return schedules.filter(
-      (s) =>
-        s.startDate === selectedDate ||
-        (selectedDate >= s.startDate && selectedDate <= s.endDate),
-    );
-  }, [schedules, selectedDate]);
+  const selectedDateSchedules = selectedDate ? calendarDaySchedules(schedules, selectedDate) : [];
 
-  const monthSchedules = useMemo(() => {
-    const map = new Set<string>();
-    schedules.forEach((schedule) => {
-      if (schedule.id.startsWith("public-holiday-")) return;
-      const [startYear, startMonth, startDay] = schedule.startDate.split(".");
-      const [endYear, endMonth, endDay] = schedule.endDate.split(".");
-
-      const start = new Date(
-        parseInt(startYear),
-        parseInt(startMonth) - 1,
-        parseInt(startDay),
-      );
-      const end = new Date(
-        parseInt(endYear),
-        parseInt(endMonth) - 1,
-        parseInt(endDay),
-      );
-
-      const current = new Date(start);
-      while (current <= end) {
-        const dateStr = `${current.getFullYear()}.${String(current.getMonth() + 1).padStart(2, "0")}.${String(current.getDate()).padStart(2, "0")}`;
-        map.add(dateStr);
-        current.setDate(current.getDate() + 1);
-      }
-    });
-
-    return map;
-  }, [schedules]);
-
-  const hasExamInMonth = useMemo(() => {
-    if (!schedules) return new Set<string>();
-
-    const examDates = new Set<string>();
-    schedules.forEach((schedule) => {
-      if (schedule.category === "exam") {
-        const [startYear, startMonth, startDay] = schedule.startDate.split(".");
-        const [endYear, endMonth, endDay] = schedule.endDate.split(".");
-
-        const start = new Date(
-          parseInt(startYear),
-          parseInt(startMonth) - 1,
-          parseInt(startDay),
-        );
-        const end = new Date(
-          parseInt(endYear),
-          parseInt(endMonth) - 1,
-          parseInt(endDay),
-        );
-
-        const currDate = new Date(start);
-        while (currDate <= end) {
-          const dateStr = `${currDate.getFullYear()}.${String(currDate.getMonth() + 1).padStart(2, "0")}.${String(currDate.getDate()).padStart(2, "0")}`;
-          examDates.add(dateStr);
-          currDate.setDate(currDate.getDate() + 1);
-        }
-      }
-    });
-
-    return examDates;
-  }, [schedules]);
-
-  const renderCalendar = () => {
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-    const days = [];
-    const weekDays = text.weekDays;
-
-    days.push(
-      <div key="header" className="mb-2 grid grid-cols-7 gap-1 sm:mb-3 sm:gap-2">
-        {weekDays.map((day) => (
-          <div
-            key={day}
-            className="text-center text-sm font-semibold text-neutral-600"
-          >
-            {day}
-          </div>
-        ))}
-      </div>,
-    );
-
-    const cells = [];
-    for (let i = 0; i < firstDay; i++) {
-      cells.push(<div key={`empty-${i}`} />);
-    }
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dateStr = `${year}.${String(month + 1).padStart(2, "0")}.${String(day).padStart(2, "0")}`;
-      const hasEvent = monthSchedules.has(dateStr);
-      const hasExam = hasExamInMonth.has(dateStr);
-      const holiday = getPublicHoliday(dateStr, publicHolidays);
-      const isHoliday = holiday.status === "holiday";
-      const isSelected = selectedDate === dateStr;
-
-      cells.push(
-        <button
-          type="button"
-          key={day}
-          aria-label={`${formatDateRange(dateStr, dateStr, locale)}${isHoliday ? `, ${holidayText.label}: ${holiday.names.map(name => formatPublicHolidayName(name, locale)).join(", ")}` : ""}${hasEvent ? `, ${hasExam ? text.exam : text.schedule}` : ""}`}
-          aria-pressed={isSelected}
-          aria-current={dateStr === initialDateStringDot ? "date" : undefined}
-          onClick={() => setSelectedDate(dateStr)}
-          data-has-event={hasEvent || isHoliday}
-          className={`m3-calendar-day relative flex min-h-[58px] flex-col items-center justify-center overflow-hidden rounded-lg px-1 py-1 text-center text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:min-h-[64px] sm:px-2 sm:py-2 ${
-            isSelected
-              ? "bg-primary-600 text-white"
-              : hasEvent || isHoliday
-                ? "bg-neutral-100 hover:bg-neutral-200"
-                : "hover:bg-neutral-50"
-          }`}
-        >
-          <div className={`shrink-0 font-medium leading-5 ${isHoliday && !isSelected ? "text-red-700" : ""}`}>
-            {day}
-          </div>
-          {isHoliday && (
-            <span data-kind="holiday" className="m3-calendar-marker mt-0.5 max-w-full whitespace-nowrap rounded bg-red-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-red-700 sm:text-[10px]">
-              <span>{holidayText.label}</span>
-            </span>
-          )}
-          {hasEvent && (
-            <div className="mt-0.5 flex min-w-0 shrink-0 justify-center sm:mt-1">
-              {hasExam ? (
-                <span data-kind="exam" className="m3-calendar-marker max-w-full whitespace-nowrap rounded bg-red-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-red-700 sm:text-[10px]">
-                  <span>{text.exam}</span>
-                </span>
-              ) : (
-                <span data-kind="schedule" className="m3-calendar-marker max-w-full whitespace-nowrap rounded bg-blue-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-blue-700 sm:text-[10px]">
-                  <span>{text.schedule}</span>
-                </span>
-              )}
-            </div>
-          )}
-        </button>,
-      );
-    }
-
-    days.push(
-      <div key="grid" className="m3-calendar-month-grid grid grid-cols-7 gap-1 sm:gap-2" data-motion-phase={currentMonth.getMonth() % 2}>
-        {cells}
-      </div>,
-    );
-
-    return days;
-  };
+  const weeks = useMemo(
+    () => buildScheduleCalendar(currentMonth.getFullYear(), currentMonth.getMonth(), schedules),
+    [currentMonth, schedules],
+  );
   const selectedDateLabel = selectedDate
     ? formatDateRange(selectedDate, selectedDate, locale)
     : "";
@@ -296,15 +153,11 @@ export default function SchedulePageClient({
   const formatItemCount = (count: number) =>
     `${text.itemCountPrefix}${count}${text.itemCountSuffix}`;
   const getScheduleTypeLabel = (schedule: AcademicSchedule) =>
-    schedule.id.startsWith("public-holiday-")
-      ? holidayText.label
-      : schedule.category === "exam"
-        ? text.exam
-        : text.schedule;
+    isPublicHoliday(schedule) ? holidayText.label : schedule.category === "exam" ? text.exam : text.schedule;
 
   return (
-    <Container className="m3-schedule-page py-6 sm:py-8">
-      <div className="mb-8">
+    <Container className="m3-schedule-page pb-6 sm:py-8">
+      <div className="mb-4 sm:mb-8">
         <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
           {text.title}
         </h1>
@@ -331,8 +184,8 @@ export default function SchedulePageClient({
         <Skeleton count={4} height="100px" />
       ) : isError && (!schedules || schedules.length === 0) ? null : (
         <div className="space-y-6">
-          <Card className="m3-schedule-calendar p-4 sm:p-6">
-            <div className="flex items-center justify-between mb-6">
+          <Card className="m3-schedule-calendar sm:p-6">
+            <div className="flex items-center justify-between mb-3">
               <button
                 type="button"
                 aria-label={text.previousMonth}
@@ -367,20 +220,90 @@ export default function SchedulePageClient({
                 <Icon name="chevron-right" size={22} />
               </button>
             </div>
-            {renderCalendar()}
-            <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-neutral-600">
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" data-kind="holiday" className="m3-calendar-key" />
-                <span>{holidayText.label}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" data-kind="exam" className="m3-calendar-key" />
-                <span>{text.exam}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" data-kind="schedule" className="m3-calendar-key" />
-                <span>{text.event}</span>
-              </div>
+            <div className="m3-calendar-weekdays" aria-hidden="true">
+              {text.weekDays.map((day) => <span key={day}>{day}</span>)}
+            </div>
+            <div className="m3-calendar-month-grid" data-motion-phase={currentMonth.getMonth() % 2}>
+              {weeks.map(({ dates, segments, laneCount, mobileLanes }, index) => (
+                <div
+                  key={index}
+                  className="m3-calendar-week"
+                  style={{ gridTemplateRows: laneCount ? `2.375rem repeat(${laneCount}, auto)` : "44px" }}
+                >
+                  {dates.map((date, i) => {
+                    if (!date) return null;
+                    const column = i + 1;
+                    const active = segments.filter(s => s.startColumn <= column && column <= s.endColumn);
+                    const holiday = active.find(s => isPublicHoliday(s.schedule));
+                    const school = active.filter(s => !isPublicHoliday(s.schedule));
+                    const hidden = active.filter(s => s.lane > mobileLanes).length;
+                    const label = [
+                      formatDateRange(date, date, locale),
+                      ...(holiday ? [`${holidayText.label}: ${scheduleTitle(holiday.schedule)}`] : []),
+                      ...school.map(({ schedule }) => `${getScheduleTypeLabel(schedule)}: ${schedule.title}`),
+                    ];
+                    return (
+                      <Fragment key={date}>
+                        <button
+                          type="button"
+                          className="m3-calendar-day"
+                          data-slot="calendar-day"
+                          style={{ gridColumn: column }}
+                          aria-label={label.join(", ")}
+                          aria-pressed={selectedDate === date}
+                          aria-current={date === todayInfo.dateStringDot ? "date" : undefined}
+                          onClick={() => setSelectedDate(date)}
+                          data-holiday={holiday ? true : undefined}
+                        >
+                          <span className="m3-calendar-number">{Number(date.slice(-2))}</span>
+                        </button>
+                        {hidden > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="m3-calendar-more"
+                            style={{ gridColumn: column, gridRow: mobileLanes + 2 }}
+                          >
+                            +{hidden}
+                          </span>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  {segments.map(({ schedule, startColumn, endColumn, lane, continuesBefore, continuesAfter }) => (
+                    <div
+                      key={`${schedule.id}-${startColumn}`}
+                      className="m3-calendar-band"
+                      aria-hidden="true"
+                      data-kind={scheduleKind(schedule)}
+                      data-overflow={lane > mobileLanes || undefined}
+                      data-before={continuesBefore || undefined}
+                      data-after={continuesAfter || undefined}
+                      data-single={schedule.startDate === schedule.endDate || undefined}
+                      style={{ gridColumn: `${startColumn} / ${endColumn + 1}`, gridRow: lane + 1 }}
+                    >
+                      <PublicContentTranslation
+                        source={{ kind: "schedule", id: schedule.id }}
+                        content={isPublicHoliday(schedule) ? {} : { title: schedule.title }}
+                      >
+                        {translation => {
+                          const title = translation.text("title", scheduleTitle(schedule));
+                          const { long, short } = calendarLabels(title);
+                          return (
+                            <span lang={isPublicHoliday(schedule) ? locale : translation.lang}>
+                              {short === long ? long : (
+                                <>
+                                  <span className="m3-calendar-full">{long}</span>
+                                  <span className="m3-calendar-short">{short}</span>
+                                </>
+                              )}
+                            </span>
+                          );
+                        }}
+                      </PublicContentTranslation>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
             {(monthHolidayInfo.status === "unknown" || monthHolidayInfo.isStale || publicHolidaysError) && (
               <p role="status" className="mt-3 text-xs leading-relaxed text-amber-800">
@@ -392,50 +315,37 @@ export default function SchedulePageClient({
                 )}
               </p>
             )}
-          </Card>
-
-          {selectedDate && (
-            <>
-              <Card className="m3-schedule-selected p-6 bg-blue-50 border border-blue-200">
-                <h3 className="font-semibold text-neutral-900 mb-3">
-                  {selectedDateTitle}
+            {selectedDate && (
+              <div className="m3-schedule-selected" aria-live="polite" aria-atomic="true">
+                <h3 className="text-sm font-semibold">
+                  {selectedDateTitle} ({selectedDateSchedules.length})
                 </h3>
-                {selectedDateSchedules.length === 0 ? (
-                  <p className="text-sm text-neutral-600">
-                    {text.noSchedulesOnDate}
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {selectedDateSchedules.map((schedule) => (
-                      <div
-                        key={schedule.id}
-                        className="text-sm text-neutral-700 flex items-start gap-2"
-                      >
-                        <span className={`mt-1 rounded px-2 py-1 text-xs font-semibold ${
-                          schedule.id.startsWith("public-holiday-")
-                            ? "bg-red-50 text-red-700"
-                            : "bg-primary-50 text-primary-600"
-                        }`}>
-                          {getScheduleTypeLabel(schedule)}
-                        </span>
-                        <div>
-                          <PublicContentTranslation source={{ kind: "schedule", id: schedule.id }} content={schedule.id.startsWith("public-holiday-") ? {} : { title: schedule.title }}>{translation => <p lang={schedule.id.startsWith("public-holiday-") ? locale : translation.lang} className="font-medium">{translation.text("title", scheduleTitle(schedule))}</p>}</PublicContentTranslation>
-                          <p className="text-xs text-neutral-600">
-                            {formatDateRange(
-                              schedule.startDate,
-                              schedule.endDate,
-                              locale,
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                {selectedDateSchedules.length === 0 && (
+                  <p className="text-sm text-neutral-600">{text.noSchedulesOnDate}</p>
                 )}
-              </Card>
-              <div className="border-b border-neutral-300"></div>
-            </>
-          )}
+                {selectedDateSchedules.map(schedule => (
+                  <div className="m3-schedule-entry" key={schedule.id} data-kind={scheduleKind(schedule)}>
+                    <div>
+                      <span className="sr-only">{getScheduleTypeLabel(schedule)} </span>
+                      <PublicContentTranslation
+                        source={{ kind: "schedule", id: schedule.id }}
+                        content={isPublicHoliday(schedule) ? {} : { title: schedule.title }}
+                      >
+                        {translation => (
+                          <span lang={isPublicHoliday(schedule) ? locale : translation.lang}>
+                            {translation.text("title", scheduleTitle(schedule))}
+                          </span>
+                        )}
+                      </PublicContentTranslation>
+                    </div>
+                    <span className="text-xs text-neutral-600">
+                      {formatDateRange(schedule.startDate, schedule.endDate, locale)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
 
           <Card className="p-6">
             <div className="m3-schedule-search flex items-center gap-2 mb-4">

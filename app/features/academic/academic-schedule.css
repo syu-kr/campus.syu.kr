@@ -1,89 +1,252 @@
-.m3-schedule-page .m3-calendar-day {
+.m3-schedule-calendar {
+  container: calendar / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+
+.m3-calendar-weekdays,
+.m3-calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.m3-calendar-weekdays {
+  padding-bottom: 8px;
+  color: var(--sys-on-surface-variant);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.m3-calendar-week {
+  border-top: 1px solid var(--sys-outline-variant);
+  padding-bottom: 5px;
+}
+
+.m3-calendar-day {
+  grid-row: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
   min-width: 0;
-  container: calendar-day / inline-size;
-  border-radius: var(--shape-small, 8px);
-  background: var(--sys-surface-lowest);
+  padding: 3px 0 0;
   color: var(--sys-on-surface);
+  border-radius: var(--shape-small);
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 
-.m3-schedule-page .m3-calendar-day[data-has-event="true"] {
-  background: var(--sys-surface-container);
+.m3-calendar-number {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
 }
 
-.m3-schedule-page .m3-calendar-day[aria-pressed="true"] {
-  background: var(--sys-primary);
-  color: var(--sys-on-primary);
+.m3-calendar-day[data-holiday] .m3-calendar-number {
+  color: var(--sys-error);
+  font-weight: 700;
 }
 
-.m3-schedule-page .m3-calendar-marker {
-  border-radius: var(--shape-full, 999px);
-  background: var(--sys-secondary-container);
-  color: var(--sys-on-secondary-container);
-}
-
-.m3-schedule-page .m3-calendar-marker:is([data-kind="exam"], [data-kind="holiday"]) {
-  background: var(--sys-error-container);
-  color: var(--sys-on-error-container);
-}
-
-/* The calendar also appears in a narrow desktop column. Match the legend
-   to the space in each day and keep the full label on the date button. */
-.m3-schedule-page [data-kind="holiday"] {
-  --calendar-mark: var(--sys-error);
-  --calendar-radius: 1px;
-}
-
-.m3-schedule-page [data-kind="schedule"] {
-  --calendar-width: 14px;
-  --calendar-radius: 4px;
-}
-
-.m3-schedule-page [data-kind="exam"] {
-  --calendar-mark: var(--sys-error);
-  --calendar-radius: 50%;
-}
-
-.m3-schedule-page .m3-calendar-key {
-  width: var(--calendar-width, 8px);
-  height: 8px;
-  border-radius: var(--calendar-radius, 50%);
-  background: var(--calendar-mark, var(--sys-primary));
-}
-
-@container calendar-day (width < 5rem) {
-  .m3-schedule-page .m3-calendar-marker > span {
-    display: none;
-  }
-
-  .m3-schedule-page .m3-calendar-day .m3-calendar-marker {
-    display: block;
-    width: var(--calendar-width, 8px);
-    height: 8px;
-    padding: 0;
-    border-radius: var(--calendar-radius, 50%);
-    background: var(--calendar-mark, var(--sys-primary));
-  }
-
-  .m3-schedule-page .m3-calendar-day[aria-pressed="true"] .m3-calendar-marker {
-    background: var(--sys-on-primary);
-  }
-}
-
-.m3-schedule-page .m3-schedule-selected {
+.m3-calendar-day[aria-pressed="true"] .m3-calendar-number {
+  box-shadow: inset 0 0 0 2px var(--sys-primary);
   background: var(--sys-surface-low);
-  border-color: var(--sys-outline-variant);
+  font-weight: 700;
 }
 
-.m3-schedule-page .m3-schedule-search input {
-  min-height: 56px;
+.m3-calendar-day:focus-visible {
+  outline: 2px solid var(--sys-primary);
+  outline-offset: -2px;
 }
 
 @media (hover: hover) {
-  .m3-schedule-page .m3-calendar-day:hover {
-    background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent), color-mix(in srgb, currentColor 8%, transparent));
+  .m3-calendar-day:hover .m3-calendar-number {
+    background: var(--sys-surface-container);
   }
 }
 
-.m3-schedule-page .m3-calendar-day:active {
-  background-image: linear-gradient(color-mix(in srgb, currentColor 10%, transparent), color-mix(in srgb, currentColor 10%, transparent));
+.m3-calendar-day:active .m3-calendar-number {
+  background: var(--sys-surface-high);
+}
+
+/* The date button beneath each part of a bar owns that day's full hit area. */
+.m3-calendar-band,
+.m3-calendar-more {
+  pointer-events: none;
+  z-index: 1;
+}
+
+.m3-calendar-band {
+  position: relative;
+  container: calendar-band / inline-size;
+  min-width: 0;
+  margin: 0 2px 3px;
+  border-radius: 6px;
+  background: var(--sys-secondary-container);
+  color: var(--sys-on-surface);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.m3-calendar-band > span {
+  display: block;
+  padding: 3px 8px;
+  line-height: 1.4;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.m3-calendar-band[data-kind="exam"] {
+  color: var(--sys-on-error-container);
+  background: var(--sys-error-container);
+  font-weight: 650;
+}
+
+.m3-calendar-band[data-kind="holiday"] {
+  color: var(--sys-error);
+  background: transparent;
+  font-weight: 700;
+}
+
+.m3-calendar-band[data-single] > span {
+  padding-inline: 1px;
+  text-align: center;
+}
+
+.m3-calendar-band[data-before] {
+  margin-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.m3-calendar-band[data-after] {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.m3-calendar-band[data-before] > span::before,
+.m3-calendar-band[data-after] > span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  opacity: .75;
+}
+
+.m3-calendar-band[data-before] > span { padding-left: 14px; }
+.m3-calendar-band[data-after] > span { padding-right: 14px; }
+.m3-calendar-band[data-before] > span::before {
+  left: 5px;
+  transform: translateY(-50%) rotate(-135deg);
+}
+.m3-calendar-band[data-after] > span::after {
+  right: 5px;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.m3-calendar-short,
+.m3-calendar-more {
+  display: none;
+}
+
+@container calendar-band (width < 11.5rem) {
+  .m3-calendar-band:not([data-single]) .m3-calendar-full { display: none; }
+  .m3-calendar-band:not([data-single]) .m3-calendar-short { display: inline; }
+}
+
+@container calendar-band (width < 5rem) {
+  .m3-calendar-full { display: none; }
+  .m3-calendar-short { display: inline; }
+}
+
+@container calendar-band (width < 8rem) {
+  .m3-calendar-band:not([data-single]) > span {
+    padding-inline: 2px;
+    text-align: center;
+    letter-spacing: -0.02em;
+  }
+  .m3-calendar-band[data-before] > span { padding-left: 10px; }
+  .m3-calendar-band[data-after] > span { padding-right: 10px; }
+  .m3-calendar-band[data-before] > span::before { left: 3px; }
+  .m3-calendar-band[data-after] > span::after { right: 3px; }
+}
+
+@container calendar-band (width < 4rem) {
+  .m3-calendar-band > span {
+    font-size: 0.6875rem;
+    letter-spacing: -0.025em;
+  }
+
+  .m3-calendar-band > span:lang(ko) {
+    padding-inline: 1px;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    max-height: calc(2.8em + 6px);
+  }
+
+  /* A one-column continuation still has square ends when chevrons do not fit. */
+  .m3-calendar-band > span::before,
+  .m3-calendar-band > span::after { display: none; }
+}
+
+.m3-schedule-selected {
+  display: grid;
+  gap: 7px;
+  padding: 14px 16px;
+  border-radius: var(--shape-control);
+  background: var(--sys-surface-low);
+  color: var(--sys-on-surface);
+  margin-top: 8px;
+}
+
+.m3-schedule-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding-left: 9px;
+  border-left: 3px solid var(--sys-primary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.m3-schedule-entry:is([data-kind="exam"], [data-kind="holiday"]) {
+  border-color: var(--sys-error);
+}
+
+.m3-schedule-search input {
+  min-height: 56px;
+}
+
+@container calendar (width < 36rem) {
+  .m3-calendar-band {
+    font-size: 0.75rem;
+    margin-inline: 1px;
+  }
+  .m3-calendar-band[data-overflow] { display: none; }
+  .m3-calendar-more {
+    display: block;
+    font-size: 0.75rem;
+    text-align: center;
+    font-weight: 600;
+    color: var(--sys-primary);
+  }
+  .m3-schedule-selected { padding: 12px; }
+  .m3-schedule-entry { font-size: 0.8125rem; }
+}
+
+@media (max-width: 639px) {
+  .m3-schedule-page .m3-schedule-calendar {
+    margin-inline: -6px;
+    padding: 10px 6px 6px;
+  }
+  .m3-schedule-calendar > :first-child { padding-inline: 5px; }
+  .m3-schedule-calendar [role="status"] { padding-inline: 5px; text-wrap: pretty; }
 }
