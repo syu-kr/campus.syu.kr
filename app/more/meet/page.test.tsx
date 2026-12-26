@@ -37,7 +37,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each(["ko", "en"] as const)("Meet creation failure copy (%s)", (locale) => {
+describe.each(["ko", "en"] as const)("Meet creation copy (%s)", (locale) => {
+  it("explains the response window once, before creating a room", () => {
+    const text = show(locale);
+    expect(screen.queryByText(text.responseWindow)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: text.createMode }));
+    expect(screen.getByText(text.responseWindow)).toHaveTextContent("24");
+    expect(screen.getByRole("button", { name: text.createInvite })).toHaveAccessibleDescription(text.responseWindow);
+  });
+
   it.each(["network", "json", "null"])("keeps entries and hides technical %s failures", async (failure) => {
     vi.stubGlobal("fetch", vi.fn(async () => {
       if (failure === "network") throw new TypeError("Failed to fetch private backend");

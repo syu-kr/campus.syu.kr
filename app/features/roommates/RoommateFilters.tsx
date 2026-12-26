@@ -19,7 +19,6 @@ export default function RoommateFilters({ initialFilters, onApply }: { initialFi
       <span className="flex items-center gap-3">{activeCount > 0 && <span className="rounded-md bg-primary-50 px-2 py-1 text-xs font-medium text-primary-700">{text.activeFilters.replace("{count}", String(activeCount))}</span>}<svg aria-hidden="true" className="size-4 text-neutral-500 transition-transform group-open/filter:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg></span>
     </summary>
     <form onSubmit={apply} className="space-y-5 border-t border-neutral-100 p-5">
-      <p className="text-sm leading-relaxed text-neutral-500">{text.filterHelp}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium">{text.dorm}<select className={inputClass} value={draft.dorm ?? ""} onChange={(event) => setDraft({ ...draft, dorm: event.target.value as RoommateDorm || undefined })}>
           <option value="">{text.all}</option>{ROOMMATE_DORMS.map((dorm) => <option key={dorm.value} value={dorm.value}>{text.dorms[dorm.value]}</option>)}
