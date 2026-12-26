@@ -1,4 +1,5 @@
 import { getKoreaDateTimeParts } from "../korea-time";
+import type { CrawlSourceHealth } from "../crawl-data-contract";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -44,4 +45,10 @@ export function dailyPushSlotFromScheduleTime(header: string | null) {
 export function dailyPushWindow(slot: DailyPushSlot, now: number) {
   if (!Number.isFinite(now) || now < slot.scheduledAt) return "too-early";
   return now < slot.deadline ? "open" : "expired";
+}
+
+export function isDailyPushSourceFresh(health: CrawlSourceHealth | undefined, slot: DailyPushSlot, now: number) {
+  const earliest = Date.parse(`${slot.targetDate}T20:17:00+09:00`);
+  const lastSuccess = Date.parse(health?.lastSuccessAt ?? "");
+  return health?.status === "fresh" && lastSuccess >= earliest && lastSuccess <= now;
 }

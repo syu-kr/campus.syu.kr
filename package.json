@@ -65,6 +65,7 @@
     "generate:announcement-ai": "node scripts/generate_announcement_ai_summaries.mjs",
     "pull:crawl-data": "ts-node --files --project tsconfig.json scripts/publish-crawl-data.ts --pull-current",
     "crawl:daily": "ts-node --files --project tsconfig.json scripts/run-daily-crawl.ts",
+    "crawl:recover-notices": "ts-node --files --project tsconfig.json scripts/recover-notice-sources.ts",
     "collect:student-restaurant": "ts-node --files --project tsconfig.json scripts/collect-student-restaurant.ts",
     "prepare:crawl-data-pages": "ts-node --files --project tsconfig.json scripts/publish-crawl-data.ts --prepare-pages",
     "rollback:crawl-data": "ts-node --files --project tsconfig.json scripts/publish-crawl-data.ts --rollback",

@@ -1,0 +1,72 @@
+name: Morning academic and scholarship recovery
+
+on:
+  schedule:
+    # Sunday–Thursday UTC, Monday–Friday 05:23 KST. Share the publication lock.
+    - cron: "23 20 * * 0-4"
+  workflow_dispatch:
+    inputs:
+      apply:
+        type: boolean
+        description: Publish only missing or stale notices in the weekday morning window
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-data-firebase
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  recover:
+    if: github.repository == 'syu-kr/campus.syu.kr' && github.ref == 'refs/heads/main' && vars.PUBLIC_DATA_BACKEND == 'firebase'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - name: Check actual KST window before setup
+        id: window
+        env:
+          TZ: Asia/Seoul
+        run: |
+          read -r weekday hhmm <<< "$(date '+%u %H%M')"
+          if (( weekday <= 5 && 10#$hhmm >= 517 && 10#$hhmm < 730 )); then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Outside weekday recovery window ($weekday $hhmm KST). No publication."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.window.outputs.eligible == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        if: steps.window.outputs.eligible == 'true'
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.window.outputs.eligible == 'true'
+        with:
+          node-version: "24.24.0"
+      - name: Install dependencies
+        if: steps.window.outputs.eligible == 'true'
+        run: |
+          pip install -r requirements.txt
+          npm install -g npm@10.9.4
+          npm ci --ignore-scripts --no-audit
+      - name: Check or recover morning notices
+        if: steps.window.outputs.eligible == 'true'
+        env:
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+          PUBLIC_DATA_BACKEND: ${{ vars.PUBLIC_DATA_BACKEND }}
+          PUBLIC_DATA_STORAGE_BUCKET: ${{ vars.PUBLIC_DATA_STORAGE_BUCKET }}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CRAWL_ACADEMIC_NOTICES_URL: ${{ vars.CRAWL_ACADEMIC_NOTICES_URL }}
+          CRAWL_SCHOLARSHIP_NOTICES_URL: ${{ vars.CRAWL_SCHOLARSHIP_NOTICES_URL }}
+        run: |
+          args=(--project syu-campus)
+          if [[ "$APPLY" == "true" ]]; then args+=(--apply); fi
+          npm run crawl:recover-notices -- "${args[@]}"

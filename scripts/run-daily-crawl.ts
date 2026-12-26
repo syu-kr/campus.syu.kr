@@ -44,17 +44,19 @@ export function hasIncompleteCrawlOutput(output: string) {
   return /\[warn\]|⚠|학과 홈페이지 매칭 결과가 없어|\[Announcement AI\] generation failed|OPENAI_API_KEY is not configured/.test(output);
 }
 
-export function runCrawler(source: CrawlSource): Promise<CrawlResult> {
+export function runCrawler(source: CrawlSource, workingDirectory?: string): Promise<CrawlResult> {
   // Department searches share a rate limit across boards. Allow paced reads and bounded retries.
   const timeoutMs = (source.fileName === "announcements-departments.json" ? 25 : 5) * 60 * 1000;
   const startedAt = Date.now();
   console.log(`[daily-crawl] ${source.fileName}: starting (limit=${timeoutMs / 1000}s)`);
   return new Promise((resolve) => {
-    const script = path.join("scripts", source.script);
+    const script = workingDirectory ? path.resolve("scripts", source.script) : path.join("scripts", source.script);
     const child = spawn(
       source.command === "python" ? "python" : process.execPath,
       source.command === "python" ? ["-u", script] : [script],
       {
+        cwd: workingDirectory,
+        env: workingDirectory ? { ...process.env, FIREBASE_SERVICE_ACCOUNT: undefined } : undefined,
         stdio: ["ignore", "pipe", "pipe"],
         timeout: timeoutMs,
       },
@@ -99,6 +101,7 @@ export async function runDailyCrawl(options: {
   healthPath?: string;
   githubOutputPath?: string;
   mode?: "all" | "cafeteria" | "holidays" | "ai";
+  recovery?: { files: DailyCrawlDataFile[]; shouldStart: () => boolean };
   aiEnabled?: boolean;
   holidaysEnabled?: boolean;
   uispEnabled?: boolean;
@@ -112,7 +115,11 @@ export async function runDailyCrawl(options: {
   if (options.mode === "holidays" && !holidaysEnabled) {
     throw new Error("Public holiday crawling is disabled; deploy the compatible app and enable PUBLIC_HOLIDAYS_ENABLED first.");
   }
-  const sources = options.mode === "ai"
+  const recovery = options.recovery;
+  const sources = recovery
+    ? SOURCES.filter(({ fileName }) => (fileName === "announcements-academic.json" || fileName === "announcements-scholarship.json")
+      && recovery.files.includes(fileName))
+    : options.mode === "ai"
     ? options.aiEnabled === false ? [] : [AI_SOURCE]
     : options.mode === "cafeteria"
       ? SOURCES.filter((source) => source.fileName === "cafeteria-menu.json")
@@ -131,6 +138,7 @@ export async function runDailyCrawl(options: {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   const previousHolidayStatus = health["public-holidays.json"]?.status;
+  if (recovery && !sources.length) return health;
   const noticeOutputs: string[] = [];
 
   // Verify every backup before any child can modify it. Invalid baselines must stop publication.
@@ -142,6 +150,7 @@ export async function runDailyCrawl(options: {
   }
 
   for (const source of sources) {
+    if (recovery && !recovery.shouldStart()) break;
     const previous = health[source.fileName];
     let errorCode: CrawlSourceHealth["errorCode"];
     try {

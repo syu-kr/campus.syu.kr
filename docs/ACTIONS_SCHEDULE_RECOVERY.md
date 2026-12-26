@@ -15,6 +15,16 @@ GitHub Actions 예약 이벤트는 러너 대기나 플랫폼 지연·누락이 
 - 동일 경로에 Cloud Scheduler가 1분마다 POST하도록 별도의 호출 계정을 사용한다. 계정 숫자 ID와 짧은 Job ID를 각각 `SHUTTLE_DISPATCH_RECONCILE_SUBJECT`, `SHUTTLE_DISPATCH_RECONCILE_JOB`에 등록한다. 별도 계정을 통해 Scheduler 요청과 이벤트 요청을 구분한다. 보호 프리뷰를 사용하면 플랫폼 인증을 통과하는 별도 서비스 연동이 필요하다. 격리 Firebase와 합성 데이터만 들어 있는 HTTPS 환경에서는 이 라우트의 OIDC를 호출 인증으로 사용할 수 있다. [스케줄러 HTTP 인증](https://docs.cloud.google.com/scheduler/docs/http-target-auth)
 - 같은 outbox를 두 번 전달하고, 다른 요청은 이벤트를 일부러 차단한다. 중복 이벤트에는 한 번만 dispatch가 발생해야 하고, 누락 이벤트는 reconciliation이 찾아야 한다. GitHub가 요청을 받았으나 worker가 시작하지 않는 경우와 공유 잠금이 오래 점유되는 경우도 확인한다. outbox의 `workflowRunId`, worker 시작, 활성 버전, 공개 응답을 같은 요청으로 대조한다. 시범 기준은 경합이 없거나 잠금이 해제된 뒤 2분 안에 인수, 소비 대기 10분에서 경보, 활성화 후 120초 안에 공개 버전 일치다. 재시도 소진도 별도 경보로 기록한다.
 
+## 아침 학사·장학 공지 보충
+
+`Morning academic and scholarship recovery`는 평일 05:23 KST에 별도로 예약한다. 기존 전체·식단 수집과 `public-data-firebase` 발행 잠금을 공유한다. GitHub가 실제로 시작할 때 평일 05:17 이상 07:30 미만이어야 하며, 실행이 지연되어 이 범위를 벗어나면 건너뛴다. 예약 시각과 게시 완료는 별도로 관찰한다.
+
+- 기존 Firebase 활성본의 학사·장학 공지 중 전날 20:17 KST부터 현재까지의 정상 성공 기록이 없는 출처만 임시 폴더에서 수집한다. 월요일 기준일은 일요일이다. 각 수집 시작 직전에도 시간 범위를 확인한다.
+- 둘 다 정상일 때만 해당 파일과 출처 상태를 교체한다. 식단, 학과, 셔틀 소유권, AI 등은 유지한다. 활성본이나 셔틀 소유권이 바뀌면 덮어쓰지 않는다. 게시 트랜잭션의 쓰기 직전마다 07:55 KST 마감을 검사한다.
+- `skipped`는 대상이 없거나 시간이 맞지 않는 경우, `activated`는 게시 확인이다. `expired`, `sources-unavailable`, `superseded`는 새로 게시하지 않는다. `late-confirmation`은 쓰기 응답이 마감 후 돌아온 경우다. 이 경우와 응답 시간 초과는 활성본을 다시 확인하고 자동 재시도하지 않는다.
+- 수동 실행 기본값은 미리보기다. 운영 `main`에서 `apply`를 선택해야 해당 시간에 게시할 수 있다. CLI에서도 `npm run crawl:recover-notices -- --project <프로젝트>`로 대상을 먼저 확인하고 쓰기에는 `--apply`를 추가한다. 지정 프로젝트의 기본 버킷만 허용하며 외부에서 독립적으로 운영 쓰기를 병행하지 않는다.
+- 긴급 중단은 해당 워크플로만 비활성화한다. 이전 버전이 필요하면 [Firebase 복구 절차](PUBLIC_DATA_FIREBASE.md)를 따르고 그사이 바뀐 다른 자료를 함께 되돌리지 않도록 확인한다. 이 수집은 푸시를 전송하지 않는다.
+
 ## 공지 푸시
 
 GitHub 예약이 주말 또는 평일 08:00 KST 전에 도착하면 `Daily push skipped` 경고를 남긴다. 이때 공지·발송 잠금을 읽거나 당일 키를 사용하지 않는다. 발송 준비 중 한국 날짜가 바뀌어도 API를 호출하지 않는다. 건너뛴 실행은 당일 발송 성공으로 집계하지 않는다.
