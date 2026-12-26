@@ -9,6 +9,52 @@ const healthJob = workflow.split("\n  public-holiday-health:\n")[1];
 const report = healthJob.split("        run: |\n")[1].replace(/^          /gm, "");
 const bash = process.platform === "win32" ? path.join(process.env.ProgramFiles ?? "C:/Program Files", "Git/bin/bash.exe") : "bash";
 
+describe("department and UISP notice freshness", () => {
+  const job = workflow.split("\n  notice-health:\n")[1].split("\n  public-holiday-health:\n")[0];
+  const script = job.split("        run: |\n")[1].replace(/^          /gm, "");
+
+  it("checks this collection step after full scheduled or manual publication, including a skipped Pages deploy", () => {
+    expect(job).toContain(`    needs: [crawl, deploy]
+    if: >-
+      !cancelled() &&
+      needs.crawl.result == 'success' &&
+      (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') &&
+      ((github.event_name == 'schedule' && github.event.schedule == '17 11 * * *') ||
+       (github.event_name == 'workflow_dispatch' && inputs.crawl_scope == 'all')) &&
+      (needs.crawl.outputs.department_status != 'fresh' ||
+       (vars.PUBLIC_UISP_ENABLED == 'true' && needs.crawl.outputs.uisp_status != 'fresh'))`);
+    for (const key of ["department_status", "department_error", "uisp_status", "uisp_error"]) {
+      expect(workflow).toContain(`${key}: \${{ steps.collect.outputs.${key} }}`);
+      expect(job).toContain(`${key.toUpperCase()}: \${{ needs.crawl.outputs.${key} }}`);
+    }
+    expect(job).toContain("UISP_ENABLED: ${{ vars.PUBLIC_UISP_ENABLED == 'true' }}");
+  });
+
+  const departmentStale = "::error title=Department collection stale::INCOMPLETE_SOURCE; preserved previous validated data";
+  const uispStale = "::error title=UISP collection stale::CRAWLER_FAILED; preserved previous validated data";
+  it.each([
+    ["fresh", "true", "fresh", ""],
+    ["fresh", "false", "", ""],
+    ["stale", "false", "stale", departmentStale],
+    ["fresh", "true", "stale", uispStale],
+    ["stale", "true", "stale", `${departmentStale}\n${uispStale}`],
+    ["", "false", "", "::error title=Department collection unconfirmed::No current validation result was reported"],
+    ["fresh", "true", "", "::error title=UISP collection unconfirmed::No current validation result was reported"],
+  ])("reports department=%j, UISP enabled=%s, UISP=%j", (department, enabled, uisp, expected) => {
+    const output = spawnSync(bash, ["--noprofile", "--norc", "-e", "-c", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        DEPARTMENT_STATUS: department, DEPARTMENT_ERROR: "INCOMPLETE_SOURCE",
+        UISP_ENABLED: enabled, UISP_STATUS: uisp, UISP_ERROR: "CRAWLER_FAILED",
+      },
+    });
+    expect(output.error).toBeUndefined();
+    expect(output.status, output.stderr).toBe(expected ? 1 : 0);
+    expect(output.stdout.trim()).toBe(expected);
+  });
+});
+
 describe("public holiday health workflow", () => {
   it("waits for publication and permits the Pages deploy to be skipped for Firebase", () => {
     expect(healthJob).toContain(`    needs: [crawl, deploy]

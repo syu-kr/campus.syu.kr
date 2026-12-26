@@ -7,7 +7,8 @@ import os
 import re
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Dict, List, Optional
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 
@@ -17,6 +18,7 @@ from bs4.element import Tag
 
 from crawler_utils import (
     DEFAULT_HEADERS,
+    REQUEST_ATTEMPTS,
     NoticeCrawlerConfig,
     clean_notice_title,
     extract_notice_row,
@@ -35,6 +37,10 @@ from crawler_utils import (
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True, write_through=True)
 
 OUTPUT_PATH = "public/data/announcements-departments.json"
+# Leave room for a final response and cleanup before the runner's 25 minute limit.
+REQUEST_BUDGET_SECONDS = 1470
+MIN_REQUEST_INTERVAL = 0.5
+MIN_SEARCH_INTERVAL = 2.6
 
 COMPETITION_HINT_TERMS = (
     "공모전",
@@ -168,7 +174,81 @@ DepartmentSite = Dict[str, str]
 NoticeItem = Dict[str, object]
 
 
+class DepartmentCrawlStopped(RuntimeError):
+    """Stop the entire source before publishing a partially collected board."""
+
+
+def retry_after_seconds(value: str, fallback: float) -> float:
+    value = value.strip()
+    if value.isascii() and value.isdecimal():
+        return float(value)
+    if value:
+        try:
+            resume = parsedate_to_datetime(value)
+            if resume.tzinfo is None:
+                resume = resume.replace(tzinfo=timezone.utc)
+            return max(0, resume.timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass
+    return fallback
+
+
+def search_term(url: str) -> Optional[str]:
+    query = parse_qs(urlsplit(url).query)
+    return (query.get("k") or query.get("K") or [None])[0]
+
+
+class DepartmentSession(requests.Session):
+    """Pace every GET, including discovery, redirects and retries across boards."""
+
+    def __init__(self, delay_seconds: float):
+        super().__init__()
+        self.headers.update(DEFAULT_HEADERS)
+        self.interval = max(MIN_REQUEST_INTERVAL, delay_seconds)
+        self.next_request = time.monotonic()
+        self.deadline = self.next_request + REQUEST_BUDGET_SECONDS
+
+    def send(self, request, **kwargs):
+        # The recorded 429s were all search requests, across multiple boards.
+        interval = self.interval
+        if search_term(request.url):
+            interval = max(interval, MIN_SEARCH_INTERVAL)
+        for attempt in range(REQUEST_ATTEMPTS):
+            now = time.monotonic()
+            if self.next_request >= self.deadline:
+                raise DepartmentCrawlStopped("학과 공지 수집 대기 한도 초과")
+            if self.next_request > now:
+                time.sleep(self.next_request - now)
+            started = time.monotonic()
+            if started >= self.deadline:
+                raise DepartmentCrawlStopped("학과 공지 수집 시간 초과")
+            self.next_request = started + interval
+            response = super().send(request, **kwargs)
+            if response.status_code != 429:
+                return response
+
+            response.close()
+            if attempt + 1 == REQUEST_ATTEMPTS:
+                raise DepartmentCrawlStopped("학과 공지 요청 제한 반복 (429)")
+            delay = retry_after_seconds(response.headers.get("Retry-After", ""), 30 * 2**attempt)
+            # Never shorten a server's requested wait to fit the remaining budget.
+            now = time.monotonic()
+            self.next_request = max(self.next_request, now + delay)
+            if self.next_request >= self.deadline:
+                raise DepartmentCrawlStopped("학과 공지 요청 제한 (429) 대기 한도 초과")
+            print(f"  [retry] 학과 공지 요청 제한 (429), {self.next_request - now:.1f}초 후 재시도")
+
+
 def crawl_department_notices() -> None:
+    delay_seconds = read_float_env("CRAWL_DEPARTMENT_NOTICE_DELAY_SECONDS", MIN_REQUEST_INTERVAL)
+    with DepartmentSession(delay_seconds) as session:
+        try:
+            collect_department_notices(session)
+        except DepartmentCrawlStopped as error:
+            print(f"  [warn] {error}, 기존 데이터 유지")
+
+
+def collect_department_notices(session: requests.Session) -> None:
     course_guide_url = require_env("CRAWL_DEPARTMENT_COURSE_GUIDE_URL")
     excluded_college_urls = read_official_url_set_env(
         "CRAWL_DEPARTMENT_COLLEGE_EXCLUDE_URLS"
@@ -185,7 +265,6 @@ def crawl_department_notices() -> None:
         "CRAWL_DEPARTMENT_NOTICE_SEARCH_MAX_PAGES",
         2,
     )
-    delay_seconds = read_float_env("CRAWL_DEPARTMENT_NOTICE_DELAY_SECONDS", 0.25)
     search_terms = read_csv_env(
         "CRAWL_DEPARTMENT_NOTICE_SEARCH_TERMS",
         COMPETITION_SEARCH_TERMS,
@@ -206,9 +285,6 @@ def crawl_department_notices() -> None:
                 department_notice_group_key(item),
                 str(item.get("id")),
             )
-
-    session = requests.Session()
-    session.headers.update(DEFAULT_HEADERS)
 
     print("학과 공지 공모전/대회 후보 크롤링 시작")
     print("교육과정 페이지 조회 시작")
@@ -275,9 +351,6 @@ def crawl_department_notices() -> None:
             f"  {index}/{len(departments)} {department['name']}: "
             f"{len(crawled)}개 후보"
         )
-
-        if delay_seconds > 0:
-            time.sleep(delay_seconds)
 
     merged = merge_department_notices(existing_items, new_by_key)
     write_json_atomic(OUTPUT_PATH, merged)
@@ -533,7 +606,12 @@ def crawl_department_board(
         search_max_pages,
     )
 
+    exhausted_terms = set()
     for index, request_url in enumerate(request_urls, start=1):
+        term = search_term(request_url)
+        if term in exhausted_terms:
+            print(f"  {department['name']} 공지 {index}/{len(request_urls)} 검색 결과 없음으로 생략")
+            continue
         started_at = time.monotonic()
         print(f"  {department['name']} 공지 {index}/{len(request_urls)} 조회 시작")
         soup = request_soup(session, request_url)
@@ -542,6 +620,17 @@ def crawl_department_board(
             continue
 
         rows = soup.select("table tbody tr")
+        # Only an explicit empty result for this search can rule out further pages.
+        # A short page, absent table or a page with no matching candidates cannot.
+        if (
+            term and len(rows) == 1 and not is_notice_candidate_row(rows[0])
+            and re.fullmatch(
+                r"(?:검색결과가|등록된(?:게시물|게시글|글)이)없습니다\.?",
+                re.sub(r"\s+", "", rows[0].get_text()),
+            )
+        ):
+            exhausted_terms.add(term)
+            continue
         if not rows:
             continue
 

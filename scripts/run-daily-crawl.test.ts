@@ -68,7 +68,7 @@ const options = () => ({ dataDir: directory, healthPath, holidaysEnabled: true, 
 
 describe("crawler process diagnostics", () => {
   it.each([
-    ["announcements-departments.json", 900],
+    ["announcements-departments.json", 1500],
     ["announcement-ai-metadata.json", 300],
   ] as const)("runs %s with its source budget and observes child warnings before exit", async (fileName, limitSeconds) => {
     const fixturePath = path.join(directory, "crawler-fixture.cjs");
@@ -100,6 +100,54 @@ describe("crawler process diagnostics", () => {
     const signal = process.platform === "win32" ? "none" : "SIGTERM";
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining(`signal=${signal}`));
     expect(console.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("::warning::announcements-academic.json: CRAWLER_FAILED"));
+  });
+});
+
+describe("notice freshness outputs for GitHub Actions", () => {
+  const departments = "announcements-departments.json";
+  const uisp = "announcements-uisp.json";
+  const previous = { status: "fresh", lastAttemptAt: PREVIOUS, lastSuccessAt: PREVIOUS };
+
+  it("reports both failed attempts while restoring bytes and preserving independent updates", async () => {
+    const githubOutputPath = path.join(directory, "github-output");
+    const update = JSON.stringify(notice("신규 공지"));
+    await writeFile(healthPath, JSON.stringify({ files: { [departments]: previous, [uisp]: previous } }));
+    const health = await runDailyCrawl({ ...options(), githubOutputPath, run: async ({ fileName }) => {
+      if (fileName === departments || fileName === uisp) {
+        await writeFile(path.join(directory, fileName), "partial write");
+        return fileName === departments ? { exitCode: 0, incomplete: true } : { exitCode: 1 };
+      }
+      if (fileName === "announcements-sw.json") await writeFile(path.join(directory, fileName), update);
+      return { exitCode: 0 };
+    } });
+
+    expect(await readFile(path.join(directory, departments))).toEqual(original);
+    expect(await readFile(path.join(directory, uisp))).toEqual(originalUisp);
+    expect(await readFile(path.join(directory, "announcements-sw.json"), "utf8")).toBe(update);
+    for (const file of [departments, uisp] as const) {
+      expect(health[file]).toMatchObject({ status: "stale", lastAttemptAt: ATTEMPT, lastSuccessAt: PREVIOUS });
+    }
+    expect(await readFile(githubOutputPath, "utf8")).toBe(
+      "department_status=stale\ndepartment_error=INCOMPLETE_SOURCE\nuisp_status=stale\nuisp_error=CRAWLER_FAILED\n",
+    );
+  });
+
+  it.each([true, false])("reports successful validation of unchanged notices with UISP enabled=%s", async (uispEnabled) => {
+    const githubOutputPath = path.join(directory, "github-output");
+    await writeFile(healthPath, JSON.stringify({ files: { [uisp]: previous } }));
+    const health = await runDailyCrawl({ ...options(), uispEnabled, githubOutputPath, run: async () => ({ exitCode: 0 }) });
+    expect(health[departments]?.lastSuccessAt).toBe(ATTEMPT);
+    expect(health[uisp]?.lastSuccessAt).toBe(uispEnabled ? ATTEMPT : PREVIOUS);
+    expect(await readFile(githubOutputPath, "utf8")).toBe(
+      "department_status=fresh\ndepartment_error=\n" + (uispEnabled ? "uisp_status=fresh\nuisp_error=\n" : ""),
+    );
+  });
+
+  it.each(["cafeteria", "holidays", "ai"] as const)("does not publish cached notice results for %s", async (mode) => {
+    const githubOutputPath = path.join(directory, "github-output");
+    await writeFile(healthPath, JSON.stringify({ files: { [departments]: previous, [uisp]: previous } }));
+    await runDailyCrawl({ ...options(), mode, githubOutputPath, run: async () => ({ exitCode: 0 }) });
+    await expect(readFile(githubOutputPath)).rejects.toMatchObject({ code: "ENOENT" });
   });
 });
 
