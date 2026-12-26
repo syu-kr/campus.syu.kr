@@ -5,6 +5,7 @@ import { buttonStyles } from "@/app/components/Button";
 
 import { Card } from "@/app/components/Card";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
+import { Icon } from "@/app/components/Icon";
 import { LiveDataStatusBadge } from "@/app/components/LiveDataStatusBadge";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Modal } from "@/app/components/Modal";
@@ -23,7 +24,7 @@ import {
 } from "@/lib/library";
 import { getKoreaNow, getTodayInfo } from "@/lib/home";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import type { LiveDataResponse } from "@/types/live-data";
 import { getPublicContentAlias } from "@/lib/public-content-aliases";
@@ -47,16 +48,14 @@ const EMPTY_READING_ROOM_STATUS: ReadingRoomStatusPayload = {
   sourceStatus: "fresh",
 };
 
-function getUsageColor(percentage: number): string {
-  if (percentage >= 66) return "bg-red-600"; // 2/3 이상
-  if (percentage >= 33) return "bg-yellow-500"; // 1/3 이상
-  return "bg-primary-600"; // 1/3 미만
-}
-
-function getUsageLabel(percentage: number, text: LibraryDictionary): string {
-  if (percentage >= 66) return text.crowded;
-  if (percentage >= 33) return text.normal;
-  return text.relaxed;
+function getUsageStatus(percentage: number, text: LibraryDictionary) {
+  if (percentage >= 66) {
+    return { label: text.crowded, hint: text.legendRed, bar: "bg-red-600", badge: "bg-red-50 text-red-700" };
+  }
+  if (percentage >= 33) {
+    return { label: text.normal, hint: text.legendOrange, bar: "bg-amber-500", badge: "bg-amber-50 text-amber-800" };
+  }
+  return { label: text.relaxed, hint: text.legendBlue, bar: "bg-primary-600", badge: "bg-primary-50 text-primary-700" };
 }
 
 const FINALS_LIBRARY_START = Date.parse("2026-11-30T18:00:00+09:00");
@@ -143,8 +142,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
     refetchInterval: 5 * 60 * 1000,
   });
   const rooms = getVisibleReadingRooms(readingRoomStatus.data);
-  // Show two complete rows at either column count. Keep the loading space
-  // reserved, but let long names and translated controls grow naturally.
+  // Preview two rooms on mobile and four on desktop.
   const previewRooms = expanded ? rooms : rooms.slice(0, 4);
 
   useEffect(() => {
@@ -168,8 +166,8 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
         <p className="text-neutral-600">{text.description}</p>
       </div>
 
-      <Card className="mb-6">
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <Card className="reading-room-card mb-6">
+        <div className="mb-1 -mr-3 flex items-center justify-between gap-3">
           <h2 id="reading-room-heading" className="min-w-0 text-lg font-bold text-neutral-900">
             {text.readingRoomStatus}
           </h2>
@@ -178,8 +176,15 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
             onClick={() => refetch()}
             disabled={isFetching}
             aria-busy={isFetching}
-            className={buttonStyles("secondary", "shrink-0 whitespace-nowrap")}
+            className={buttonStyles("ghost", "shrink-0 whitespace-nowrap px-3")}
           >
+            <svg
+              aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+              className={isFetching ? "motion-safe:animate-spin" : undefined}
+            >
+              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6" />
+            </svg>
             <span className="grid">
               <span aria-hidden="true" className="invisible col-start-1 row-start-1">{isFetching ? text.refresh : text.refreshing}</span>
               <span className="col-start-1 row-start-1">{isFetching ? text.refreshing : text.refresh}</span>
@@ -192,7 +197,6 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
           role="region"
           aria-labelledby="reading-room-heading"
           aria-busy={isFetching}
-          className="min-h-64"
         >
           {!isLoading && (
             <LiveDataStatusBadge
@@ -205,84 +209,40 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
             />
           )}
           {isLoading ? (
-            <Skeleton count={3} height="60px" />
+            <div className="py-3">
+              <Skeleton count={2} height="44px" />
+              <div className="mt-4 hidden lg:block"><Skeleton count={2} height="44px" /></div>
+            </div>
           ) : rooms.length === 0 ? (
             <StateCard type={isError ? "error" : "info"} message={isError ? text.loadError : text.emptySeats} />
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {previewRooms.map(({ room, sourceIndex, seatMapUrl: roomSeatMapUrl }, index) => {
-                const hasValidSeatTotal = room.strTotalSeat > 0;
-                const usagePercent = hasValidSeatTotal
-                  ? Math.min(
-                      100,
-                      Math.max(
-                        0,
-                        Math.round((room.strUseSeat / room.strTotalSeat) * 100),
-                      ),
-                    )
-                  : 0;
-                return (
-                  <div key={sourceIndex} className={!expanded && index >= 2 ? "hidden lg:block" : undefined}>
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="text-neutral-900">
-                          {getPublicContentAlias(room.strRoomNm, locale)}
-                        </strong>
-                        {roomSeatMapUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setSeatMapUrl(roomSeatMapUrl)}
-                            className={buttonStyles("secondary")}
-                          >
-                            {text.viewSeats}
-                          </button>
-                        )}
-                      </div>
-                      <span className="ml-auto text-right text-sm font-semibold text-neutral-700">
-                        {hasValidSeatTotal ? (
-                          <>
-                            {room.strUseSeat}/{room.strTotalSeat}
-                            <span className="ml-1 text-neutral-500">
-                              ({usagePercent}%,{" "}
-                              {getUsageLabel(usagePercent, text)})
-                            </span>
-                          </>
-                        ) : (
-                          text.seatsCheckNeeded
-                        )}
-                      </span>
-                    </div>
-                    <div className="w-full bg-neutral-200 rounded h-2">
-                      <div
-                        className={`${getUsageColor(usagePercent)} h-2 rounded transition-all`}
-                        style={{ width: `${usagePercent}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <ul className="divide-y divide-neutral-200">
+              {previewRooms.map(({ room, sourceIndex, seatMapUrl }, index) => (
+                <li key={sourceIndex} className={!expanded && index >= 2 ? "hidden lg:block" : undefined}>
+                  <ReadingRoomRow
+                    name={getPublicContentAlias(room.strRoomNm, locale)}
+                    room={room}
+                    text={text}
+                    onViewSeats={seatMapUrl ? () => setSeatMapUrl(seatMapUrl) : undefined}
+                  />
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 
-        <div className="mt-4 flex min-h-12 items-center justify-between gap-2 text-xs text-neutral-500">
-          <div>
-            <p>• {text.legendBlue}</p>
-            <p>• {text.legendOrange}</p>
-            <p>• {text.legendRed}</p>
-          </div>
-          {rooms.length > 2 && (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-controls="reading-rooms"
-              className={buttonStyles("ghost", rooms.length <= 4 ? "shrink-0 lg:hidden" : "shrink-0")}
-              onClick={() => setExpanded(value => !value)}
-            >
-              {expanded ? text.collapseRooms : text.showRooms.replace("{count}", String(rooms.length))}
-            </button>
-          )}
-        </div>
+        {rooms.length > 2 && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="reading-rooms"
+            className={buttonStyles("ghost", `mt-1 w-full ${rooms.length <= 4 ? "lg:hidden" : ""}`)}
+            onClick={() => setExpanded(value => !value)}
+          >
+            {expanded ? text.collapseRooms : text.showRooms.replace("{count}", String(rooms.length))}
+            <Icon name="chevron-down" size={16} className={expanded ? "rotate-180" : undefined} />
+          </button>
+        )}
       </Card>
 
       {showFinalsNotice && (
@@ -510,6 +470,63 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
         )}
       </Modal>
     </Container>
+  );
+}
+
+function ReadingRoomRow({ name, room, text, onViewSeats }: {
+  name: string;
+  room: ReadingRoom;
+  text: LibraryDictionary;
+  onViewSeats?: () => void;
+}) {
+  const { strUseSeat: used, strTotalSeat: total } = room;
+  const percent = total > 0 ? Math.round((used / total) * 100) : 0;
+  const status = getUsageStatus(percent, text);
+  const descriptionId = useId();
+  const details = (
+    <>
+      <strong className="min-w-0 [overflow-wrap:anywhere]">{name}</strong>
+      {total > 0 ? (
+        <>
+          <span id={descriptionId} className="reading-room-usage flex items-center gap-3 text-sm tabular-nums">
+            <span className="reading-room-count text-neutral-600">
+              <b className="text-neutral-900">{used}</b> / {total}{text.seatsUsed}
+            </span>
+            <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-200">
+              <span className={`block h-full rounded-full ${status.bar}`} style={{ width: `${percent}%` }} />
+            </span>
+            <span className="w-10 text-right font-medium text-neutral-600">{percent}%</span>
+          </span>
+          <span
+            id={`${descriptionId}-status`}
+            title={status.hint}
+            className={`reading-room-status rounded-full px-2.5 py-1 text-xs font-semibold ${status.badge}`}
+          >
+            {status.label}
+          </span>
+        </>
+      ) : (
+        <span id={descriptionId} className="reading-room-usage text-sm text-neutral-600">{text.seatsCheckNeeded}</span>
+      )}
+    </>
+  );
+
+  if (!onViewSeats) return <div className="reading-room-row">{details}</div>;
+  return (
+    <button
+      type="button"
+      className="reading-room-row"
+      aria-label={`${name} ${text.viewSeats}`}
+      aria-describedby={total > 0 ? `${descriptionId} ${descriptionId}-status` : descriptionId}
+      aria-haspopup="dialog"
+      onClick={onViewSeats}
+    >
+      {details}
+      <span className="reading-room-action flex items-center gap-1 whitespace-nowrap text-sm font-medium text-primary-600">
+        <span>{text.viewSeats}</span>
+        <Icon name="chevron-right" size={16} />
+      </span>
+    </button>
   );
 }
 

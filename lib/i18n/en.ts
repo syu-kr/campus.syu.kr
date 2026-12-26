@@ -1351,13 +1351,14 @@ export const enDictionary = {
           "Could not load reading room information. Please try again shortly.",
         emptySeats: "No reading room seat information is available to display.",
         viewSeats: "View seats",
+        seatsUsed: " used",
         seatsCheckNeeded: "Seat count needs confirmation",
         relaxed: "Light",
         normal: "Normal",
         crowded: "Crowded",
-        legendBlue: "Blue: under 1/3",
-        legendOrange: "Orange: 1/3 - 2/3",
-        legendRed: "Red: over 2/3",
+        legendBlue: "Under 33% occupied",
+        legendOrange: "33% to under 66% occupied",
+        legendRed: "66% or more occupied",
         operatingHours: "Operating Hours",
         finalsHours: {
           title: "24-Hour Library Access for Finals",
@@ -1616,26 +1617,6 @@ export const enDictionary = {
         page: "page",
         notice:
           "Notice: For more phone numbers, please refer to the university website.",
-        answer: {
-          eyebrow: "Key information",
-          title: "Campus contact search",
-          question:
-            "Where should I call for Sahmyook University academic records, classes, or certificates?",
-          body:
-            "You can search {count} contacts by department, work description, or phone number. For graduation, academic records, classes, or certificates, check {department} ({description}) at {phone}.",
-          emptyBody:
-            "No contact information is currently available. Check the official university phone directory.",
-          academicUnavailableBody:
-            "The current data does not identify the contact for academic records, classes, or certificates. Check the responsible department in the official university phone directory.",
-          source: "Source: Sahmyook University phone directory",
-          updatedPrefix: "Checked",
-          totalLabel: "Registered contacts",
-          totalValue: "{count} contacts",
-          academicLabel: "Records, classes, certificates",
-          scholarshipLabel: "Scholarships",
-          contactValue: "{department} · {description} · {phone}",
-          noDescription: "No description",
-        },
       },
       gym: {
         title: "Sports Facilities",

@@ -1332,14 +1332,15 @@ export const koDictionary = {
         loadError:
           "열람실 정보를 불러올 수 없습니다. 잠시 후 다시 시도해주세요.",
         emptySeats: "표시할 열람실 좌석 정보가 없습니다.",
-        viewSeats: "좌석보기",
+        viewSeats: "좌석 보기",
+        seatsUsed: "석 사용 중",
         seatsCheckNeeded: "좌석 수 확인 필요",
         relaxed: "여유",
         normal: "보통",
         crowded: "혼잡",
-        legendBlue: "파란색: 1/3 미만",
-        legendOrange: "주황색: 1/3 ~ 2/3",
-        legendRed: "빨간색: 2/3 이상",
+        legendBlue: "이용률 33% 미만",
+        legendOrange: "이용률 33% 이상 66% 미만",
+        legendRed: "이용률 66% 이상",
         operatingHours: "운영시간",
         finalsHours: {
           title: "기말고사 도서관 24시간 개방",
@@ -1592,25 +1593,6 @@ export const koDictionary = {
         next: "다음",
         page: "페이지",
         notice: "안내: 더 많은 전화번호는 학교 홈페이지를 참고하세요.",
-        answer: {
-          eyebrow: "핵심 안내",
-          title: "대표 연락처 검색",
-          question: "삼육대학교 학적·수업·증명서 문의는 어디로 전화하나요?",
-          body:
-            "현재 {count}개 연락처를 부서명, 업무 설명, 전화번호로 검색할 수 있습니다. 졸업·학적·수업·증명서 문의는 {department}({description}) {phone}에서 확인하세요.",
-          emptyBody:
-            "현재 확인할 수 있는 연락처가 없습니다. 학교 홈페이지의 공식 전화번호부를 확인해주세요.",
-          academicUnavailableBody:
-            "현재 자료에서 학적·수업·증명서 담당 연락처를 확인할 수 없습니다. 학교 공식 전화번호 안내에서 담당 부서의 연락처를 확인해주세요.",
-          source: "출처: 삼육대학교 업무별 전화번호 안내",
-          updatedPrefix: "확인 시각",
-          totalLabel: "등록 연락처",
-          totalValue: "{count}개",
-          academicLabel: "학적·수업·증명서",
-          scholarshipLabel: "장학 문의",
-          contactValue: "{department} · {description} · {phone}",
-          noDescription: "업무 설명 없음",
-        },
       },
       gym: {
         title: "체육시설",
