@@ -391,9 +391,6 @@ export const enDictionary = {
     more: {
       title: "More",
       description: "Explore additional features",
-      translationTitle: "Language Notice",
-      translationDescription:
-        "Public Korean content is translated automatically on the English site. Names, reference codes and personal entries keep their original values. Select Korean to read the original content.",
       menus: {
         serviceTitle: "Service Notices",
         serviceDescription: "SYU CAMPUS service updates",

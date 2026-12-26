@@ -385,9 +385,6 @@ export const koDictionary = {
     more: {
       title: "더보기",
       description: "추가 기능을 확인하세요",
-      translationTitle: "번역 안내",
-      translationDescription:
-        "영어 화면에서는 한국어 공개 자료를 자동으로 번역합니다. 이름·기준 코드·개인 입력값은 원문을 유지합니다. 원문은 언어 설정에서 한국어를 선택해 확인할 수 있습니다.",
       menus: {
         serviceTitle: "서비스 공지",
         serviceDescription: "SYU CAMPUS 서비스 공지",
