@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { Container } from "@/app/components/Container";
@@ -27,6 +27,8 @@ const MAX_COUNTDOWN_SECONDS = 120;
 export default function RoommateVerify() {
   const locale = useLocale(); const text = getRoommateText(locale);
   const footer = getDictionary(locale).footer;
+  const emailInput = useRef<HTMLInputElement>(null);
+  const [restored, setRestored] = useState(false);
   const [email, setEmail] = useState(""); const [remember, setRemember] = useState(true);
   const [acceptedByAddress, setAcceptedByAddress] = useState<Record<string, true>>({});
   const [cooldownUntilByAddress, setCooldownUntilByAddress] = useState<Record<string, number>>({});
@@ -38,6 +40,7 @@ export default function RoommateVerify() {
   const cooldownUntil = address ? (cooldownUntilByAddress[address] ?? 0) : 0;
   const remaining = cooldownUntil > now ? Math.ceil((cooldownUntil - now) / 1000) : 0;
   const waiting = remaining > 0;
+  const canSubmit = restored && address !== "" && !busy && !waiting;
   const hasActiveCooldown = Object.values(cooldownUntilByAddress).some((until) => until > now);
 
   useEffect(() => {
@@ -56,6 +59,9 @@ export default function RoommateVerify() {
       setCooldownUntilByAddress(restoredCooldowns);
       setNow(current);
     }
+    // The browser may already have filled the field before hydration.
+    setEmail(emailInput.current?.value ?? "");
+    setRestored(true);
   }, []);
 
   useEffect(() => {
@@ -85,11 +91,20 @@ export default function RoommateVerify() {
     });
   }
 
+  function syncEmail() {
+    const currentEmail = emailInput.current?.value ?? "";
+    if (currentEmail !== email) {
+      setEmail(currentEmail);
+      setError("");
+    }
+    return currentEmail;
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy || waiting) return;
+    if (syncEmail() !== email || !canSubmit) return;
     setError("");
-    if (!/^[^\s@]+@syuin\.ac\.kr$/.test(address)) { setError(text.emailInvalid); document.getElementById("roommate-email")?.focus(); return; }
+    if (!/^[^\s@]+@syuin\.ac\.kr$/.test(address)) { setError(text.emailInvalid); emailInput.current?.focus(); return; }
     setBusy(true);
     try {
       const result = await roommateRequest<{ sent: boolean }>("auth/request-link", { method: "POST", body: JSON.stringify({ email: address, locale }) });
@@ -120,18 +135,20 @@ export default function RoommateVerify() {
   return <Container size="sm" className="py-8"><h1 className="mt-4 text-2xl font-bold">{text.verifyTitle}</h1><p className="mt-2 text-neutral-600">{text.verifyHelp}</p>
     <form onSubmit={handleSubmit} className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
       <label htmlFor="roommate-email" className="text-sm font-medium">{text.email}</label>
-      <input id="roommate-email" type="email" inputMode="email" autoComplete="email" required maxLength={254} readOnly={busy} value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} placeholder="name@syuin.ac.kr" className={inputClass} aria-describedby="roommate-email-help" aria-invalid={error === text.emailInvalid} />
+      <input ref={emailInput} id="roommate-email" type="email" inputMode="email" autoComplete="email" required maxLength={254} readOnly={busy}
+        onChange={syncEmail} onFocus={syncEmail} onBlur={syncEmail}
+        placeholder="name@syuin.ac.kr" className={inputClass} aria-describedby="roommate-email-help" aria-invalid={error === text.emailInvalid} />
       <p id="roommate-email-help" className="mt-2 text-sm text-neutral-500">{text.emailHint}</p>
       <label className="mt-5 flex min-h-11 items-center gap-3">
-        <input type="checkbox" disabled={busy} checked={remember} onChange={(event) => {
+        <input type="checkbox" disabled={!restored || busy} checked={remember} onChange={(event) => {
           setRemember(event.target.checked);
-          updatePendingEmailRemember(address, event.target.checked);
+          updatePendingEmailRemember(syncEmail().trim().toLowerCase(), event.target.checked);
         }} className="h-4 w-4 accent-primary-600" />
         <span className="text-sm font-medium">{text.remember}</span>
       </label>
       <p className="mb-5 text-sm text-neutral-500">{text.rememberHelp}</p>
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
-      <button type="submit" disabled={busy || waiting} className={`${primaryClass} w-full`}>
+      <button type="submit" disabled={!canSubmit} className={`${primaryClass} w-full`}>
         {busy ? text.submitting : waiting ? (remaining <= MAX_COUNTDOWN_SECONDS ? text.resendWait(remaining) : text.resendWaitLater) : sent ? text.resend : text.send}
       </button>
       {sent && (

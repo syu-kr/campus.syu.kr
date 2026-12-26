@@ -1,12 +1,85 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { getRoommateText } from "@/lib/i18n/roommates";
-import { clearPendingEmail, readPendingEmail, savePendingEmail } from "./client";
+import { clearPendingEmail, readPendingEmail, saveEmailCooldown, savePendingEmail } from "./client";
 import RoommateVerify from "./RoommateVerify";
 
 afterEach(() => { clearPendingEmail(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it.each([
+  { locale: "ko", source: "accepted", seconds: 60 },
+  { locale: "en", source: "rate-limited", seconds: 90 },
+] as const)("keeps $source submission disabled from server HTML through cooldown restoration", ({ locale, source, seconds }) => {
+  vi.useFakeTimers();
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  const text = getRoommateText(locale);
+  const email = "student@syuin.ac.kr";
+  if (source === "accepted") savePendingEmail({ email, remember: false, next: "/campus/roommates" });
+  else saveEmailCooldown(email, Date.now() + seconds * 1000);
+  const ui = <LocaleProvider locale={locale}><RoommateVerify /></LocaleProvider>;
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(ui);
+  const input = container.querySelector<HTMLInputElement>("#roommate-email")!;
+  const button = container.querySelector("button[type=submit]")!;
+  expect(input).toHaveValue("");
+  expect(button).toBeDisabled();
+  expect(container.querySelector("[type=checkbox]")).toBeDisabled();
+
+  // The browser may fill this field before React has attached its event listeners.
+  document.body.append(container);
+  input.value = "Student@syuin.ac.kr";
+  const observer = new MutationObserver(() => {});
+  observer.observe(button, { attributes: true, attributeFilter: ["disabled"] });
+  const onRecoverableError = vi.fn();
+  render(ui, { container, hydrate: true, onRecoverableError });
+  expect(observer.takeRecords()).toHaveLength(0);
+  observer.disconnect();
+  expect(onRecoverableError).not.toHaveBeenCalled();
+  expect(input).toHaveValue("Student@syuin.ac.kr");
+  expect(screen.getByRole("button", { name: text.resendWait(seconds) })).toBeDisabled();
+  expect(screen.getByRole("checkbox")).toBeEnabled();
+  fireEvent.submit(input.form!);
+  expect(request).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "another@syuin.ac.kr" } });
+  expect(button).toBeEnabled();
+});
+
+it("does not send to a stale address if autofill changes the field without an input event", () => {
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  saveEmailCooldown("limited@syuin.ac.kr", Date.now() + 90_000);
+  render(<RoommateVerify />);
+  const input = screen.getByRole<HTMLInputElement>("textbox");
+  input.value = "another@syuin.ac.kr";
+  fireEvent.focus(input);
+  expect(screen.getByRole("button")).toBeEnabled();
+  input.value = "limited@syuin.ac.kr";
+  fireEvent.submit(input.form!);
+  expect(request).not.toHaveBeenCalled();
+  expect(screen.getByRole("button")).toBeDisabled();
+  input.value = "another@syuin.ac.kr";
+  fireEvent.blur(input);
+  expect(screen.getByRole("button")).toBeEnabled();
+});
+
+it("allows a new address even when storage is blocked and keeps an empty form disabled", () => {
+  const storage = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+  try {
+    render(<RoommateVerify />);
+    const input = screen.getByRole("textbox");
+    expect(screen.getByRole("button")).toBeDisabled();
+    fireEvent.change(input, { target: { value: "student@syuin.ac.kr" } });
+    expect(screen.getByRole("button")).toBeEnabled();
+    fireEvent.change(input, { target: { value: "" } });
+    expect(screen.getByRole("button")).toBeDisabled();
+  } finally {
+    storage.mockRestore();
+  }
+});
 
 it.each(["ko", "en"] as const)("tracks the accepted address and clears success on a failed resend in %s", async (locale) => {
   vi.useFakeTimers();
