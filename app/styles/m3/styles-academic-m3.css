@@ -228,9 +228,13 @@
   gap:8px;
   margin-top:12px;
 }
-.m3-content[data-site-route="/academic/graduation"]>div>.m3-graduation-source-notice{
-  padding:0 16px;
+.m3-graduation-source-notice{
+  padding-inline:20px;
   margin-bottom:20px;
+  border-radius:16px;
+  border-color:#ead8ba;
+  background:#fff7ea;
+  color:#785122;
 }
 .m3-graduation-source-notice[open]>div{padding-bottom:16px;}
 .m3-content[data-site-route="/academic/graduation"]>div>header{
@@ -240,13 +244,6 @@
   max-width:860px;
   color:var(--academic-muted);
   line-height:1.8;
-}
-.m3-content[data-site-route="/academic/graduation"]>div>.border-amber-200{
-  padding:16px 20px;
-  border-radius:16px;
-  border-color:#ead8ba;
-  background:#fff7ea;
-  color:#785122;
 }
 .m3-content[data-site-route="/academic/graduation"] .rounded-card>h2+p{
   line-height:1.7;
@@ -417,8 +414,8 @@
   .m3-content[data-site-route="/academic/graduation"] aside{
     position:static;
   }
-  .m3-content[data-site-route="/academic/graduation"]>div>.border-amber-200{
-    padding:16px;
+  .m3-graduation-source-notice{
+    padding-inline:16px;
   }
 }
 @media(min-width:900px) and (max-width:1023px){
