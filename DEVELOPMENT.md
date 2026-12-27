@@ -35,6 +35,8 @@ npm run check:curriculum          # 교육과정 데이터 계약 검사
 npm run check:curriculum:sources  # 교육과정 원본 PDF 3개 필수 대조 (별도 실행)
 npm run check:crawl-data          # 일일 JSON과 manifest 계약 dry-run
 npm run test:unit                 # Vitest 단위 테스트
+npm run test:notice-recovery:integration # 공지 복구 Firestore·Storage 통합 테스트
+npm run test:shuttle:benchmark     # 셔틀 저장 트랜잭션의 모의 읽기·쓰기 측정
 npm run build                     # 프로덕션 빌드
 npm run check                     # 아래에 설명한 전체 로컬 검사
 npm run generate:announcement-ai  # 공지 AI 요약 메타데이터 생성
@@ -55,6 +57,13 @@ npm run notification-lock -- <dedupeKey> # 알림 dedupe lock 조회/복구
 교육과정 원본을 대조할 때는 [Google Drive 경로 설정 방법](./data-source/curriculum/README.md#원본-pdf-검증)에 따라 `npm run check:curriculum:sources`를 별도로 실행합니다. 전체 검사와 CI에서는 기본 경로에 없는 원본의 해시 검사를 건너뜁니다.
 
 Windows 로컬에서는 Git Bash와 ESLint를 함께 실행할 때 발생하는 시간 초과를 줄이기 위해 Vitest 단위 테스트의 동시 작업 수를 가용 논리 프로세서 수의 절반으로 제한합니다(최소 1개, 최대 4개). CI와 별도 통합 테스트에는 이 제한을 적용하지 않습니다.
+
+### 공지 복구와 셔틀 저장량 별도 검사
+
+기본 `npm run check`에서는 공지 복구 7건과 셔틀 벤치마크 1건을 건너뛴다. 관련 파일을 변경한 PR에서는 [별도 워크플로](./.github/workflows/recovery-shuttle-tests.yml)가 두 명령을 실행한다. Actions에서 수동 실행도 가능하다. 각 명령은 대상 테스트가 생략되면 실패하며 결과를 `output/tests/`에 남긴다.
+
+- `npm run test:notice-recovery:integration`은 Java 21 이상이 필요하다. 첫 실행 시 npm 실행 캐시에 Firebase CLI 15.30.2를 받고 필요한 에뮬레이터를 내려받는다. `demo-syu-notice-recovery` 전용 Firestore와 Storage를 시작해 검사한 뒤 종료한다. 로컬 포트 8351, 9151, 9195, 4515, 4516은 비워 둔다. 운영 프로젝트와 서비스 계정은 전달하지 않으며 학교 수집과 푸시 발송은 모의 처리한다. 이 명령에만 테스트와 준비·정리 단계별 40초 제한을 적용한다. 복구 CLI를 다섯 번 실행하는 테스트에는 자식 프로세스당 최대 60초를 추가로 허용한다.
+- `npm run test:shuttle:benchmark`는 가상 차량을 10시간 동안 7.5초 간격으로 관측하고 60초 간격으로 저장하는 상황을 모의 실행한다. 결과는 `output/shuttle-cost.json`에 기록하며 `SHUTTLE_BENCHMARK_OUTPUT`으로 경로를 바꿀 수 있다. `reads`는 저장 트랜잭션이 재시도하거나 실패할 때도 시도마다 수행하는 시간표 버전 조회(`revisionReads`)를 포함한다. 저장 함수 밖의 조회와 실제 Firebase 청구량은 측정 범위에서 제외한다.
 
 ## 프로젝트 구조
 

@@ -206,11 +206,12 @@ describe.runIf(process.env.SYU_NOTICE_RECOVERY_EMULATORS === "1")("notice recove
           fs.writeFileSync('public/data/${academic}', JSON.stringify(${JSON.stringify(payload)}));
         }
       `);
+      // Type-check imported files without eagerly loading the whole app in each of the five CLI processes.
       const invoke = (args: string[], fail = false) => execFileAsync(process.execPath, [
-        "node_modules/ts-node/dist/bin.js", "--files", "--project", "tsconfig.json", "--require", bootstrap,
+        "node_modules/ts-node/dist/bin.js", "--project", "tsconfig.json", "--require", bootstrap,
         "scripts/recover-notice-sources.ts", ...args,
       ], {
-        encoding: "utf8", timeout: 35_000,
+        encoding: "utf8", timeout: 60_000,
         env: { ...process.env, PUBLIC_DATA_BACKEND: "firebase", TS_NODE_SCOPE: "true", TS_NODE_SCOPE_DIR: process.cwd(),
           SYU_FAIL_COMMAND_FIXTURE: fail ? "1" : "0" },
       });
@@ -248,7 +249,7 @@ describe.runIf(process.env.SYU_NOTICE_RECOVERY_EMULATORS === "1")("notice recove
     } finally {
       await rm(scratch, { recursive: true, force: true });
     }
-  }, 150_000);
+  }, 5 * 60_000 + 40_000);
 
   it("hands the recovered Firebase version to shadow and prepares exactly one simulated dispatch", async () => {
     const seeded = await seed("prototype-push-handoff");
