@@ -46,6 +46,8 @@
 .shuttle-service-clock { display:flex; width:40px; height:40px; align-items:center; justify-content:center; border-radius:var(--shape-full); background:var(--sys-surface-lowest); color:var(--sys-primary); }
 .shuttle-service-next-time { display:block; font-size:32px; line-height:1.25; font-weight:700; color:var(--sys-primary); }
 .shuttle-service-disclosure > summary { min-height:56px; }
+.shuttle-field-recording .m3-select-trigger { flex-grow:1; }
+.shuttle-field-recording .m3-select-trigger [data-slot="select-value"] { white-space:normal; overflow-wrap:anywhere; }
 .shuttle-preview .shuttle-service-disclosure .shuttle-timetable { border:0; border-radius:0; box-shadow:none; }
 .shuttle-timetable-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; padding:0; list-style:none; font-variant-numeric:tabular-nums; }
 .shuttle-timetable-grid li { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:56px; padding:8px 4px; border:1px solid var(--sys-outline-variant); border-radius:var(--shape-control); background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:14px; font-weight:600; scroll-margin-top:180px; }
