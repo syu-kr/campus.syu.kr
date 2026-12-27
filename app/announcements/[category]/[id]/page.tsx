@@ -6,6 +6,7 @@ import { cache, Suspense } from "react";
 
 import { AnnouncementSourceUnavailable } from "@/lib/server/announcement-unavailable";
 import { Card } from "@/app/components/Card";
+import { buttonStyles } from "@/app/components/Button";
 import { Container } from "@/app/components/Container";
 import { AnnouncementDetailSkeleton } from "@/app/components/PageLoadingSkeletons";
 import { StructuredDataScript } from "@/app/components/StructuredDataScript";
@@ -173,7 +174,7 @@ async function AnnouncementDetailContent({ announcement }: { announcement: Annou
         <Link
           href={localizePath(isUisp ? "/academic/uisp-notices" : "/announcements", locale)}
           prefetch={false}
-          className="inline-flex items-center gap-2 font-medium text-primary-600 transition-colors hover:text-primary-700"
+          className={buttonStyles("ghost")}
         >
           <span aria-hidden="true">←</span>
           {text.backToList}

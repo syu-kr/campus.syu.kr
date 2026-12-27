@@ -20,7 +20,7 @@ import {
   startEmailCooldown,
   updatePendingEmailRemember,
 } from "./client";
-import { inputClass, primaryClass } from "./RoommateShared";
+import { inputClass, primaryClass, secondaryClass } from "./RoommateShared";
 
 const MAX_COUNTDOWN_SECONDS = 120;
 
@@ -165,10 +165,10 @@ export default function RoommateVerify() {
       )}
     </form>
     <div className="mt-5 space-y-3 text-sm text-neutral-600"><p>{text.mailPrivacy}</p><a href="https://www.syu.ac.kr/blog/2026%ED%95%99%EB%85%84%EB%8F%84-%EC%8B%A0-%ED%8E%B8%EC%9E%85%EC%83%9D-%EC%A0%95%EB%B3%B4%EC%84%9C%EB%B9%84%EC%8A%A4-%EC%9D%B4%EC%9A%A9-%EC%95%88%EB%82%B4/" target="_blank" rel="noopener noreferrer" className="inline-block text-primary-700 underline">{text.mailGuide}</a><p>{text.scopeHint}</p><p>{text.termsHint}</p>
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link href={localizePath("/terms", locale)} className="text-primary-700 underline">{footer.terms}</Link>
         <Link href={localizePath("/privacy", locale)} className="text-primary-700 underline">{footer.privacy}</Link>
-        <Link href={localizePath("/campus", locale)} onClick={clearPendingEmail} className="text-sm text-neutral-600 hover:underline">{text.cancel}</Link>
+        <Link href={localizePath("/campus", locale)} onClick={clearPendingEmail} className={secondaryClass}>{text.cancel}</Link>
       </div>
     </div>
   </Container>;

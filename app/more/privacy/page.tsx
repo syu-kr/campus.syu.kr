@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
+import { Button } from "@/app/components/Button";
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { Icon } from "@/app/components/Icon";
@@ -19,6 +20,7 @@ import {
   getNotificationPreference,
   getPendingPushUnsubscription,
   retryPushUnsubscription,
+  setNotificationPreference,
   type PushNotificationStatus,
 } from "@/lib/push-notifications";
 import { getPushErrorMessage } from "@/lib/push-notification-messages";
@@ -35,6 +37,7 @@ export default function NotificationPrivacyPage() {
   const [isReady, setIsReady] = useState(false);
   const [permission, setPermission] = useState<PermissionState>("unsupported");
   const [hasToken, setHasToken] = useState(false);
+  const [canDismiss, setCanDismiss] = useState(false);
   const [pendingCleanup, setPendingCleanup] = useState<ReturnType<typeof getPendingPushUnsubscription>>();
   const [isProcessing, setIsProcessing] = useState(false);
   const [message, setMessage] = useState("");
@@ -56,7 +59,10 @@ export default function NotificationPrivacyPage() {
         ? (Notification.permission as PermissionState)
         : "unsupported",
     );
-    setHasToken(getNotificationPreference() !== "disabled" && Boolean(localStorage.getItem(FCM_TOKEN_KEY)));
+    const preference = getNotificationPreference();
+    const registered = preference !== "disabled" && Boolean(localStorage.getItem(FCM_TOKEN_KEY));
+    setHasToken(registered);
+    setCanDismiss(!registered && !preference && "serviceWorker" in navigator);
     setPendingCleanup(getPendingPushUnsubscription());
   }, []);
 
@@ -90,6 +96,16 @@ export default function NotificationPrivacyPage() {
     } finally {
       refreshStatus();
       setIsProcessing(false);
+    }
+  };
+
+  const handleDismiss = () => {
+    try {
+      setNotificationPreference("disabled");
+      setMessage("");
+      refreshStatus();
+    } catch {
+      setMessage(text.disableError);
     }
   };
 
@@ -174,40 +190,41 @@ export default function NotificationPrivacyPage() {
               )}
 
               {isReady && (permission !== "unsupported" || hasToken || pendingCleanup?.canRetry) && (
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap">
                   {!hasToken && permission !== "unsupported" && (
-                    <button
-                      type="button"
+                    <Button
                       onClick={handleEnable}
                       disabled={
                         isProcessing || retryAt !== null || permission === "denied"
                       }
-                      className="ui-button ui-button-primary rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isProcessing ? text.enableProcessing : text.enableAction}
-                    </button>
+                    </Button>
+                  )}
+                  {canDismiss && permission !== "denied" && permission !== "unsupported" && (
+                    <Button variant="secondary" onClick={handleDismiss} disabled={isProcessing}>
+                      {dictionary.notificationPrompt.dismiss}
+                    </Button>
                   )}
                   {hasToken && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
                       onClick={() => handleDisable()}
                       disabled={isProcessing}
-                      className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isProcessing
                         ? text.disableProcessing
                         : text.disableAction}
-                    </button>
+                    </Button>
                   )}
                   {pendingCleanup?.canRetry && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
                       onClick={() => handleDisable(true)}
                       disabled={isProcessing || cleanupRetryAt !== undefined}
-                      className="ui-button rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-900 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {text.retryCleanup}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}

@@ -664,7 +664,7 @@ export default async function PrivacyPage() {
               따라 이 방침을 공개하며 다음의 목적을 위하여 개인정보를
               처리합니다.
             </p>
-            <div className="p-3 bg-gray-50 rounded border border-gray-200">
+            <div>
               <h3 className="font-semibold text-sm mb-2">처리 목적</h3>
               <ul className="list-disc list-inside space-y-1 text-sm text-neutral-600 ml-1">
                 <li>서비스 제공 및 운영</li>
@@ -787,7 +787,7 @@ export default async function PrivacyPage() {
               </div>
             </div>
             <RoommateRetention />
-            <div className="mt-4 p-3 bg-neutral-50 border border-neutral-200 rounded">
+            <div className="mt-4">
               <h3 className="font-semibold text-sm mb-2">파기 절차 및 방법</h3>
               <ul className="list-disc list-inside space-y-1 text-sm text-neutral-600 ml-1">
                 <li>
@@ -1140,7 +1140,7 @@ export default async function PrivacyPage() {
                 페이지에만 적용됩니다. 기존 쿠키와 이미 수집한 데이터는 각각의
                 보존 설정에 따릅니다.
               </p>
-              <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded border border-gray-200">
+              <div className="space-y-2 text-sm mb-4">
                 <p>
                   <span className="font-semibold">목적:</span>
                   <span className="text-neutral-600">
@@ -1202,7 +1202,7 @@ export default async function PrivacyPage() {
                 Analytics 4를 사용합니다. 룸메이트 게시판과 인증 페이지는
                 페이지 추적 대상에서 제외합니다.
               </p>
-              <div className="p-3 bg-gray-50 rounded border border-gray-200 mb-2">
+              <div className="mb-2">
                 <p className="text-sm">
                   <span className="font-semibold">수집 정보:</span>
                   <span className="text-neutral-600">
@@ -1245,7 +1245,7 @@ export default async function PrivacyPage() {
                 본 서비스는 검색 최적화를 위해 Google Search Console을
                 사용합니다.
               </p>
-              <div className="p-3 bg-gray-50 rounded border border-gray-200">
+              <div>
                 <p className="text-sm">
                   <span className="font-semibold">수집 정보:</span>
                   <span className="text-neutral-600">
@@ -1272,7 +1272,7 @@ export default async function PrivacyPage() {
                 소유 확인은 Firebase Authentication으로 처리하며, 항목과 보유기간,
                 처리 위치는 제2조부터 제4조에 따릅니다.
               </p>
-              <div className="p-3 bg-gray-50 rounded border border-gray-200">
+              <div>
                 <p className="text-sm">
                   <span className="font-semibold">처리 정보:</span>
                   <span className="text-neutral-600">
@@ -1303,7 +1303,7 @@ export default async function PrivacyPage() {
                 메모는 제보자가 입력한 내용이며 운영자의 내부 메모가 아닙니다.
                 별도 연락처 입력란은 이 분류 입력에 포함하지 않습니다.
               </p>
-              <div className="p-3 bg-gray-50 rounded border border-gray-200">
+              <div>
                 <p className="text-sm">
                   <span className="font-semibold">처리 정보:</span>
                   <span className="text-neutral-600">

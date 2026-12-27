@@ -3,6 +3,7 @@ import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 
 import Link from "next/link";
 import { Badge } from "@/app/components/Badge";
+import { buttonStyles } from "@/app/components/Button";
 import { Icon } from "@/app/components/Icon";
 import {
   HomeNoticeCard,
@@ -70,13 +71,13 @@ export function HomeNoticesSection({
 
   return (
     <div className="border-b border-neutral-200 pb-4 sm:pb-6">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
         <h2 className="text-lg font-semibold text-neutral-900">
           {dictionary.home.notices.title}
         </h2>
         <Link
           href={localizePath(getNoticeListPath(selectedCategory), locale)}
-          className="text-xs text-primary-600 hover:text-primary-700"
+          className={buttonStyles("ghost", "-mr-2 px-2")}
         >
           {getNoticeListLabel(selectedCategory, dictionary)} →
         </Link>

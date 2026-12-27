@@ -11,7 +11,7 @@ import { getRoommateText } from "@/lib/i18n/roommates";
 import { clearRoommateAuth, getRoommateAuth } from "@/lib/firebaseRoommates";
 import { protectRoommateLinkPrivacy } from "@/lib/roommate-link-privacy";
 import { ROOMMATE_CHANNEL, ROOMMATE_QUERY_KEY, RoommateApiError, clearPendingEmail, readPendingEmail, roommateRequest, safeRoommatePath } from "./client";
-import { inputClass, primaryClass } from "./RoommateShared";
+import { inputClass, primaryClass, secondaryClass } from "./RoommateShared";
 
 export default function RoommateFinish() {
   const locale = useLocale(); const text = getRoommateText(locale); const queryClient = useQueryClient();
@@ -100,5 +100,5 @@ export default function RoommateFinish() {
     {stage === "email" && <form onSubmit={submit}><p className="mb-4 text-neutral-600">{text.finishHelp}</p><label htmlFor="roommate-finish-email">{text.email}</label><input id="roommate-finish-email" required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} pattern="[^\s@]+@syuin\.ac\.kr" className={inputClass} /><label className="my-4 flex min-h-11 items-center gap-2"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />{text.remember}</label><p className="mb-4 text-sm text-neutral-500">{text.rememberHelp}</p><button className={primaryClass}>{text.finish}</button></form>}
     {stage === "retry" && <div role="alert"><p>{text.sessionRetry}</p><button type="button" onClick={() => void complete(email, remember)} className={`${primaryClass} mt-4`}>{text.retrySession}</button></div>}
     {(stage === "invalid" || stage === "expired") && <div role="alert"><p>{stage === "expired" ? text.retryExpired : text.invalidLink}</p><Link onClick={cancel} href={localizePath("/campus/roommates/verify", locale)} className={`${primaryClass} mt-4`}>{text.freshLink}</Link></div>}
-  </div><Link onClick={cancel} href={localizePath("/campus", locale)} className="mt-5 inline-block text-sm text-neutral-600 underline">{text.cancel}</Link></Container>;
+  </div><Link onClick={cancel} href={localizePath("/campus", locale)} className={`${secondaryClass} mt-5`}>{text.cancel}</Link></Container>;
 }

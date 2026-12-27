@@ -57,8 +57,11 @@ describe("roommate email link completion", () => {
     expect(mocks.signIn).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("학교 이메일"), { target: { value: "student@syuin.ac.kr" } });
     expect(window.location.href).not.toContain("student");
-    screen.getByRole("link", { name: "취소" }).addEventListener("click", (event) => event.preventDefault());
-    fireEvent.click(screen.getByRole("link", { name: "취소" })); expect(mocks.clearAuth).toHaveBeenCalled();
+    const cancel = screen.getByRole("link", { name: "취소" });
+    expect(cancel).toHaveClass("ui-button-secondary");
+    expect(cancel).toHaveAttribute("href", "/campus");
+    cancel.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(cancel); expect(mocks.clearAuth).toHaveBeenCalled();
   });
   it("does not issue a server session if the user cancels while Firebase is completing", async () => {
     let resolve!: () => void; mocks.signIn.mockImplementationOnce(() => new Promise<void>((done) => { resolve = done; }));

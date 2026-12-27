@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { usePathname } from "next/navigation";
 
 import { LocaleProvider } from "./LocaleProvider";
 import { NotificationPermissionPrompt } from "./NotificationPermissionPrompt";
@@ -13,7 +14,7 @@ import {
 // Load the real modal before the footer interaction tests start.
 import "./ContactModal";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ usePathname: vi.fn(() => "/") }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 vi.mock("@/lib/push-notifications", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/push-notifications")>()),
@@ -32,6 +33,7 @@ function renderPrompt(locale: Locale = "ko") {
 
 describe("NotificationPermissionPrompt", () => {
   beforeEach(() => {
+    vi.mocked(usePathname).mockReturnValue("/");
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-04T12:00:00Z"));
     vi.mocked(enablePushNotifications).mockReset();
@@ -56,6 +58,19 @@ describe("NotificationPermissionPrompt", () => {
     fireEvent.scroll(window);
     expect(screen.getByRole("heading")).toBeInTheDocument();
   });
+
+  it.each(["/more/privacy", "/en/more/privacy", "/campus/roommates", "/en/campus/roommates/me"])(
+    "removes an open prompt on %s and ignores subsequent scrolling",
+    (path) => {
+      const view = renderPrompt();
+      fireEvent.scroll(window);
+      expect(screen.getByRole("heading")).toBeInTheDocument();
+      vi.mocked(usePathname).mockReturnValue(path);
+      view.rerender(<LocaleProvider locale="ko"><NotificationPermissionPrompt /></LocaleProvider>);
+      fireEvent.scroll(window);
+      expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    },
+  );
 
   it("keeps the page usable when browser storage is denied", () => {
     const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("Denied", "SecurityError"); });

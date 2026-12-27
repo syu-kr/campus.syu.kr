@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { stripLocalePrefix } from "@/lib/i18n/routing";
 import {
   FCM_TOKEN_KEY,
   PushSubscriptionError,
@@ -14,9 +15,15 @@ import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Button } from "./Button";
 
 export function NotificationPermissionPrompt() {
+  const path = stripLocalePrefix(usePathname());
+  if (path === "/more/privacy" || /^\/campus\/roommates(?:\/|$)/.test(path)) return null;
+
+  return <NotificationPromptContent />;
+}
+
+function NotificationPromptContent() {
   const dictionary = useDictionary();
   const locale = useLocale();
-  const isRoommatePage = /^\/(?:en\/)?campus\/roommates(?:\/|$)/.test(usePathname());
   const [isVisible, setIsVisible] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [message, setMessage] = useState("");
@@ -32,7 +39,6 @@ export function NotificationPermissionPrompt() {
   }, [retryAt]);
 
   useEffect(() => {
-    if (isRoommatePage) return;
     const permission = "Notification" in window ? Notification.permission : null;
     let hasStoredToken = false;
     try { hasStoredToken = !!localStorage.getItem(FCM_TOKEN_KEY); }
@@ -67,7 +73,7 @@ export function NotificationPermissionPrompt() {
       window.removeEventListener("keyup", showPrompt);
       window.removeEventListener("scroll", showPrompt);
     };
-  }, [isRoommatePage]);
+  }, []);
 
   const handleEnable = async () => {
     setIsProcessing(true);
@@ -110,7 +116,7 @@ export function NotificationPermissionPrompt() {
     setIsVisible(false);
   };
 
-  if (!isVisible || isRoommatePage) return null;
+  if (!isVisible) return null;
 
   return (
     <section

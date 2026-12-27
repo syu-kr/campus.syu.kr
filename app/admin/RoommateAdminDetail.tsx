@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/app/components/Button";
 import { Modal } from "@/app/components/Modal";
 import { getRoommateText } from "@/lib/i18n/roommates";
 import type { AdminPostAction, AdminRoommatePost, AdminRoommateReport, AdminReportStatus } from "@/lib/server/roommate-admin";
@@ -37,8 +38,9 @@ export function RoommateReportDetail({ item, busy, onSave, onOpenPost }: { item:
 
 export function RoommatePostDetail({ item, busy, onAction }: { item: AdminRoommatePost; busy: boolean; onAction: (action: AdminPostAction, reason: string) => Promise<void> }) {
   const [reason, setReason] = useState("");
-  const [action, setAction] = useState<AdminPostAction | null>(null);
-  const actionLabels = { hide: "글 숨김 · 작성 30일 보류", restore: "숨김 글 복구", delete: "글 삭제", release_hold: "보류 해제", extend_hold: "작성 보류 30일 연장" };
+  const [action, setAction] = useState<"hide" | "restore" | "delete" | null>(null);
+  const actionLabels = { hide: "글 숨김 · 작성 30일 보류", restore: "숨김 글 복구", delete: "글 삭제" };
+  const confirmLabels = { hide: "글 숨김", restore: "글 복구", delete: "글 삭제" };
   return (
     <section className="rounded-lg border border-neutral-200 bg-white p-4 sm:p-5" aria-label="룸메이트 글 상세">
       <h3 className="font-bold">{text.dorms[item.dorm]} {item.roomSize}인실 · {item.nickname}</h3>
@@ -54,7 +56,15 @@ export function RoommatePostDetail({ item, busy, onAction }: { item: AdminRoomma
       <p className="mt-3 text-xs text-neutral-600">복구는 마감 전 숨김 글에만 가능하며 다른 활성 글이 없어야 합니다. 글 복구는 작성 보류를 해제하지 않습니다. 완료·삭제 글은 복구할 수 없습니다.</p>
       <Modal isOpen={Boolean(action)} title={action ? `${actionLabels[action]} 조치를 진행할까요?` : "조치 확인"} onClose={() => { if (!busy) setAction(null); }} size="sm">
         <p className="text-sm text-neutral-700">{action === "delete" ? "연락과 열람을 차단하고 이 글은 복구할 수 없습니다." : action === "hide" ? "글을 숨기고 작성자를 기본 30일 보류합니다. 기존 보류를 단축하지 않습니다." : "글만 복구합니다. 작성 보류는 별도 해제해야 합니다."}</p>
-        <div className="mt-5 flex justify-end gap-2"><button type="button" className={buttonClass} disabled={busy} onClick={() => setAction(null)}>취소</button><button type="button" className={buttonClass} disabled={busy} onClick={() => { if (action) void onAction(action, reason).then(() => setAction(null)); }}>조치 확인</button></div>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={busy} onClick={() => setAction(null)}>취소</Button>
+          {action && (
+            <Button variant={action === "delete" ? "danger" : "primary"} disabled={busy}
+              onClick={() => void onAction(action, reason).then(() => setAction(null))}>
+              {confirmLabels[action]}
+            </Button>
+          )}
+        </div>
       </Modal>
     </section>
   );

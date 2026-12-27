@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { User } from "firebase/auth";
 import { afterEach, expect, it, vi } from "vitest";
 import { RoommateAdmin } from "./RoommateAdmin";
@@ -33,6 +33,52 @@ it("reviews report evidence and saves a versioned report change without mutating
 
 const privateReport = { id: "private-report", postId: "private-post", reason: "spam", description: "비공개 신고 내용", evidence: { postId: "private-post", nickname: "비공개 작성자", description: "비공개 근거", openChatUrl: "https://open.kakao.com/o/fixture", dorm: "eden", roomSize: 3, version: 1 }, status: "pending", version: 1, memo: "", createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z" };
 const emptyPosts = { items: [], holds: [], nextCursor: null, holdsNextCursor: null, recruitingCount: 0, mailRequests: { dateUtc: "2026-10-04", count: 0, partial: false } };
+
+it("keeps counts read-only, preserves partial totals and switches the selected management view", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => Response.json(input.startsWith("/api/admin/roommate-reports")
+    ? { items: [], pendingCount: 3, nextCursor: null }
+    : { ...emptyPosts, mailRequests: { ...emptyPosts.mailRequests, count: 12, partial: true } })));
+  render(<RoommateAdmin user={{ uid: "admin", getIdToken: async () => "fixture-token" } as User} />);
+  await screen.findByText("12+");
+  expect(screen.getAllByRole("definition").map(dd => dd.textContent)).toEqual(["3", "0", "12+"]);
+  expect(screen.getByText(/UTC 기준/)).toBeVisible();
+  const group = within(screen.getByRole("group", { name: "룸메이트 관리 항목" }));
+  for (const name of ["신고", "모집글", "작성 보류"]) {
+    fireEvent.click(group.getByRole("button", { name }));
+    expect(group.getByRole("button", { pressed: true })).toHaveTextContent(name);
+  }
+});
+
+it.each([
+  ["recruiting", "글 삭제", "글 삭제", "danger"],
+  ["recruiting", "글 숨김 · 작성 30일 보류", "글 숨김", "primary"],
+  ["hidden", "숨김 글 복구", "글 복구", "primary"],
+])("names the final action for a %s post when opening %s", async (status, trigger, confirm, variant) => {
+  const post = { id: "test-post", status, nickname: "작성자", dorm: "eden", roomSize: 2, roommatesNeeded: 1, habits: {},
+    createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z", version: 1 };
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") return Response.json({ success: true });
+    return Response.json(input.startsWith("/api/admin/roommate-reports")
+      ? { items: [], pendingCount: 0, nextCursor: null }
+      : { ...emptyPosts, items: [post] });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<RoommateAdmin user={{ uid: "admin", getIdToken: async () => "fixture-token" } as User} />);
+  fireEvent.click(screen.getByRole("button", { name: "모집글" }));
+  fireEvent.click(await screen.findByRole("button", { name: /작성자/ }));
+  fireEvent.change(screen.getByLabelText(/조치 사유/), { target: { value: "확인 사유" } });
+  fireEvent.click(screen.getByRole("button", { name: trigger }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const action = dialog.getByRole("button", { name: confirm });
+  expect(action).toHaveClass(`ui-button-${variant}`);
+  expect(action).not.toHaveFocus();
+  if (variant === "danger") expect(dialog.getByText(/복구할 수 없습니다/)).toBeVisible();
+  const cancel = dialog.getByRole("button", { name: "취소" });
+  expect(cancel).toHaveClass("ui-button-secondary");
+  fireEvent.click(cancel);
+  expect(screen.getByLabelText(/조치 사유/)).toHaveValue("확인 사유");
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+});
 
 it.each(["refresh", "mutation"])("clears private roommate data when permission is revoked during %s", async mode => {
   let denied = false;
