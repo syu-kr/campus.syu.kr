@@ -17,6 +17,7 @@ import { PaginationControls } from "@/app/components/PaginationControls";
 import { Fragment, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPhoneNumbers } from "@/lib/api";
+import { countLabel } from "@/lib/i18n/academic-count";
 import { getPhoneDisplayText, matchesPhoneQuery } from "@/lib/phone";
 import { usePagination } from "@/lib/use-pagination";
 import { useUrlSearch } from "@/lib/use-url-search";
@@ -94,9 +95,7 @@ export default function PhonePageClient({
           title={dictionary.home.dashboard.loadFailedTitle}
           message={dictionary.home.dashboard.loadFailedMessage}
           action={
-            <Button
-              onClick={() => refetch()}
-            >
+            <Button variant="secondary" onClick={() => refetch()}>
               {dictionary.home.dashboard.retry}
             </Button>
           }
@@ -105,9 +104,10 @@ export default function PhonePageClient({
 
       {!isLoading && (!isError || Boolean(phoneData?.length)) && (
         <div className="mb-4 text-sm text-neutral-600">
-          {formatPhoneCount(filteredDirectory.length, text.itemsFoundSuffix, locale)}
+          {filteredDirectory.length.toLocaleString(numberLocale)}
+          {countLabel(filteredDirectory.length, dictionary.search.foundItems)}
           {searchQuery && ` (${text.searchQuery}: "${searchQuery}")`}
-          {filteredDirectory.length > 0 && (
+          {filteredDirectory.length > 1 && (
             <span className="ml-2">
               - {((currentPage - 1) * ITEMS_PER_PAGE + 1).toLocaleString(numberLocale)} ~{" "}
               {Math.min(
@@ -128,7 +128,7 @@ export default function PhonePageClient({
             <div className="py-8 text-center text-neutral-500">
               {text.empty}
               <a
-                className="mx-auto mt-2 block w-fit text-primary-700 underline underline-offset-4"
+                className="mx-auto mt-2 flex min-h-12 w-fit items-center text-primary-700 underline underline-offset-4"
                 href="https://www.syu.ac.kr/about-sahmyook/college-guide/phone-number/"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -172,26 +172,13 @@ export default function PhonePageClient({
       </div>
 
       {!isLoading && filteredDirectory.length > ITEMS_PER_PAGE && (
-        <div className="flex flex-col items-center gap-4">
-          <PaginationControls
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={setCurrentPage}
-            pageRange={5}
-          />
-
-          <p className="text-sm text-neutral-600">
-            {currentPage.toLocaleString(numberLocale)} /{" "}
-            {totalPages.toLocaleString(numberLocale)} {text.page}
-          </p>
-        </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          pageRange={5}
+        />
       )}
     </Container>
   );
-}
-
-function formatPhoneCount(value: number, suffix: string, locale: "ko" | "en") {
-  const formattedValue = value.toLocaleString(locale === "ko" ? "ko-KR" : "en-US");
-
-  return locale === "ko" ? `${formattedValue}${suffix}` : `${formattedValue} ${suffix}`;
 }

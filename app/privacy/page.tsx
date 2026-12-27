@@ -570,15 +570,10 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
 
         <Card as="section" id="privacy-article-9" hover={false} className="scroll-mt-24">
           <h2 className="mb-4 text-xl font-bold text-neutral-900">9. Privacy Contact</h2>
-          <div className="space-y-3 text-neutral-700">
-            <div className="p-3 bg-gray-50 rounded border border-gray-200">
-              <p className="font-semibold text-sm mb-2">Privacy Contact</p>
-              <p className="text-sm text-neutral-600">Service name: SYU CAMPUS</p>
-              <p className="text-sm text-neutral-600">Operator and privacy officer: Sanghyeok Seo (individual)</p>
-              <p className="text-sm text-neutral-600">
-                Email: singhic@outlook.kr
-              </p>
-            </div>
+          <div className="space-y-2 text-sm text-neutral-600">
+            <p><strong>Service name:</strong> SYU CAMPUS</p>
+            <p><strong>Operator and privacy officer:</strong> Sanghyeok Seo (individual)</p>
+            <p><strong>Email:</strong> singhic@outlook.kr</p>
           </div>
         </Card>
 
@@ -604,7 +599,7 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
               and consent is obtained separately where required by law.
             </p>
             <PrivacyRevisionHistory locale="en" />
-            <div className="p-3 bg-neutral-50 border border-neutral-200 rounded">
+            <div className="border-t border-neutral-200 pt-3">
               <p className="text-xs text-neutral-600">
                 <strong>Effective date</strong>: March 23, 2026
                 <br />
@@ -1336,13 +1331,10 @@ export default async function PrivacyPage() {
               관련 문의, 불만처리, 피해구제 등에 관한 사항을 문의하실 수
               있습니다.
             </p>
-            <div className="p-3 bg-gray-50 rounded border border-gray-200">
-              <h3 className="font-semibold text-sm mb-2">개인정보 보호책임자</h3>
-              <p className="text-sm text-neutral-600">서비스명: SYU CAMPUS</p>
-              <p className="text-sm text-neutral-600">운영자 및 개인정보 보호책임자: 서상혁(개인)</p>
-              <p className="text-sm text-neutral-600">
-                연락처: singhic@outlook.kr
-              </p>
+            <div className="space-y-2 text-sm text-neutral-600">
+              <p><strong>서비스명:</strong> SYU CAMPUS</p>
+              <p><strong>운영자 및 개인정보 보호책임자:</strong> 서상혁(개인)</p>
+              <p><strong>연락처:</strong> singhic@outlook.kr</p>
             </div>
             <p className="text-sm text-neutral-600">
               페이지 하단의 ‘사이트 문의하기’ 버튼을 누르거나 위 이메일로
@@ -1405,7 +1397,7 @@ export default async function PrivacyPage() {
               통해 알려드립니다.
             </p>
             <PrivacyRevisionHistory locale={locale} />
-            <div className="p-3 bg-neutral-50 border border-neutral-200 rounded mt-3">
+            <div className="border-t border-neutral-200 pt-3">
               <p className="text-xs text-neutral-600">
                 <strong>시행일</strong>: 2026년 3월 23일
                 <br />

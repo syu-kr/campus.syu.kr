@@ -1,7 +1,7 @@
 "use client";
 import { AcademicTimetablePresentation, AcademicTimetableCell, publicCourseFields } from "@/app/features/academic/AcademicTimetablePresentation";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync, preload } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -2280,18 +2280,26 @@ function SelectedCoursesPanel({
   onRemove: (course: LectureTimetableCourse) => void;
 }) {
   const text = useDictionary().pages.timetable;
+  const headingId = useId();
+  const courseCounts = (credits: number, count: number) => (
+    <dd className="ms-auto text-right font-bold tabular-nums text-neutral-900">
+      <span className="whitespace-nowrap">{formatCredits(credits, text)} /</span>{" "}
+      <span className="whitespace-nowrap">{formatCount(count, text.coursesUnit)}</span>
+    </dd>
+  );
 
   return (
     <Card hover={false} className="min-w-0 border border-neutral-200">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-neutral-900">
+        <h2 id={headingId} className="text-lg font-bold text-neutral-900">
           {text.selectedCourses}
         </h2>
         {selectedCourses.length > 0 && (
           <button
             type="button"
             onClick={onClear}
-            className={buttonStyles("secondary")}
+            aria-describedby={headingId}
+            className={buttonStyles("danger", "shrink-0")}
           >
             {text.clearAll}
           </button>
@@ -2299,33 +2307,23 @@ function SelectedCoursesPanel({
       </div>
 
       {selectedCourses.length === 0 ? (
-        <StateCard type="info" message={text.selectedEmpty} />
+        <p className="text-sm text-neutral-600">{text.selectedEmpty}</p>
       ) : (
         <div className="space-y-4">
-          <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
-            <p className="text-sm font-bold text-neutral-900">
-              {text.totalSummaryPrefix} {formatCredits(totalCredits, text)} /{" "}
-              {formatCount(selectedCourses.length, text.coursesUnit)}
-            </p>
-            <div className="mt-3 grid gap-2 sm:max-[1024px]:grid-cols-2">
-              {completionStats.map((stat) => (
-                <div
-                  key={stat.id}
-                  className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-sm"
-                >
-                  <span className="font-semibold text-neutral-700">
-                    {getCompletionGroupLabel(stat.id, text)}
-                  </span>
-                  <span className="font-bold text-neutral-900">
-                    {formatCredits(stat.credits, text)} /{" "}
-                    {formatCount(stat.count, text.coursesUnit)}
-                  </span>
-                </div>
-              ))}
+          <dl className="space-y-2 text-sm">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <dt className="font-bold text-neutral-900">{text.totalSummaryPrefix}</dt>
+              {courseCounts(totalCredits, selectedCourses.length)}
             </div>
-          </div>
+            {completionStats.map((stat) => (
+              <div key={stat.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <dt className="font-semibold text-neutral-700">{getCompletionGroupLabel(stat.id, text)}</dt>
+                {courseCounts(stat.credits, stat.count)}
+              </div>
+            ))}
+          </dl>
 
-          <div className="space-y-3">
+          <ul className="divide-y divide-[var(--sys-outline-variant)] border-t border-[var(--sys-outline-variant)]">
             {selectedCourses.map((course) => (
               <SelectedCourseRow
                 key={course.id}
@@ -2334,7 +2332,7 @@ function SelectedCoursesPanel({
                 onRemove={() => onRemove(course)}
               />
             ))}
-          </div>
+          </ul>
         </div>
       )}
     </Card>
@@ -2354,13 +2352,8 @@ function SelectedCourseRow({
   const translation = useContentTranslation({ kind: "course", id: course.id }, publicCourseFields(course));
 
   return (
-    <div
-      className={clsx(
-        "rounded-lg border p-3",
-        hasConflict ? "border-red-300 bg-red-50" : "border-neutral-200 bg-white",
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
+    <li className="py-3 last:pb-0">
+      <div className={clsx("flex items-start justify-between gap-3", hasConflict && "rounded-lg bg-red-50 p-3")}>
         <div className="min-w-0">
           <div className="mb-1 flex flex-wrap items-center gap-1.5">
             {course.credits != null && (
@@ -2386,7 +2379,7 @@ function SelectedCourseRow({
           {text.delete}
         </button>
       </div>
-    </div>
+    </li>
   );
 }
 

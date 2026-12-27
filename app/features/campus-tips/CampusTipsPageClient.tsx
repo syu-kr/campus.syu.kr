@@ -4,6 +4,7 @@ import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { countLabel } from "@/lib/i18n/academic-count";
 
 import { Badge } from "@/app/components/Badge";
 import { Button } from "@/app/components/Button";
@@ -250,10 +251,9 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
       {!isLoading && (!isError || tips.length > 0) && (
         <div className="mb-4 text-sm text-neutral-600">
           {filteredTips.length}
-          {text.countSeparator}
-          {text.foundItems}
+          {countLabel(filteredTips.length, dictionary.search.foundItems)}
           {searchQuery && ` (${text.searchQuery}: "${searchQuery}")`}
-          {filteredTips.length > 0 && (
+          {filteredTips.length > 1 && (
             <span className="ml-2">
               - {firstVisibleItem} ~ {lastVisibleItem}
               {text.countSeparator}

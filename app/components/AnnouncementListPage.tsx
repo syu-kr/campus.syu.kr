@@ -12,6 +12,7 @@ import { SearchBar } from "@/app/components/SearchBar";
 import { Skeleton } from "@/app/components/Skeleton";
 import { StateCard } from "@/app/components/StateCard";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { countLabel } from "@/lib/i18n/academic-count";
 import { fetchAnnouncementPage, type AnnouncementPageResponse } from "@/lib/api";
 import { useListSearchNavigation } from "@/lib/use-list-search-navigation";
 import { getAnnouncementListQuery } from "@/lib/announcement-list-query";
@@ -209,7 +210,7 @@ export function AnnouncementListPage({
 
       {(!showLoading || keepingPageHeight) && !isError && (
         <div ref={summaryRef} tabIndex={-1} className="mb-4 scroll-mt-24 text-sm text-neutral-600 md:scroll-mt-40">
-          {localeAwareResultCount(total, dictionary.pages.announcements.foundItems)}
+          {total}{countLabel(total, dictionary.search.foundItems)}
           {searchQuery &&
             ` (${dictionary.pages.announcements.searchQuery}: "${searchQuery}")`}
         </div>
@@ -268,8 +269,4 @@ function renderAnnouncement(announcement: Announcement) {
       <AnnouncementCard announcement={announcement} href={announcement.url} external={Boolean(announcement.url)} />
     </div>
   );
-}
-
-function localeAwareResultCount(total: number, label: string) {
-  return label.startsWith("개") ? `${total}${label}` : `${total} ${label}`;
 }

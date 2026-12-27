@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchCampusTips, fetchPhoneNumbers } from "@/lib/api";
 import { getDictionary } from "@/lib/i18n";
+import { LocaleProvider } from "@/app/components/LocaleProvider";
 import PhonePageClient from "./phone/PhonePageClient";
 import CampusTipsPageClient from "./campus-tips/CampusTipsPageClient";
 
@@ -21,6 +22,24 @@ beforeEach(() => {
 });
 afterEach(() => client.clear());
 
+describe("directory result counts", () => {
+  it.each([0, 1, 2, 11])("renders the count, range and a single page status for %i contacts", (count) => {
+    const contacts = Array.from({ length: count }, (_, i) => ({ department: `Dept ${i}`, phone: "02-3399-0000" }));
+    const view = render(
+      <LocaleProvider locale="en"><QueryClientProvider client={client}>
+        <PhonePageClient initialPhoneNumbers={contacts} />
+      </QueryClientProvider></LocaleProvider>,
+    );
+    expect(view.container).toHaveTextContent(`${count} ${count === 1 ? "item" : "items"} found`);
+    if (count < 2) expect(view.container).not.toHaveTextContent("shown");
+    if (count === 0) expect(screen.getByRole("link", { name: getDictionary("en").pages.phone.directoryLink })).toHaveClass("min-h-12");
+    if (count === 11) {
+      expect(view.container).toHaveTextContent("1 ~ 10 shown");
+      expect(screen.getAllByText(/1 \/ 2/)).toHaveLength(1);
+    }
+  });
+});
+
 describe("directory and tips failure states", () => {
   it("preserves the cached directory after a failed refresh and retries", async () => {
     vi.mocked(fetchPhoneNumbers).mockRejectedValueOnce(new Error("offline"));
@@ -34,6 +53,7 @@ describe("directory and tips failure states", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(dictionary.home.dashboard.loadFailedMessage);
     expect(screen.getByRole("heading", { name: "기존 부서" })).toBeInTheDocument();
     expect(screen.queryByText(dictionary.pages.phone.empty)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: dictionary.home.dashboard.retry })).toHaveClass("ui-button-secondary");
 
     vi.mocked(fetchPhoneNumbers).mockResolvedValue([{ department: "갱신된 부서", phone: "02-3399-1111" }]);
     fireEvent.click(screen.getByRole("button", { name: dictionary.home.dashboard.retry }));

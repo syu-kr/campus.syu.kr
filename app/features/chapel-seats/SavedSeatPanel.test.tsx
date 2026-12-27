@@ -30,11 +30,13 @@ describe("saved seat action messages", () => {
     const view = render(<SavedSeatPanel selected={na} searchKey="na:53" onRestore={onRestore} />);
     fireEvent.click(screen.getByRole("button", { name: "이 기기에 저장" }));
     expect(screen.getByRole("status")).toHaveTextContent("이 기기에 좌석을 저장했어요.");
+    expect(screen.queryByText(getDictionary("ko").pages.chapelSeats.sameSaved)).not.toBeInTheDocument();
 
     view.rerender(<SavedSeatPanel searchKey="na:53" onRestore={onRestore} />);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     view.rerender(<SavedSeatPanel selected={na} searchKey="na:53" onRestore={onRestore} />);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByText(getDictionary("ko").pages.chapelSeats.sameSaved).closest("button")).toBeNull();
     expect(JSON.parse(localStorage.getItem(SAVED_SEAT_KEY)!)).toMatchObject({ section: "na", number: 53 });
 
     view.rerender(<SavedSeatPanel selected={da} searchKey="da:66" onRestore={onRestore} />);

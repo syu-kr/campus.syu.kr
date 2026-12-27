@@ -12,6 +12,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { countLabel } from "@/lib/i18n/academic-count";
 
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
@@ -584,21 +585,10 @@ export default function MeetRoomPage({ params }: PageProps) {
                 >
                   {dates.map((date) => (
                     <option key={date} value={date}>
-                      {formatDateLabel(date, locale)}
+                      {formatDateLabel(date, locale)} · {formatSlotCount(selectedCountByDate.get(date) ?? 0, text)}
                     </option>
                   ))}
                 </select>
-                <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                  {dates.map((date) => (
-                    <span
-                      key={date}
-                      className="rounded-full bg-white px-2 py-1 text-neutral-700 ring-1 ring-neutral-200"
-                    >
-                      {formatDateLabel(date, locale)}{" "}
-                      {formatSlotCount(selectedCountByDate.get(date) || 0, text)}
-                    </span>
-                  ))}
-                </div>
               </div>
 
               <div
@@ -814,7 +804,7 @@ function formatMeetSlotLabel(slot: string, locale: Locale): string {
 }
 
 function formatSlotCount(count: number, text: MeetRoomDictionary): string {
-  return `${count}${text.countSeparator}${text.slotsUnit}`;
+  return `${count}${text.countSeparator}${countLabel(count, text.slotsUnit)}`;
 }
 
 function formatAvailableCount(count: number, text: MeetRoomDictionary): string {

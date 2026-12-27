@@ -48,7 +48,7 @@ export function SavedSeatPanel({ selected, searchKey, onRestore }: {
   }
 
   const stored = saved?.status === "saved" ? saved : null;
-  const same = stored?.seat?.id === selected?.id && !stored?.needsConfirmation;
+  const same = selected && stored?.seat?.id === selected.id && !stored?.needsConfirmation;
   const savedLabel = stored ? formatChapelSeatText(text.resultSummary, {
     section: SECTION_LABELS[stored.value.section], number: stored.value.number,
     row: stored.seat ? String(stored.seat.row).padStart(2, "0") : "—",
@@ -66,11 +66,12 @@ export function SavedSeatPanel({ selected, searchKey, onRestore }: {
       {stored?.needsConfirmation && <p className={styles.hint}>{text.savedNeedsConfirmation}</p>}
       {stored && !stored.seat && <p className={styles.hint}>{text.savedMissing}</p>}
       {stored?.seat && !stored.needsConfirmation && <p className={styles.hint}>{text.assignmentHint}</p>}
+      {same && !message.text && <p className={styles.hint}>{text.sameSaved}</p>}
     </div>
     <div className={styles.actions}>
       {stored?.seat && <Button variant="secondary" onClick={() => onRestore(stored.seat!)}>{text.restore}</Button>}
-      {selected && <Button variant="secondary" onClick={persist} disabled={same}>
-        {same ? text.sameSaved : stored ? text.replace : text.save}
+      {selected && !same && <Button variant="secondary" onClick={persist}>
+        {stored ? text.replace : text.save}
       </Button>}
       {saved && saved.status !== "empty" && saved.status !== "unavailable" && <Button variant="ghost" onClick={remove}>{text.remove}</Button>}
     </div>

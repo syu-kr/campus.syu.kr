@@ -1412,13 +1412,14 @@ function ChecklistField({
             onClick={() => onAnswer(choice.value)}
             aria-pressed={answer === choice.value}
             className={clsx(
-              "rounded-lg border px-3 py-2 text-xs font-semibold transition",
+              "inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition",
               answer === choice.value
                 ? "border-primary-500 bg-primary-50 text-primary-700"
                 : "border-neutral-200 text-neutral-600 hover:bg-neutral-50",
             )}
           >
             {choice.label}
+            {answer === choice.value && <Icon name="check-circle" size={18} />}
           </button>
         ))}
       </div>

@@ -36,6 +36,18 @@ describe("responsive academic timetable", () => {
     }
   });
 
+  it("reveals the focused weekend button in an overflowing picker without selecting it", () => {
+    render(<AcademicTimetablePresentation {...props} />);
+    const sunday = screen.getByRole("button", { name: "일요일" });
+    const picker = sunday.parentElement!;
+    Object.defineProperties(picker, { clientWidth: { value: 254 }, scrollWidth: { value: 354 } });
+    const reveal = vi.fn();
+    Object.defineProperty(sunday, "scrollIntoView", { value: reveal });
+    fireEvent.focus(sunday);
+    expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+    expect(sunday).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("retains every selected day and time-missing course in print while switching the visible day", () => {
     const { container } = render(<AcademicTimetablePresentation {...props} />);
     const agenda = container.querySelector(".m3-academic-agenda") as HTMLElement;

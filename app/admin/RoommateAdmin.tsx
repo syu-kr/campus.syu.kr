@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
+import { Icon } from "@/app/components/Icon";
 import type { AdminPostAction, AdminRoommateHold, AdminRoommatePost, AdminRoommateReport } from "@/lib/server/roommate-admin";
 import { getRoommateText } from "@/lib/i18n/roommates";
 import { AdminRequestError, formatDateTime, getAdminErrorMessage, readAdminApiResponse } from "./AdminSubmissionDetail";
@@ -9,9 +10,30 @@ import { RoommatePostDetail, RoommateReportDetail, reportStatuses } from "./Room
 
 interface PostPage { items: AdminRoommatePost[]; holds: AdminRoommateHold[]; nextCursor: string | null; holdsNextCursor: string | null; recruitingCount: number; mailRequests: { dateUtc: string; count: number; partial: boolean } }
 interface ReportPage { items: AdminRoommateReport[]; nextCursor: string | null; pendingCount: number }
-const buttonClass = "rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50";
-const actionButtonClass = `ui-button ui-button-secondary ${buttonClass}`;
+const actionButtonClass = "ui-button ui-button-secondary rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50";
 const text = getRoommateText("ko");
+
+function RoommateRecordRow({ selected, onSelect, title, meta }: {
+  selected: boolean;
+  onSelect: () => void;
+  title: string;
+  meta: string;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_20px] items-center gap-x-2 gap-y-1 rounded-xl px-3 py-3 text-left text-sm font-semibold text-neutral-800 hover:bg-neutral-100 aria-pressed:bg-[var(--sys-secondary-container)] aria-pressed:text-[var(--sys-on-secondary-container)]"
+      >
+        <span className="break-words">{title}</span>
+        {selected && <Icon name="check-circle" size={20} />}
+        <span className="col-span-2 text-xs font-normal text-neutral-600">{meta}</span>
+      </button>
+    </li>
+  );
+}
 
 export function RoommateAdmin({ user, onAccessLost }: { user: User; onAccessLost?: () => void }) {
   const [view, setView] = useState<"reports" | "posts" | "holds">("reports");
@@ -108,8 +130,42 @@ export function RoommateAdmin({ user, onAccessLost }: { user: User; onAccessLost
         ))}
       </div>
       {error && <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}{notice && <p role="status" className="mb-4 text-sm text-primary-700">{notice}</p>}{busy && <p role="status" className="mb-3 text-sm text-neutral-600">처리 중…</p>}
-      {view === "reports" && <><label className="mb-3 block text-sm font-semibold">신고 상태<select value={reportFilter} onChange={(event) => setReportFilter(event.target.value)} className="ml-2 rounded-md border border-neutral-300 bg-white p-2"><option value="all">전체</option>{Object.entries(reportStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><div className="grid gap-4 lg:grid-cols-2"><ul className="space-y-2">{reports?.items.map((item) => <li key={item.id}><button type="button" className={`${buttonClass} w-full text-left ${selectedReport?.id === item.id ? "border-primary-500" : ""}`} onClick={() => setSelectedReport(item)}><span className="block">{item.evidence.nickname} · {text.reasons[item.reason as keyof typeof text.reasons] || item.reason} · {reportStatuses[item.status]}</span><span className="mt-1 block text-xs font-normal text-neutral-600">접수 {formatDateTime(item.createdAt)} / 근거 정리 {formatDateTime(item.expiresAt)}</span></button></li>)}{reports && !reports.items.length && <li className="p-3 text-sm text-neutral-600">선택한 상태의 신고가 없습니다.</li>}</ul>{selectedReport && <RoommateReportDetail key={`${selectedReport.id}:${selectedReport.version}`} item={selectedReport} busy={busy} onSave={(status, memo) => mutate("roommate-reports", { id: selectedReport.id, expectedVersion: selectedReport.version, status, memo }).catch(() => undefined)} onOpenPost={() => void openPost(selectedReport.postId)} />}</div></>}
-      {view === "posts" && <><label className="mb-3 block text-sm font-semibold">글 상태<select value={postFilter} onChange={(event) => setPostFilter(event.target.value)} className="ml-2 rounded-md border border-neutral-300 bg-white p-2"><option value="all">전체</option>{(["recruiting", "hidden", "completed", "deleted"] as const).map((value) => <option key={value} value={value}>{text.statuses[value]}</option>)}</select></label><div className="grid gap-4 lg:grid-cols-2"><ul className="space-y-2">{posts?.items.map((item) => <li key={item.id}><button type="button" className={`${buttonClass} w-full text-left ${selectedPost?.id === item.id ? "border-primary-500" : ""}`} onClick={() => setSelectedPost(item)}>{text.dorms[item.dorm]} {item.roomSize}인실 · {item.nickname} · {text.statuses[item.status]}<span className="mt-1 block text-xs font-normal text-neutral-600">마감 {item.recruitUntil} / 등록 {formatDateTime(item.createdAt)}</span></button></li>)}{posts && !posts.items.length && <li className="p-3 text-sm text-neutral-600">현재 페이지에 보존 중인 글이 없습니다. 다음 후보가 있으면 더 보기를 눌러주세요.</li>}</ul>{selectedPost && <RoommatePostDetail key={`${selectedPost.id}:${selectedPost.version}`} item={selectedPost} busy={busy} onAction={(action: AdminPostAction, reason) => mutate("roommate-posts", { id: selectedPost.id, expectedVersion: selectedPost.version, action, reason }).catch(() => undefined)} />}</div></>}
+      {view === "reports" && <>
+        <label className="mb-3 block text-sm font-semibold">신고 상태<select value={reportFilter} onChange={(event) => setReportFilter(event.target.value)} className="ml-2 rounded-md border border-neutral-300 bg-white p-2"><option value="all">전체</option>{Object.entries(reportStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ul className="divide-y divide-[var(--sys-outline-variant)]">
+            {reports?.items.map((item) => (
+              <RoommateRecordRow
+                key={item.id}
+                selected={selectedReport?.id === item.id}
+                onSelect={() => setSelectedReport(item)}
+                title={`${item.evidence.nickname} · ${text.reasons[item.reason as keyof typeof text.reasons] || item.reason} · ${reportStatuses[item.status]}`}
+                meta={`접수 ${formatDateTime(item.createdAt)} / 근거 정리 ${formatDateTime(item.expiresAt)}`}
+              />
+            ))}
+            {reports && !reports.items.length && <li className="p-3 text-sm text-neutral-600">선택한 상태의 신고가 없습니다.</li>}
+          </ul>
+          {selectedReport && <RoommateReportDetail key={`${selectedReport.id}:${selectedReport.version}`} item={selectedReport} busy={busy} onSave={(status, memo) => mutate("roommate-reports", { id: selectedReport.id, expectedVersion: selectedReport.version, status, memo }).catch(() => undefined)} onOpenPost={() => void openPost(selectedReport.postId)} />}
+        </div>
+      </>}
+      {view === "posts" && <>
+        <label className="mb-3 block text-sm font-semibold">글 상태<select value={postFilter} onChange={(event) => setPostFilter(event.target.value)} className="ml-2 rounded-md border border-neutral-300 bg-white p-2"><option value="all">전체</option>{(["recruiting", "hidden", "completed", "deleted"] as const).map((value) => <option key={value} value={value}>{text.statuses[value]}</option>)}</select></label>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ul className="divide-y divide-[var(--sys-outline-variant)]">
+            {posts?.items.map((item) => (
+              <RoommateRecordRow
+                key={item.id}
+                selected={selectedPost?.id === item.id}
+                onSelect={() => setSelectedPost(item)}
+                title={`${text.dorms[item.dorm]} ${item.roomSize}인실 · ${item.nickname} · ${text.statuses[item.status]}`}
+                meta={`마감 ${item.recruitUntil} / 등록 ${formatDateTime(item.createdAt)}`}
+              />
+            ))}
+            {posts && !posts.items.length && <li className="p-3 text-sm text-neutral-600">현재 페이지에 보존 중인 글이 없습니다. 다음 후보가 있으면 더 보기를 눌러주세요.</li>}
+          </ul>
+          {selectedPost && <RoommatePostDetail key={`${selectedPost.id}:${selectedPost.version}`} item={selectedPost} busy={busy} onAction={(action: AdminPostAction, reason) => mutate("roommate-posts", { id: selectedPost.id, expectedVersion: selectedPost.version, action, reason }).catch(() => undefined)} />}
+        </div>
+      </>}
       {view === "holds" && <><label className="block text-sm font-semibold">연장 사유 (필수, 최대 300자)<textarea maxLength={300} rows={2} value={holdReason} onChange={(event) => setHoldReason(event.target.value)} className="mt-1 block w-full rounded-md border border-neutral-300 p-2" /></label><p className="mt-2 text-xs text-neutral-600">글 정리 이후에도 보류를 관리할 수 있습니다. 보류 해제는 숨김 글을 복구하지 않습니다.</p><ul className="mt-3 space-y-3">{posts?.holds.map((hold) => <li key={hold.ownerKey} className="rounded-md border border-neutral-200 bg-white p-3 text-sm"><p>종료 {formatDateTime(hold.holdUntil)} · {hold.reason}</p><p className="mt-1 break-all text-xs text-neutral-600">작성자 식별 키 {hold.ownerKey}</p><div className="mt-2 flex flex-wrap gap-2"><button disabled={busy} type="button" className={actionButtonClass} onClick={() => void mutate("roommate-posts", { ownerKey: hold.ownerKey, expectedOwnerVersion: hold.version, action: "release_hold" }).catch(() => undefined)}>보류 해제</button><button disabled={busy || !holdReason.trim()} type="button" className={actionButtonClass} onClick={() => void mutate("roommate-posts", { ownerKey: hold.ownerKey, expectedOwnerVersion: hold.version, action: "extend_hold", reason: holdReason }).catch(() => undefined)}>30일 연장</button></div></li>)}{posts && !posts.holds.length && <li className="text-sm text-neutral-600">유효한 작성 보류가 없습니다.</li>}</ul></>}
       {(view === "reports" ? reports?.nextCursor : view === "posts" ? posts?.nextCursor : posts?.holdsNextCursor) && <button type="button" className={`${actionButtonClass} mt-4`} disabled={busy} onClick={() => void more()}>더 보기</button>}
     </section>

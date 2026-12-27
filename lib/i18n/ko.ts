@@ -106,6 +106,7 @@ export const koDictionary = {
         "AI 검색이나 요약 서비스가 이 페이지를 인용할 때는 출처, 검증 시각, 비공식 서비스 고지를 함께 확인해야 합니다.",
     },
     search: {
+      foundItems: countForms("개 항목 찾음"),
       defaultPlaceholder: "공지, 학식, 학사일정 검색...",
       compactPlaceholder: "검색...",
       label: "통합 검색",
@@ -804,7 +805,6 @@ export const koDictionary = {
           "SW중심대학 공지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
         uispError: "대학혁신지원사업단 공지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
         listSearchPlaceholder: "제목·작성자·본문 검색",
-        foundItems: "개 항목 찾음",
         searchQuery: "검색어",
         empty: "검색 결과가 없습니다.",
         noNotices: "등록된 공지가 없습니다.",
@@ -828,8 +828,6 @@ export const koDictionary = {
           "삼육대학교 공식 공지와 학과 공지 기반 공모전, 경진대회, 해커톤, 아이디어톤 모집 및 결과 모음",
         sourceNotice: "학교와 학과의 공지를 모았습니다. AI 요약은 참고용입니다.",
         searchPlaceholder: "공모전, 해커톤, 경진대회",
-        countSeparator: "",
-        foundItems: "개 항목 찾음",
         searchQuery: "검색어",
         empty: "조건에 맞는 공모전·대회 공지가 없습니다.",
         error:
@@ -1545,7 +1543,6 @@ export const koDictionary = {
         metaTitle: "전화번호부",
         metaDescription: "삼육대학교 부서 및 담당자 연락처를 검색하세요.",
         placeholder: "부서·업무·전화번호 검색",
-        itemsFoundSuffix: "개 항목 찾음",
         searchQuery: "검색어",
         showingSuffix: "개 표시",
         empty: "검색 결과가 없습니다.",
@@ -1556,7 +1553,6 @@ export const koDictionary = {
         previous: "이전",
         nextPage: "다음 페이지",
         next: "다음",
-        page: "페이지",
         directoryLink: "학교 전화번호부에서 찾기",
       },
       gym: {
@@ -1733,7 +1729,6 @@ export const koDictionary = {
         suggestAction: "꿀팁 제보하기",
         searchPlaceholder: "수윙스, 이클래스, 도서관",
         countSeparator: "",
-        foundItems: "개 항목 찾음",
         searchQuery: "검색어",
         showingSuffix: "개 표시",
         sourceNotice:
@@ -1909,7 +1904,6 @@ export const koDictionary = {
         metaDescription: "삼육대학교 장학금 공지와 신청 정보를 확인하세요.",
         searchPlaceholder: "장학금 이름 또는 설명으로 검색...",
         countSeparator: "",
-        foundItems: "개 항목 찾음",
         searchQuery: "검색어",
         emptySearch: "검색 결과가 없습니다.",
         empty: "해당하는 장학금이 없습니다",

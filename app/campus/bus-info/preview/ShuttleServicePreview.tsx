@@ -62,6 +62,16 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
   }),enabled:receive,staleTime:5_000,refetchInterval:receive?shuttleRefreshDelay:false,refetchIntervalInBackground:false,
   retry:(failureCount,error)=>failureCount<1&&error.name!=="TimeoutError"});
   const state=receivedLocationState(receive?positions.data:undefined,receive&&positions.isError,now);
+  const tracking=receive && positions.data?.collection!=="closed";
+  const delayedPositions=state.globallyDelayed || state.delayedRouteIds.length>0;
+  const canRetryPositions=tracking && !positions.isPending && (!state.available || delayedPositions);
+  function emptyFleetMessage() {
+    if (operatingPreview) return live.noLocations;
+    if (!tracking) return live.locationsInactive;
+    if (positions.isPending) return live.loadingLocation;
+    if (delayedPositions) return live.locationsDelayed;
+    return state.available ? live.noLocations : live.locationError;
+  }
   const eligible=useMemo(()=>pilotVehicleStatuses(new Date(clockMinute*60_000),data.buses,data.specialPeriods,data.holidays),[clockMinute,data]);
   const fleet=useMemo(()=>{
     const locations=operatingPreview?serviceRoutes.flatMap(item=>demoLocations(item,delayedAt??elapsed,nextAvailable,demoSchedules[item.id]))
@@ -137,7 +147,10 @@ export default function ShuttleServicePreview({data:initialData,operatingPreview
     </section>
     <ShuttleServiceSchedule key={koreaDateKey(now)} route={route} now={now} data={data} />
     </div>
-    {mapOpen&&<ShuttlePreviewMap received={fleet} now={now} locale={locale} data={data} etaEndpoint={etaEndpoint} onClose={()=>setMapOpen(false)} demo={operatingPreview?{elapsed:delayedAt??elapsed,nextAvailable,delayed,departuresByRoute:demoSchedules,epoch:Date.parse(data.nowISO)}:undefined}/>}
+    {mapOpen&&<ShuttlePreviewMap received={fleet} now={now} locale={locale} data={data} etaEndpoint={etaEndpoint} onClose={()=>setMapOpen(false)}
+      emptyMessage={emptyFleetMessage()} retrying={positions.isFetching}
+      onRetry={canRetryPositions ? () => void positions.refetch({cancelRefetch:false}) : undefined}
+      demo={operatingPreview?{elapsed:delayedAt??elapsed,nextAvailable,delayed,departuresByRoute:demoSchedules,epoch:Date.parse(data.nowISO)}:undefined}/>}
     {!operatingPreview&&surface==="preview"&&<PilotDiagnostics key={`${koreaDateKey(now)}:${pilotClosed}`} closed={pilotClosed} etaStatus={estimates.status}
       locations={received.locations} schoolDeparture={effectiveShuttlePlan("hwarangdae", now, data.buses, data.specialPeriods, data.holidays)?.schoolDepartureOpen}/>}
     {operatingPreview&&<details className="border-t border-neutral-200 pt-2"><summary className="cursor-pointer text-sm font-semibold">{live.demoControls}</summary>

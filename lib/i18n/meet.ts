@@ -1,3 +1,5 @@
+import { countForms } from "./academic-count";
+
 export const koMeetPages = {
       meet: {
         title: "일정 잡기",
@@ -80,7 +82,7 @@ export const koMeetPages = {
         time: "시간",
         date: "날짜",
         countSeparator: "",
-        slotsUnit: "칸",
+        slotsUnit: countForms("칸"),
         selectedCountPrefix: "선택한 가능 시간:",
         savedStatus: "가능한 시간이 저장되었습니다.",
         storageUnavailable:
@@ -216,7 +218,7 @@ export const enMeetPages = {
         time: "Time",
         date: "Date",
         countSeparator: " ",
-        slotsUnit: "slots",
+        slotsUnit: countForms("slot", "slots"),
         selectedCountPrefix: "Selected available times:",
         savedStatus: "Available times saved.",
         storageUnavailable:
