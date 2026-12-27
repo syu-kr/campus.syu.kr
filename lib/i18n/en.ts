@@ -39,7 +39,7 @@ export const enDictionary = {
       schemaDescription:
         "An integrated campus information hub for Sahmyook University students, including notices, cafeteria menus, shuttle buses, and academic schedules.",
       publisherDescription:
-        "A student convenience information platform operated by SYU KR. It is not an official Sahmyook University service, and important decisions should be rechecked with official sources.",
+        "Individual operator of SYU CAMPUS, an unofficial information service for Sahmyook University students. Verify important information with official university sources.",
       inLanguage: "en",
       openGraphLocale: "en_US",
     },
@@ -96,7 +96,7 @@ export const enDictionary = {
       sourceBasedBadge: "Source-based",
       officialFirstBadge: "Official source first",
       operatorLabel: "Operator",
-      operatorValue: "SYU KR",
+      operatorValue: "Sanghyeok Seo",
       serviceStatusLabel: "Service status",
       serviceStatusValue:
         "Student convenience service, not an official Sahmyook University service",

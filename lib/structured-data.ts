@@ -2,7 +2,6 @@ import { getDictionary, type Locale } from "@/lib/i18n";
 
 const SITE_ORIGIN = "https://campus.syu.kr";
 const SITE_NAME = "SYU CAMPUS";
-const PUBLISHER_NAME = "SYU KR";
 const GITHUB_REPOSITORY_URL = "https://github.com/syu-kr/campus.syu.kr";
 const SAHMYOOK_UNIVERSITY_URL = "https://www.syu.ac.kr/";
 
@@ -64,12 +63,11 @@ export function createSiteIdentitySchema(locale: Locale): JsonLdValue {
     "@context": SCHEMA_CONTEXT,
     "@graph": [
       {
-        "@type": "Organization",
+        "@type": "Person",
         "@id": PUBLISHER_SCHEMA_ID,
-        name: PUBLISHER_NAME,
+        name: dictionary.trust.operatorValue,
         url: SITE_ORIGIN,
         description: dictionary.meta.publisherDescription,
-        sameAs: [GITHUB_REPOSITORY_URL],
         knowsAbout: [
           "Sahmyook University campus information",
           "Sahmyook University academic schedule",

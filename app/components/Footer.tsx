@@ -13,7 +13,7 @@ export function Footer({ locale }: { locale: Locale }) {
     <div>
       <NavigationLink className="m3-brand" href={localizePath("/", locale)}><BrandMark className="m3-logo" /><span>SYU CAMPUS</span></NavigationLink>
       <p>{dictionary.footer.tagline}</p>
-      <p className="text-xs">© {currentYear} SYU KR(Seo Sang Hyeok). All rights reserved.</p>
+      <p className="text-xs">© {currentYear} SYU CAMPUS ({dictionary.trust.operatorValue}). All rights reserved.</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <a className="inline-flex min-h-12 items-center" href="mailto:singhic@outlook.kr">
           {dictionary.footer.emailContact}

@@ -4,7 +4,7 @@
 
 - 앱 이름: `SYU CAMPUS`
 - Android application ID: `kr.syukr.campus`
-- 운영 주체 표시: `SYU KR`
+- 서비스 운영자: 서상혁(개인)
 - 서비스 호스트: `campus.syu.kr`
 - Web Manifest: `https://campus.syu.kr/manifest.json`
 - 시작 URL과 범위: `/`

@@ -11,6 +11,15 @@ vi.mock("next/headers", () => ({
 }));
 
 describe.each(["ko", "en"])("Terms effective dates (%s)", (locale) => {
+  it("identifies the individual provider of SYU CAMPUS", async () => {
+    request.locale = locale;
+    const { container } = render(await TermsPage());
+    expect(container).toHaveTextContent(locale === "en"
+      ? "Sanghyeok Seo, the individual who develops, operates, and maintains SYU CAMPUS"
+      : "SYU CAMPUS를 개발·운영·관리하는 개인 서상혁");
+    expect(container).not.toHaveTextContent("SYU KR");
+  });
+
   it.each([
     ["2026-11-03T12:00:00+09:00", true],
     ["2026-11-04T00:00:00+09:00", false],

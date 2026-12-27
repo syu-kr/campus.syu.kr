@@ -293,9 +293,8 @@ function EnglishTermsPage({ accessAnnounced, accessEffective }: { accessAnnounce
       <div className="space-y-6">
         <LegalSection title="Article 1. Purpose">
           <p className="text-neutral-700 leading-relaxed">
-            These Terms define the rights and obligations between Sanghyeok
-            Seo, the individual operator using the service name SYU KR
-            (the provider), and users of SYU CAMPUS, a web platform {accessEffective
+            These Terms define the rights and obligations of Sanghyeok Seo
+            (the provider) and users of SYU CAMPUS, a web platform {accessEffective
               ? "designed to support Sahmyook University students."
               : "for Sahmyook University students."}
           </p>
@@ -314,7 +313,7 @@ function EnglishTermsPage({ accessAnnounced, accessEffective }: { accessAnnounce
               ],
               [
                 "Provider",
-                "Sanghyeok Seo, the individual who develops, operates, and maintains SYU CAMPUS under the service operating name SYU KR.",
+                "Sanghyeok Seo, the individual who develops, operates, and maintains SYU CAMPUS.",
               ],
             ].map(([title, description], index) => (
               <div key={title}>
@@ -509,10 +508,9 @@ export default async function TermsPage() {
           <p className="text-neutral-700 leading-relaxed">
             이 약관은 {accessEffective
               ? "삼육대학교 학생들의 이용을 지원하기 위해 제공되는"
-              : "삼육대학교 학생들을 위해 제공되는"} &quot;SYU CAMPUS&quot;
-            (이하 &quot;서비스&quot;)의 이용과 관련하여 서상혁(개인, 서비스
-            운영 명칭 &quot;SYU KR&quot;, 이하 &quot;제공자&quot;)과 이용자의
-            권리 및 의무를 정하는 것을 목적으로 합니다.
+              : "삼육대학교 학생들을 위해 제공되는"} &quot;SYU CAMPUS&quot;(이하 &quot;서비스&quot;)의
+            이용과 관련하여 운영자 서상혁(이하 &quot;제공자&quot;)과 이용자의
+            권리와 의무를 정합니다.
           </p>
         </LegalSection>
 
@@ -533,7 +531,7 @@ export default async function TermsPage() {
               ],
               [
                 "제공자",
-                "SYU KR이라는 운영 명칭으로 SYU CAMPUS 서비스를 개발, 운영, 관리하는 개인 서상혁을 의미합니다.",
+                "SYU CAMPUS를 개발·운영·관리하는 개인 서상혁을 의미합니다.",
               ],
             ].map(([title, description], index) => (
               <div key={title}>

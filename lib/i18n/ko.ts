@@ -37,7 +37,7 @@ export const koDictionary = {
       schemaDescription:
         "삼육대학교 학생들을 위한 공지사항, 학식, 셔틀버스, 학사일정 통합 정보 플랫폼",
       publisherDescription:
-        "SYU KR이 운영하는 삼육대학교 학생 편의 정보 플랫폼입니다. 삼육대학교 공식 서비스가 아니며, 중요한 결정은 공식 출처에서 재확인해야 합니다.",
+        "삼육대학교 학생을 위한 비공식 정보 서비스 SYU CAMPUS의 개인 운영자입니다. 중요한 정보는 학교 공식 출처에서 다시 확인하세요.",
       inLanguage: "ko-KR",
       openGraphLocale: "ko_KR",
     },
@@ -91,7 +91,7 @@ export const koDictionary = {
       sourceBasedBadge: "출처 기반",
       officialFirstBadge: "공식 출처 우선",
       operatorLabel: "운영",
-      operatorValue: "SYU KR",
+      operatorValue: "서상혁",
       serviceStatusLabel: "서비스 성격",
       serviceStatusValue: "삼육대학교 공식 서비스가 아닌 학생 편의 서비스",
       sourceLabel: "주요 출처",

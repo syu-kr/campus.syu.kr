@@ -16,6 +16,17 @@ beforeEach(() => {
 });
 
 describe.each(["ko", "en"])("privacy policy (%s)", (locale) => {
+  it("distinguishes the service name from its operator and privacy officer", async () => {
+    request.locale = locale;
+    const { container } = render(await PrivacyPage());
+    const contact = container.querySelector("#privacy-article-9");
+    expect(contact).toHaveTextContent(locale === "en" ? "Service name: SYU CAMPUS" : "서비스명: SYU CAMPUS");
+    expect(contact).toHaveTextContent(locale === "en"
+      ? "Operator and privacy officer: Sanghyeok Seo (individual)"
+      : "운영자 및 개인정보 보호책임자: 서상혁(개인)");
+    expect(container).not.toHaveTextContent("SYU KR");
+  });
+
   it("documents the language cookie and links to the browser analytics choice", async () => {
     request.locale = locale;
     render(await PrivacyPage());
