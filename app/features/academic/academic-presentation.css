@@ -27,7 +27,6 @@
   }
 
   .timetable-page .m3-timetable-workspace > div:not(:first-child),
-  .timetable-page .m3-timetable-inline-picker,
   .timetable-page button {
     display: none !important;
   }
