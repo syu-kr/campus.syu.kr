@@ -46,6 +46,29 @@ const samplePost = { id: "test-post", status: "recruiting", nickname: "작성자
   openChatUrl: "https://open.kakao.com/o/current",
   createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z", version: 1 };
 
+it.each(["신고", "모집글"])("marks only the open %s row with a check and its pressed state", async (view) => {
+  const names = ["첫번째", "두번째"];
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => Response.json(input.startsWith("/api/admin/roommate-reports")
+    ? {
+        items: names.map(nickname => ({ ...privateReport, id: nickname, evidence: { ...privateReport.evidence, nickname } })),
+        pendingCount: 2, nextCursor: null,
+      }
+    : { ...emptyPosts, items: names.map(nickname => ({ ...samplePost, id: nickname, nickname })) })));
+  render(<RoommateAdmin user={{ uid: "admin", getIdToken: async () => "fixture-token" } as User} />);
+  fireEvent.click(screen.getByRole("button", { name: view }));
+  const first = await screen.findByRole("button", { name: /첫번째/, pressed: false });
+  const second = screen.getByRole("button", { name: /두번째/, pressed: false });
+  fireEvent.click(first);
+  expect(first).toHaveAttribute("aria-pressed", "true");
+  expect(first.querySelector("svg")).toBeInTheDocument();
+  fireEvent.click(second);
+  expect(first).toHaveAttribute("aria-pressed", "false");
+  expect(first.querySelector("svg")).toBeNull();
+  expect(second).toHaveAttribute("aria-pressed", "true");
+  expect(second.querySelector("svg")).toBeInTheDocument();
+  expect(second).not.toHaveClass("border");
+});
+
 it("keeps every missing habit inspectable and separates explicit choices from omissions", async () => {
   const partial = { ...samplePost, id: "partial-post", nickname: "두번째", habits: { sleepHabits: ["none"], smoking: "nonsmoker", temperature: [] } };
   vi.stubGlobal("fetch", vi.fn(async (input: string) => Response.json(input.startsWith("/api/admin/roommate-reports")

@@ -299,6 +299,9 @@
   padding-inline: 24px;
   background: var(--forms-container-low);
 }
+.m3-content[data-site-route="/campus/roommates"] details:has(> summary + form) > summary:focus-visible {
+  outline-offset: -6px;
+}
 .m3-content[data-site-route="/campus/roommates"] details:has(> summary + form) > form {
   padding: 24px;
 }

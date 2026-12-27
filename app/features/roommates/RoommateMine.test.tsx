@@ -52,7 +52,9 @@ it.each(["ko", "en"] as const)("distinguishes deletion from completion and prese
   const confirm = within(dialog).getByRole("button", { name: text.deleteListing });
   expect(confirm).toHaveClass("ui-button-danger");
   expect(confirm).not.toHaveFocus();
-  fireEvent.click(within(dialog).getByRole("button", { name: text.cancel }));
+  const cancel = within(dialog).getByRole("button", { name: text.cancel });
+  expect(cancel.nextElementSibling).toBe(confirm);
+  fireEvent.click(cancel);
   expect(trigger).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: text.complete }));
   const complete = await screen.findByRole("dialog", { name: text.completeTitle });

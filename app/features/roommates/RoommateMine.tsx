@@ -41,11 +41,11 @@ export default function RoommateMine() {
     <p className="mt-5 text-sm leading-relaxed text-neutral-500">{text.termsHint}</p>
     <Modal isOpen={!!action} title={action === "delete" ? text.deleteTitle : text.completeTitle} description={action === "delete" ? text.deleteHelp : text.completeHelp} onClose={() => { if (!busy) setAction(null); }} size="sm">
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" disabled={busy} onClick={() => setAction(null)}>{text.cancel}</Button>
         <Button variant={action === "delete" ? "danger" : "primary"} disabled={busy} onClick={confirm}>
           {busy ? text.submitting : action === "delete" ? text.deleteListing : text.complete}
         </Button>
-        <Button variant="secondary" disabled={busy} onClick={() => setAction(null)}>{text.cancel}</Button>
       </div>
     </Modal>
     <ContactModal isOpen={contactOpen} onClose={() => setContactOpen(false)} />
