@@ -64,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: dictionary.meta.description,
     keywords: dictionary.meta.keywords,
-    authors: [{ name: "SYU KR" }],
+    authors: [{ name: dictionary.trust.operatorValue }],
     alternates: createLocalizedAlternates(pathname, locale),
     robots: {
       index: true,
