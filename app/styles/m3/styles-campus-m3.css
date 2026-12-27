@@ -169,11 +169,18 @@
   .reading-room-action{font-size:12px;}
   .reading-room-action:lang(en)>span:first-child{display:none;}
 }
-.m3-content[data-site-route="/campus/library"] .space-y-6>.rounded-card{padding:20px 0;border:0;border-bottom:1px solid var(--cm-outline);border-radius:0;background:transparent;}
+.m3-content[data-site-route="/campus/library"] .space-y-6>.rounded-card{container:library-floor / inline-size;padding:20px 0;border:0;border-bottom:1px solid var(--cm-outline);border-radius:0;background:transparent;}
 .m3-content[data-site-route="/campus/library"] .space-y-6>.rounded-card:first-child{padding-top:8px;}
 .m3-content[data-site-route="/campus/library"] .space-y-6 h3{font-size:16px;font-weight:650;color:var(--cm-primary);}
 .m3-content[data-site-route="/campus/library"] .space-y-6 h4{font-size:14px;font-weight:600;}
-.m3-content[data-site-route="/campus/library"] .space-y-6 .grid p{font-size:13px;font-variant-numeric:tabular-nums;}
+.library-room-schedule p{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+@container library-floor (width < 18rem){
+  .library-room-schedule{gap:6px;}
+}
+@container library-floor (width < 16rem){
+  .library-room-schedule{grid-template-columns:1fr;}
+  .library-room-schedule>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px;}
+}
 .m3-content[data-site-route="/campus/library"] button[aria-pressed]{min-height:48px;padding:10px 15px;border-radius:100px;background:transparent;color:var(--cm-muted);font-size:13px;white-space:nowrap;}
 .m3-content[data-site-route="/campus/library"] button[aria-pressed="true"]{background:var(--cm-container);color:var(--cm-on-container);}
 
@@ -276,12 +283,16 @@
   .m3-content[data-site-route="/campus/library"]>.mx-auto>.reading-room-card{padding-block:12px;}
   .m3-content[data-site-route="/campus/library"] .space-y-6{grid-template-columns:minmax(0,1fr);}
   .m3-content[data-site-route="/campus/library"] h2{font-size:18px;}
-  .m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours>.flex{align-items:flex-start;flex-wrap:wrap;gap:12px;}
+  .m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours>.flex{align-items:center;flex-wrap:wrap;gap:12px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card{min-height:124px;padding:22px 18px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(even){border-left:0;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(2){border-top:1px solid var(--cm-outline);}
   .m3-content[data-site-route="/campus/phone"] .space-y-3 h2{font-size:15px;}
   .m3-content[data-site-route="/announcements/[category]/[id]"] .rounded-card{padding:22px;}
+}
+
+@media(max-width:359px){
+  .m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours{padding-inline:12px;}
 }
 
 /* Map symbols keep their visual size while their input targets stay stable. */

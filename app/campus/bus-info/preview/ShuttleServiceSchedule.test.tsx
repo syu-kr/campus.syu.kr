@@ -5,6 +5,7 @@ import ShuttleServiceSchedule from "./ShuttleServiceSchedule";
 import { serviceRoutes } from "./service-data";
 import { testServiceData } from "./service-test-data";
 import { getShuttleServiceCopy } from "@/lib/i18n/shuttle-service-preview";
+import { getShuttlePreviewCopy } from "@/lib/i18n/shuttle-preview";
 
 const route=serviceRoutes[0];
 function dataAt(nowISO:string){
@@ -36,6 +37,16 @@ it("advances the highlight only after the departure instant and clears it after 
   rerender(<ShuttleServiceSchedule route={route} now={new Date("2026-11-05T08:30:00.001+09:00")} data={data}/>);
   expect(container.querySelectorAll('[data-next="true"]')).toHaveLength(0);
   expect(container.querySelectorAll('[data-past="true"]')).toHaveLength(3);
+});
+it.each(["ko","en"] as const)("keeps the last-departure caption separate from the highlighted time (%s)",locale=>{
+  const now=new Date("2026-11-05T08:25:00+09:00");
+  const data=dataAt("2026-11-05T08:25:00+09:00");
+  render(<LocaleProvider locale={locale}><ShuttleServiceSchedule route={route} now={now} data={data}/></LocaleProvider>);
+  const caption=screen.getByText(getShuttlePreviewCopy(locale).lastDeparture);
+  const row=caption.closest("li")!;
+  expect(row).toHaveAttribute("aria-current","true");
+  expect(row.querySelector("time")).toHaveTextContent(/^08:30$/);
+  expect(caption.previousElementSibling).toBe(row.querySelector("time"));
 });
 it("leaves reference weekday tables unmarked",()=>{
   const nowISO="2026-11-05T12:00:00+09:00";

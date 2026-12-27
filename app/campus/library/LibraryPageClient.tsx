@@ -336,7 +336,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
                         {hoursTranslation.text(`floors.${floorIdx}.rooms.${roomIdx}.name`, room.name)}
                       </h4>
                     </div>
-                    <div className="grid grid-cols-3 gap-3 mb-2 text-sm">
+                    <div className="library-room-schedule grid grid-cols-3 gap-3 mb-2 text-sm">
                       <div>
                         <span className="text-xs text-neutral-500">
                           {text.monThu}

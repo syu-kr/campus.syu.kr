@@ -26,6 +26,27 @@ it("keeps the page title outside the operating hours column while seats load", (
   expect(within(hours).getByText(text.noticeSchedule)).toBeVisible();
 });
 
+it.each(["ko", "en"] as const)("groups each weekday with its complete opening range or closure (%s)", locale => {
+  vi.mocked(useQuery).mockReturnValue({ isLoading: true, isFetching: true } as ReturnType<typeof useQuery>);
+  const text = getDictionary(locale).pages.library;
+  render(<LocaleProvider locale={locale}><LibraryPage /></LocaleProvider>);
+  const hours = screen.getByRole("region", { name: text.operatingHours });
+  for (const season of [text.semester, text.vacation]) {
+    fireEvent.click(within(hours).getByRole("button", { name: season }));
+    const groups = hours.querySelectorAll(".library-room-schedule");
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      expect(group.children).toHaveLength(3);
+      [text.monThu, text.friday, text.sunday].forEach((day, index) => {
+        const entry = group.children[index];
+        expect(entry.querySelector("span")).toHaveTextContent(day);
+        const value = entry.querySelector("p")?.textContent;
+        if (value !== text.closed) expect(value).toMatch(/^\d{2}:\d{2}-\d{2}:\d{2}$/);
+      });
+    }
+  }
+});
+
 it("hides unused rooms from both lists and preserves the eighth room's seat-modal destination", () => {
   vi.mocked(useQuery).mockReturnValue({
     data: {

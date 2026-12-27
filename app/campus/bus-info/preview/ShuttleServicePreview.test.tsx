@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
+import { LocaleProvider } from "@/app/components/LocaleProvider";
 import type { BusLocation } from "@/types";
 import type { EtaResponse } from "@/lib/shuttle-eta";
 import { getShuttleServiceCopy } from "@/lib/i18n/shuttle-service-preview";
@@ -346,6 +347,17 @@ it("uses the passenger API surface in a production rehearsal and hides preview t
   expect(screen.queryByRole("link",{name:"운행 예시 보기"})).not.toBeInTheDocument();
   expect(screen.queryByText("예시 운행 조작")).not.toBeInTheDocument();
   expect(document.querySelectorAll("[data-timeline-vehicle]")).toHaveLength(0);
+});
+it.each(["ko","en"] as const)("keeps the pre-service route status and the first departure in separate readable groups (%s)",locale=>{
+  const nowISO="2026-11-02T07:00:00+09:00";
+  const data={...testServiceData,nowISO,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO}};
+  const copy=getShuttleServiceCopy(locale);
+  const {container}=render(<LocaleProvider locale={locale}><ShuttleServicePreview data={data}/></LocaleProvider>);
+  const selected=container.querySelector('.shuttle-preview-routes button[aria-pressed="true"]')!;
+  expect(selected).toHaveAccessibleDescription(copy.scheduledStart);
+  const departure=eta("hwarangdae-5-campus");
+  expect(departure.querySelector(".shuttle-arrival-value")).toHaveTextContent(new RegExp(`^\\d{2}:\\d{2} ${copy.departureAt}$`));
+  expect(departure.querySelector("small")).toHaveTextContent(locale==="ko"?/^\d+분$/:/^\d+ min$/);
 });
 it("uses scheduled service hours for badges without waiting for a vehicle ETA model",()=>{
   const nowISO="2026-11-02T11:00:00+09:00";positions.data!.timestamp=nowISO;
