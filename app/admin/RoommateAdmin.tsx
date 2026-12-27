@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
+import { Button } from "@/app/components/Button";
 import { Icon } from "@/app/components/Icon";
 import type { AdminPostAction, AdminRoommateHold, AdminRoommatePost, AdminRoommateReport } from "@/lib/server/roommate-admin";
 import { getRoommateText } from "@/lib/i18n/roommates";
@@ -108,7 +109,7 @@ export function RoommateAdmin({ user, onAccessLost }: { user: User; onAccessLost
   if (accessLost) return <p role="alert" className="admin-content-error">관리자 세션 또는 권한을 확인하지 못했습니다. 다시 로그인해 주세요.</p>;
   return (
     <section className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 sm:p-5" aria-labelledby="roommate-admin-heading" aria-busy={busy}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="roommate-admin-heading" className="text-xl font-bold text-neutral-950">룸메이트 관리</h2><p className="mt-1 text-sm text-neutral-600">미처리 신고와 근거 정리 예정일을 먼저 확인하세요. 게시판이 중지되어도 관리할 수 있습니다.</p></div><button type="button" disabled={busy} onClick={() => void load()} className={actionButtonClass}>룸메이트 새로고침</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="roommate-admin-heading" className="text-xl font-bold text-neutral-950">룸메이트 관리</h2><p className="mt-1 text-sm text-neutral-600">미처리 신고와 근거 정리 예정일을 먼저 확인하세요. 게시판이 중지되어도 관리할 수 있습니다.</p></div><Button variant="ghost" disabled={busy} onClick={() => void load()}>룸메이트 새로고침</Button></div>
       <dl className="mt-4 grid divide-y divide-[var(--sys-outline-variant)] text-sm md:grid-cols-3 md:gap-6 md:divide-y-0">
         {([
           ["미처리·검토 중", reports?.pendingCount],

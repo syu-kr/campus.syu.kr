@@ -5,6 +5,7 @@ import type { User } from "firebase/auth";
 import ReactMarkdown from "react-markdown";
 import type { ContentAction, ManagedBannerDraft, ManagedContentDraft, ManagedContentKind, ManagedContentRecord } from "@/types/managed-content";
 import { Button } from "@/app/components/Button";
+import { Icon } from "@/app/components/Icon";
 import { Modal } from "@/app/components/Modal";
 import { M3Select } from "@/app/components/M3Select";
 import { getAdminErrorMessage, readAdminApiResponse } from "./AdminSubmissionDetail";
@@ -115,7 +116,20 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
       <aside className="admin-content-list"><label><span>{copy[kind]} 검색</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="제목 또는 상태 검색" /></label>
         <Button variant="ghost" onClick={onReload} disabled={busy}>목록 새로고침</Button>
         {filtered.length === 0 && <p>표시할 {copy[kind]}가 없습니다.</p>}
-        <ul>{filtered.map(item => <li key={item.id}><button type="button" disabled={busy} aria-pressed={editing?.id === item.id} onClick={() => choose(item)}><strong>{item.draft.title}</strong><span>{publicationLabel(item)}{item.published && JSON.stringify(item.draft) !== JSON.stringify(item.published) ? " · 수정 초안" : ""}</span></button></li>)}</ul>
+        <ul>{filtered.map(item => {
+          const selected = editing?.id === item.id;
+          return (
+            <li key={item.id}>
+              <button type="button" disabled={busy} aria-pressed={selected} onClick={() => choose(item)}>
+                <strong className="grid grid-cols-[minmax(0,1fr)_20px] items-center gap-2">
+                  {item.draft.title}
+                  {selected && <Icon name="check-circle" color="var(--sys-primary)" size={20} />}
+                </strong>
+                <span>{publicationLabel(item)}{item.published && JSON.stringify(item.draft) !== JSON.stringify(item.published) ? " · 수정 초안" : ""}</span>
+              </button>
+            </li>
+          );
+        })}</ul>
       </aside>
       {!draft || !editing ? <p className="admin-dashboard-help text-sm">수정할 {copy[kind]}를 선택하거나 새로 작성하세요.</p> : <div className="admin-content-editor">
         <form onSubmit={event => { event.preventDefault(); void mutate("save"); }}>

@@ -12,6 +12,22 @@ function view(onSaved = vi.fn(), account = user) { return <ManagedContentManager
 function open() { fireEvent.click(screen.getByRole("button", { name: /원본 공지/ })); }
 
 describe("managed content editing", () => {
+  it("marks only the entry currently open for editing, including after a change of selection", () => {
+    const second = { ...item, id: "next", draft: { ...draft, title: "다음 공지" } };
+    render(<ManagedContentManager kind="notice" user={user} items={[item, second]} mediaAvailable onSaved={vi.fn()} onReload={vi.fn()} />);
+    const firstRow = screen.getByRole("button", { name: /원본 공지/, pressed: false });
+    const nextRow = screen.getByRole("button", { name: /다음 공지/, pressed: false });
+    fireEvent.click(firstRow);
+    expect(firstRow).toHaveAttribute("aria-pressed", "true");
+    expect(firstRow.querySelector('[aria-hidden="true"] svg')).toBeInTheDocument();
+    fireEvent.click(nextRow);
+    expect(firstRow).toHaveAttribute("aria-pressed", "false");
+    expect(firstRow.querySelector("svg")).toBeNull();
+    expect(nextRow).toHaveAttribute("aria-pressed", "true");
+    expect(nextRow.querySelector('[aria-hidden="true"] svg')).toBeInTheDocument();
+    expect(screen.getByLabelText("제목")).toHaveValue("다음 공지");
+  });
+
   it.each([["notice", "공지"], ["banner", "배너"]] as const)("shows a plain hint until a new %s editor opens", (kind, label) => {
     render(<ManagedContentManager kind={kind} user={user} items={[]} mediaAvailable onSaved={vi.fn()} onReload={vi.fn()} />);
     const hint = screen.getByText(`수정할 ${label}를 선택하거나 새로 작성하세요.`, { selector: "p" });

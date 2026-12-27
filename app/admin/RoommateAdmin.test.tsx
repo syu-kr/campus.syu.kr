@@ -100,6 +100,7 @@ it("keeps counts read-only, preserves partial totals and switches the selected m
     : { ...emptyPosts, mailRequests: { ...emptyPosts.mailRequests, count: 12, partial: true } })));
   render(<RoommateAdmin user={{ uid: "admin", getIdToken: async () => "fixture-token" } as User} />);
   await screen.findByText("12+");
+  expect(screen.getByRole("button", { name: "룸메이트 새로고침" })).toHaveClass("ui-button-ghost");
   expect(screen.getAllByRole("definition").map(dd => dd.textContent)).toEqual(["3", "0", "12+"]);
   expect(screen.getByText(/UTC 기준/)).toBeVisible();
   const switcher = screen.getByRole("group", { name: "룸메이트 관리 항목" });
