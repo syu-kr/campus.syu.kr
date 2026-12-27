@@ -68,7 +68,6 @@
 .m3-content[data-site-route="/academic/competitions"] article h2{font-size:18px;font-weight:650;line-height:1.65;}
 .m3-content[data-site-route="/academic/competitions"] article p{line-height:1.75;}
 .m3-content[data-site-route="/academic/competitions"] article button[aria-haspopup="dialog"]{border-radius:12px;background:var(--cm-low);}
-.m3-content[data-site-route="/academic/competitions"] .notice-inline-summary{border:0;border-radius:12px;background:var(--cm-low);}
 
 /* Both restaurants use the same visual hierarchy without adding menu-day controls. */
 /* Attribution stays in normal flow so it cannot share the tabs' sticky position. */
@@ -181,7 +180,8 @@
 /* The complete directory is presented as paired rows rather than isolated floating boxes. */
 .m3-content[data-site-route="/campus/phone"] .mx-auto>.space-y-3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;overflow:hidden;border:1px solid var(--cm-outline);border-radius:22px;background:var(--cm-surface);}
 .m3-content[data-site-route="/campus/phone"] .mx-auto>.space-y-3:has(>.rounded-card:only-child){grid-template-columns:minmax(0,1fr);}
-.m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card{min-width:0;min-height:130px;margin:0;padding:24px;border:0;border-bottom:1px solid var(--cm-outline);border-radius:0;background:transparent;}
+.m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card{min-width:0;min-height:130px;margin:0;padding:24px;border:0;border-radius:0;background:transparent;}
+.m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(n+3){border-top:1px solid var(--cm-outline);}
 .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(even){border-left:1px solid var(--cm-outline);}
 .m3-content[data-site-route="/campus/phone"] .space-y-3 h2{font-size:16px;font-weight:650;line-height:1.6;}
 .m3-content[data-site-route="/campus/phone"] .space-y-3 .ui-button{flex-shrink:0;border:0;background:var(--cm-container);color:var(--cm-on-container);}
@@ -256,7 +256,7 @@
   .m3-content:is([data-site-route="/announcements"],[data-site-route="/academic/announcements"],[data-site-route="/academic/scholarship"],[data-site-route="/academic/sw-notices"],[data-site-route="/academic/uisp-notices"],[data-site-route="/campus/announcements"]) article{padding:20px 18px;}
   .m3-content:is([data-site-route="/announcements"],[data-site-route="/academic/announcements"],[data-site-route="/academic/scholarship"],[data-site-route="/academic/sw-notices"],[data-site-route="/academic/uisp-notices"],[data-site-route="/campus/announcements"]) article>div.relative{grid-template-columns:minmax(0,1fr);gap:12px;}
   .m3-content:is([data-site-route="/announcements"],[data-site-route="/academic/announcements"],[data-site-route="/academic/scholarship"],[data-site-route="/academic/sw-notices"],[data-site-route="/academic/uisp-notices"],[data-site-route="/campus/announcements"]) article>div.relative>:is(div:first-child,h3,button[aria-haspopup="dialog"],div:last-child){grid-column:1;grid-row:auto;}
-  .m3-content:is([data-site-route="/announcements"],[data-site-route="/academic/announcements"],[data-site-route="/academic/scholarship"],[data-site-route="/academic/sw-notices"],[data-site-route="/academic/uisp-notices"],[data-site-route="/campus/announcements"]) article>div.relative>div:last-child{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-size:11px;}
+  .m3-content:is([data-site-route="/announcements"],[data-site-route="/academic/announcements"],[data-site-route="/academic/scholarship"],[data-site-route="/academic/sw-notices"],[data-site-route="/academic/uisp-notices"],[data-site-route="/campus/announcements"]) article>div.relative>div:last-child{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-size:12px;}
   .m3-content[data-site-route="/academic/competitions"] .mx-auto>.space-y-3:has(article){grid-template-columns:minmax(0,1fr);gap:0;}
   .m3-content[data-site-route="/academic/competitions"] article{padding:20px 8px;border:0;border-radius:0;background:transparent;box-shadow:none;}
   .m3-content[data-site-route="/academic/competitions"] article+article{border-top:1px solid var(--cm-outline);}
@@ -279,6 +279,7 @@
   .m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours>.flex{align-items:flex-start;flex-wrap:wrap;gap:12px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card{min-height:124px;padding:22px 18px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(even){border-left:0;}
+  .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(2){border-top:1px solid var(--cm-outline);}
   .m3-content[data-site-route="/campus/phone"] .space-y-3 h2{font-size:15px;}
   .m3-content[data-site-route="/announcements/[category]/[id]"] .rounded-card{padding:22px;}
 }
