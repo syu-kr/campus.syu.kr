@@ -56,6 +56,8 @@
     "check:campus-surfaces": "node scripts/check-campus-walk-surfaces.cjs --check",
     "test:roommates:integration": "vitest run --config vitest.roommates.integration.config.ts",
     "test:service-flows:integration": "vitest run --config vitest.service-flows.integration.config.ts",
+    "test:notice-recovery:integration": "node scripts/run-optional-tests.mjs notice-recovery",
+    "test:shuttle:benchmark": "node scripts/run-optional-tests.mjs shuttle-cost",
     "test:roommates:browser": "node tests/roommate-browser-server.cjs",
     "test:unit:watch": "vitest",
     "import:shuttle-history": "ts-node --project tsconfig.shuttle-scripts.json scripts/import-shuttle-history.ts",

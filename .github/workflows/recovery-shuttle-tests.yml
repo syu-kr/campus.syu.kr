@@ -1,0 +1,59 @@
+name: Notice recovery and shuttle tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/recovery-shuttle-tests.yml"
+      - ".github/workflows/recover-morning-notices.yml"
+      - "package*.json"
+      - "vitest.config.ts"
+      - "tests/setup.ts"
+      - "tests/notice-recovery/**"
+      - "scripts/run-optional-tests.mjs"
+      - "scripts/notice-source-recovery*.ts"
+      - "scripts/recover-notice-sources.ts"
+      - "scripts/run-daily-crawl.ts"
+      - "app/api/internal/daily-notification/**"
+      - "lib/firebaseAdmin.ts"
+      - "lib/crawl-data-contract.ts"
+      - "lib/public-data*.ts"
+      - "lib/server/crawl-data.ts"
+      - "lib/server/public-data*.ts"
+      - "lib/server/daily-push*.ts"
+      - "lib/server/notification-send-request.ts"
+      - "lib/server/firestore.ts"
+      - "lib/server/shuttle-*.ts"
+      - "lib/shuttle-*.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recovery-shuttle-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Firebase notice recovery and shuttle benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24.24.0"
+          cache: npm
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm install -g npm@10.9.4
+      - id: install
+        run: npm ci
+      - run: npm run test:notice-recovery:integration
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:shuttle:benchmark
