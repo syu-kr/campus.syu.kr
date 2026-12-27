@@ -809,7 +809,7 @@ export const enDictionary = {
         swError:
           "Could not load SW-centered university notices. Please try again shortly.",
         uispError: "Could not load university innovation notices. Please try again shortly.",
-        listSearchPlaceholder: "Search by title, author, or content",
+        listSearchPlaceholder: "Title, author, content",
         foundItems: "items found",
         searchQuery: "query",
         empty: "No results found.",
@@ -834,8 +834,7 @@ export const enDictionary = {
           "Official Sahmyook University and department notice-based contests, competitions, hackathons, idea challenges, calls, and results",
         sourceNotice:
           "Notices come from the university and its departments. AI summaries are for reference only.",
-        searchPlaceholder:
-          "Contest, hackathon, competition, idea, winners...",
+        searchPlaceholder: "Contest, hackathon",
         countSeparator: " ",
         foundItems: "items found",
         searchQuery: "query",
@@ -1559,7 +1558,7 @@ export const enDictionary = {
         metaTitle: "Phone Directory",
         metaDescription:
           "Search Sahmyook University department and staff contact numbers.",
-        placeholder: "Department, service or phone",
+        placeholder: "Dept., service, phone",
         itemsFoundSuffix: "items found",
         searchQuery: "query",
         showingSuffix: "shown",
@@ -1757,8 +1756,7 @@ export const enDictionary = {
         metaDescription:
           "Official links, department channels, and local references for campus life",
         suggestAction: "Suggest a Tip",
-        searchPlaceholder:
-          "SU-Wings, e-class, library, certificates, Byeollae, department...",
+        searchPlaceholder: "SU-Wings, library",
         countSeparator: " ",
         foundItems: "items found",
         searchQuery: "query",

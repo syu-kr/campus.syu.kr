@@ -8,6 +8,19 @@ import { SearchBar } from "./SearchBar";
 
 const text = getDictionary("ko").search;
 
+it("reserves the second button's space only for clear or loading", () => {
+  const onSearch = vi.fn();
+  const { rerender } = render(<SearchBar onSearch={onSearch} />);
+  const input = screen.getByRole("textbox");
+  expect(input).toHaveClass("pr-14");
+  fireEvent.change(input, { target: { value: "도서관" } });
+  expect(input).toHaveClass("pr-28");
+  fireEvent.click(screen.getByRole("button", { name: text.clear }));
+  expect(input).toHaveClass("pr-14");
+  rerender(<SearchBar onSearch={onSearch} isLoading />);
+  expect(input).toHaveClass("pr-28");
+});
+
 it("reports each draft change without submitting a search", () => {
   const onSearch = vi.fn(), onQueryChange = vi.fn();
   render(<SearchBar onSearch={onSearch} onQueryChange={onQueryChange} />);

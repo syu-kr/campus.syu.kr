@@ -821,7 +821,7 @@ export const koDictionary = {
         metaDescription:
           "삼육대학교 공식 공지와 학과 공지 기반 공모전, 경진대회, 해커톤, 아이디어톤 모집 및 결과 모음",
         sourceNotice: "학교와 학과의 공지를 모았습니다. AI 요약은 참고용입니다.",
-        searchPlaceholder: "공모전, 해커톤, 경진대회, 아이디어, 수상자...",
+        searchPlaceholder: "공모전, 해커톤, 경진대회",
         countSeparator: "",
         foundItems: "개 항목 찾음",
         searchQuery: "검색어",
@@ -1725,8 +1725,7 @@ export const koDictionary = {
         metaDescription:
           "학교생활에 필요한 공식 링크, 학과 채널, 생활 정보 링크 모음",
         suggestAction: "꿀팁 제보하기",
-        searchPlaceholder:
-          "수윙스, 이클래스, 도서관, 증명서, 별내, 학과...",
+        searchPlaceholder: "수윙스, 이클래스, 도서관",
         countSeparator: "",
         foundItems: "개 항목 찾음",
         searchQuery: "검색어",

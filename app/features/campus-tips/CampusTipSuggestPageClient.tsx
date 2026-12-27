@@ -18,7 +18,7 @@ export default function CampusTipSuggestPage() {
   const text = dictionary.pages.campusTipsSuggest;
 
   return (
-    <Container className="py-6 sm:py-8">
+    <Container>
       <div className="mb-8">
         <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
           {text.title}
