@@ -159,7 +159,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
   ])));
   return (
     <Container className="py-6 sm:py-8">
-      <h1 className="mb-6 text-2xl font-bold text-neutral-900 sm:text-3xl">
+      <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">
         {text.heading}
       </h1>
 
@@ -283,9 +283,9 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
         </>
       )}
 
-      <div className="mb-6">
+      <section className="library-hours" aria-labelledby="library-hours-heading">
         <div className="flex items-center justify-between mb-4">
-          <h2 ref={operatingHoursHeading} tabIndex={-1} className="text-lg font-bold text-neutral-900">
+          <h2 id="library-hours-heading" ref={operatingHoursHeading} tabIndex={-1} className="text-lg font-bold text-neutral-900">
             {text.operatingHours}
           </h2>
           <div className="m3-selection-track flex gap-2" data-selection-tone="tonal">
@@ -386,7 +386,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
             <li>• {text.noticeSchedule}</li>
           </ul>
         </Card>
-      </div>
+      </section>
 
       <Card className="mb-6">
         <h2 className="text-lg font-bold text-neutral-900 mb-4">

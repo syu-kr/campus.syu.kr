@@ -95,6 +95,7 @@ describe("Manna House menu", () => {
     ]);
     const today = screen.getByRole("region", { name: cafeteriaText.todayMenu });
     expect(today).toHaveAttribute("id", "today-menu");
+    expect(screen.getByRole("region", { name: text.title })).toHaveAttribute("data-has-today-menu", "true");
     expect(within(today).getByText("목요일 중식")).toBeInTheDocument();
     expect(within(today).getByText(cafeteriaText.closedMeal)).toBeInTheDocument();
     expect(within(today).getByText(text.unknownMeal)).toBeInTheDocument();
@@ -307,6 +308,8 @@ describe("Manna House menu", () => {
     expect(within(today).getByText(cafeteriaText.weekendMessage)).toBeInTheDocument();
     const weekly = screen.getByRole("region", { name: cafeteriaText.weeklyMenu });
     expect(await within(weekly).findByText("다음 주 조식")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: text.title })).toHaveAttribute("data-has-today-menu", "false");
+    expect(screen.getByText(cafeteriaText.operationHours)).toBeVisible();
     expect(within(weekly).queryByText("일요일 조식")).not.toBeInTheDocument();
     expect(screen.queryByText("월요일 조식")).not.toBeInTheDocument();
   });
@@ -315,6 +318,7 @@ describe("Manna House menu", () => {
     vi.stubGlobal("fetch", mockJson({ ...menu, days: [] }));
     renderMenu();
     expect(await screen.findByText(text.empty)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: text.title })).toHaveAttribute("data-has-today-menu", "false");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -323,9 +327,11 @@ describe("Manna House menu", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderMenu();
     expect(await screen.findByRole("alert")).toHaveTextContent(text.errorTitle);
+    expect(screen.queryByRole("heading", { name: cafeteriaText.weeklyMenu })).not.toBeInTheDocument();
     fetchMock.mockResolvedValue({ ok: true, json: async () => menu });
     fireEvent.click(screen.getByRole("button", { name: getDictionary("ko").home.dashboard.retry }));
     expect(await screen.findByText("목요일 중식")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: cafeteriaText.weeklyMenu })).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -340,6 +346,7 @@ describe("Manna House menu", () => {
     vi.stubEnv("NEXT_PUBLIC_CAFETERIA_JSON_URL", "");
     renderMenu();
     expect(screen.getByText(text.notConfigured)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: cafeteriaText.weeklyMenu })).not.toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 

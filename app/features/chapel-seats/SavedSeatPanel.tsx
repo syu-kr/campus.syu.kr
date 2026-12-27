@@ -74,6 +74,6 @@ export function SavedSeatPanel({ selected, searchKey, onRestore }: {
       </Button>}
       {saved && saved.status !== "empty" && saved.status !== "unavailable" && <Button variant="ghost" onClick={remove}>{text.remove}</Button>}
     </div>
-    <p className={styles.actionStatus} role="status" aria-live="polite">{message.text}</p>
+    <p className={message.text ? styles.actionStatus : "sr-only"} role="status" aria-live="polite">{message.text}</p>
   </section>;
 }

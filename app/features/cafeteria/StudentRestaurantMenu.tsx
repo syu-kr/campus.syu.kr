@@ -65,6 +65,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
   const dayOfWeek = new Date(`${today}T00:00:00Z`).getUTCDay();
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
   const todayMenu = !isWeekend ? data?.days.find((day) => day.date === today) : undefined;
+  const hasTodayMenu = Boolean(todayMenu?.breakfast?.length || todayMenu?.lunch?.length || todayMenu?.dinner?.length);
   const hasUpcomingMenu = data?.days.some((day) => day.date > today);
   const menuActions = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -84,12 +85,13 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
       action={menuActions}
     />
   ) : null;
+  const showWeeklyMenu = weeklyMenus.length > 0 || (isConfigured && isPending) || (isWeekend && (isError || !!weekNotice));
   const dateFormatter = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     weekday: "long", timeZone: "UTC",
   });
 
   return (
-    <section aria-label={text.title}>
+    <section aria-label={text.title} data-has-today-menu={hasTodayMenu}>
       {weeklyMenus.length > 0 && (
         <p className="mb-6 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm leading-6 text-neutral-600">{text.extractionNote}</p>
       )}
@@ -125,7 +127,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
 
       <CafeteriaInfoCards restaurant="manna" />
 
-      <section hidden={!isWeekend && !!weekNotice} className="mb-8" aria-labelledby="manna-weekly-heading">
+      <section hidden={!showWeeklyMenu} className="mb-8" aria-labelledby="manna-weekly-heading">
         <h2 id="manna-weekly-heading" className="mb-4 text-lg font-bold text-neutral-900">{cafeteriaText.weeklyMenu}</h2>
         {isWeekend && isError && <StateCard type="error" message={text.errorMessage}
           action={<Button onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>} />}
