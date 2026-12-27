@@ -3,13 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientLocaleProvider } from "@/app/components/LocaleContext";
 import { enDictionary } from "@/lib/i18n/en";
 import { LAYOUT_VERSION } from "@/lib/chapel-seats/data";
-import { SAVED_SEAT_KEY } from "@/lib/chapel-seats/storage";
+import { readSavedSeat, SAVED_SEAT_KEY } from "@/lib/chapel-seats/storage";
 import ChapelSeatsPageClient from "./ChapelSeatsPageClient";
 
+// Rendering the full auditorium SVG can exceed five seconds on a busy Windows host.
+const seatMapTimeout = process.platform === "win32" && !process.env.CI ? 15_000 : undefined;
+
 function find(section: string, number: string) {
-  fireEvent.change(screen.getByLabelText("구역"), { target: { value: section } });
-  fireEvent.change(screen.getByLabelText("좌석 번호"), { target: { value: number } });
-  fireEvent.click(screen.getByRole("button", { name: "위치 찾기" }));
+  const form = within(screen.getByRole("form", { name: "위치 찾기" }));
+  fireEvent.change(form.getByLabelText("구역"), { target: { value: section } });
+  fireEvent.change(form.getByLabelText("좌석 번호"), { target: { value: number } });
+  fireEvent.click(form.getByRole("button", { name: "위치 찾기" }));
 }
 
 beforeEach(() => { localStorage.clear(); });
@@ -26,7 +30,7 @@ describe("chapel seat finder", () => {
     expect(within(row).getByText("1")).toHaveAttribute("aria-current", "true");
     expect(within(row).getByText("왼쪽부터 1 / 13")).toBeVisible();
     expect(screen.getByRole("button", { name: "좌석 확대" })).toBeEnabled();
-  }, process.platform === "win32" && !process.env.CI ? 15_000 : undefined);
+  }, seatMapTimeout);
 
   it("clears a previous selection on editing and never highlights an unconfirmed number", () => {
     render(<ChapelSeatsPageClient />);
@@ -48,7 +52,7 @@ describe("chapel seat finder", () => {
     expect(screen.getByLabelText("좌석 번호")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("button", { name: "좌석 확대" })).toBeDisabled();
     expect(screen.queryByRole("region", { name: "선택한 줄" })).not.toBeInTheDocument();
-  });
+  }, seatMapTimeout);
 
   it("does not turn an incomplete outer row into a physical seat ordinal", () => {
     render(<ChapelSeatsPageClient />);
@@ -68,11 +72,10 @@ describe("chapel seat finder", () => {
     find("na", "1e2");
     expect(screen.getByLabelText("좌석 번호")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("좌석 번호를 양의 정수로 입력하세요.")).toBeVisible();
-  });
+  }, seatMapTimeout);
 
-  it("persists only after save, restores on a revisit, and deletes only its own key", () => {
-    localStorage.setItem("other-feature", "keep");
-    const first = render(<ChapelSeatsPageClient />);
+  it("persists a seat only after an explicit save or replacement", () => {
+    render(<ChapelSeatsPageClient />);
     find("na", "53");
     expect(localStorage.getItem(SAVED_SEAT_KEY)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "이 기기에 저장" }));
@@ -80,6 +83,16 @@ describe("chapel seat finder", () => {
     find("da", "66");
     expect(JSON.parse(localStorage.getItem(SAVED_SEAT_KEY)!)).toMatchObject({ section: "na", number: 53 });
     fireEvent.click(screen.getByRole("button", { name: "이 좌석으로 변경" }));
+    expect(readSavedSeat(localStorage)).toMatchObject({
+      status: "saved", seat: { section: "da", number: 66 }, needsConfirmation: false,
+    });
+  }, seatMapTimeout);
+
+  it("restores a saved seat on a revisit and deletes only its own key", () => {
+    localStorage.setItem("other-feature", "keep");
+    const first = render(<ChapelSeatsPageClient />);
+    find("da", "66");
+    fireEvent.click(screen.getByRole("button", { name: "이 기기에 저장" }));
     first.unmount();
     render(<ChapelSeatsPageClient />);
     fireEvent.click(screen.getByRole("button", { name: "저장한 좌석 보기" }));
@@ -88,7 +101,7 @@ describe("chapel seat finder", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장 삭제" }));
     expect(localStorage.getItem(SAVED_SEAT_KEY)).toBeNull();
     expect(localStorage.getItem("other-feature")).toBe("keep");
-  });
+  }, seatMapTimeout);
 
   it("requires explicit saving again when the stored map version has changed", () => {
     localStorage.setItem(SAVED_SEAT_KEY, JSON.stringify({ schemaVersion: 1,
@@ -111,7 +124,7 @@ describe("chapel seat finder", () => {
     expect(screen.queryByText("이 기기에 좌석을 저장했어요.")).not.toBeInTheDocument();
     find("da", "338");
     expect(screen.getAllByText("다열 338번 · 26줄")).toHaveLength(2);
-  });
+  }, seatMapTimeout);
 
   it("handles blocked storage access without preventing a seat lookup", () => {
     vi.spyOn(window, "localStorage", "get").mockImplementation(() => { throw new DOMException("blocked"); });
@@ -121,11 +134,12 @@ describe("chapel seat finder", () => {
     expect(screen.getAllByText("나열 53번 · 05줄")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "이 기기에 저장" }));
     expect(screen.getByText(/저장소를 사용할 수 없어요. 좌석 조회는 계속 이용할 수 있습니다/)).toBeVisible();
-  });
+  }, seatMapTimeout);
 
-  it("keeps edge seats inside the map when using zoom and restores the whole view", () => {
-    render(<ChapelSeatsPageClient />);
-    for (const [section, number] of [["ga", "1"], ["ra", "361"]]) {
+  it.each([["ga", "1"], ["ra", "361"]])(
+    "keeps edge seat %s %s inside the map when using zoom and restores the whole view",
+    (section, number) => {
+      render(<ChapelSeatsPageClient />);
       find(section, number);
       const svg = screen.getByRole("img", { name: /좌석 위치/ });
       const zoomToSeat = screen.getByRole("button", { name: "좌석 확대" });
@@ -148,8 +162,8 @@ describe("chapel seat finder", () => {
       expect(zoomIn).toBeDisabled();
       fireEvent.click(wholeMap);
       expect(svg).toHaveAttribute("viewBox", "0 0 1000 900");
-    }
-  });
+    }, seatMapTimeout,
+  );
 
   it("starts with the whole location, exposes row labels, and shows numbered detail with a non-color selection", () => {
     render(<ChapelSeatsPageClient />);
@@ -168,13 +182,21 @@ describe("chapel seat finder", () => {
     expect(within(screen.getByRole("region", { name: "좌석 위치" })).getByText("✓")).toBeVisible();
     expect(within(screen.getByRole("region", { name: "선택한 줄" })).getByText("✓")).toBeVisible();
     expect(screen.getByText("↑ 무대 · 선택 좌석: 나열 53번 · 05줄")).toBeVisible();
+  }, seatMapTimeout);
+
+  it("clears seat detail on return to the whole map and reveals it again on zoom", () => {
+    render(<ChapelSeatsPageClient />);
+    find("na", "53");
+    const map = screen.getByRole("img", { name: /좌석 위치/ });
+    fireEvent.click(screen.getByRole("button", { name: "좌석 확대" }));
+    expect(map.querySelector('[data-seat-id="grand-auditorium:1:na:54"] text')).toHaveTextContent("54");
     fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
     expect(screen.getByRole("button", { name: "좌석 확대" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "전체 보기" })).toHaveAttribute("aria-pressed", "true");
     expect(map.querySelector('[data-seat-id="grand-auditorium:1:na:54"] text')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "확대" }));
     expect(map.querySelector('[data-seat-id="grand-auditorium:1:na:54"] text')).toHaveTextContent("54");
-  });
+  }, seatMapTimeout);
 
   it("puts the map and row before saving on the page", () => {
     render(<ChapelSeatsPageClient />);
