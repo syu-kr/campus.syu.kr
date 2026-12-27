@@ -18,7 +18,7 @@ export default function HealthCenterPage() {
         <h2 className="text-lg font-bold text-neutral-900 mb-4">
           {text.locationContact}
         </h2>
-        <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2">
           <div>
             <p className="font-semibold text-neutral-900">{text.location}</p>
             <p className="text-neutral-700">{text.locationName}</p>
@@ -49,18 +49,18 @@ export default function HealthCenterPage() {
           {text.operatingHours}
         </h2>
         <Card>
-          <div className="space-y-3">
+          <dl className="grid w-fit grid-cols-[minmax(0,auto)_max-content] gap-x-5 gap-y-3 text-sm sm:gap-x-10">
             {text.schedule.map((item) => (
-              <div key={item.day} className="flex justify-between text-sm">
-                <span className="font-medium text-neutral-900">{item.day}</span>
-                <span className="text-neutral-600">{item.time}</span>
+              <div key={item.day} className="col-span-2 grid grid-cols-subgrid">
+                <dt className="font-medium text-neutral-900">{item.day}</dt>
+                <dd className="text-neutral-600 tabular-nums">{item.time}</dd>
               </div>
             ))}
-            <div className="text-xs text-neutral-500 border-t pt-3 mt-3">
-              {text.vacationNoticeLine1}
-              <br />
-              {text.vacationNoticeLine2}
-            </div>
+          </dl>
+          <div className="text-xs text-neutral-500 border-t pt-3 mt-3">
+            {text.vacationNoticeLine1}
+            <br />
+            {text.vacationNoticeLine2}
           </div>
         </Card>
       </div>
@@ -105,12 +105,12 @@ export default function HealthCenterPage() {
         </div>
       </Card>
 
-      <div className="mb-6">
+      <div>
         <h2 className="text-lg font-bold text-neutral-900 mb-4 flex items-center gap-2">
           {text.noticesTitle}
         </h2>
         <Card>
-          <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
             {text.notices.map((notice) => (
               <div key={notice.title}>
                 <h3 className="font-semibold text-neutral-900 mb-2">

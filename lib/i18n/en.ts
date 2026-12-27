@@ -966,7 +966,7 @@ export const enDictionary = {
         desktopPanelLabel: "Timetable selection tools",
         courseFilter: "Course Filter",
         advancedFilters: "More filters",
-        searchPlaceholder: "Course, professor, code, area, or note",
+        searchPlaceholder: "Course, instructor, code",
         searchMatchedIn: "Matched in",
         classDay: "Class days",
         classDayDescription:
@@ -1491,7 +1491,7 @@ export const enDictionary = {
           retry: "Retry 3D view",
         },
         search: "Search",
-        searchPlaceholder: "Search buildings, rooms or places",
+        searchPlaceholder: "Buildings, rooms, places",
         tenantDirectoryAsOf: "University tenant list dated {date}. Occupancy may have changed.",
         locationNotes: {
           postOffice: "The university’s post office page and English map list B1. The facilities overview lists 1F.",
@@ -1981,7 +1981,7 @@ export const enDictionary = {
         pageSummary: "Page",
         typeLabel: "Inquiry type",
         titleLabel: "Title",
-        titlePlaceholder: "Example: Shuttle times look incorrect",
+        titlePlaceholder: "Incorrect shuttle times",
         messageLabel: "Message",
         messagePlaceholder:
           "Tell us what happened or what improvement you would like to see.",
@@ -1989,10 +1989,9 @@ export const enDictionary = {
         pageUrlHelp: "Only public pages on this site can be included. Query parameters and fragments are removed.",
         contactLabel: "Contact",
         optional: "Optional",
-        contactPlaceholder:
-          "Email or contact information if follow-up is needed",
+        contactPlaceholder: "name@example.com",
         contactHelp:
-          "Leaving contact information does not guarantee an individual reply.",
+          "We may contact you for details, but we can’t guarantee a reply.",
         submitting: "Submitting...",
         submit: "Submit inquiry",
         titleRequired: "Please enter a title",
