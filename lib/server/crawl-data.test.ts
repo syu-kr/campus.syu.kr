@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DAILY_CRAWL_DATA_FILES, type DailyCrawlDataFile } from "../crawl-data-contract";
 
 const ORIGINAL_BASE_URL = process.env.CRAWL_DATA_BASE_URL;
@@ -20,6 +20,15 @@ function pagesManifest(version: string, fileName: DailyCrawlDataFile, payload: B
     })),
   };
 }
+
+let crawlData: typeof import("./crawl-data");
+
+beforeEach(async ({ signal }) => {
+  // Finish loading the fresh module before installing this test's global fetch mock.
+  const loaded = await import("./crawl-data");
+  signal.throwIfAborted();
+  crawlData = loaded;
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -47,7 +56,7 @@ describe("crawl data Pages runtime", () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) =>
       new Response(input.toString().includes("current.json") ? JSON.stringify(manifest) : payload));
     vi.stubGlobal("fetch", fetchMock);
-    const { readDailyCrawlDataSnapshot } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot } = crawlData;
     const [first, concurrent] = await Promise.all([
       readDailyCrawlDataSnapshot("announcements-academic.json"),
       readDailyCrawlDataSnapshot("announcements-academic.json"),
@@ -77,7 +86,7 @@ describe("crawl data Pages runtime", () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) =>
       new Response(input.toString().includes("current.json") ? JSON.stringify(manifest) : payload));
     vi.stubGlobal("fetch", fetchMock);
-    const { readDailyCrawlDataSnapshot } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot } = crawlData;
     const result = await readDailyCrawlDataSnapshot<typeof metadata>("announcement-ai-metadata.json");
     expect(payload.byteLength).toBeGreaterThan(2 * 1024 * 1024);
     expect(result.source).toBe("github-pages");
@@ -95,7 +104,7 @@ describe("crawl data Pages runtime", () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) =>
       new Response(input.toString().includes("current.json") ? JSON.stringify(manifest) : payload));
     vi.stubGlobal("fetch", fetchMock);
-    const { readDailyCrawlDataSnapshot } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot } = crawlData;
     const first = await readDailyCrawlDataSnapshot("announcements-academic.json");
     now += 60_000;
     const stale = { ...fresh, status: "stale", lastAttemptAt: "2026-10-18T00:01:00Z" };
@@ -129,7 +138,7 @@ describe("crawl data Pages runtime", () => {
       return new Response(payload);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { readDailyCrawlDataSnapshot } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot } = crawlData;
     expect((await readDailyCrawlDataSnapshot("announcements-sw.json")).source).toBe("bundled-fallback");
     const retried = await readDailyCrawlDataSnapshot("announcements-sw.json");
     expect(retried).toMatchObject({ source: "github-pages", version: "retry", data: [] });
@@ -195,7 +204,7 @@ describe("crawl data Pages runtime", () => {
       }),
     );
 
-    const { readDailyCrawlDataSnapshot, readDailyCrawlSourceHealth } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot, readDailyCrawlSourceHealth } = crawlData;
     const snapshot = await readDailyCrawlDataSnapshot<Array<{ id: number }>>(
       "cafeteria-menu.json",
     );
@@ -243,7 +252,7 @@ describe("crawl data Pages runtime", () => {
       }),
     );
 
-    const { readDailyCrawlDataSnapshot } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot } = crawlData;
     const snapshot = await readDailyCrawlDataSnapshot<unknown>(
       "cafeteria-menu.json",
     );
@@ -278,7 +287,7 @@ describe("crawl data Pages runtime", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(manifest))));
 
-    const { readDailyCrawlDataSnapshot } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot } = crawlData;
     const snapshot = await readDailyCrawlDataSnapshot<unknown[]>(
       "announcements-sw.json",
     );
@@ -317,7 +326,7 @@ describe("crawl data Pages runtime", () => {
       ),
     );
 
-    const { readDailyCrawlDataSnapshot } = await import("./crawl-data");
+    const { readDailyCrawlDataSnapshot } = crawlData;
     const snapshot = await readDailyCrawlDataSnapshot<unknown>(
       "cafeteria-menu.json",
     );
