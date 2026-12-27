@@ -162,9 +162,9 @@ function RoommateRetention({ english = false }: { english?: boolean }) {
   return (
     <section className="space-y-3 border-t border-neutral-200 pt-4">
       <h3 className="font-semibold text-base text-neutral-900">{english ? "Dorm roommate board retention" : "11. 기숙사 룸메이트 게시판 보유기간"}</h3>
-      <dl className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 text-sm">
+      <dl className="divide-y divide-neutral-200 text-sm">
         {(english ? rows : koreanRows).map(([name, description]) => (
-          <div key={name} className="grid gap-2 p-4 sm:grid-cols-[1fr_2fr] sm:gap-6">
+          <div key={name} className="grid gap-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[1fr_2fr] sm:gap-6">
             <dt className="font-medium text-neutral-900">{name}</dt>
             <dd className="leading-relaxed text-neutral-600">{description}</dd>
           </div>
@@ -191,9 +191,9 @@ function RoommateInformation({ english = false }: { english?: boolean }) {
   return (
     <section className="space-y-3 border-t border-neutral-200 pt-4 text-sm">
       <h3 className="font-semibold text-base text-neutral-900">{english ? "Dorm roommate board information" : "9. 기숙사 룸메이트 게시판 정보"}</h3>
-      <dl className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+      <dl className="divide-y divide-neutral-200">
         {items.map(([title, content]) => (
-          <div key={title} className="space-y-2 p-4">
+          <div key={title} className="space-y-2 py-4 first:pt-0 last:pb-0">
             <dt className="font-medium text-neutral-900">{title}</dt>
             <dd className="leading-relaxed text-neutral-600">{content}</dd>
           </div>

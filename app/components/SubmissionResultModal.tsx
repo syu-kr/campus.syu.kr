@@ -56,14 +56,14 @@ export function SubmissionResultModal({
         <p className="mt-2 text-sm leading-6 text-neutral-600">{message}</p>
 
         {summary.length > 0 && (
-          <dl className="mt-4 space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+          <dl className="mt-4 space-y-3 text-sm">
             {summary.map((item) => (
               <div
                 key={item.label}
-                className="grid grid-cols-[72px_minmax(0,1fr)] gap-2 text-sm"
+                className="grid min-w-0 gap-1 sm:grid-cols-[72px_minmax(0,1fr)] sm:gap-2"
               >
                 <dt className="font-medium text-neutral-500">{item.label}</dt>
-                <dd className="truncate text-neutral-900">{item.value}</dd>
+                <dd className="min-w-0 text-neutral-900 [overflow-wrap:anywhere]">{item.value}</dd>
               </div>
             ))}
           </dl>

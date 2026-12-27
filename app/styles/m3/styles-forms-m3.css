@@ -153,16 +153,6 @@
   font-size: 21px;
   line-height: 1.5;
 }
-.m3-site [role="dialog"]:has(#submission-result-title):not(:has(form)) dl {
-  padding: 16px;
-  border-color: var(--forms-outline);
-  border-radius: 16px;
-  background: var(--forms-container-low);
-}
-.m3-site [role="dialog"]:has(#submission-result-title):not(:has(form)) dd {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 
 /* Roommate page and form share the same segmented navigation and section rhythm. */
 .m3-content[data-site-route^="/campus/roommates"]:not([data-site-route^="/campus/roommates/verify"]) > .mx-auto {

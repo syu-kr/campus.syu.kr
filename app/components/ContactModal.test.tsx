@@ -22,6 +22,7 @@ it.each(["ko", "en"] as const)("refreshes the safe page context without clearing
   const privacyLink = screen.getByRole("link", { name: text.footer.privacy });
   expect(privacyLink).toHaveAttribute("href", prefix + "/privacy");
   expect(privacyLink).toHaveAttribute("target", "_blank");
+  expect(privacyLink).toHaveClass("min-h-12", "underline");
   fireEvent.change(screen.getByLabelText(text.pages.contactForm.titleLabel), { target: { value: "Draft title" } });
 
   rerender(view(false));

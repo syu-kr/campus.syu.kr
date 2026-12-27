@@ -290,7 +290,7 @@ export function ContactForm({
           href={localizePath("/privacy", locale)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center text-sm text-primary-700 underline underline-offset-4"
+          className="inline-flex min-h-12 w-fit items-center text-sm text-primary-700 underline underline-offset-4"
         >
           {dictionary.footer.privacy}
         </Link>
