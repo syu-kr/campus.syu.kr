@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, useMemo, useRef } from "react";
+import { useId, useLayoutEffect, useState, useMemo, useRef } from "react";
 import { localizePath } from "@/lib/i18n/routing";
 import { searchWalkPlaces, searchFacilities, categoryColors, type FacilitySearchSelection } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
@@ -30,6 +30,31 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
   const [isOpen, setIsOpen] = useState(false);
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const search = searchRef.current;
+    if (!isOpen || !search) return;
+
+    const viewport = window.visualViewport;
+    const measure = () => {
+      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      search.style.setProperty("--search-space", `${bottom - search.getBoundingClientRect().bottom}px`);
+    };
+    // Reserve room for at least one result when opening on a short landscape screen.
+    search.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    measure();
+    window.addEventListener("scroll", measure);
+    window.addEventListener("resize", measure);
+    viewport?.addEventListener("resize", measure);
+    viewport?.addEventListener("scroll", measure);
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      viewport?.removeEventListener("resize", measure);
+      viewport?.removeEventListener("scroll", measure);
+    };
+  }, [isOpen]);
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
@@ -50,14 +75,14 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
   );
 
   return (
-    <div className="relative" onKeyDown={(event) => {
+    <div ref={searchRef} className="map-search relative z-30" onKeyDown={(event) => {
       if (event.key !== "Escape" || !isOpen) return;
       event.preventDefault();
       event.stopPropagation();
       inputRef.current?.focus();
       setIsOpen(false);
     }}>
-      <div className={`relative mb-3 ${isOpen && hasResults ? "z-50" : ""}`}>
+      <div className={`relative ${isOpen && hasResults ? "z-50" : ""}`}>
         <div className="flex h-14 items-center gap-2 bg-white border border-neutral-300 rounded-lg px-3 py-1 focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent">
           <Icon
             name="search"
@@ -101,7 +126,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
       </div>
 
       {isOpen && (
-        <Card className="absolute top-14 left-0 right-0 z-50 max-h-96 overflow-y-auto shadow-lg">
+        <Card className="map-search-results absolute inset-x-0 top-full z-50 mt-1.5 overflow-y-auto overscroll-contain shadow-lg">
           {!hasResults ? (
             <div className="p-4 text-center text-neutral-500 text-sm">
               {query ? text.noResults : text.enterQuery}

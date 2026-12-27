@@ -77,14 +77,9 @@ export default function MapPage() {
         </Link>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="lg:col-span-2">
-          <FacilitySearch onSelect={handleFacilitySelect} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 rounded-lg overflow-hidden shadow-lg border border-neutral-200 h-fit">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(320px,1fr)]">
+        <FacilitySearch onSelect={handleFacilitySelect} />
+        <div className="col-start-1 rounded-lg overflow-hidden shadow-lg border border-neutral-200 h-fit">
           <MapView
             selectedBuilding={selectedBuilding}
             selectionVersion={selectionVersion}

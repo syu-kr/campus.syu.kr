@@ -221,7 +221,16 @@
 }
 
 @media (max-height: 430px) {
-  .destination { top: 8px; left: 10px; padding: 5px 10px; }
-  .joystick { bottom: 8px; left: 10px; width: clamp(78px, 25svh, 100px); }
+  .scene { --stick-size: clamp(78px, 25svh, 100px); }
+  .destination { top: 8px; left: 10px; max-width: calc(100% - 120px); padding: 5px 10px; }
+  .joystick { bottom: 8px; left: 10px; width: var(--stick-size); }
   .minimap { top: 8px; right: 10px; width: 88px; }
+}
+
+@media (max-height: 375px) and (orientation: landscape) {
+  .destination {
+    left: calc(var(--stick-size) + 20px);
+    max-width: calc(100% - var(--stick-size) - 130px);
+  }
+  .destination strong { font-size: .875rem; line-height: 1.3; }
 }
