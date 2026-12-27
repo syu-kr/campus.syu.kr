@@ -21,6 +21,7 @@ const prepareBranch = scriptFor("Prepare monthly data branch");
 const openPullRequest = scriptFor("Open monthly crawl pull request");
 const reportRecovery = scriptFor("Report manual monthly pull request recovery");
 const bash = process.platform === "win32" ? path.join(process.env.ProgramFiles ?? "C:/Program Files", "Git/bin/bash.exe") : "bash";
+const localWindowsBashTimeout = process.platform === "win32" && !process.env.CI ? 15_000 : undefined;
 const roots: string[] = [];
 const expectedHead = "1111111111111111111111111111111111111111";
 const mocked = `git() {
@@ -182,7 +183,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.calls.match(/git push /g)).toHaveLength(1);
     expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
     expect(result.summary).toContain("Main ref and PR list are readable");
-  });
+  }, localWindowsBashTimeout);
 
   it.each([
     ["push-head-mismatch", "The remote branch points to a different commit."],
@@ -205,7 +206,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(first.status, first.stderr).toBe(0);
     expect(second.status, second.stderr).toBe(0);
     expect(first.branch).toBe(second.branch);
-  }, process.platform === "win32" && !process.env.CI ? 15_000 : undefined);
+  }, localWindowsBashTimeout);
 
   it("reuses an existing matching PR without committing or pushing again", () => {
     const result = run("existing");
@@ -270,5 +271,5 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.calls).toContain("git push");
     expect(result.calls).toContain("gh api --method POST");
     expect(result.summary).toContain("https://github.com/syu-kr/campus.syu.kr/compare/main..." + result.branch + "?expand=1");
-  });
+  }, localWindowsBashTimeout);
 });
