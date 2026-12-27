@@ -8,6 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const projectRoot = process.cwd();
 const require = createRequire(path.join(projectRoot, "package.json"));
 const adapterPath = require.resolve("fast-glob");
+const defaultProbeTimeoutMs = 10_000;
+// Loading the full Next.js ESLint config can exceed 10s on a busy Windows workstation.
+const lintProbeTimeoutMs = process.platform === "win32" && !process.env.CI ? 30_000 : defaultProbeTimeoutMs;
 let fixture: string;
 
 beforeAll(() => {
@@ -74,9 +77,9 @@ require('node:assert/strict').equal(fs.realpathSync(pluginRequire.resolve('fast-
 })().catch(error => { console.error(error); process.exitCode = 1; });
 `;
 
-function runProbe(input: unknown) {
+function runProbe(input: unknown, timeout = defaultProbeTimeoutMs) {
   const result = spawnSync(process.execPath, ["-e", probe, adapterPath, projectRoot, JSON.stringify(input)], {
-    cwd: fixture, encoding: "utf8", timeout: 10_000,
+    cwd: fixture, encoding: "utf8", timeout,
   });
   expect(result.error, result.stderr).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
@@ -121,7 +124,7 @@ describe("Next ESLint root glob adapter", () => {
   });
 
   it("keeps real Next link diagnostics, React accessibility rules and global ignores", () => {
-    const result = runProbe({ mode: "lint" });
+    const result = runProbe({ mode: "lint" }, lintProbeTimeoutMs);
     expect(result.messages).toEqual(expect.arrayContaining([
       { ruleId: "@next/next/no-html-link-for-pages", severity: 2 },
       { ruleId: "@next/next/no-img-element", severity: 1 },
@@ -130,5 +133,5 @@ describe("Next ESLint root glob adapter", () => {
     expect(result.nextRule).toBe(2);
     expect(result.parser).toBe("typescript-eslint/parser");
     expect(result.ignores).toEqual([true, true, true, false]);
-  }, 15_000);
+  }, lintProbeTimeoutMs + 5_000);
 });
