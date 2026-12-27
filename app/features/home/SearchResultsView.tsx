@@ -39,9 +39,13 @@ export function SearchResultsView({
   const dictionary = useDictionary();
   const [draft, setDraft] = useState(searchQuery);
   const hasServices = hasServiceMatches(searchQuery, useRoommatesEnabled());
+  const isEmpty = !isLoading && !isError && !hasServices && failedSources.length === 0 && !searchResults?.length;
 
   return (
-    <Container data-search-return-results={isLoading ? "loading" : "ready"}>
+    <Container
+      data-search-return-results={isLoading ? "loading" : "ready"}
+      data-search-empty={isEmpty || undefined}
+    >
       <div className="mb-6 flex flex-col gap-4">
         <SearchBar
           onSearch={onSearch}
@@ -100,30 +104,18 @@ export function SearchResultsView({
           title={dictionary.search.loadFailedTitle}
           message={dictionary.search.loadFailedMessage}
           action={
-            <Button
-              type="button"
-              onClick={onRetry}
-            >
+            <Button variant="secondary" onClick={onRetry}>
               {dictionary.search.retry}
             </Button>
           }
         />
       )}
 
-      {!isLoading && !isError && !hasServices && failedSources.length === 0 && (!searchResults || searchResults.length === 0) && (
+      {isEmpty && (
         <StateCard
           type="info"
           title={dictionary.search.noResultsTitle}
           message={dictionary.search.noResultsMessage}
-          action={
-            <Button
-              variant="secondary"
-              type="button"
-              onClick={onClear}
-            >
-              {dictionary.search.cancel}
-            </Button>
-          }
         />
       )}
 

@@ -205,6 +205,7 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
     const status = screen.getByRole("status");
     const results = status.closest("[data-search-return-results]");
     expect(results).toHaveAttribute("data-search-return-results", "loading");
+    expect(results).not.toHaveAttribute("data-search-empty");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveAttribute("aria-busy", "true");
     expect(status).toHaveTextContent(dictionary.errorBoundary.loading);
@@ -213,6 +214,9 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
     await act(async () => { finishSearch({ items: [], failedSources: [] }); });
     expect(await screen.findByRole("heading", { name: dictionary.search.noResultsTitle })).toBeInTheDocument();
     expect(results).toHaveAttribute("data-search-return-results", "ready");
+    expect(results).toHaveAttribute("data-search-empty", "true");
+    expect(screen.getByRole("button", { name: dictionary.search.resetToHome })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: locale === "ko" ? "검색 취소" : "Cancel search" })).not.toBeInTheDocument();
     expect(results).not.toHaveClass("min-h-svh");
     expect(screen.getByText(dictionary.search.noResultsMessage)).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
