@@ -56,6 +56,14 @@ it("does not mistake a fenced Markdown example for a body title", () => {
   expect(container.querySelector("pre code")).toHaveTextContent("# Example title");
 });
 
+it("allows long filenames in a fenced block to wrap without changing its lines or indentation", () => {
+  const example = "  campus_map_building_floor_room_number_photo_attachment.jpg\n    second line";
+  const content = ["~~~", example, "~~~"].join("\n");
+  const { container } = render(<ServiceNoticeArticle notice={{ ...notice, content }} locale="en">{null}</ServiceNoticeArticle>);
+  expect(container.querySelector("pre")).toHaveClass("whitespace-pre-wrap", "wrap-anywhere");
+  expect(container.querySelector("pre code")?.textContent).toBe(example + "\n");
+});
+
 it("also nests Setext-style headings without changing the source content", () => {
   const content = "Body title\n===\n\nChild section\n---";
   render(<ServiceNoticeArticle notice={{ ...notice, content }} locale="ko">{null}</ServiceNoticeArticle>);

@@ -279,7 +279,7 @@ function RoommateTerms({ english = false }: { english?: boolean }) {
 
 function EnglishTermsPage({ accessAnnounced, accessEffective }: { accessAnnounced: boolean; accessEffective: boolean }) {
   return (
-    <Container className="py-6 sm:py-8">
+    <Container>
       <LegalPageHeader
         title={revisedTermsAreEffective() ? "Terms of Use" : "Upcoming Terms of Use"}
         noticeTitle="Important Notice"
@@ -290,7 +290,7 @@ function EnglishTermsPage({ accessAnnounced, accessEffective }: { accessAnnounce
       <TermsClarificationNotice locale="en" />
       {accessAnnounced && <TermsAccessNotice locale="en" />}
 
-      <div className="space-y-6 mb-8">
+      <div className="space-y-6">
         <LegalSection title="Article 1. Purpose">
           <p className="text-neutral-700 leading-relaxed">
             These Terms define the rights and obligations between Sanghyeok
@@ -493,7 +493,7 @@ export default async function TermsPage() {
   }
 
   return (
-    <Container className="py-6 sm:py-8">
+    <Container>
       <LegalPageHeader
         title={revisedTermsAreEffective() ? "이용약관" : "이용약관 개정안 (시행 예정)"}
         noticeTitle="중요 공지"
@@ -504,7 +504,7 @@ export default async function TermsPage() {
       <TermsClarificationNotice locale={locale} />
       {accessAnnounced && <TermsAccessNotice locale={locale} />}
 
-      <div className="space-y-6 mb-8">
+      <div className="space-y-6">
         <LegalSection title="제1조 목적">
           <p className="text-neutral-700 leading-relaxed">
             이 약관은 {accessEffective

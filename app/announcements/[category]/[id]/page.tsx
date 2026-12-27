@@ -114,7 +114,7 @@ export default async function AnnouncementDetailPage({ params }: AnnouncementDet
     const text = dictionary.pages.announcements;
     const retryPath = localizePath(getAnnouncementDetailPath(normalizeAnnouncementCategory(category)!, id), locale);
     return (
-      <Container className="py-8">
+      <Container>
         <h1 className="mb-4 text-2xl font-bold">{text.detailFallbackTitle}</h1>
         <p role="status">{text.detailUnavailable}</p>
         <div className="mt-4 flex flex-wrap gap-4">
@@ -167,19 +167,17 @@ async function AnnouncementDetailContent({ announcement }: { announcement: Annou
         })}
       />
       <Container>
-        <div className="py-6 md:py-8">
-          <Card className="mb-6 md:mb-8" hover={false}>
-            <AnnouncementDetailArticle announcement={getAnnouncementArticleData(announcement)} locale={locale} sourceContent={uispOriginal} />
-          </Card>
-          <Link
-            href={localizePath(isUisp ? "/academic/uisp-notices" : "/announcements", locale)}
-            prefetch={false}
-            className="mb-6 inline-flex items-center gap-2 font-medium text-primary-600 transition-colors hover:text-primary-700"
-          >
-            <span aria-hidden="true">←</span>
-            {text.backToList}
-          </Link>
-        </div>
+        <Card className="mb-6" hover={false}>
+          <AnnouncementDetailArticle announcement={getAnnouncementArticleData(announcement)} locale={locale} sourceContent={uispOriginal} />
+        </Card>
+        <Link
+          href={localizePath(isUisp ? "/academic/uisp-notices" : "/announcements", locale)}
+          prefetch={false}
+          className="inline-flex items-center gap-2 font-medium text-primary-600 transition-colors hover:text-primary-700"
+        >
+          <span aria-hidden="true">←</span>
+          {text.backToList}
+        </Link>
       </Container>
     </>
   );

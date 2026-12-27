@@ -44,7 +44,7 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
                 )}
               </div>
 
-              <h1 lang={translation.lang} className="mb-4 text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
+              <h1 lang={translation.lang} className="mb-4 break-keep wrap-anywhere text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
                 {uispOriginalUrl ? (
                   <a
                     href={uispOriginalUrl}
