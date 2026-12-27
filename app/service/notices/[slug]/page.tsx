@@ -8,6 +8,7 @@ import {
   getServiceNoticeBySlug,
 } from "@/lib/serviceNotices";
 import { Container } from "@/app/components/Container";
+import { buttonStyles } from "@/app/components/Button";
 import { Card } from "@/app/components/Card";
 import { getAnnouncementListQuery, type AnnouncementListSearchParams } from "@/lib/announcement-list-query";
 import {
@@ -99,7 +100,7 @@ export default async function ServiceNoticeDetailPage({
       <Link
         href={listHref}
         prefetch={false}
-        className="inline-flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium transition-colors"
+        className={buttonStyles("ghost")}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />

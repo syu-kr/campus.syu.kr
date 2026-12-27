@@ -166,19 +166,20 @@
 .stopActions { display: flex; flex-wrap: wrap; column-gap: 16px; }
 .stopActions a { padding: 8px 0; color: var(--site-primary); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
 .destinations, .alternative div, .footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.destinations { font-size: .87rem; }
+.destinations { font-size: var(--type-label-size); }
 .destinations strong { margin-right: 4px; }
 .destinations button, .destinations select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  min-height: 44px;
+  min-height: var(--target-min);
   border: 1px solid var(--site-outline);
   border-radius: var(--shape-full);
   color: var(--sys-on-surface);
 }
-.destinations select { max-width: 100%; background-color: var(--site-surface); cursor: pointer; }
+.destinations button { font-size: inherit; font-weight: 600; }
+.itinerary .destinations select { max-width: 100%; min-width: 0; font-size: 16px; cursor: pointer; }
 .destinations button[aria-pressed="true"] {
   background: var(--sys-secondary-container);
   color: var(--sys-on-secondary-container);
@@ -214,8 +215,8 @@
   .minimap { right: 10px; top: 10px; }
   .joystick { left: 14px; bottom: 14px; }
   .itinerary { padding: 7px 10px; }
-  .destinations { gap: 5px; font-size: .79rem; }
-  .destinations button { padding: 8px; }
+  .destinations { gap: 5px; }
+  .destinations button { gap: 4px; padding: 8px 6px; }
   .footer { flex-wrap: wrap; gap: 0; }
   .footer p { width: 100%; }
 }

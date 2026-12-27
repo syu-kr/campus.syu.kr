@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Badge } from "@/app/components/Badge";
+import { buttonStyles } from "@/app/components/Button";
 import { useDictionary } from "@/app/components/LocaleProvider";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 import { getPublicUispNoticeUrl } from "@/lib/announcement-path";
@@ -158,7 +159,7 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
                     href={announcement.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700"
+                    className={buttonStyles()}
                   >
                     {text.originalLink}
                   </a>

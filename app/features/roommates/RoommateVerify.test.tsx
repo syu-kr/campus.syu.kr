@@ -131,6 +131,7 @@ it.each(["ko", "en"] as const)("keeps %s verification cancellation below the for
   const { container } = render(<LocaleProvider locale={locale}><RoommateVerify /></LocaleProvider>);
   expect(container.firstElementChild?.firstElementChild).toBe(screen.getByRole("heading", { name: text.verifyTitle }));
   const cancel = screen.getByRole("link", { name: text.cancel });
+  expect(cancel).toHaveClass("ui-button-secondary");
   expect(cancel).toHaveAttribute("href", locale === "en" ? "/en/campus" : "/campus");
   expect(cancel.parentElement).toContainElement(screen.getByRole("link", { name: dictionary.footer.privacy }));
   expect(container.querySelector("form")!.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
