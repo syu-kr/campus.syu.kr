@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { Badge } from "@/app/components/Badge";
 import { buttonStyles } from "@/app/components/Button";
 import { localizePath, stripLocalePrefix } from "@/lib/i18n";
 import { getRoommateText, type RoommateText } from "@/lib/i18n/roommates";
@@ -14,6 +15,22 @@ export const inputClass = "mt-1 min-h-11 w-full rounded-lg border border-neutral
 export const primaryClass = buttonStyles("primary");
 export const secondaryClass = buttonStyles("secondary");
 export const standaloneLinkClass = "inline-flex min-h-12 items-center text-primary-700 underline";
+
+export function RoommateRemember({ checked, onChange, disabled }: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  const text = getRoommateText(useLocale());
+  return <>
+    <label className="mt-5 flex min-h-12 items-center gap-3">
+      <input type="checkbox" disabled={disabled} checked={checked} onChange={event => onChange(event.target.checked)}
+        className="h-4 w-4 accent-primary-600" aria-describedby="roommate-remember-help" />
+      <span className="text-sm font-medium">{text.remember}</span>
+    </label>
+    <p id="roommate-remember-help" className="mb-5 text-sm text-neutral-500">{text.rememberHelp}</p>
+  </>;
+}
 
 export function RoommateHeading({ children, navigationEnabled = true }: { children: ReactNode; navigationEnabled?: boolean }) {
   const locale = useLocale(); const text = getRoommateText(locale);
@@ -44,8 +61,15 @@ export function postTitle(post: Pick<RoommatePostSummary, "dorm" | "roomSize" | 
   return text.listingTitle(text.dorms[post.dorm], text.roomLabel(post.roomSize), post.roommatesNeeded);
 }
 
+export function RoommateStatusBadge({ status, text }: { status: RoommatePostSummary["status"]; text: RoommateText }) {
+  return <Badge size="md" color={status === "recruiting" ? "blue" : "gray"} className="inline-flex items-center font-medium">
+    {text.statuses[status]}
+  </Badge>;
+}
+
 export function RoommatePostHeading({ post, text }: { post: RoommatePostSummary; text: RoommateText }) {
   return <>
+    <RoommateStatusBadge status={post.status} text={text} />
     <h2 className="mt-2 break-keep text-xl font-bold">{postTitle(post, text)}</h2>
     <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-neutral-600">
       <span>{post.nickname}</span>

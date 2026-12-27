@@ -45,6 +45,7 @@ import {
 type GraduationText = Dictionary["pages"]["graduation"];
 type PersistenceMessageKey = keyof GraduationText["sidebar"]["messages"];
 type GraduationSourceList = ReturnType<ReturnType<typeof createGraduationModel>["getSourcesForSelection"]>;
+type ResultItem = GraduationEvaluationResult["creditItems" | "checklistItems"][number];
 export default function GraduationPageClient({ snapshot }: { snapshot: GraduationReferenceData }) {
   const model = useMemo(() => createGraduationModel(snapshot), [snapshot]);
   const { getGraduationMetadata, getColleges, getCollegeById, getAvailableDepartments, getDepartmentById, getAvailableMajors, getAvailableAdmissionTypes, getAvailableMajorTracks, getAvailableTransferYears, resolveRequirement, getInputCreditKeys, getChecklistItems, getSourcesForSelection, getVerifiedCurriculumAvailability, getVerifiedCurriculumCourses, summarizeSelectedCourses, getMutuallyExclusiveCourseIds, evaluateGraduation, isCompleteSelection } = model;
@@ -163,6 +164,7 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
     return support ? supportTranslation.text(support, value) : value;
   };
   const displaySources = sources.map(source => ({ ...source, title: publicText(source.title), scope: publicText(source.scope) }));
+  const sharedEvidence = getSharedEvidence(evaluation, displaySources);
   const applySavedState = useCallback((saved: SavedState) => {
     setSelection(saved.selection);
     setAdmissionYearDraft(saved.selection.admissionYear);
@@ -797,6 +799,14 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
                   />
                 </dl>
 
+                {sharedEvidence && (
+                  <EvidenceLine
+                    item={sharedEvidence}
+                    sources={displaySources}
+                    text={text}
+                    shared
+                  />
+                )}
                 <ul role="list" className="divide-y divide-[var(--sys-outline-variant)]">
                   {evaluation.creditItems.map((item) => (
                     <ResultRow
@@ -804,6 +814,7 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
                       item={item}
                       label={publicText(item.label)}
                       sources={displaySources}
+                      sharedEvidence={sharedEvidence}
                       text={text}
                     />
                   ))}
@@ -820,6 +831,7 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
                         item={item}
                         label={publicText(item.label)}
                         sources={displaySources}
+                        sharedEvidence={sharedEvidence}
                         text={text}
                       />
                     ))}
@@ -927,7 +939,7 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
                 type="button"
                 onClick={() => window.print()}
                 disabled={!requirement}
-                className={buttonStyles("primary")}
+                className={buttonStyles("secondary")}
               >
                 {text.sidebar.print}
               </button>
@@ -1184,16 +1196,20 @@ function CurriculumCourseSelector({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border border-green-200 bg-green-50 p-4">
+      <FieldLabel label={text.placeholders.courseSearch}>
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+        />
+      </FieldLabel>
+
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold text-green-900">
-              {text.courses.verifiedPrefix} {formatAcademicCount(courses.length, text.courses.countSuffix)}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-green-800">
-              {text.courses.description}
-            </p>
-          </div>
+          <p className="font-semibold text-neutral-900">
+            {text.courses.verifiedPrefix} {formatAcademicCount(courses.length, text.courses.countSuffix)}
+          </p>
           <button
             type="button"
             onClick={onReset}
@@ -1203,7 +1219,7 @@ function CurriculumCourseSelector({
             {text.courses.reset}
           </button>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-y-3 border-t border-green-200 pt-3 sm:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-2 gap-y-3 border-y border-[var(--sys-outline-variant)] py-3 sm:grid-cols-4">
           <CourseSummaryMetric
             label={text.courses.selectedCourses}
             value={summary.courseCount}
@@ -1228,6 +1244,10 @@ function CurriculumCourseSelector({
             unit={text.units.credit}
           />
         </dl>
+        <div className="mt-3 space-y-1 text-xs leading-5 text-neutral-600">
+          <p>{text.courses.description}</p>
+          <p>{text.courses.autoApply}</p>
+        </div>
       </div>
 
       {summary.conflicts.length > 0 && (
@@ -1242,19 +1262,6 @@ function CurriculumCourseSelector({
           </ul>
         </div>
       )}
-
-      <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800">
-        {text.courses.autoApply}
-      </div>
-
-      <FieldLabel label={text.placeholders.courseSearch}>
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
-        />
-      </FieldLabel>
 
       {groups.length === 0 ? (
         <EmptyState message={text.empty.courseSearch} />
@@ -1314,7 +1321,7 @@ function CourseSummaryMetric({
   unit: GraduationText["units"]["credit" | "item"];
 }) {
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-1 border-green-200 px-2 text-center even:border-l sm:not-first:border-l">
+    <div className="flex min-w-0 flex-col justify-between gap-1 border-[var(--sys-outline-variant)] px-2 text-center even:border-l sm:not-first:border-l">
       <dt className="text-xs text-balance text-neutral-600">{label}</dt>
       <dd className="font-bold text-neutral-900 tabular-nums">
         {formatAcademicCount(value, unit)}
@@ -1490,15 +1497,42 @@ function SummaryMetric({
   );
 }
 
+function evidenceKey(item: ResultItem) {
+  return JSON.stringify([item.sourceIds, item.sourcePages ?? []]);
+}
+
+function getSharedEvidence(evaluation: GraduationEvaluationResult, sources: GraduationSourceList) {
+  const items = [...evaluation.creditItems, ...evaluation.checklistItems];
+  const known = new Set(sources.map(source => source.id));
+  // An item without a resolvable source must not inherit another item's evidence.
+  if (items.some(item => !item.sourceIds.length || item.sourceIds.some(id => !known.has(id)))) return;
+
+  const counts = new Map<string, number>();
+  let shared: ResultItem | undefined;
+  let max = 1;
+  for (const item of items) {
+    const key = evidenceKey(item);
+    const count = (counts.get(key) ?? 0) + 1;
+    counts.set(key, count);
+    if (count > max) {
+      shared = item;
+      max = count;
+    }
+  }
+  return shared;
+}
+
 function ResultRow({
   item,
   label,
   sources,
+  sharedEvidence,
   text,
 }: {
-  item: GraduationEvaluationResult["creditItems" | "checklistItems"][number];
+  item: ResultItem;
   label: string;
   sources: GraduationSourceList;
+  sharedEvidence?: ResultItem;
   text: GraduationText;
 }) {
   const statusLabel = "shortage" in item && item.status === "short"
@@ -1517,25 +1551,22 @@ function ResultRow({
         <Badge color={getEvaluationBadgeColor(item.status)}>{statusLabel}</Badge>
       </div>
       <p className="mt-1 text-xs text-neutral-600">{detail}</p>
-      <EvidenceLine
-        sourceIds={item.sourceIds}
-        sourcePages={item.sourcePages}
-        sources={sources}
-        text={text}
-      />
+      {(!sharedEvidence || evidenceKey(item) !== evidenceKey(sharedEvidence)) && (
+        <EvidenceLine item={item} sources={sources} text={text} />
+      )}
     </li>
   );
 }
 
 function EvidenceLine({
-  sourceIds,
-  sourcePages,
+  item: { sourceIds, sourcePages },
   sources,
+  shared = false,
   text,
 }: {
-  sourceIds: string[];
-  sourcePages?: number[];
+  item: ResultItem;
   sources: GraduationSourceList;
+  shared?: boolean;
   text: GraduationText;
 }) {
   const sourceMap = new Map(sources.map((source) => [source.id, source]));
@@ -1546,8 +1577,8 @@ function EvidenceLine({
   if (matchedSources.length === 0) return null;
 
   return (
-    <p className="mt-1 text-xs leading-5 text-neutral-500">
-      {text.result.evidencePrefix}{" "}
+    <p className={clsx(!shared && "mt-1", "text-xs leading-5 text-neutral-500")}>
+      {shared ? text.result.sharedEvidencePrefix : text.result.evidencePrefix}{" "}
       {matchedSources
         .map(
           (source) =>

@@ -54,6 +54,10 @@ describe("roommate email link completion", () => {
   });
   it("asks for the receiving email in another browser without putting it in the URL", async () => {
     show(); expect(await screen.findByLabelText("학교 이메일")).toHaveValue("");
+    const remember = screen.getByRole("checkbox", { name: "이 브라우저에서 30일 유지" });
+    expect(remember.closest(".roommate-auth-card")).toBeInTheDocument();
+    expect(remember).toHaveAccessibleDescription(/공용 기기/);
+    expect(screen.getByRole("button", { name: "인증 완료하기" })).toHaveClass("ui-button-primary", "w-full");
     expect(mocks.signIn).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("학교 이메일"), { target: { value: "student@syuin.ac.kr" } });
     expect(window.location.href).not.toContain("student");

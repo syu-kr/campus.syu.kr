@@ -11,7 +11,7 @@ import { getRoommateText } from "@/lib/i18n/roommates";
 import { RoommateError, koreaDate } from "@/lib/roommates";
 import type { RoommatePostFilters, RoommatePostList } from "@/types/roommates";
 import { ROOMMATE_REFRESH_INTERVAL_MS, RoommateApiError, roommateErrorMessage, roommateRequest } from "./client";
-import { HabitSummary, postTitle, secondaryClass } from "./RoommateShared";
+import { HabitSummary, postTitle, RoommateStatusBadge, secondaryClass } from "./RoommateShared";
 import RoommateFilters from "./RoommateFilters";
 import { readRoommateFilterUrl, serializeRoommateFilters } from "./roommate-filters";
 import { useRoommateClock } from "./use-roommate-clock";
@@ -92,7 +92,7 @@ function RoommateListContent() {
     {listNotice && <div role="alert" className="mb-4 rounded-xl border border-neutral-200 bg-white p-4"><p>{roommateErrorMessage(listNotice, text, locale)}</p>{!urlState.error && <Button variant="secondary" disabled={actionsDisabled} onClick={() => void query.refetch({ cancelRefetch: false })} className="mt-2">{text.retry}</Button>}</div>}
     {hasLoadedPages && !error && posts.length === 0 && <p role="status" className="rounded-xl border border-neutral-200 bg-white p-6 text-neutral-600">{query.hasNextPage ? text.moreCandidates : text.empty}</p>}
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">{posts.map((post) => <article key={post.id} className="relative rounded-xl border border-neutral-200 bg-white p-5">
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm"><span className="rounded-md bg-primary-50 px-2 py-1 font-medium text-primary-700">{text.statuses.recruiting}</span><span className="text-neutral-500">{post.nickname}</span></div>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm"><RoommateStatusBadge status={post.status} text={text} /><span className="text-neutral-500">{post.nickname}</span></div>
       <h2 className="break-keep text-lg font-semibold">
         <Link
           prefetch={false}

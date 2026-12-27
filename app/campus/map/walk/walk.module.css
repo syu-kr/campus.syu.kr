@@ -163,8 +163,8 @@
   text-align: center;
 }
 .itinerary { padding: 10px 16px; }
-.stopActions { display: flex; flex-wrap: wrap; column-gap: 16px; }
-.stopActions a {
+.stopActions, .sources li { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.stopActions a, .source {
   display: inline-flex;
   min-height: var(--target-min);
   align-items: center;
@@ -202,13 +202,17 @@
   .touchInstructions { display: inline; }
   .keyboardInstructions { display: none; }
 }
-.footer p, .note { font-size: .85rem; }
+.footer p { font-size: .85rem; }
 .footer button { flex-shrink: 0; }
 .alternative { font-size: .85rem; }
 .alternative summary { width: fit-content; min-height: var(--target-min); padding: 12px 2px; line-height: 24px; cursor: pointer; color: var(--site-primary); }
 .alternative div { margin: 0 0 10px; }
 .note { font-size: .78rem; }
-.note a { text-decoration: underline; text-underline-offset: 2px; }
+.source {
+  max-width: 100%;
+  line-height: 1.5;
+  text-wrap: balance;
+}
 
 @media (max-width: 600px) {
   .walk { padding: 0 12px; }

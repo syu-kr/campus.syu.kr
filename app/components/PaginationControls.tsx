@@ -35,7 +35,7 @@ export function PaginationControls({
   );
 
   const pageControl = (page: number, label: ReactNode, disabled = false, numbered = false) => {
-    const variant = numbered && currentPage === page ? "primary" : "secondary";
+    const variant = numbered && currentPage === page ? "primary" : "ghost";
     const className = numbered ? "min-w-11 px-2 md:px-3" : "px-2 md:px-3";
     const current = numbered && currentPage === page ? "page" as const : undefined;
 

@@ -20,7 +20,7 @@ import {
   startEmailCooldown,
   updatePendingEmailRemember,
 } from "./client";
-import { inputClass, primaryClass, secondaryClass, standaloneLinkClass } from "./RoommateShared";
+import { inputClass, primaryClass, RoommateRemember, secondaryClass, standaloneLinkClass } from "./RoommateShared";
 
 const MAX_COUNTDOWN_SECONDS = 120;
 
@@ -133,20 +133,16 @@ export default function RoommateVerify() {
     } finally { setBusy(false); }
   };
   return <Container size="sm" className="py-8"><h1 className="mt-4 text-2xl font-bold">{text.verifyTitle}</h1><p className="mt-2 text-neutral-600">{text.verifyHelp}</p>
-    <form onSubmit={handleSubmit} className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 sm:p-6">
+    <form onSubmit={handleSubmit} className="roommate-auth-card mt-6">
       <label htmlFor="roommate-email" className="text-sm font-medium">{text.email}</label>
       <input ref={emailInput} id="roommate-email" type="email" inputMode="email" autoComplete="email" required maxLength={254} readOnly={busy}
         onChange={syncEmail} onFocus={syncEmail} onBlur={syncEmail}
         placeholder="name@syuin.ac.kr" className={inputClass} aria-describedby="roommate-email-help" aria-invalid={error === text.emailInvalid} />
       <p id="roommate-email-help" className="mt-2 text-sm text-neutral-500">{text.emailHint}</p>
-      <label className="mt-5 flex min-h-11 items-center gap-3">
-        <input type="checkbox" disabled={!restored || busy} checked={remember} onChange={(event) => {
-          setRemember(event.target.checked);
-          updatePendingEmailRemember(syncEmail().trim().toLowerCase(), event.target.checked);
-        }} className="h-4 w-4 accent-primary-600" />
-        <span className="text-sm font-medium">{text.remember}</span>
-      </label>
-      <p className="mb-5 text-sm text-neutral-500">{text.rememberHelp}</p>
+      <RoommateRemember disabled={!restored || busy} checked={remember} onChange={value => {
+        setRemember(value);
+        updatePendingEmailRemember(syncEmail().trim().toLowerCase(), value);
+      }} />
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
       <button type="submit" disabled={!canSubmit} className={`${primaryClass} w-full`}>
         {busy ? text.submitting : waiting ? (remaining <= MAX_COUNTDOWN_SECONDS ? text.resendWait(remaining) : text.resendWaitLater) : sent ? text.resend : text.send}

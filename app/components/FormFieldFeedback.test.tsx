@@ -7,6 +7,19 @@ import { LocaleProvider } from "./LocaleProvider";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it.each(["ko", "en"] as const)("keeps tip contact help separate from the policy link in %s", locale => {
+  const text = getDictionary(locale).pages.campusTipsSuggest;
+  render(<LocaleProvider locale={locale}><CampusTipSuggestionForm /></LocaleProvider>);
+  const field = screen.getByPlaceholderText(locale === "ko" ? "이메일 또는 연락처" : "Email or phone number");
+  expect(field).not.toBeRequired();
+  const help = screen.getByText(text.contactHelp);
+  expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(help.id);
+  const policy = screen.getByRole("link", { name: text.privacyPolicy });
+  expect(policy).toHaveAttribute("href", locale === "ko" ? "/privacy" : "/en/privacy");
+  expect(policy.closest("p")).toBeNull();
+  expect(policy).toHaveClass("inline-flex", "min-h-12", "whitespace-nowrap");
+});
+
 describe.each(["contact", "campus-tip"])("%s field recovery", (kind) => {
   function renderForm() {
     return render(kind === "contact" ? <ContactForm defaultPageUrl={window.location.origin + "/campus"} /> : <CampusTipSuggestionForm />);

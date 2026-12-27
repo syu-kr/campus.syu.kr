@@ -191,6 +191,11 @@ export default function NotificationPrivacyPage() {
 
               {isReady && (permission !== "unsupported" || hasToken || pendingCleanup?.canRetry) && (
                 <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap">
+                  {canDismiss && permission !== "denied" && permission !== "unsupported" && (
+                    <Button variant="secondary" onClick={handleDismiss} disabled={isProcessing}>
+                      {dictionary.notificationPrompt.dismiss}
+                    </Button>
+                  )}
                   {!hasToken && permission !== "unsupported" && (
                     <Button
                       onClick={handleEnable}
@@ -199,11 +204,6 @@ export default function NotificationPrivacyPage() {
                       }
                     >
                       {isProcessing ? text.enableProcessing : text.enableAction}
-                    </Button>
-                  )}
-                  {canDismiss && permission !== "denied" && permission !== "unsupported" && (
-                    <Button variant="secondary" onClick={handleDismiss} disabled={isProcessing}>
-                      {dictionary.notificationPrompt.dismiss}
                     </Button>
                   )}
                   {hasToken && (

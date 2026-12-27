@@ -432,7 +432,7 @@ export function ShuttleScheduleRecords({ data, selection, busy, onSelect, onRevi
 
   return <aside className="admin-shuttle-records" aria-labelledby="shuttle-records-heading">
     <h3 id="shuttle-records-heading" tabIndex={-1}>셔틀 시간표 목록</h3>
-    <div className="admin-shuttle-record-tabs" role="tablist" aria-label="셔틀 관리 목록">
+    <div className="admin-view-switcher" role="tablist" aria-label="셔틀 관리 목록">
       {sections.map((tab, index) => <button type="button" role="tab" key={tab.id} id={tabId + "-" + tab.id}
         aria-selected={section === tab.id} aria-controls={tabId + "-panel-" + tab.id} tabIndex={section === tab.id ? 0 : -1}
         onClick={() => setSection(tab.id)} onKeyDown={event => moveTab(event, index)}>{tab.label}</button>)}

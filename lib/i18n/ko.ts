@@ -653,6 +653,7 @@ export const koDictionary = {
           answerPrefix: "입력",
           answerUnknown: "미입력",
           evidencePrefix: "근거",
+          sharedEvidencePrefix: "별도 표시가 없는 항목의 근거",
           additionalCheckTitle: "추가 확인 안내",
           selectAllConditionsWarning:
             "조건을 모두 선택하면 참고 요건을 확인할 수 있습니다.",
@@ -1746,8 +1747,6 @@ export const koDictionary = {
         previous: "이전",
         nextPage: "다음 페이지",
         next: "다음",
-        pageIndicatorPrefix: "",
-        pageIndicatorSuffix: " 페이지",
         views: {
           campusTips: "캠퍼스 꿀팁",
           essential: "공식 링크",
@@ -1817,11 +1816,10 @@ export const koDictionary = {
         notePlaceholder: "운영자가 확인하면 좋을 내용을 적어주세요.",
         contactLabel: "연락처",
         optional: "선택",
-        contactPlaceholder: "확인이 필요한 경우 참고할 이메일 또는 연락처",
-        contactHelpPrefix:
-          "검토 연락용 선택 항목이며, 개별 답변을 보장하지 않습니다. 처리 기준은",
+        contactPlaceholder: "이메일 또는 연락처",
+        contactHelp:
+          "검토를 위한 연락처는 선택 사항이며, 개별 답변을 보장하지 않습니다. 처리 기준은 개인정보처리방침을 따릅니다.",
         privacyPolicy: "개인정보처리방침",
-        contactHelpSuffix: "을 따릅니다.",
         submitting: "접수 중...",
         submit: "꿀팁 제보하기",
         titleRequired: "제목을 입력해주세요",

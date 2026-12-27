@@ -219,6 +219,38 @@ function RoommateSharing({ english = false }: { english?: boolean }) {
   );
 }
 
+function ProviderTable({ columns, rows }: { columns: string[]; rows: string[][] }) {
+  // Keep table semantics when mobile rows use block layout.
+  return (
+    <table role="table" className="w-full text-left text-sm max-md:block">
+      <thead role="rowgroup" className="max-md:sr-only">
+        <tr role="row" className="bg-neutral-50">
+          {columns.map((column) => (
+            <th key={column} role="columnheader" scope="col" className="p-3 font-semibold">{column}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup" className="divide-y divide-neutral-200 max-md:block">
+        {rows.map(([provider, ...values]) => (
+          <tr key={provider} role="row" className="align-top max-md:block max-md:py-4">
+            <th role="rowheader" scope="row" className="font-semibold text-neutral-900 max-md:block md:p-3">
+              {provider}
+            </th>
+            {values.map((value, index) => (
+              <td key={columns[index + 1]} role="cell" className="leading-relaxed max-md:mt-3 max-md:block md:p-3">
+                <span aria-hidden="true" className="mb-1 block font-medium text-neutral-900 md:hidden">
+                  {columns[index + 1]}
+                </span>
+                {value}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function RoommateOverseasProcessing({ english = false }: { english?: boolean }) {
   const rows = english ? [
     ["Google LLC (United States Firebase processing)", "United States. School email, authentication identifier and verification/sign-in information, IP address, and browser information. Sent over encrypted connections when requesting or completing an email link and checking authentication.", "Email delivery, mailbox verification, and authentication security. Authentication records and Google's deletion processing follow Article 2; signing out does not delete the authentication user."],
@@ -231,9 +263,9 @@ function RoommateOverseasProcessing({ english = false }: { english?: boolean }) 
     <section className="space-y-3 border-t border-neutral-200 pt-4 text-sm">
       <h3 className="font-semibold text-base text-neutral-900">{english ? "Overseas processing for the roommate board" : "룸메이트 게시판의 국외 처리"}</h3>
       <p className="leading-relaxed text-neutral-600">{english ? "The authentication and server services below are entrusted processing needed to provide the service requested by the user. Transfer details are disclosed under Article 28-8(1)(3) of the Personal Information Protection Act; this disclosure is not a claim that separate overseas-transfer consent was obtained." : "아래 인증·서버 서비스는 이용자가 요청한 서비스를 제공하기 위해 필요한 처리위탁입니다. 「개인정보 보호법」 제28조의8제1항제3호에 따른 국외 처리 내용을 공개하며, 별도의 국외 이전 동의를 받았다는 의미는 아닙니다."}</p>
-      <div className="space-y-3">
-        {rows.map(([name, information, purpose], index) => (
-          <div key={name} className="rounded-lg border border-neutral-200 p-4">
+      <div className="divide-y divide-neutral-200">
+        {rows.map(([name, information, purpose]) => (
+          <div key={name} className="py-4">
             <h4 className="mb-3 font-semibold text-neutral-900">{name}</h4>
             <dl className="space-y-3">
               <div>
@@ -245,19 +277,18 @@ function RoommateOverseasProcessing({ english = false }: { english?: boolean }) 
                 <dd className="mt-1 leading-relaxed text-neutral-600">{purpose}</dd>
               </div>
             </dl>
-            {index === 0 && <a href="https://firebase.google.com/support/privacy/dpo" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-primary-700 underline">{english ? "Firebase privacy contact" : "Firebase 개인정보 문의"}</a>}
           </div>
         ))}
       </div>
       <p className="leading-relaxed text-neutral-600">{english ? "The Firestore database storing roommate records is configured in Seoul, South Korea (asia-northeast3). Domestic database storage does not prevent overseas processing: the United States server functions read and process that data. Firebase Authentication separately uses United States data centers." : "룸메이트 자료를 저장하는 Firestore 데이터베이스는 대한민국 서울(asia-northeast3)에 설정되어 있습니다. 국내 데이터베이스에 저장하더라도 미국의 서버 함수가 조회·처리하므로 국외 처리가 발생합니다. Firebase Authentication은 이 저장 위치와 별도로 미국 데이터센터를 사용합니다."}</p>
       <p className="leading-relaxed text-neutral-600">{english ? "Google's published contracting-entity terms list Google Cloud Korea LLC for a South Korean billing address and define Google under that reseller arrangement as Google Asia Pacific Pte. Ltd. and/or its affiliates. The actual contracting entity depends on the billing address and applicable agreement. These contract roles are distinct from United States processing: Google LLC is listed as a United States data-center, service-maintenance, and support entity in Google's subprocessor list. The official list below identifies other entities and countries authorized for maintenance or customer-requested support." : "Google의 공개 계약 법인 안내는 한국 결제 주소에 Google Cloud Korea LLC를 기재하고, 해당 재판매 계약에서 Google을 Google Asia Pacific Pte. Ltd. 및 문맥에 따른 계열사로 정의합니다. 실제 계약 법인은 결제 주소와 적용 계약에 따릅니다. 이 계약상 역할과 미국의 데이터 처리는 구분되며, 공식 재수탁사 목록은 Google LLC를 미국 데이터센터 운영·서비스 유지보수·기술지원 법인으로 기재합니다. 유지보수나 고객이 요청한 기술지원에 참여할 수 있는 다른 법인과 국가는 아래 공식 목록에서 확인할 수 있습니다."}</p>
       <p className="leading-relaxed text-neutral-600">{english ? "To refuse these transfers, do not start email verification, or request suspension/deletion through the contact in Article 9. Refusal prevents use of authenticated roommate features, while public site features remain available. Overseas-processing or deletion questions may also be submitted to the providers through their official contacts below; user requests to SYU CAMPUS remain the operator's responsibility." : "이전을 원하지 않으면 학교 이메일 인증을 시작하지 않거나 제9조 연락처로 처리정지·삭제를 요청할 수 있습니다. 거부하면 인증이 필요한 룸메이트 기능을 이용할 수 없지만 공개 사이트 기능은 이용할 수 있습니다. 국외 처리나 삭제에 관한 문의는 아래 공식 연락처로도 접수할 수 있으며, SYU CAMPUS 이용자의 권리 요구 처리 책임은 운영자에게 있습니다."}</p>
-      <p className="flex flex-wrap gap-x-4 gap-y-2">
-        <a href="https://firebase.google.com/support/privacy/dpo" target="_blank" rel="noopener noreferrer" className="text-primary-700 underline">{english ? "Firebase privacy contact" : "Firebase 개인정보 문의"}</a>
-        <a href="https://cloud.google.com/terms/google-entity" target="_blank" rel="noopener noreferrer" className="text-primary-700 underline">{english ? "Google service entities" : "Google 서비스 법인 안내"}</a>
-        <a href="https://cloud.google.com/terms/subprocessors" target="_blank" rel="noopener noreferrer" className="text-primary-700 underline">{english ? "Google subprocessor entities and countries" : "Google 재수탁 법인·국가 목록"}</a>
-        <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer" className="text-primary-700 underline">{english ? "Vercel privacy contact" : "Vercel 개인정보 문의"}</a>
-        <a href="https://vercel.com/docs/logs/runtime" target="_blank" rel="noopener noreferrer" className="text-primary-700 underline">{english ? "Vercel runtime-log retention" : "Vercel 실행 로그 보유 안내"}</a>
+      <p className="flex flex-col items-start gap-x-6 sm:flex-row sm:flex-wrap">
+        <a href="https://firebase.google.com/support/privacy/dpo" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center text-primary-700 underline underline-offset-4">{english ? "Firebase privacy contact" : "Firebase 개인정보 문의"}</a>
+        <a href="https://cloud.google.com/terms/google-entity" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center text-primary-700 underline underline-offset-4">{english ? "Google service entities" : "Google 서비스 법인 안내"}</a>
+        <a href="https://cloud.google.com/terms/subprocessors" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center text-primary-700 underline underline-offset-4">{english ? "Google subprocessor entities and countries" : "Google 재수탁 법인·국가 목록"}</a>
+        <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center text-primary-700 underline underline-offset-4">{english ? "Vercel privacy contact" : "Vercel 개인정보 문의"}</a>
+        <a href="https://vercel.com/docs/logs/runtime" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center text-primary-700 underline underline-offset-4">{english ? "Vercel runtime-log retention" : "Vercel 실행 로그 보유 안내"}</a>
       </p>
     </section>
   );
@@ -388,65 +419,31 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
               tabIndex={0}
               className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
             >
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="border border-gray-300 p-2 text-left">
-                      Provider
-                    </th>
-                    <th className="border border-gray-300 p-2 text-left">
-                      Purpose
-                    </th>
-                    <th className="border border-gray-300 p-2 text-left">
-                      Retention
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="border border-gray-300 p-2">Kakao</td>
-                    <td className="border border-gray-300 p-2">
-                      Campus map and location-based map SDK features
-                    </td>
-                    <td className="border border-gray-300 p-2">
-                      According to Kakao policies
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border border-gray-300 p-2">Google</td>
-                    <td className="border border-gray-300 p-2">
-                      Email-link authentication, Firestore data storage,
-                      analytics, Search Console, and push
-                      notifications
-                    </td>
-                    <td className="border border-gray-300 p-2">
-                      For roommate authentication and stored data, the periods
-                      described in Articles 2 and 4; other Google services follow
-                      their respective policies
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border border-gray-300 p-2">Vercel</td>
-                    <td className="border border-gray-300 p-2">
-                      Hosting and deployment
-                    </td>
-                    <td className="border border-gray-300 p-2">
-                      Until the processing purpose is fulfilled or the service
-                      relationship ends
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="border border-gray-300 p-2">Sentry</td>
-                    <td className="border border-gray-300 p-2">
-                      Error monitoring with request bodies, cookies, headers, user
-                      identity, and URL queries removed before transmission
-                    </td>
-                    <td className="border border-gray-300 p-2">
-                      According to the configured Sentry retention settings
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <ProviderTable
+                columns={["Provider", "Purpose", "Retention"]}
+                rows={[
+                  [
+                    "Kakao",
+                    "Campus map and location-based map SDK features",
+                    "According to Kakao policies",
+                  ],
+                  [
+                    "Google",
+                    "Email-link authentication, Firestore data storage, analytics, Search Console, and push notifications",
+                    "For roommate authentication and stored data, the periods described in Articles 2 and 4; other Google services follow their respective policies",
+                  ],
+                  [
+                    "Vercel",
+                    "Hosting and deployment",
+                    "Until the processing purpose is fulfilled or the service relationship ends",
+                  ],
+                  [
+                    "Sentry",
+                    "Error monitoring with request bodies, cookies, headers, user identity, and URL queries removed before transmission",
+                    "According to the configured Sentry retention settings",
+                  ],
+                ]}
+              />
             </div>
             <p>
               The processors above handle data to operate the service on the
@@ -933,150 +930,70 @@ export default async function PrivacyPage() {
                 처리업무를 위탁하고 있습니다.
               </p>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-gray-100">
-                      <th className="border border-gray-300 p-2 text-left">
-                        수탁업체
-                      </th>
-                      <th className="border border-gray-300 p-2 text-left">
-                        위탁업무 내용
-                      </th>
-                      <th className="border border-gray-300 p-2 text-left">
-                        개인정보의 보유 및 이용 기간
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Kakao</td>
-                      <td className="border border-gray-300 p-2">
-                        캠퍼스 지도 API 서비스 제공
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        Kakao의 정책에 따름
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Google</td>
-                      <td className="border border-gray-300 p-2">
-                        이메일 링크 인증, Firebase 데이터 저장, 검색 최적화,
-                        분석 및 푸시 알림
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        룸메이트 인증·저장 자료는 제2조와 본 조의 기간에 따르며,
-                        그 밖의 Google 서비스 자료는 해당 정책에 따름
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Vercel</td>
-                      <td className="border border-gray-300 p-2">
-                        서비스 호스팅 및 배포
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        개인정보의 이용 목적 달성 시 또는 위탁 계약 종료 시
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Sentry</td>
-                      <td className="border border-gray-300 p-2">
-                        오류 모니터링. 전송 전 요청 본문·쿠키·헤더·사용자 식별정보와
-                        URL 쿼리를 제거합니다.
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        설정된 Sentry 보존 정책에 따름
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <ProviderTable
+                  columns={["수탁업체", "위탁업무 내용", "개인정보의 보유 및 이용 기간"]}
+                  rows={[
+                    [
+                      "Kakao",
+                      "캠퍼스 지도 API 서비스 제공",
+                      "Kakao의 정책에 따름",
+                    ],
+                    [
+                      "Google",
+                      "이메일 링크 인증, Firebase 데이터 저장, 검색 최적화, 분석 및 푸시 알림",
+                      "룸메이트 인증·저장 자료는 제2조와 본 조의 기간에 따르며, 그 밖의 Google 서비스 자료는 해당 정책에 따름",
+                    ],
+                    [
+                      "Vercel",
+                      "서비스 호스팅 및 배포",
+                      "개인정보의 이용 목적 달성 시 또는 위탁 계약 종료 시",
+                    ],
+                    [
+                      "Sentry",
+                      "오류 모니터링. 전송 전 요청 본문·쿠키·헤더·사용자 식별정보와 URL 쿼리를 제거합니다.",
+                      "설정된 Sentry 보존 정책에 따름",
+                    ],
+                  ]}
+                />
               </div>
               <RoommateOverseasProcessing />
               <h3 className="border-t border-neutral-200 pt-4 text-base font-semibold text-neutral-900">그 밖의 외부 서비스 처리</h3>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-gray-100">
-                      <th className="border border-gray-300 p-2 text-left">
-                        업체
-                      </th>
-                      <th className="border border-gray-300 p-2 text-left">
-                        외부 처리 항목
-                      </th>
-                      <th className="border border-gray-300 p-2 text-left">
-                        목적
-                      </th>
-                      <th className="border border-gray-300 p-2 text-left">
-                        보유 및 이용 기간
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Google</td>
-                      <td className="border border-gray-300 p-2">
-                        분석 이벤트, FCM 토큰 및 발송 기록. 룸메이트 인증과
-                        데이터 처리는 위 표에 별도로 안내합니다.
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        분석, 데이터 저장, 푸시 알림 발송
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        Google 정책 및 본 방침의 보유기간에 따름
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Vercel</td>
-                      <td className="border border-gray-300 p-2">
-                        접속 로그, 요청 처리에 필요한 서비스 데이터
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        서비스 호스팅 및 배포
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        Vercel 정책 및 서비스 운영 기간에 따름
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Sentry</td>
-                      <td className="border border-gray-300 p-2">
-                        최소화된 오류·성능 진단 정보
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        서비스 오류 모니터링
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        설정된 Sentry 보존 정책에 따름
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-gray-300 p-2">Kakao</td>
-                      <td className="border border-gray-300 p-2">
-                        지도 SDK 사용 과정에서 Kakao가 처리하는 쿠키 및 기기 정보
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        캠퍼스 지도 및 위치 기반 지도 기능 제공
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        Kakao 정책에 따름
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-gray-300 p-2">
-                        설정된 AI 분류 API
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        마스킹 처리된 문의·제보 제목, 내용, 링크, 태그,
-                        제보자가 입력한 추가 메모
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        운영자 문의·제보 분류 보조
-                      </td>
-                      <td className="border border-gray-300 p-2">
-                        해당 API 제공자의 정책 및 분류 처리 목적 달성 시까지
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <ProviderTable
+                  columns={["업체", "외부 처리 항목", "목적", "보유 및 이용 기간"]}
+                  rows={[
+                    [
+                      "Google",
+                      "분석 이벤트, FCM 토큰 및 발송 기록. 룸메이트 인증과 데이터 처리는 위 표에 별도로 안내합니다.",
+                      "분석, 데이터 저장, 푸시 알림 발송",
+                      "Google 정책 및 본 방침의 보유기간에 따름",
+                    ],
+                    [
+                      "Vercel",
+                      "접속 로그, 요청 처리에 필요한 서비스 데이터",
+                      "서비스 호스팅 및 배포",
+                      "Vercel 정책 및 서비스 운영 기간에 따름",
+                    ],
+                    [
+                      "Sentry",
+                      "최소화된 오류·성능 진단 정보",
+                      "서비스 오류 모니터링",
+                      "설정된 Sentry 보존 정책에 따름",
+                    ],
+                    [
+                      "Kakao",
+                      "지도 SDK 사용 과정에서 Kakao가 처리하는 쿠키 및 기기 정보",
+                      "캠퍼스 지도 및 위치 기반 지도 기능 제공",
+                      "Kakao 정책에 따름",
+                    ],
+                    [
+                      "설정된 AI 분류 API",
+                      "마스킹 처리된 문의·제보 제목, 내용, 링크, 태그, 제보자가 입력한 추가 메모",
+                      "운영자 문의·제보 분류 보조",
+                      "해당 API 제공자의 정책 및 분류 처리 목적 달성 시까지",
+                    ],
+                  ]}
+                />
               </div>
               <p className="text-xs text-neutral-500">
                 사업자의 일반 정책은 룸메이트 자료의 공개 범위나 제2조의

@@ -222,9 +222,10 @@ export default function WalkExperience({ from }: { from?: Destination }) {
         <div>{directions.map(action => <Button key={action} variant="secondary"
           onClick={() => controls.current?.step(action)}>{text[action]}</Button>)}</div>
       </details>}
-      <p className={styles.note}>{text.disclaimer}{" "}
-        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a>
-      </p>
+      <p className={styles.note}>{text.disclaimer}</p>
+      <a className={styles.source} href="https://www.openstreetmap.org/copyright">
+        © OpenStreetMap contributors · ODbL
+      </a>
       <details className={styles.alternative}>
         <summary>{text.sources}</summary>
         <p className={styles.stopActions}>
@@ -233,13 +234,18 @@ export default function WalkExperience({ from }: { from?: Destination }) {
           <a href={referenceView("eastGate")} target="_blank" rel="noreferrer">{text.eastView}</a>
           <a href="https://www.syu.ac.kr/about-sahmyook/college-guide/vr-campus-tour/" target="_blank" rel="noreferrer">{text.campusVr}</a>
         </p>
-        <p className={styles.note}>
-          <a href="https://docs.overturemaps.org/attribution/#buildings">© Overture Maps Foundation</a>
-          {" · "}
-          <a href="https://zenodo.org/records/8174931">East Asian Buildings · Qian Shi et al.</a>
-          {" ("}<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{") · "}
-          <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles · USGS</a>
-        </p>
+        <ul className={styles.sources}>
+          <li>
+            <a className={styles.source} href="https://docs.overturemaps.org/attribution/#buildings">© Overture Maps Foundation</a>
+          </li>
+          <li>
+            <a className={styles.source} href="https://zenodo.org/records/8174931">East Asian Buildings · Qian Shi et al.</a>
+            <a className={styles.source} href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+          </li>
+          <li>
+            <a className={styles.source} href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles · USGS</a>
+          </li>
+        </ul>
       </details>
       {ready && visited.map(place => {
         const buildingId = directories[place];

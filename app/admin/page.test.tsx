@@ -268,6 +268,14 @@ describe("admin submission completion date", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: `${other.title} 선택` }));
     fireEvent.click(screen.getByRole("button", { name: "완료" }));
     await screen.findByText("처리 상태를 변경했습니다.");
+    const choices = screen.getByRole("heading", { name: "처리 상태" }).parentElement!;
+    const current = within(choices).getByRole("button", { name: "완료", pressed: true });
+    expect(choices.querySelectorAll("svg")).toHaveLength(1);
+    expect(current.querySelector("svg")).toBeInTheDocument();
+    for (const button of within(choices).getAllByRole("button")) {
+      expect(button).toHaveClass("min-h-12", "border-t");
+      expect(button).not.toHaveClass("border");
+    }
     expect(within(screen.getByText("완료·기각일").closest("div")!).getByText(formatDateTime(completedAt))).toBeVisible();
     expect(within(screen.getByText("수정일").closest("div")!).getByText(formatDateTime(completedAt))).toBeVisible();
     expect(screen.getByRole("checkbox", { name: `${other.title} 선택` })).toBeChecked();
