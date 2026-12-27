@@ -49,13 +49,18 @@
 .shuttle-field-recording .m3-select-trigger { flex-grow:1; }
 .shuttle-field-recording .m3-select-trigger [data-slot="select-value"] { white-space:normal; overflow-wrap:anywhere; }
 .shuttle-preview .shuttle-service-disclosure .shuttle-timetable { border:0; border-radius:0; box-shadow:none; }
-.shuttle-timetable-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; padding:0; list-style:none; font-variant-numeric:tabular-nums; }
-.shuttle-timetable-grid li { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:56px; padding:8px 4px; border:1px solid var(--sys-outline-variant); border-radius:var(--shape-control); background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:14px; font-weight:600; scroll-margin-top:180px; }
-.shuttle-timetable-grid [data-past="true"] { color:var(--sys-on-surface-variant); background:var(--sys-surface-low); }
-.shuttle-timetable-grid [data-next="true"] { border:2px solid #16a34a; }
+.shuttle-timetable-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:12px 0; padding:4px 12px; border-radius:14px; background:var(--sys-surface-low); list-style:none; font-variant-numeric:tabular-nums; }
+.shuttle-timetable-grid li { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:44px; padding:5px 0; color:var(--sys-on-surface); font-size:14px; font-weight:500; scroll-margin-top:180px; }
+.shuttle-timetable-grid li:where(:nth-child(n+4)) { border-top:1px solid var(--sys-outline-variant); }
+@media(640px <= width < 900px) {
+  .shuttle-timetable-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .shuttle-timetable-grid li:where(:nth-child(-n+5)) { border-top:0; }
+}
+.shuttle-timetable-grid [data-past="true"] { color:var(--sys-on-surface-variant); }
+.shuttle-timetable-grid [data-next="true"] { border:2px solid #16a34a; border-radius:var(--shape-control); background:var(--sys-surface-lowest); font-weight:700; }
+.shuttle-timetable-grid li:last-child { font-weight:700; }
 .shuttle-timetable-grid small { font-size:12px; line-height:1.5; }
 .shuttle-timetable-grid li:focus { outline:3px solid var(--sys-primary); outline-offset:2px; }
-@media(min-width:640px) { .shuttle-timetable-grid { grid-template-columns:repeat(5,minmax(0,1fr)); } }
 .shuttle-route-name { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; }
 .shuttle-route-name .shuttle-preview-route-dot { margin-right:0; flex:none; }
 .shuttle-route-label { display:inline-flex; align-items:center; gap:4px; }
@@ -125,6 +130,5 @@
 @media(prefers-reduced-motion:reduce) { .shuttle-timeline-bus { transition:none; } }
 .shuttle-stop-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .shuttle-stop-heading h2 { min-width:0; margin:0; }
-.m3-root .m3-site .shuttle-stop-heading>.ui-button { flex:none; min-height:44px; padding:8px 10px; font-size:12px; white-space:nowrap; }
+.m3-root .m3-site .shuttle-stop-heading>.ui-button { flex:none; min-height:48px; padding:8px 10px; font-size:12px; white-space:nowrap; }
 .shuttle-track-arrow { position:absolute; z-index:2; left:50%; transform:translate(-50%,-50%); color:var(--route-color); pointer-events:none; }
-@media(min-width:900px) { .shuttle-service-columns .shuttle-timetable-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }

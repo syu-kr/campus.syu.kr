@@ -56,10 +56,34 @@ export function RoommatePostHeading({ post, text }: { post: RoommatePostSummary;
 
 export function HabitValues({ habits }: { habits: RoommateHabits }) {
   const text = getRoommateText(useLocale());
-  return <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">{Object.keys(ROOMMATE_HABIT_OPTIONS).map((key) => {
-    const field = key as keyof RoommateHabits; const value = habits[field]; const values = value ? (Array.isArray(value) ? value : [value]) : [];
-    return <div key={field} className="rounded-lg bg-neutral-50 px-3 py-2"><dt className="text-sm text-neutral-500">{text.habitLabels[field]}</dt><dd className="mt-1 font-medium text-neutral-800">{values.length ? values.map((option) => text.options[option as keyof typeof text.options]).join(", ") : text.unspecified}</dd></div>;
-  })}</dl>;
+  const missing: string[] = [];
+  const entries = [];
+  for (const field of Object.keys(ROOMMATE_HABIT_OPTIONS) as (keyof RoommateHabits)[]) {
+    const value = habits[field];
+    if (!value?.length) {
+      missing.push(text.habitLabels[field]);
+      continue;
+    }
+    const options = Array.isArray(value) ? value : [value];
+    entries.push(
+      <div key={field} className="rounded-lg bg-neutral-50 px-3 py-2">
+        <dt className="text-sm text-neutral-500">{text.habitLabels[field]}</dt>
+        <dd className="mt-1 font-medium text-neutral-800">{options.map(option => text.options[option]).join(", ")}</dd>
+      </div>,
+    );
+  }
+  if (!entries.length) return <p className="text-sm text-neutral-600">{text.noHabits}</p>;
+  return <>
+    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">{entries}</dl>
+    {missing.length > 0 && (
+      <details className="mt-2 text-sm text-neutral-600">
+        <summary className="min-h-12 cursor-pointer py-3 font-medium">
+          {text.missingHabits.replace("{count}", String(missing.length))}
+        </summary>
+        <p>{missing.join(", ")}</p>
+      </details>
+    )}
+  </>;
 }
 
 export function HabitSummary({ habits }: { habits: RoommateHabits }) {

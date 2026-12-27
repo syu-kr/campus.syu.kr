@@ -105,6 +105,18 @@ it("replaces competition preview inside the existing card without changing sourc
   expect(screen.getByRole("link", { name: /Translated title/ })).toHaveAttribute("href", notice.url);expect(screen.getByText("원래 작성자")).toBeInTheDocument();expect(container.querySelector(".m3-public-translation")).toBeNull();
 });
 
+it("distinguishes an unconfirmed competition deadline from the translated AI action", () => {
+  state.competitions = [{
+    ...notice, id: "unclear", sourceCategory: "event", competitionStatus: "open", competitionKind: "contest",
+    matchedKeywords: [], deadlineUnconfirmed: true, aiSummary: { ...notice.aiSummary!, deadline: "unknown" },
+  }];
+  english(<CompetitionsPageClient />);
+  const dictionary = getDictionary("en");
+  expect(screen.getByText(dictionary.pages.competitions.deadlineUnconfirmed)).toBeVisible();
+  expect(screen.getByText(dictionary.labels.aiSummaryDetails.empty)).toHaveAttribute("lang", "en");
+  expect(screen.getByText("Submit")).toHaveAttribute("lang", "en-x-mtfrom-ko");
+});
+
 it("replaces tip title, explanation, note, tags and link label inside the original card", () => {
   state.path = "/en/campus/campus-tips";state.fields = { title: "Tip title", description: "Tip explanation", note: "Check first", "tags.0": "Campus", urlLabel: "Open guide" };
   state.tips = [{ id: "tip-public", title: "꿀팁", description: "설명", note: "확인하세요", category: "school", contentKind: "official-link", url: "https://school.test/guide?q=2026", urlLabel: "안내 보기", tags: ["학교"], sourceType: "official", isExternal: true }];

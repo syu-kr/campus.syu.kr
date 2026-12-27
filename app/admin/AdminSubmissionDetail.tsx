@@ -135,7 +135,7 @@ export function SubmissionDetail({
             <DetailBlock title="추가 메모" content={item.note || "없음"} />
           )}
 
-          <dl className="grid gap-4 md:grid-cols-2">
+          <dl className="space-y-3">
             <DetailItem
               label={item.kind === "inquiry" ? "문의 유형" : "카테고리"}
               value={
@@ -151,6 +151,9 @@ export function SubmissionDetail({
                 item.kind === "inquiry" ? item.pageUrl || "-" : item.url || "-"
               }
             />
+          </dl>
+
+          <dl className="space-y-3 border-t border-neutral-200 pt-5">
             <DetailItem label="접수일" value={formatDateTime(item.createdAt)} />
             <DetailItem label="수정일" value={formatDateTime(item.updatedAt)} />
             <DetailItem label="완료·기각일" value={item.closedAt ? formatDateTime(item.closedAt) : item.status === "done" || item.status === "rejected" ? "기록 없음 · 처리 기록 확인 필요" : "미완료"} />
@@ -373,7 +376,7 @@ function DetailBlock({
     <section>
       <h3 className="mb-2 text-sm font-bold text-neutral-900">{title}</h3>
       <p
-        className={`whitespace-pre-wrap rounded-lg border border-neutral-200 bg-neutral-50 p-4 leading-6 text-neutral-700 ${
+        className={`whitespace-pre-wrap leading-6 text-neutral-700 ${
           small ? "text-xs" : "text-sm"
         }`}
       >
@@ -385,9 +388,9 @@ function DetailBlock({
 
 function DetailItem({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+    <div className="grid items-baseline gap-1 min-[375px]:grid-cols-[5rem_minmax(0,1fr)]">
       <dt className="text-xs font-semibold text-neutral-500">{label}</dt>
-      <dd className="mt-2 break-words text-sm font-medium text-neutral-900">
+      <dd className="text-sm font-medium text-neutral-900">
         {value}
       </dd>
     </div>

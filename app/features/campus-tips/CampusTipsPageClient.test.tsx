@@ -31,6 +31,24 @@ beforeEach(() => {
   ];
 });
 
+it("shows a hint only at the edges with more filter choices", () => {
+  const { container } = render(<CampusTipsPage />);
+  expect(screen.getByRole("button", { name: getDictionary("ko").pages.campusTips.suggestAction })).toHaveClass("ui-button-secondary");
+  const rows = container.querySelectorAll(".tip-filter-row");
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    expect(row).not.toHaveAttribute("data-more-right");
+    Object.defineProperties(row, { clientWidth: { value: 300 }, scrollWidth: { value: 500 } });
+    fireEvent.scroll(row);
+    expect(row).toHaveAttribute("data-more-right");
+    expect(row).not.toHaveAttribute("data-more-left");
+    row.scrollLeft = 200;
+    fireEvent.scroll(row);
+    expect(row).not.toHaveAttribute("data-more-right");
+    expect(row).toHaveAttribute("data-more-left");
+  }
+});
+
 it("uses a single badge when the link type already identifies the source", () => {
   const text = getDictionary("ko").pages.campusTips;
   state.tips = [
@@ -56,14 +74,14 @@ it("preserves search and page/category reset rules while view changes replace av
   const categoryMarker = categories.querySelector(".m3-sliding-indicator");
   expect(view.querySelectorAll("button[data-selection-value]")).toHaveLength(7);
   expect(categories.querySelectorAll("button[data-selection-value]")).toHaveLength(3);
-  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.label }), { target: { value: "needle" } });
+  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.tipsLabel }), { target: { value: "needle" } });
   fireEvent.click(within(categories).getByRole("button", { name: text.categories.finance }));
   fireEvent.click(screen.getByRole("link", { name: "2" }));
   expect(screen.getByText("finance-13")).toBeInTheDocument();
   fireEvent.click(within(view).getByRole("button", { name: text.views.study }));
   expect(screen.getByText("study-review")).toBeInTheDocument();
   expect(screen.queryByText("finance-13")).not.toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: getDictionary("ko").search.label })).toHaveValue("needle");
+  expect(screen.getByRole("textbox", { name: getDictionary("ko").search.tipsLabel })).toHaveValue("needle");
   expect(within(categories).getByRole("button", { name: text.categories.all })).toHaveAttribute("aria-pressed", "true");
   expect(categories.querySelector('[data-selection-value="finance"]')).toBeNull();
   expect(categories.querySelector('[data-selection-value="reference"]')).toBeInTheDocument();

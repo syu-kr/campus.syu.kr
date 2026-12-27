@@ -114,7 +114,7 @@ describe("admin submission page counts", () => {
     const page = Number(params.get("page"));
     return Response.json({
       submissions: [{ ...item, status: params.get("status") === "accepted" ? "accepted" : "pending" }],
-      ...(params.get("includeCounts") === "false" ? {} : { counts: { pending, reviewing: 0, accepted: 0, rejected: 0, done: 0 } }),
+      ...(params.get("includeCounts") === "false" ? {} : { counts: { pending, reviewing: 2, accepted: 0, rejected: 0, done: 0 } }),
       pagination: { page, limit: 20, total: 41, totalPages: 3, hasNext: page < 3, nextCursor: page < 3 ? `fixture-cursor-${page}` : null },
     });
   }
@@ -124,7 +124,11 @@ describe("admin submission page counts", () => {
     const fetchMock = mockRequests((token, _init, input) => paginatedResponse(input, fixtureItem(token), pending));
     render(<AdminPage />);
     await emitAuth(fixtureUser("admin-a"));
-    expect(await screen.findByRole("button", { name: /^대기\s*41$/ })).toBeVisible();
+    const filters = within(await screen.findByRole("group", { name: "접수 상태" }));
+    expect(filters.getAllByRole("button")).toHaveLength(6);
+    expect(await filters.findByRole("button", { name: /^대기\s*41$/, pressed: true })).toBeVisible();
+    expect(filters.getByRole("button", { name: /^전체 상태\s*43$/, pressed: false })).toBeVisible();
+    expect(screen.queryByRole("option", { name: "전체 상태" })).not.toBeInTheDocument();
     expect(String(fetchMock.mock.calls[0][0])).not.toContain("includeCounts=false");
 
     fireEvent.click(screen.getByRole("button", { name: "다음" }));
@@ -137,7 +141,8 @@ describe("admin submission page counts", () => {
     expect(await screen.findByRole("button", { name: /^대기\s*43$/ })).toBeVisible();
     expect(String(fetchMock.mock.calls.at(-1)![0])).not.toContain("includeCounts=false");
 
-    fireEvent.change(screen.getByDisplayValue("대기"), { target: { value: "accepted" } });
+    fireEvent.click(filters.getByRole("button", { name: /^반영예정\s*0$/, pressed: false }));
+    expect(filters.getByRole("button", { pressed: true })).toHaveTextContent("반영예정");
     await waitFor(() => expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("status=accepted&page=1"));
     expect(String(fetchMock.mock.calls.at(-1)![0])).not.toContain("includeCounts=false");
 
@@ -197,7 +202,7 @@ describe("admin submission completion date", () => {
     render(<AdminPage />);
     await emitAuth(fixtureUser("admin-a"));
     await screen.findByText(item.contact);
-    fireEvent.change(screen.getByDisplayValue("대기"), { target: { value: "all" } });
+    fireEvent.click(screen.getByRole("button", { name: /^전체 상태\s*2$/, pressed: false }));
     await waitFor(() => expect(fetchMock.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(2));
     fireEvent.click(screen.getByRole("checkbox", { name: `${item.title} 선택` }));
     fireEvent.click(screen.getByRole("checkbox", { name: `${other.title} 선택` }));
@@ -207,7 +212,7 @@ describe("admin submission completion date", () => {
     expect(within(screen.getByText("수정일").closest("div")!).getByText(formatDateTime(completedAt))).toBeVisible();
     expect(screen.getByRole("checkbox", { name: `${other.title} 선택` })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: `${item.title} 선택` })).not.toBeChecked();
-    expect(screen.getByDisplayValue("전체 상태")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^전체 상태\s*2$/, pressed: true })).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "검토중" }));
     await waitFor(() => expect(within(screen.getByText("완료·기각일").closest("div")!).getByText("미완료")).toBeVisible());

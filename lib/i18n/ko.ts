@@ -107,7 +107,11 @@ export const koDictionary = {
     search: {
       defaultPlaceholder: "공지, 학식, 학사일정 검색...",
       compactPlaceholder: "검색...",
-      label: "검색",
+      label: "통합 검색",
+      noticesLabel: "공지 검색",
+      contactsLabel: "연락처 검색",
+      competitionsLabel: "공모전 검색",
+      tipsLabel: "캠퍼스 꿀팁 검색",
       clear: "검색어 삭제",
       submit: "검색 실행",
       resultSuffix: "검색 결과",
@@ -423,6 +427,7 @@ export const koDictionary = {
         previewMore: "신청 방법·대상·유의사항",
         more: "대상·키워드·유의사항",
         caution: "원문 확인 필요",
+        unconfirmedActions: "마감/기간과 해야 할 일은 원문에서 확인하세요.",
         title: "AI 요약 자세히 보기",
         open: "전체 보기",
         empty: "원문 확인 필요",
@@ -830,6 +835,7 @@ export const koDictionary = {
           "공모전·대회 공지를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
         originalLink: "원문 공지 보기",
         defaultAuthor: "삼육대학교",
+        deadlineUnconfirmed: "마감일 미확인",
         statusFilters: {
           all: "전체",
         },
@@ -1256,7 +1262,7 @@ export const koDictionary = {
         weeklyMenu: "주간 메뉴",
         emptyWeekly: "표시할 주간 식단 정보가 없습니다.",
         closedMeal: "운영 없음",
-        closedDayTitle: "운영하지 않는 날입니다",
+        closedDayTitle: "휴무",
         closedDayMessage:
           "공휴일 또는 운영하지 않는 날로 식단이 제공되지 않습니다.",
         breakfast: "조식",

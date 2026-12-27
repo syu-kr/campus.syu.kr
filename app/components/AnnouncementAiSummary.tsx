@@ -1,6 +1,7 @@
 "use client";
 
 import type { AnnouncementAiSummary as AnnouncementAiSummaryData } from "@/types";
+import { hasAnnouncementDetail } from "@/lib/content-translation";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Badge } from "./Badge";
 import type { useContentTranslation } from "./ContentTranslation";
@@ -21,14 +22,22 @@ export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "a
   const locale = useLocale();
   const labels = dictionary.labels.aiSummaryDetails;
   const preview = variant === "preview";
-  const hasDeadline = Boolean(aiSummary.deadline.trim()) && aiSummary.deadline.trim().toLowerCase() !== "unknown";
-  const actionFields = preview ? (hasDeadline ? ["deadline"] as const : []) : ["deadline", "requiredAction"] as const;
   const detail = (field: "summary" | "deadline" | "requiredAction" | "target") => {
-    const original = formatAiDetail(aiSummary[field], labels.empty);
+    const original = aiSummary[field].trim();
+    if (!hasAnnouncementDetail(field, original)) return null;
     const source = field === "target" || (preview && field === "requiredAction") ? detailTranslation : translation;
-    return original === labels.empty ? original : source?.text(`aiSummary.${field}`, original) ?? original;
+    const translated = source?.text(`aiSummary.${field}`, original).trim();
+    if (source && translated && hasAnnouncementDetail(field, translated)) {
+      return { text: translated, lang: source.lang };
+    }
+    return { text: original, lang: "ko" };
   };
-  const detailLang = (value: string, source = translation) => value === labels.empty ? locale : source?.lang ?? "ko";
+  const summary = detail("summary");
+  const actions = { deadline: detail("deadline"), requiredAction: detail("requiredAction") };
+  const target = detail("target");
+  const combinedNotice = !preview && !actions.deadline && !actions.requiredAction;
+  const actionFields = preview ? ["deadline"] as const : ["deadline", "requiredAction"] as const;
+  const empty = { text: labels.empty, lang: locale };
 
   return (
     <div className={"notice-inline-summary pointer-events-auto" + (compact ? " notice-inline-summary-compact" : "") + (preview ? " notice-inline-summary-preview" : "")} data-notice-inline-summary>
@@ -37,23 +46,28 @@ export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "a
         <Badge color={importanceBadgeColor[aiSummary.importance]} size="sm">
           {dictionary.labels.aiImportance[aiSummary.importance]}
         </Badge>
-        <span className="notice-inline-summary-caution">{labels.caution}</span>
+        {(preview || (actions.deadline && actions.requiredAction)) && (
+          <span className="notice-inline-summary-caution">{labels.caution}</span>
+        )}
       </div>
-      <p lang={detailLang(detail("summary"))} className="notice-inline-summary-text">{detail("summary")}</p>
-      {actionFields.length > 0 && <dl className="notice-inline-summary-details">
-        {actionFields.map((field) => (
-          <div key={field}>
-            <dt>{labels.fields[field]}</dt>
-            <dd lang={detailLang(detail(field))}>{detail(field)}</dd>
-          </div>
-        ))}
-      </dl>}
+      {summary && <p lang={summary.lang} className="notice-inline-summary-text">{summary.text}</p>}
+      {combinedNotice && (
+        <p className="notice-inline-summary-unconfirmed">{labels.unconfirmedActions}</p>
+      )}
+      {!combinedNotice && (!preview || actions.deadline) && (
+        <dl className="notice-inline-summary-details">
+          {actionFields.map(field => {
+            const value = actions[field] ?? empty;
+            return <div key={field}><dt>{labels.fields[field]}</dt><dd lang={value.lang}>{value.text}</dd></div>;
+          })}
+        </dl>
+      )}
       <details className="notice-inline-summary-more" onToggle={event => onExpandedChange?.(event.currentTarget.open)}>
         <summary className="m3-disclosure-trigger">{preview ? labels.previewMore : labels.more}</summary>
         <div className="notice-inline-summary-extra">
           <dl className="notice-inline-summary-audience">
-            {preview && <div><dt>{labels.fields.requiredAction}</dt><dd lang={detailLang(detail("requiredAction"), detailTranslation)}>{detail("requiredAction")}</dd></div>}
-            <div><dt>{labels.fields.target}</dt><dd lang={detailLang(detail("target"), detailTranslation)}>{detail("target")}</dd></div>
+            {preview && <div><dt>{labels.fields.requiredAction}</dt><dd lang={actions.requiredAction?.lang ?? locale}>{actions.requiredAction?.text ?? labels.empty}</dd></div>}
+            <div><dt>{labels.fields.target}</dt><dd lang={target?.lang ?? locale}>{target?.text ?? labels.empty}</dd></div>
           </dl>
           <p className="notice-inline-summary-confidence">{labels.confidence[aiSummary.confidence]}</p>
           {aiSummary.keywords.length > 0 && (
@@ -66,9 +80,4 @@ export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "a
       </details>
     </div>
   );
-}
-
-function formatAiDetail(value: string, fallback: string) {
-  const normalized = value.trim();
-  return !normalized || normalized.toLowerCase() === "unknown" ? fallback : normalized;
 }

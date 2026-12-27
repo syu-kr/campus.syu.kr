@@ -102,6 +102,7 @@ it("shows summary, deadline and action inline while preserving the original noti
   expect(screen.getByText("테스트 요약 내용")).toBeVisible();
   expect(screen.getByText("2026-10-31")).toBeVisible();
   expect(screen.getByText("신청서 제출")).toBeVisible();
+  expect(screen.getByText(labels.caution)).toBeVisible();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   const details = container.querySelector("details")!;
   const summary = details.querySelector("summary")!;
@@ -117,6 +118,31 @@ it("shows summary, deadline and action inline while preserving the original noti
   expect(screen.getByText(labels.confidence.high)).toBeVisible();
   expect(screen.getByText(dictionary.pages.announcements.sourceNotice)).toBeVisible();
   expect(container.querySelector("a a")).toBeNull();
+});
+
+it.each(["ko", "en"] as const)("combines missing actions into one localized notice in %s", locale => {
+  const labels = getDictionary(locale).labels.aiSummaryDetails;
+  const item = { ...summarizedAnnouncement, aiSummary: {
+    ...summarizedAnnouncement.aiSummary!, deadline: " UNKNOWN ", requiredAction: "원문 확인 필요",
+  } };
+  render(<LocaleProvider locale={locale}><AnnouncementCard announcement={item} /></LocaleProvider>);
+  expect(screen.getByText(labels.unconfirmedActions)).toBeVisible();
+  expect(screen.queryByText(labels.caution)).toBeNull();
+  expect(screen.queryByText(labels.fields.deadline)).toBeNull();
+  expect(screen.getByText(labels.more)).toBeVisible();
+  expect(announcementTranslationFields(item)).not.toHaveProperty(["aiSummary.requiredAction"]);
+});
+
+it.each([
+  ["2026-10-31", "  ", "2026-10-31"],
+  ["unknown", "원문 확인 후 신청서 제출", "원문 확인 후 신청서 제출"],
+])("keeps the available action and identifies only the missing field (%s, %s)", (deadline, requiredAction, expected) => {
+  const labels = getDictionary("ko").labels.aiSummaryDetails;
+  const item = { ...summarizedAnnouncement, aiSummary: { ...summarizedAnnouncement.aiSummary!, deadline, requiredAction } };
+  render(<AnnouncementCard announcement={item} />);
+  expect(screen.getByText(expected)).toBeVisible();
+  expect(screen.getByText(labels.empty).tagName).toBe("DD");
+  expect(screen.queryByText(labels.unconfirmedActions)).toBeNull();
 });
 
 it("preserves the English inline viewer on home announcement previews", () => {

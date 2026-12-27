@@ -72,6 +72,15 @@ it("puts the campus winter timetable before the station timetable and marks thei
   expect(campus.compareDocumentPosition(station)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 const [hwarangdae,seokgye,byeollae]=serviceRoutes;
+it("keeps the semester heading and weekday picker without a single-option category picker",()=>{
+  const data=dataAt("2026-11-05T08:15:00+09:00");
+  const copy=getShuttleServiceCopy("ko");
+  render(<ShuttleServiceSchedule route={seokgye} now={new Date(data.nowISO)} data={data}/>);
+  expect(screen.queryByRole("group",{name:copy.tableCategory})).toBeNull();
+  expect(screen.getByRole("heading",{name:copy.semester})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:copy.friday}));
+  expect(screen.getByRole("button",{name:copy.friday})).toHaveAttribute("aria-pressed","true");
+});
 function currentData(nowISO:string) {
   return {...testServiceData,nowISO,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO}};
 }

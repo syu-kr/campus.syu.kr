@@ -6,12 +6,20 @@ export type ContentTranslationSource = {
 
 export type PublicContentFields = Record<string, string>;
 
+export function hasAnnouncementDetail(field: string, value: string) {
+  const text = value.trim();
+  if (!text || text.toLowerCase() === "unknown") return false;
+  // Older summaries sometimes stored the original-notice prompt as a field value.
+  return (field !== "deadline" && field !== "requiredAction") ||
+    !/^(?:원문 확인(?: 필요)?|Check the original notice)$/i.test(text);
+}
+
 export function announcementTranslationFields(announcement: { title: string; aiSummary?: { summary: string; deadline?: string; requiredAction: string; target: string; keywords: string[] } }): PublicContentFields {
   const fields: PublicContentFields = { title: announcement.title };
   if (announcement.aiSummary) {
     for (const field of ["summary", "deadline", "requiredAction", "target"] as const) {
       const value = announcement.aiSummary[field];
-      if (value?.trim() && value.trim().toLowerCase() !== "unknown") fields[`aiSummary.${field}`] = value;
+      if (value && hasAnnouncementDetail(field, value)) fields[`aiSummary.${field}`] = value;
     }
     announcement.aiSummary.keywords.forEach((keyword, index) => { fields[`aiSummary.keywords.${index}`] = keyword; });
   }

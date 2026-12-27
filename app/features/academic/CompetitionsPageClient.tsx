@@ -173,6 +173,7 @@ export function CompetitionsPageClient({ initialPage, initialQuery = getCompetit
       </div>
 
       <SearchBar
+        label={dictionary.search.competitionsLabel}
         className="mb-5"
         defaultValue={inputQuery}
         placeholder={text.searchPlaceholder}
@@ -297,7 +298,6 @@ function CompetitionCard({
   competition: CompetitionAnnouncement;
   text: CompetitionsDictionary;
 }) {
-  const deadlineUnconfirmed = useDictionary().labels.aiSummaryDetails.caution;
   const href = competition.url;
   const firstPart = splitPublicContentText(competition.content)[0];
   const translation = useContentTranslation({ kind: "competition", id: competition.id, category: competition.sourceCategory }, { ...announcementTranslationFields(competition), ...(firstPart ? { "contentParts.0": firstPart } : {}) });
@@ -335,7 +335,7 @@ function CompetitionCard({
             {getSourceFilterLabel(competition.sourceCategory, text)}
           </Badge>
           <Badge color={getStatusColor(competition.competitionStatus)} size="sm">
-            {competition.deadlineUnconfirmed ? deadlineUnconfirmed : getStatusLabel(competition.competitionStatus, text)}
+            {competition.deadlineUnconfirmed ? text.deadlineUnconfirmed : getStatusLabel(competition.competitionStatus, text)}
           </Badge>
           <Badge color={getKindColor(competition.competitionKind)} size="sm">
             {getKindLabel(competition.competitionKind, text)}
@@ -355,7 +355,7 @@ function CompetitionCard({
             translation={translation}
           />
         )}
-        <div className="flex items-center justify-between border-t border-neutral-100 pt-2 text-xs text-neutral-500">
+        <div className="mt-auto flex items-center justify-between text-xs text-neutral-500">
           <span>{formatDateWithYear(competition.date)}</span>
           <span lang="ko" translate="no" className="ml-3 truncate text-right">{authorLabel}</span>
         </div>

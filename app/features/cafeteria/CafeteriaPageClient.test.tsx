@@ -200,6 +200,25 @@ function renderPage(initialMenus = menus, locale: Locale = "ko") {
 }
 
 describe("cafeteria selection and weekly menu", () => {
+  it.each(["ko", "en"] as const)("shares one explanation across closed dates and keeps today's shortcut in %s", (locale) => {
+    const copy = getDictionary(locale).pages.cafeteria;
+    renderPage([
+      menu("2026-10-12", "월", "휴무"),
+      menu("2026-10-13", "화", "비빔밥"),
+      menu("2026-10-14", "수", "미운영"),
+      menu("2026-10-15", "목", "휴무"),
+    ], locale);
+    const week = within(screen.getByRole("region", { name: copy.weeklyMenu }));
+    expect(week.getByText("비빔밥")).toBeVisible();
+    expect(week.getAllByText(copy.closedDayTitle, { selector: "span" })).toHaveLength(3);
+    expect(week.getByText(copy.closedDayMessage)).toBeVisible();
+    expect(screen.getByText(copy.closedTodayTitle)).toBeVisible();
+    const today = document.getElementById("today-menu")!;
+    today.scrollIntoView = vi.fn();
+    fireEvent.keyDown(week.getByRole("button", { name: copy.todayMenuAria }), { key: "Enter" });
+    expect(today.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
   it("carries the server data backend through direct Manna entry and restaurant changes", () => {
     window.history.replaceState({}, "", "/campus/cafeteria?restaurant=manna&lang=en");
     render(page(snapshot, "ko", initialNowIso, true).tree);
