@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { CategorizedSearchResults } from "@/lib/home";
 import { trackCampusAnalytics } from "@/lib/campus-analytics";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { buttonStyles } from "./Button";
 import { SearchResultCard } from "./SearchResultCard";
 
 interface SearchResultSectionProps {
@@ -24,8 +25,8 @@ export function SearchResultSection({
         .filter(([, category]) => category.items.length > 0)
         .map(([key, category]) => (
           <div key={key} className="pb-4 border-b border-neutral-200">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-semibold text-neutral-900">
+            <div className="mb-3 flex items-center justify-between gap-x-2">
+              <h2 className="min-w-0 text-lg font-semibold text-neutral-900">
                 {category.label}{" "}
                 <span className="text-sm font-medium text-neutral-500">
                   {category.items.length} {dictionary.search.previewLabel}
@@ -38,7 +39,7 @@ export function SearchResultSection({
                   pathname: category.linkPath,
                   query: { search: searchQuery },
                 }}
-                className="text-xs text-primary-600 hover:text-primary-700"
+                className={buttonStyles("ghost", "-mr-2 shrink-0 px-2")}
               >
                 {dictionary.search.viewAll} →
               </Link>
@@ -65,7 +66,7 @@ export function SearchResultSection({
                 data-search-result-id={`category:${key}`}
                 onClick={() => trackCampusAnalytics("site_search_result_click", "category")}
                 href={{ pathname: category.linkPath, query: { search: searchQuery } }}
-                className="rounded-lg border border-neutral-200 px-3 py-2 text-xs text-neutral-700 hover:border-primary-300 hover:text-primary-700"
+                className={buttonStyles("ghost", "max-w-full px-2 text-center")}
               >
                 {category.label} {dictionary.search.viewAll} →
               </Link>

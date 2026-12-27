@@ -5,6 +5,7 @@ import { SlidingIndicator } from "@/app/components/SlidingIndicator";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { Button, buttonStyles } from "@/app/components/Button";
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import {
@@ -441,13 +442,9 @@ export default function MeetCreatePage() {
               </p>
               {ownerStorageUnavailable && <p className="mt-2 text-sm text-amber-900" role="alert">{text.ownerStorageUnavailable}</p>}
               <div className="mt-3 grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
-                >
+                <Button onClick={handleCopy}>
                   {copied ? text.copied : text.copyLink}
-                </button>
+                </Button>
                 {copyError && (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                     {copyError}
@@ -456,7 +453,7 @@ export default function MeetCreatePage() {
                 <Link
                   href={localizePath(`/more/meet/${roomId}`, locale)}
                   onNavigate={protectMeetLinkPrivacy}
-                  className="rounded-lg border border-green-300 bg-white px-4 py-2 text-center text-sm font-semibold text-green-800 hover:border-green-500"
+                  className={buttonStyles("secondary", "text-center")}
                 >
                   {text.goToRoom}
                 </Link>

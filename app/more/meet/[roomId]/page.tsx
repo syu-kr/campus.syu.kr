@@ -692,21 +692,21 @@ export default function MeetRoomPage({ params }: PageProps) {
                 {text.bestSlotsTitle}
               </h2>
               {bestSlots.length > 0 ? (
-                <div className="space-y-2">
+                <dl className="divide-y divide-neutral-200 text-sm">
                   {bestSlots.map(({ slot, count }) => (
                     <div
                       key={slot}
-                      className="m3-meet-recommendation rounded-lg border border-blue-200 bg-blue-50 px-3 py-2"
+                      className="m3-meet-recommendation flex items-baseline justify-between gap-3 py-2"
                     >
-                      <p className="text-sm font-semibold text-blue-900">
+                      <dt className="font-semibold text-neutral-900">
                         {formatMeetSlotLabel(slot, locale)}
-                      </p>
-                      <p className="text-xs text-blue-700">
+                      </dt>
+                      <dd className="shrink-0 font-medium tabular-nums text-primary-700">
                         {formatAvailableCount(count, text)}
-                      </p>
+                      </dd>
                     </div>
                   ))}
-                </div>
+                </dl>
               ) : (
                 <p className="text-sm text-neutral-600">
                   {text.noSelectedSlots}
@@ -720,21 +720,21 @@ export default function MeetRoomPage({ params }: PageProps) {
                 {text.participantsSuffix}
               </h2>
               {data.participants.length > 0 ? (
-                <div className="space-y-2">
+                <dl className="divide-y divide-neutral-200 text-sm">
                   {data.participants.map((participant) => (
                     <div
                       key={participant.nickname}
-                      className="flex items-center justify-between rounded-lg border border-neutral-200 px-3 py-2"
+                      className="flex items-baseline justify-between gap-3 py-2"
                     >
-                      <span className="text-sm font-medium text-neutral-900">
+                      <dt className="min-w-0 break-words font-medium text-neutral-900">
                         {participant.nickname}
-                      </span>
-                      <span className="text-xs text-neutral-500">
+                      </dt>
+                      <dd className="shrink-0 tabular-nums text-neutral-600">
                         {formatSlotCount(participant.availability.length, text)}
-                      </span>
+                      </dd>
                     </div>
                   ))}
-                </div>
+                </dl>
               ) : (
                 <p className="text-sm text-neutral-600">{text.inviteEmpty}</p>
               )}

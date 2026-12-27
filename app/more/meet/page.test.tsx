@@ -71,7 +71,8 @@ describe.each(["ko", "en"] as const)("Meet creation copy (%s)", (locale) => {
     fireEvent.change(screen.getByLabelText(text.titleLabel), { target: { value: "모임" } });
     fireEvent.click(screen.getByRole("button", { name: text.createInvite }));
     expect(await screen.findByRole("alert")).toHaveTextContent(text.ownerStorageUnavailable);
-    expect(screen.getByRole("link", { name: text.goToRoom })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.copyLink })).toHaveClass("ui-button-primary");
+    expect(screen.getByRole("link", { name: text.goToRoom })).toHaveClass("ui-button-secondary");
   });
 });
 
