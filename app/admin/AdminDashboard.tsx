@@ -71,7 +71,6 @@ export function AdminDashboard({ user, counts, children, roommates, refreshKey =
         if (value === "shuttle") setShuttleUser(user);
         setSection(value);
       }}>{label}</button>)}
-      <a href="/" target="_blank" rel="noopener noreferrer">사이트 보기 ↗</a>
     </nav>
     <div className="admin-dashboard-main">
       <div hidden={section !== "overview"}>
@@ -79,7 +78,7 @@ export function AdminDashboard({ user, counts, children, roommates, refreshKey =
         <p className="admin-dashboard-help">게시할 콘텐츠와 확인이 필요한 접수 내역을 관리하세요.</p>
         <div className="admin-dashboard-metrics">
           <button type="button" onClick={() => setSection("notices")}><span>서비스 공지</span><strong>{notices?.length ?? "—"}</strong><small>초안·게시·보관 포함</small></button>
-          <button type="button" onClick={() => setSection("banners")}><span>게시 중 배너</span><strong>{banners?.filter(item => publicationLabel(item, now) === "게시 중").length ?? "—"}</strong><small>위치별 우선순위 상위 3개 노출</small></button>
+          <button type="button" onClick={() => setSection("banners")}><span>게시 중 배너</span><strong>{banners?.filter(item => publicationLabel(item, now) === "게시 중").length ?? "—"}</strong><small>위치별 상위 3개 노출</small></button>
           <button type="button" onClick={() => setSection("submissions")}><span>대기 중 {submissionScope}</span><strong>{countsReady ? counts.pending : "—"}</strong><small>현재 유형의 접수 내역</small></button>
           <button type="button" onClick={() => setSection("banners")}><span>예약 콘텐츠</span><strong>{data?.items.filter(item => publicationLabel(item, now) === "예약").length ?? "—"}</strong><small>시작 시간에 맞춰 노출</small></button>
         </div>

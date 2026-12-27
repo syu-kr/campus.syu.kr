@@ -98,7 +98,7 @@
 }
 .m3-site form:has(#inquiry-type) > :not(input) {
   min-width: 0;
-  margin-top: 0;
+  margin-block: 0;
 }
 .m3-site form:has(#inquiry-type) > :is(div:has(#inquiry-message), div:has(#page-url), div:has(#contact), button) {
   grid-column: 1 / -1;
@@ -168,11 +168,6 @@
 .m3-content[data-site-route^="/campus/roommates"]:not([data-site-route^="/campus/roommates/verify"]) > .mx-auto {
   max-width: 1200px;
 }
-.m3-content[data-site-route^="/campus/roommates"] header > div:has(> nav) {
-  align-items: center;
-  flex-wrap: wrap;
-  padding-top: 8px;
-}
 .m3-content[data-site-route^="/campus/roommates"] header nav {
   padding: 4px;
   gap: 4px;
@@ -206,7 +201,7 @@
 }
 .m3-content[data-site-route^="/campus/roommates"] form:has([name="nickname"]) > fieldset {
   min-width: 0;
-  margin-top: 0;
+  margin-block: 0;
   padding: 24px;
   border-top: 1px solid var(--forms-outline);
 }
@@ -273,7 +268,7 @@
   border-color: var(--forms-outline);
   background: var(--forms-container-low);
 }
-.m3-content[data-site-route^="/campus/roommates"] #roommate-form-error {
+.m3-content[data-site-route^="/campus/roommates"] form > #roommate-form-error {
   margin: 0 24px 20px;
 }
 .m3-content[data-site-route^="/campus/roommates"] :is(article, aside, form:has(#roommate-email)) {
@@ -378,7 +373,7 @@
 /* Management is intentionally denser; status cards and record rows stay distinct. */
 .m3-content[data-site-route="/admin"] > .min-h-screen {
   min-height: auto;
-  padding: 8px 16px 24px;
+  padding: 8px 16px 0;
   background: transparent;
 }
 .m3-content[data-site-route="/admin"] > div > .max-w-7xl {
@@ -476,16 +471,6 @@
   box-shadow: none;
 }
 
-@media (min-width: 1024px) {
-  .m3-content[data-site-route="/campus/roommates"] .space-y-3:has(> article) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .m3-content[data-site-route="/campus/roommates"] .space-y-3:has(> article) > article {
-    margin-top: 0;
-  }
-}
 @media (min-width: 1280px) {
   .m3-content[data-site-route="/more/meet/[roomId]"] > .mx-auto > .grid:has(> div.grid) {
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -529,13 +514,17 @@
   .m3-site [role="dialog"] > div:has(> .overflow-y-auto > div > #submission-result-title) > .overflow-y-auto > div {
     padding: 24px;
   }
+  .m3-content[data-site-route^="/campus/roommates"] header button {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
   .m3-content[data-site-route^="/campus/roommates"] header nav {
     width: 100%;
     gap: 2px;
   }
   .m3-content[data-site-route^="/campus/roommates"] header nav :is(a, span) {
-    flex: 1;
-    padding-inline: 10px;
+    flex: 1 1 auto;
+    padding-inline: 8px;
     font-size: 12px;
   }
   .m3-content[data-site-route^="/campus/roommates"] :is(article, form:has(#roommate-email)) {
@@ -553,14 +542,11 @@
   .m3-content[data-site-route^="/campus/roommates"] form:has([name="nickname"]) > div:last-child > button:first-child {
     flex: 1;
   }
-  .m3-content[data-site-route^="/campus/roommates"] #roommate-form-error {
+  .m3-content[data-site-route^="/campus/roommates"] form > #roommate-form-error {
     margin-inline: 20px;
   }
   .m3-content[data-site-route="/admin"] > .min-h-screen {
     padding-inline: 16px;
-  }
-  .m3-content[data-site-route="/admin"] header > div:last-child {
-    flex-wrap: wrap;
   }
   .m3-content[data-site-route="/admin"] section.grid:has(> button.text-left) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

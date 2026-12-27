@@ -69,14 +69,14 @@ export default function PilotDiagnostics({closed, etaStatus, locations = [], sch
         <Button variant="ghost" onClick={()=>void check()}>{copy.check}</Button>
       </div>
       <p role="status">{closed ? "" : copy.states[result] ?? ""} {checked === null ? "" : checked ? copy.pass : copy.fail}</p>
-      {recording && !closed && vehicle && selectedVisit && <fieldset className="space-y-3 border-t border-neutral-200 pt-3" aria-busy={fieldBusy}>
+      {recording && !closed && vehicle && selectedVisit && <fieldset className="shuttle-field-recording min-w-0 space-y-3 border-t border-neutral-200 pt-3" aria-busy={fieldBusy}>
         <legend className="font-semibold">{copy.fieldTitle}</legend>
         <p id="pilot-field-help" className="text-neutral-600">{copy.fieldHelp}</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div><label id="pilot-field-vehicle-label" htmlFor="pilot-field-vehicle">{copy.vehicle}</label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col"><label id="pilot-field-vehicle-label" htmlFor="pilot-field-vehicle">{copy.vehicle}</label>
             <M3Select id="pilot-field-vehicle" value={vehicle.id} onValueChange={value=>{setVehicleId(value);setConfirmedFor(null);}}
               options={locations.map((bus,index)=>({value:bus.id,label:`${copy.vehicleNumber.replace("{number}",String(index+1))} · ${bus.name}`}))}/></div>
-          <div><label id="pilot-field-visit-label" htmlFor="pilot-field-visit">{copy.visit}</label>
+          <div className="flex flex-col"><label id="pilot-field-visit-label" htmlFor="pilot-field-visit">{copy.visit}</label>
             <M3Select id="pilot-field-visit" value={selectedVisit.id} onValueChange={value=>{setVisitId(value);setConfirmedFor(null);}}
               options={visits.map(visit=>({value:visit.id,label:visit.label[locale]}))}/></div>
         </div>
