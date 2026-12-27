@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import type { BusLocation } from "@/types";
 import type { EtaResponse } from "@/lib/shuttle-eta";
+import { getShuttleServiceCopy } from "@/lib/i18n/shuttle-service-preview";
 import ShuttleServicePreview from "./ShuttleServicePreview";
 import { testServiceData } from "./service-test-data";
 import type { ShuttleLocationResponse, ShuttleServiceData } from "./service-data";
@@ -18,7 +19,12 @@ vi.mock("@tanstack/react-query",()=>({useQuery:vi.fn((options:{queryKey:string[]
   if(options.queryKey[0]==="public-shuttle-schedule")return published;
   return positions;
 })}));
-vi.mock("./ShuttlePreviewMap",()=>({default:({received,onClose}:{received:{locations:BusLocation[];stale:boolean};onClose:()=>void})=><div data-testid="received-map" data-positions={JSON.stringify(received.locations)} data-stale={received.stale}><button onClick={onClose}>지도 닫기</button></div>}));
+vi.mock("./ShuttlePreviewMap",()=>({default:({received,onClose,emptyMessage,onRetry}:{received:{locations:BusLocation[];stale:boolean};onClose:()=>void;emptyMessage?:string;onRetry?:()=>void})=>(
+  <div data-testid="received-map" data-positions={JSON.stringify(received.locations)} data-stale={received.stale} data-empty={emptyMessage}>
+    {onRetry && <button onClick={onRetry}>retry map</button>}
+    <button onClick={onClose}>지도 닫기</button>
+  </div>
+)}));
 beforeEach(()=>{
   published.data=undefined;published.isError=false;
   predictions.data={status:"active",arrivals:[]};predictions.isError=false;refresh.mockReset();
@@ -148,6 +154,8 @@ it("opens the fleet map only on demand and keeps every visit visible on closed d
   render(<ShuttleServicePreview data={testServiceData} />);
   expect(screen.queryByTestId("received-map")).not.toBeInTheDocument();map();
   expect(screen.getByTestId("received-map")).toBeVisible();
+  expect(screen.getByTestId("received-map")).toHaveAttribute("data-empty",getShuttleServiceCopy("ko").locationsInactive);
+  expect(screen.queryByRole("button",{name:"retry map"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"지도 닫기"}));expect(screen.queryByTestId("received-map")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("타는 정류장")).not.toBeInTheDocument();
   expect(screen.getByRole("button",{name:"화랑대역 학교행"})).toHaveAttribute("aria-pressed","true");
@@ -204,6 +212,21 @@ it("keeps real cached vehicles out of sample mode and does not jump routes at no
   expect(useQuery).toHaveBeenLastCalledWith(expect.objectContaining({enabled:false,refetchInterval:false}));
   open("예시 운행 조작");for(let i=0;i<3;i++) fireEvent.click(screen.getByRole("button",{name:"+5분 이동"}));
   expect(screen.getByRole("button",{name:"화랑대역 학교행"})).toHaveAttribute("aria-pressed","true");
+});
+it("distinguishes live loading, fresh zero vehicles and a recoverable location failure",()=>{
+  const data={...testServiceData,nowISO:"2026-10-30T14:00:00+09:00"},live=getShuttleServiceCopy("ko");
+  positions.data!.timestamp=data.nowISO;positions.isPending=true;
+  const view=render(<ShuttleServicePreview data={data}/>);map();
+  const dialog=screen.getByTestId("received-map");
+  expect(dialog).toHaveAttribute("data-empty",live.loadingLocation);
+  expect(within(dialog).queryByRole("button",{name:"retry map"})).not.toBeInTheDocument();
+  positions.isPending=false;view.rerender(<ShuttleServicePreview data={data}/>);
+  expect(dialog).toHaveAttribute("data-empty",live.noLocations);
+  expect(within(dialog).queryByRole("button",{name:"retry map"})).not.toBeInTheDocument();
+  positions.isError=true;view.rerender(<ShuttleServicePreview data={data}/>);
+  expect(dialog).toHaveAttribute("data-empty",live.locationError);
+  fireEvent.click(within(dialog).getByRole("button",{name:"retry map"}));
+  expect(positions.refetch).toHaveBeenCalledWith({cancelRefetch:false});
 });
 it("keeps confirmed boarding rules visible when vehicle locations fail and ETA is unavailable",()=>{
   const nowISO="2026-10-30T14:00:00+09:00";

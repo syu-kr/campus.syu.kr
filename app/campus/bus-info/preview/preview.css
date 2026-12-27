@@ -79,7 +79,9 @@
 .shuttle-fleet-map { display:flex; min-height:0; flex-direction:column; }
 .shuttle-fleet-canvas { position:relative; flex:1; min-height:0; overflow:hidden; background:var(--sys-surface-low); }
 .shuttle-fleet-sdk,.shuttle-fleet-fallback { position:absolute; inset:0; z-index:0; }
-.shuttle-fleet-attribution { flex:none; padding:4px 8px; font-size:11px; line-height:16px; text-decoration:underline; background:var(--sys-surface-lowest); }
+.shuttle-fleet-attribution { flex:none; display:flex; align-items:center; align-self:flex-start; min-height:var(--target-min); padding:8px 16px; font-size:var(--type-label-size); text-decoration:underline; text-underline-offset:3px; }
+.shuttle-fleet-empty { position:absolute; inset:12px 12px auto; z-index:1; display:grid; justify-items:center; gap:12px; max-height:calc(100% - 24px); overflow:auto; padding:16px; text-align:center; background:var(--sys-surface-lowest); border-radius:var(--shape-control); }
+.shuttle-fleet-sdk.invisible + .shuttle-fleet-empty { inset:0; align-content:safe center; max-height:none; border-radius:0; }
 .shuttle-fleet-fallback svg { width:100%; height:100%; }
 .shuttle-fleet-fallback [role="button"] { cursor:pointer; }
 .shuttle-fleet-fallback [role="button"]:focus { outline:3px solid var(--sys-primary); outline-offset:4px; }

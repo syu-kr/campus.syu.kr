@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "@/app/components/Modal";
 import { Button } from "@/app/components/Button";
 import { loadKakaoMapsSdk } from "@/lib/kakao-maps-loader";
@@ -25,12 +25,15 @@ type Maps = KakaoMapsNamespace & {
 type Visit = ReturnType<typeof pilotVisits>[number];
 type Props = {
   received: {locations: BusLocation[]; stale: boolean}; now: Date; locale: Locale; onClose: () => void;
+  emptyMessage?: string;
+  onRetry?: () => void;
+  retrying?: boolean;
   demo?: {elapsed: number; nextAvailable: boolean; delayed: boolean;departuresByRoute?:Record<string,number[]>;epoch?:number};
   data?: ShuttleServiceData;
   etaEndpoint?: ShuttleEtaEndpoint;
 };
 
-export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data,etaEndpoint="/campus/bus-info/preview/eta"}: Props) {
+export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data,emptyMessage,onRetry,retrying,etaEndpoint="/campus/bus-info/preview/eta"}: Props) {
   const copy=getShuttlePreviewCopy(locale),live=getShuttleServiceCopy(locale);
   const [vehicleId,setVehicleId]=useState<string|null>(null),[stopId,setStopId]=useState<string|null>(null);
   const vehicle=received.locations.find(bus=>bus.id===vehicleId);
@@ -91,7 +94,12 @@ export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data
     <div className="shuttle-fleet-layout">
       <FleetCanvas locations={received.locations} stale={received.stale} locale={locale} selectedVehicle={vehicleId} onVehicleSelect={selectVehicle}
         paths={paths} visits={visits} color={route?.color??"#3b82f6"} selectedStop={stopId} onStopSelect={setStopId} vehicleLabel={vehicleLabel}
-        stopMessage={selectedVisit?`${selectedVisit.label[locale]} · ${arrivalMessage(selectedVisit)}`:undefined}/>
+        stopMessage={selectedVisit?`${selectedVisit.label[locale]} · ${arrivalMessage(selectedVisit)}`:undefined}>
+        {!hasLocations && <div className="shuttle-fleet-empty">
+          <p role="status">{retrying && onRetry ? live.loadingLocation : emptyMessage ?? live.noLocations}</p>
+          {onRetry && <Button variant="secondary" disabled={retrying} onClick={onRetry}>{live.refresh}</Button>}
+        </div>}
+      </FleetCanvas>
       {(demo||hasLocations)&&<aside className="shuttle-fleet-sidebar">
         {demo&&<p className="text-xs text-neutral-600" role="note">{live.demoShort}</p>}
         {hasLocations&&<>
@@ -115,13 +123,15 @@ export default function ShuttlePreviewMap({received,now,locale,onClose,demo,data
   </Modal>;
 }
 
-function FleetCanvas({locations,stale,locale,selectedVehicle,onVehicleSelect,paths,visits,color,selectedStop,onStopSelect,vehicleLabel,stopMessage}: {
+function FleetCanvas({locations,stale,locale,selectedVehicle,onVehicleSelect,paths,visits,color,selectedStop,onStopSelect,vehicleLabel,stopMessage,children}: {
   locations:BusLocation[];stale:boolean;locale:Locale;selectedVehicle:string|null;onVehicleSelect:(id:string)=>void;
   paths:Point[][];visits:Visit[];color:string;selectedStop:string|null;onStopSelect:(id:string)=>void;vehicleLabel:(bus:BusLocation,index:number)=>string;
   stopMessage?:string;
+  children?:ReactNode;
 }) {
   const live=getShuttleServiceCopy(locale);
   const physicalStops=useMemo(()=>visits.filter((visit,index)=>visits.findIndex(other=>other.point.join()===visit.point.join())===index),[visits]);
+  const hasRoute=paths.length>0 || physicalStops.length>0;
   const frame=useRef<HTMLDivElement>(null);
   const [size,setSize]=useState({width:800,height:360});
   const element=useRef<HTMLDivElement>(null),map=useRef<KakaoMap|null>(null),bounds=useRef<KakaoLatLngBounds|null>(null);
@@ -225,7 +235,8 @@ function FleetCanvas({locations,stale,locale,selectedVehicle,onVehicleSelect,pat
   return <div className="shuttle-fleet-map"><div ref={frame} className="shuttle-fleet-canvas">
     <div ref={element} role="region" aria-label={live.fleetMap} className={status==="ready"?"shuttle-fleet-sdk":"shuttle-fleet-sdk invisible"}
       onPointerMoveCapture={event=>{if(event.buttons)overview.current=false;}} onWheelCapture={()=>{overview.current=false;}} onDoubleClickCapture={()=>{overview.current=false;}}/>
-    {status!=="ready"&&<div className="shuttle-fleet-fallback">
+    {children}
+    {status!=="ready"&&locations.length>0&&<div className="shuttle-fleet-fallback">
       <svg viewBox={`0 0 ${size.width} ${size.height}`} role="group" aria-label={live.fleetMap}>
         <rect width={size.width} height={size.height} fill="#edf2ed"/>
         {paths.map((path,i)=><polyline key={i} points={path.map(p=>project(p).join(",")).join(" ")} fill="none" stroke={color} strokeWidth="5" strokeLinejoin="round"/>)}
@@ -236,7 +247,9 @@ function FleetCanvas({locations,stale,locale,selectedVehicle,onVehicleSelect,pat
           <title>{vehicleLabel(bus,index)}</title><image x={x-20} y={y-47} width="40" height="48" href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(vehiclePinSvg(route.color,stale))}`}/>
         </g>;})}
       </svg>
-      <span className="shuttle-fleet-map-note">{status==="loading"?live.mapLoading:live.mapFallback}</span>
+      <span className="shuttle-fleet-map-note">{hasRoute
+        ? (status==="loading"?live.mapLoading:live.mapFallback)
+        : (status==="loading"?live.markerLoading:live.markerFallback)}</span>
     </div>}
     {stopMessage&&<p className="shuttle-fleet-stop-message" role="status">{stopMessage}</p>}
     {locations.length>0&&<div className="shuttle-fleet-map-tools"><Button variant="secondary" disabled={status!=="ready"} onClick={fit}>{live.allVehicles}</Button></div>}

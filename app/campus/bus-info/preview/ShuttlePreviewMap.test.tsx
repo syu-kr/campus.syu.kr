@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mockKakaoMaps } from "@/tests/kakao-maps-mock";
+import { getShuttleServiceCopy } from "@/lib/i18n/shuttle-service-preview";
 import type { BusLocation } from "@/types";
 import ShuttlePreviewMap from "./ShuttlePreviewMap";
 import { serviceRoutes } from "./service-data";
@@ -19,6 +20,7 @@ const buses:BusLocation[]=[
   {id:"bus-C",name:"not-shown-C",lat:"37.64",lon:"127.11",routeid:3,status:1},
 ];
 const now=new Date("2026-11-02T12:00:00+09:00");
+const ko=getShuttleServiceCopy("ko");
 const props={received:{locations:buses,stale:false},now,locale:"ko" as const,onClose:vi.fn()};
 const picker=()=>screen.getByRole("group",{name:"지도 차량 선택"});
 const choose=(name:RegExp)=>fireEvent.click(within(picker()).getByRole("button",{name}));
@@ -35,12 +37,15 @@ function prepareSdk() {
 
 it("initially shows vehicles from every route without drawing an unselected route",async()=>{
   m.ready=false;const {container}=render(<ShuttlePreviewMap {...props}/>);
-  await screen.findByText("배경 지도를 불러올 수 없어 간이 노선도를 표시합니다.");
+  await screen.findByText(ko.markerFallback);
+  expect(screen.queryByText(ko.mapFallback)).not.toBeInTheDocument();
   expect(container.querySelectorAll("[data-received-vehicle]")).toHaveLength(3);
   expect(container.querySelectorAll("polyline,[data-stop-pin]")).toHaveLength(0);
   expect(within(picker()).getAllByRole("button")).toHaveLength(3);
   expect(screen.queryByText(/not-shown-/)).not.toBeInTheDocument();
   expect(m.eta).toHaveBeenLastCalledWith(now,false,undefined,true,"/campus/bus-info/preview/eta",undefined);
+  choose(/석계역/);
+  expect(screen.getByText(ko.mapFallback)).toBeVisible();
 });
 it.each([
   {case:"weekend",nowISO:"2026-11-07T13:00:00+09:00",holiday:false,collectionOpen:false,stale:true},
@@ -48,18 +53,36 @@ it.each([
   {case:"after service",nowISO:"2026-11-03T20:00:00+09:00",holiday:false,collectionOpen:false,stale:true},
   {case:"unavailable positions during service",nowISO:"2026-11-03T13:00:00+09:00",holiday:false,collectionOpen:true,stale:true},
   {case:"fresh empty positions",nowISO:"2026-11-03T13:00:00+09:00",holiday:false,collectionOpen:true,stale:false},
-])("keeps the empty map usable without vehicle or delay messages: $case",async({nowISO,holiday,collectionOpen,stale})=>{
+])("shows an empty state without a fictitious route: $case",async({nowISO,holiday,collectionOpen,stale})=>{
   m.ready=false;
   const clock=new Date(nowISO);
   const data={...testServiceData,nowISO,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO,
     holidays:holiday?[...testServiceData.holidays.holidays,{date:nowISO.slice(0,10),names:["테스트 공휴일"]}]:testServiceData.holidays.holidays}};
   render(<ShuttlePreviewMap {...props} now={clock} data={data} received={{locations:[],stale}}/>);
   const dialog=screen.getByRole("dialog",{name:"전체 셔틀 지도"});
-  await within(dialog).findByText("배경 지도를 불러올 수 없어 간이 노선도를 표시합니다.");
-  expect(dialog).not.toHaveTextContent(/위치 수신 지연|현재 표시할 차량 위치 없음|차량을 선택하면/);
+  expect(await within(dialog).findByRole("status")).toHaveTextContent(ko.noLocations);
+  expect(dialog.querySelector(".shuttle-fleet-fallback")).toBeNull();
+  expect(within(dialog).getByRole("link",{name:"© OpenStreetMap"})).toHaveAttribute("href","https://www.openstreetmap.org/copyright");
+  expect(within(dialog).queryByRole("button",{name:ko.refresh})).not.toBeInTheDocument();
+  expect(dialog).not.toHaveTextContent(/위치 수신 지연|간이 노선도|차량을 선택하면/);
   expect(within(dialog).queryByRole("group",{name:"지도 차량 선택"})).not.toBeInTheDocument();
   expect(within(dialog).queryByRole("button",{name:"전체 차량 보기"})).not.toBeInTheDocument();
   expect(m.eta).toHaveBeenLastCalledWith(clock,false,undefined,collectionOpen,"/campus/bus-info/preview/eta",testServiceData.version);
+});
+it.each(["ko","en"] as const)("reports vehicle failures and prevents duplicate retries in %s",async locale=>{
+  m.ready=false;
+  const text=getShuttleServiceCopy(locale),onRetry=vi.fn();
+  const empty={...props,locale,received:{locations:[],stale:true},emptyMessage:text.locationError,onRetry};
+  const view=render(<ShuttlePreviewMap {...empty}/>);
+  expect(await screen.findByRole("status")).toHaveTextContent(text.locationError);
+  const retry=screen.getByRole("button",{name:text.refresh});
+  fireEvent.click(retry);expect(onRetry).toHaveBeenCalledOnce();
+  view.rerender(<ShuttlePreviewMap {...empty} retrying/>);
+  expect(retry).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent(text.loadingLocation);
+  view.rerender(<ShuttlePreviewMap {...props} locale={locale}/>);
+  expect(screen.queryByRole("button",{name:text.refresh})).not.toBeInTheDocument();
+  expect(await screen.findByText(text.markerFallback)).toBeVisible();
 });
 it("selects a vehicle's complete route and scopes predictions to that vehicle",async()=>{
   m.ready=false;m.minutes.set("seokgye-4",7);
