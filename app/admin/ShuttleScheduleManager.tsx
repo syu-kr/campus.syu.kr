@@ -683,7 +683,7 @@ export function ShuttleScheduleManager({ user, active, onAccessLost }: { user: U
                 {edit.selection?.source === "draft" && edit.revision > 0 && <Button variant="ghost" disabled={conflict} onClick={() => setDeleteOpen(true)}>초안 삭제</Button>}
               </div>
             </fieldset>
-          </form> : <p className="admin-content-empty">목록에서 초안이나 게시 시간표를 열거나 새 시간표를 작성하세요.</p>}
+          </form> : <p className="admin-dashboard-help text-sm">목록에서 초안이나 게시 시간표를 열거나 새 시간표를 작성하세요.</p>}
         </div>
       </div>
     </>}

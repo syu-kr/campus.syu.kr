@@ -13,6 +13,7 @@ import { ROOMMATE_HABIT_OPTIONS } from "@/lib/roommates";
 export const inputClass = "mt-1 min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-neutral-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100 disabled:bg-neutral-100";
 export const primaryClass = buttonStyles("primary");
 export const secondaryClass = buttonStyles("secondary");
+export const standaloneLinkClass = "inline-flex min-h-12 items-center text-primary-700 underline";
 
 export function RoommateHeading({ children, navigationEnabled = true }: { children: ReactNode; navigationEnabled?: boolean }) {
   const locale = useLocale(); const text = getRoommateText(locale);
@@ -40,7 +41,7 @@ export function RoommateHeading({ children, navigationEnabled = true }: { childr
 }
 
 export function postTitle(post: Pick<RoommatePostSummary, "dorm" | "roomSize" | "roommatesNeeded">, text: RoommateText): string {
-  return text.titleTemplate.replace("{dorm}", text.dorms[post.dorm]).replace("{size}", String(post.roomSize)).replace("{people}", String(post.roommatesNeeded));
+  return text.listingTitle(text.dorms[post.dorm], text.roomLabel(post.roomSize), post.roommatesNeeded);
 }
 
 export function RoommatePostHeading({ post, text }: { post: RoommatePostSummary; text: RoommateText }) {

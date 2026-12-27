@@ -24,7 +24,7 @@ export default function RoommateFilters({ initialFilters, onApply }: { initialFi
           <option value="">{text.all}</option>{ROOMMATE_DORMS.map((dorm) => <option key={dorm.value} value={dorm.value}>{text.dorms[dorm.value]}</option>)}
         </select></label>
         <label className="text-sm font-medium">{text.roomSize}<select className={inputClass} value={draft.roomSize ?? ""} onChange={(event) => setDraft({ ...draft, roomSize: event.target.value ? Number(event.target.value) : undefined })}>
-          <option value="">{text.all}</option>{[2, 3, 4].map((size) => <option key={size} value={size}>{size} {text.roomUnit}</option>)}
+          <option value="">{text.all}</option>{[2, 3, 4].map((size) => <option key={size} value={size}>{text.roomLabel(size)}</option>)}
         </select></label>
         <label className="text-sm font-medium">{text.stayStart}<input className={inputClass} type="date" value={draft.stayStart ?? ""} onChange={(event) => setDraft({ ...draft, stayStart: event.target.value || undefined })} /></label>
         <label className="text-sm font-medium">{text.stayEnd}<input className={inputClass} type="date" min={draft.stayStart} value={draft.stayEnd ?? ""} onChange={(event) => setDraft({ ...draft, stayEnd: event.target.value || undefined })} /></label>

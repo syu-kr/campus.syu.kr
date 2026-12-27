@@ -19,6 +19,22 @@ function listing(): RoommatePost {
   };
 }
 
+it.each(["ko", "en"] as const)("formats room and people labels without changing numeric choices (%s)", locale => {
+  const text = getRoommateText(locale);
+  const post = { ...listing(), dorm: "eden" as const, roomSize: 3 };
+  render(<LocaleProvider locale={locale}><RoommateForm post={post} onSubmit={vi.fn()} /></LocaleProvider>);
+  const room = screen.getByLabelText(text.roomSize);
+  const people = screen.getByLabelText(text.people);
+  expect(within(room).getByText(locale === "en" ? "3-person room" : "3인실")).toHaveValue("3");
+  expect(within(people).getByText(locale === "en" ? "1 person" : "1명")).toHaveValue("1");
+  expect(within(people).getByText(locale === "en" ? "2 people" : "2명")).toHaveValue("2");
+  fireEvent.change(people, { target: { value: "2" } });
+  expect(people).toHaveValue("2");
+  fireEvent.change(room, { target: { value: "2" } });
+  expect(people).toHaveValue("1");
+  expect(screen.getByRole("link", { name: text.privacyPolicy })).toHaveClass("min-h-12", "items-center");
+});
+
 describe("roommate listing errors", () => {
   it.each(["ko", "en"] as const)("shows the nickname error below the focused input in %s", async (locale) => {
     const text = getRoommateText(locale);

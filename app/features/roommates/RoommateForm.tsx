@@ -8,7 +8,7 @@ import { getRoommateText } from "@/lib/i18n/roommates";
 import { ROOMMATE_DORMS, RoommateError, defaultRecruitDeadline, koreaDate, normalizeRoommatePostInput } from "@/lib/roommates";
 import type { RoommateDorm, RoommatePost, RoommatePostInput, RoommatePostSubmission } from "@/types/roommates";
 import { RoommateApiError, roommateErrorMessage } from "./client";
-import { HabitFields, inputClass, primaryClass, secondaryClass } from "./RoommateShared";
+import { HabitFields, inputClass, primaryClass, secondaryClass, standaloneLinkClass } from "./RoommateShared";
 
 export default function RoommateForm({ post, onSubmit, onCancel }: { post?: RoommatePost; onSubmit: (input: RoommatePostSubmission) => Promise<void>; onCancel?: () => void }) {
   const locale = useLocale(); const text = getRoommateText(locale); const formRef = useRef<HTMLFormElement>(null);
@@ -64,10 +64,10 @@ export default function RoommateForm({ post, onSubmit, onCancel }: { post?: Room
           {ROOMMATE_DORMS.map((dorm) => <option key={dorm.value} value={dorm.value}>{text.dorms[dorm.value]}</option>)}
         </select>)}
         {labeled("roomSize", text.roomSize, <select {...fieldProps("roomSize")} value={value.roomSize} className={inputClass} onChange={(event) => setValue({ ...value, roomSize: Number(event.target.value), roommatesNeeded: Math.min(value.roommatesNeeded, Number(event.target.value) - 1) })}>
-          {roomSizes.map((size) => <option key={size} value={size}>{size} {text.roomUnit}</option>)}
+          {roomSizes.map((size) => <option key={size} value={size}>{text.roomLabel(size)}</option>)}
         </select>)}
         {labeled("roommatesNeeded", text.people, <select {...fieldProps("roommatesNeeded")} value={value.roommatesNeeded} className={inputClass} onChange={(event) => update("roommatesNeeded", Number(event.target.value))}>
-          {Array.from({ length: value.roomSize - 1 }, (_, index) => <option key={index} value={index + 1}>{index + 1} {text.peopleUnit}</option>)}
+          {Array.from({ length: value.roomSize - 1 }, (_, index) => <option key={index} value={index + 1}>{text.peopleLabel(index + 1)}</option>)}
         </select>)}
       </div>
     </fieldset>
@@ -105,7 +105,7 @@ export default function RoommateForm({ post, onSubmit, onCancel }: { post?: Room
           [text.disclosureLabels.refusal, text.disclosureRefusal], [text.disclosureLabels.withdrawal, text.disclosureWithdrawal],
         ] as const).map(([label, detail]) => <div key={label} className="grid gap-1 py-3 first:pt-0 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4"><dt className="font-medium text-neutral-900">{label}</dt><dd>{detail}</dd></div>)}
       </dl>
-      <Link prefetch={false} href={localizePath("/privacy", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline underline-offset-4">{text.privacyPolicy}</Link>
+      <Link prefetch={false} href={localizePath("/privacy", locale)} className={`${standaloneLinkClass} underline-offset-4`}>{text.privacyPolicy}</Link>
       <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-neutral-50 p-4 font-medium text-neutral-900">
         <input {...fieldProps("disclosureConsent", "roommate-disclosure-help")} type="checkbox" checked={disclosureConsent} disabled={busy}
           onChange={(event) => setDisclosureConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-primary-600" />
