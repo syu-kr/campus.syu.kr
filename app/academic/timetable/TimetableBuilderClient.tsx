@@ -957,18 +957,14 @@ export function TimetableBuilderClient() {
           </button>
         </div>
         {visibleCompletionStats.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-neutral-700">
             {visibleCompletionStats.map((stat) => (
-              <span
-                key={stat.id}
-                className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-xs font-semibold text-neutral-700"
-              >
-                {getCompletionGroupLabel(stat.id, text)}{" "}
-                {formatCredits(stat.credits, text)}/
-                {formatCount(stat.count, text.coursesUnit)}
-              </span>
+              <div key={stat.id} className="flex flex-wrap items-baseline gap-x-2 max-sm:w-full">
+                <dt>{getCompletionGroupLabel(stat.id, text)}</dt>
+                <CourseCounts credits={stat.credits} count={stat.count} />
+              </div>
             ))}
-          </div>
+          </dl>
         )}
         <p className="mt-3 text-xs text-neutral-500">
           {isDraftStorageAvailable
@@ -1841,7 +1837,7 @@ function CoursePicker({
 
         <div
           key={listKey}
-          className="m3-academic-course-results grid max-h-[520px] grid-cols-1 gap-3 overflow-y-auto pr-1"
+          className="m3-academic-course-results max-h-[520px] divide-y divide-neutral-200 overflow-y-auto pr-1"
         >
           {visibleCourses.map((course) => {
             const isSelected = selectedIdSet.has(course.id);
@@ -1849,7 +1845,7 @@ function CoursePicker({
               isSelected && conflictCourseIds.has(course.id);
 
             return (
-              <CourseResultCard
+              <CourseResultRow
                 key={course.id}
                 course={course}
                 isSelected={isSelected}
@@ -1876,7 +1872,7 @@ function CoursePicker({
           })}
 
           {filteredCoursesCount > visibleCourses.length && (
-            <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3 text-center text-sm font-medium text-neutral-600">
+            <div className="px-4 py-3 text-center text-sm font-medium text-neutral-600">
               {text.showingTop}{" "}
               {MAX_VISIBLE_RESULTS.toLocaleString(numberLocale)}
               {locale === "ko" ? "" : " "}
@@ -1980,7 +1976,7 @@ function FilterSelect({
   );
 }
 
-function CourseResultCard({
+function CourseResultRow({
   course,
   isSelected,
   hasConflict,
@@ -2014,46 +2010,16 @@ function CourseResultCard({
   return (
     <article
       className={clsx(
-        "rounded-card border bg-white p-4 shadow-card wrap-anywhere [content-visibility:auto] [contain-intrinsic-size:auto_240px]",
+        "px-2 py-3 wrap-anywhere [content-visibility:auto] [contain-intrinsic-size:auto_180px]",
         hasConflict
-          ? "border-red-300"
-          : isSelected
-            ? "border-primary-300"
-            : "border-neutral-200",
+          ? "bg-red-50"
+          : isSelected && "bg-[var(--sys-surface-low)]",
       )}
     >
-      <div className={clsx("flex items-start justify-between gap-3", timetableMemberships && "flex-col")}>
-        <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            <Badge tone="neutral">{course.id}</Badge>
-            {course.completionType && (
-              <Badge tone="blue">
-                {formatCompletionType(course.completionType, text)}
-              </Badge>
-            )}
-            {course.credits != null && (
-              <Badge tone="green">{formatCredits(course.credits, text)}</Badge>
-            )}
-            {hasConflict && <Badge tone="red">{text.conflictBadge}</Badge>}
-          </div>
-          <h3 lang={translation.lang} className="break-keep text-base font-bold text-neutral-900">
-            {translation.text("courseName", course.courseName)}
-          </h3>
-          <p className="mt-1 text-sm text-neutral-600">
-            <span lang={course.professor ? "ko" : locale} translate="no">{course.professor || text.professorMissing}</span>
-            {course.departmentName && <> · <span lang={translation.lang}>{translation.text("departmentName", course.departmentName)}</span></>}
-            {course.grade ? (
-              <> <span className="whitespace-nowrap">· {formatGrade(course.grade.toString(), text, locale)}</span></>
-            ) : null}
-          </p>
-          {visibleSearchMatches.length > 0 && (
-            <p className="mt-2 text-xs font-semibold text-primary-700">
-              {text.searchMatchedIn}: {visibleSearchMatches
-                .map((field) => getSearchMatchFieldLabel(field, text))
-                .join(", ")}
-            </p>
-          )}
-        </div>
+      <div className={clsx("flex gap-3", timetableMemberships ? "flex-col" : "items-center justify-between")}>
+        <h3 lang={translation.lang} className="min-w-0 break-keep text-base font-bold text-neutral-900">
+          {translation.text("courseName", course.courseName)}
+        </h3>
         {timetableMemberships && onToggleTimetable ? (
           <div className="w-full">
             <p className="mb-1 text-xs font-semibold text-neutral-500">
@@ -2100,7 +2066,29 @@ function CourseResultCard({
         )}
       </div>
 
-      <dl className="mt-3 grid gap-2 text-sm text-neutral-700">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-neutral-600">
+        <span>{course.id}</span>
+        {course.completionType && <span>{formatCompletionType(course.completionType, text)}</span>}
+        {course.credits != null && (
+          <span className="whitespace-nowrap">{formatCredits(course.credits, text)}</span>
+        )}
+        {hasConflict && <Badge tone="red">{text.conflictBadge}</Badge>}
+      </div>
+      <p className="mt-1 text-sm text-neutral-600">
+        <span lang={course.professor ? "ko" : locale} translate="no">{course.professor || text.professorMissing}</span>
+        {course.departmentName && <> · <span lang={translation.lang}>{translation.text("departmentName", course.departmentName)}</span></>}
+        {course.grade ? (
+          <> <span className="whitespace-nowrap">· {formatGrade(course.grade.toString(), text, locale)}</span></>
+        ) : null}
+      </p>
+      {visibleSearchMatches.length > 0 && (
+        <p className="mt-2 text-xs font-semibold text-primary-700">
+          {text.searchMatchedIn}: {visibleSearchMatches
+            .map((field) => getSearchMatchFieldLabel(field, text))
+            .join(", ")}
+        </p>
+      )}
+      <dl className="mt-2 grid gap-2 text-sm text-neutral-700">
         <CourseMeta label={text.time} value={course.classTime || text.timeMissing} translate="no" />
         <CourseMeta label={text.place} value={translation.text("place", course.place || text.placeMissing)} />
         {course.areaType && (
@@ -2264,6 +2252,17 @@ function TimetableGrid({
   );
 }
 
+function CourseCounts({ credits, count }: { credits: number; count: number }) {
+  const text = useDictionary().pages.timetable;
+
+  return (
+    <dd className="ms-auto text-right font-bold tabular-nums text-neutral-900">
+      <span className="whitespace-nowrap">{formatCredits(credits, text)} /</span>{" "}
+      <span className="whitespace-nowrap">{formatCount(count, text.coursesUnit)}</span>
+    </dd>
+  );
+}
+
 function SelectedCoursesPanel({
   selectedCourses,
   conflictCourseIds,
@@ -2281,12 +2280,6 @@ function SelectedCoursesPanel({
 }) {
   const text = useDictionary().pages.timetable;
   const headingId = useId();
-  const courseCounts = (credits: number, count: number) => (
-    <dd className="ms-auto text-right font-bold tabular-nums text-neutral-900">
-      <span className="whitespace-nowrap">{formatCredits(credits, text)} /</span>{" "}
-      <span className="whitespace-nowrap">{formatCount(count, text.coursesUnit)}</span>
-    </dd>
-  );
 
   return (
     <Card hover={false} className="min-w-0 border border-neutral-200">
@@ -2313,12 +2306,12 @@ function SelectedCoursesPanel({
           <dl className="space-y-2 text-sm">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <dt className="font-bold text-neutral-900">{text.totalSummaryPrefix}</dt>
-              {courseCounts(totalCredits, selectedCourses.length)}
+              <CourseCounts credits={totalCredits} count={selectedCourses.length} />
             </div>
             {completionStats.map((stat) => (
               <div key={stat.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <dt className="font-semibold text-neutral-700">{getCompletionGroupLabel(stat.id, text)}</dt>
-                {courseCounts(stat.credits, stat.count)}
+                <CourseCounts credits={stat.credits} count={stat.count} />
               </div>
             ))}
           </dl>

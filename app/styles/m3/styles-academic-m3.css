@@ -173,19 +173,6 @@
   outline:3px solid var(--academic-primary);
   outline-offset:3px;
 }
-.timetable-page article.rounded-card{
-  padding:16px;
-  border-radius:16px;
-  box-shadow:none;
-}
-.timetable-page article.rounded-card.border-primary-300{
-  border-color:#8faeff;
-  background:#f5f8ff;
-}
-.timetable-page article.rounded-card.border-red-300{
-  border-color:#e2a2a9;
-  background:#fff8f8;
-}
 .timetable-page article h3{
   font-size:15px;
   line-height:1.5;
@@ -311,10 +298,6 @@
 }
 
 @media(hover:hover){
-  .timetable-page article.rounded-card:not(.border-red-300):hover{
-    border-color:#aebdd8;
-    background:#f8faff;
-  }
   .m3-content[data-site-route="/academic/graduation"] button.text-left:not(.border-primary-500):hover{
     background:var(--academic-surface-low);
     border-color:#aebdd8;
@@ -398,10 +381,6 @@
     padding:0;
     border:0;
     border-radius:0;
-  }
-  .timetable-page [role=dialog] article.rounded-card{
-    padding:16px;
-    border-radius:16px;
   }
   .m3-content[data-site-route="/academic/graduation"] aside{
     position:static;

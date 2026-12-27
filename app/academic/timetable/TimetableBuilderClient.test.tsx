@@ -267,7 +267,8 @@ describe("timetable recovery and mobile editing", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByRole("article")).toHaveLength(1);
     const course = within(dialog).getByText("course-0").closest("article")!;
-    expect(course).toHaveClass("border");
+    expect(course).not.toHaveClass("border");
+    expect(course.parentElement).toHaveClass("divide-y");
     expect(within(course).getByText("course-0")).not.toHaveClass("border");
     expect(within(course).getByText("3학점")).not.toHaveClass("border");
     const filters = dialog.querySelector("details")!;
@@ -466,7 +467,11 @@ describe("timetable recovery and mobile editing", () => {
     responses.search = "share=current";
     responses.share = { success: true, data: { year: "2026", semester: "2", courseIds: ["unit"] } };
     const { container } = render(<LocaleProvider locale="en"><TimetableBuilderClient /></LocaleProvider>);
-    expect(container).toHaveTextContent("1 credit / 1 course");
+    const summary = within(container.querySelector<HTMLElement>(".m3-timetable-summary")!);
+    const counts = summary.getByRole("definition");
+    expect(counts).toHaveTextContent("1 credit / 1 course");
+    expect(counts.parentElement).not.toHaveClass("border");
+    expect(within(counts).getByText("1 course")).toHaveClass("whitespace-nowrap");
     expect(container).toHaveTextContent("1 item");
     expect(container.querySelector(".m3-academic-agenda-summary")).toHaveTextContent(/1 class$/);
     expect(container).not.toHaveTextContent(/1 (items|credits|courses|classes)\b/);
