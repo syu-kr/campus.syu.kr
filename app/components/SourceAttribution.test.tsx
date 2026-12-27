@@ -11,6 +11,8 @@ it.each(["ko", "en"] as const)("shows source links in a footer without answer or
 
   const link = screen.getByRole("link", { name: source.name });
   expect(link).toHaveAttribute("href", source.url);
+  expect(link).toHaveClass("min-h-12", "wrap-anywhere");
+  expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
   expect(link.closest("footer")).not.toBeNull();
   expect(screen.getByRole("list", { name: text.sourceLabel })).toContainElement(link);

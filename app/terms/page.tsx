@@ -69,7 +69,7 @@ function TermsClarificationNotice({ locale }: { locale: Locale }) {
           ? "The load-testing and timetable-sharing clauses will change at 00:00 Korean time on December 4, 2026. The text below keeps the November 4 revision until then. The notice preserves the existing clauses and shows the upcoming wording."
           : "부하 시험·시간표 공유 조항은 2026년 12월 4일 00:00(한국 시간)에 변경됩니다. 그 전까지 아래 본문은 11월 4일 개정 내용을 유지하며, 추가 개정 공지에서 기존 조항과 시행 예정 문안을 확인할 수 있습니다."}
       </p>
-      <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+      <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="mt-2 inline-flex min-h-12 items-center font-medium underline underline-offset-4">
         {english ? "Existing and upcoming clauses, reasons, and effective date" : "기존·시행 예정 조항과 변경 사유·시행일 확인"}
       </Link>
     </aside>
@@ -89,7 +89,7 @@ function TermsRevisionNotice({ locale }: { locale: Locale }) {
           ? "This is the upcoming Terms text, scheduled to apply from 00:00 Korean time on November 4, 2026. Until then, the current Terms preserved in the amendment notice remain applicable."
           : "아래는 2026년 11월 4일 00:00(한국 시간)부터 적용할 시행 예정 약관입니다. 그 전까지는 개정 공지에 보존한 현행 약관이 적용됩니다."}
       </p>
-      <Link href={localizePath("/service/notices/017-roommate-board", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+      <Link href={localizePath("/service/notices/017-roommate-board", locale)} className="mt-2 inline-flex min-h-12 items-center font-medium underline underline-offset-4">
         {english ? "Amendment notice and current/previous Terms in full" : "개정 공지와 현행·이전 약관 전문 확인"}
       </Link>
     </aside>
@@ -106,7 +106,7 @@ function TermsAccessNotice({ locale }: { locale: Locale }) {
           ? "The revised Terms clarify that anyone can view public information and that school-email verification is required for features such as the dorm roommate board. The current Terms apply until 00:00 Korean time on December 23, 2026."
           : "공개 정보는 누구나 볼 수 있고 기숙사 룸메이트 게시판 등은 학교 이메일 인증 후 이용할 수 있음을 명시합니다. 2026년 12월 23일 00:00(한국 시간)까지 현행 약관이 적용됩니다."}
       </p>
-      <Link href={localizePath(ACCESS_TERMS_NOTICE_PATH, locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+      <Link href={localizePath(ACCESS_TERMS_NOTICE_PATH, locale)} className="mt-2 inline-flex min-h-12 items-center font-medium underline underline-offset-4">
         {english ? "Amendment reason, previous wording, and effective date" : "개정 사유·기존 및 시행 예정 문안·시행일 확인"}
       </Link>
     </aside>
@@ -121,17 +121,17 @@ function TermsRevisionHistory({ locale, accessEffective }: { locale: Locale; acc
       <h3 className="font-semibold">{english ? "Revision history" : "개정 이력"}</h3>
       <ul>
         {accessEffective && <li>
-          <Link href={localizePath(ACCESS_TERMS_NOTICE_PATH, locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+          <Link href={localizePath(ACCESS_TERMS_NOTICE_PATH, locale)} className="inline-flex min-h-12 items-center text-primary-700 underline">
             {english ? "December 23, 2026 revision" : "2026년 12월 23일 개정"}
           </Link>
         </li>}
         {clarifiedTermsAreEffective() && <li>
-          <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+          <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="inline-flex min-h-12 items-center text-primary-700 underline">
             {english ? "December 4, 2026 revision" : "2026년 12월 4일 개정"}
           </Link>
         </li>}
         <li>
-          <Link href={localizePath("/service/notices/017-roommate-board", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+          <Link href={localizePath("/service/notices/017-roommate-board", locale)} className="inline-flex min-h-12 items-center text-primary-700 underline">
             {english ? "November 4, 2026 revision and previous Terms" : "2026년 11월 4일 개정 및 이전 약관"}
           </Link>
         </li>
