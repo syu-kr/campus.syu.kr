@@ -194,12 +194,18 @@ describe("graduation selection preserves progress", () => {
     expect(totals[1]).toHaveTextContent(/^0 credits$/);
     const badge = section.getAllByText("1 credit")[0];
     expect(badge).toHaveClass("shrink-0", "whitespace-nowrap");
+    const course = badge.closest("button")!;
+    expect(course).not.toHaveClass("border");
+    expect(course.querySelector("svg")).toBeNull();
     fireEvent.click(badge);
-    expect(badge.closest("button")).toHaveAttribute("aria-pressed", "true");
+    expect(course).toHaveAttribute("aria-pressed", "true");
+    expect(course.querySelector("svg")).toBeInTheDocument();
     expect(totals[0]).toHaveTextContent(/^1 item$/);
     expect(totals[1]).toHaveTextContent(/^1 credit$/);
     expect(readSavedState().completedCredits.totalCredits).toBe(1);
     fireEvent.click(section.getByRole("button", { name: text.courses.reset }));
+    expect(course).toHaveAttribute("aria-pressed", "false");
+    expect(course.querySelector("svg")).toBeNull();
     expect(totals[0]).toHaveTextContent(/^0 items$/);
   });
 
@@ -212,6 +218,9 @@ describe("graduation selection preserves progress", () => {
     const [credits, checklist] = results.getAllByRole("list");
     const creditRows = within(credits).getAllByRole("listitem");
     const checklistRows = within(checklist).getAllByRole("listitem");
+    for (const row of [...creditRows, ...checklistRows]) {
+      expect(row.firstElementChild).toHaveClass("flex-col", "sm:flex-row");
+    }
     const counts = results.getAllByRole("definition");
     expect(counts).toHaveLength(3);
     expect(counts[0]).toHaveTextContent(String(creditRows.length + checklistRows.length));

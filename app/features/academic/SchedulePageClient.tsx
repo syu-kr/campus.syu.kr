@@ -13,7 +13,7 @@ import { fetchAcademicSchedules, fetchPublicHolidays } from "@/lib/api";
 import { emptyPublicHolidays, formatPublicHolidayName, getPublicHoliday, mergePublicHolidays } from "@/lib/public-holidays";
 import { getKoreaNow, getTodayInfo } from "@/lib/home";
 import { formatDateRange } from "@/lib/utils";
-import { Fragment, useState, useMemo, useEffect } from "react";
+import { Fragment, useState, useMemo, useEffect, useRef } from "react";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { countLabel } from "@/lib/i18n/academic-count";
 import { useUrlSearch } from "@/lib/use-url-search";
@@ -110,6 +110,7 @@ export default function SchedulePageClient({
     () => new Date(initialMonth.getFullYear(), initialMonth.getMonth()),
   );
   const [searchQuery, setSearchQuery] = useUrlSearch();
+  const searchInput = useRef<HTMLInputElement>(null);
   const monthHolidayInfo = getPublicHoliday(
     `${currentMonth.getFullYear()}.${String(currentMonth.getMonth() + 1).padStart(2, "0")}.01`,
     publicHolidays,
@@ -398,20 +399,24 @@ export default function SchedulePageClient({
           </Card>
 
           <Card className="p-6">
-            <div className="m3-schedule-search flex items-center gap-2 mb-4">
+            <div className="m3-schedule-search relative mb-4">
               <input
+                ref={searchInput}
                 type="text"
                 placeholder={text.searchPlaceholder}
                 aria-label={text.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="min-w-0 flex-1 px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full rounded-full border border-neutral-300 py-2 pl-4 pr-14"
               />
               {searchQuery && (
                 <Button
                   variant="ghost"
-                  onClick={() => setSearchQuery("")}
-                  className="m3-icon-button shrink-0"
+                  onClick={() => {
+                    setSearchQuery("");
+                    searchInput.current?.focus();
+                  }}
+                  className="m3-icon-button absolute right-1 top-1/2 -translate-y-1/2"
                   title={text.resetSearch}
                   aria-label={text.resetSearch}
                 >
