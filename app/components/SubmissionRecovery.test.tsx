@@ -44,7 +44,10 @@ describe.each(["ko", "en"] as const)("Submission recovery in %s", (locale) => {
     it("still clears the draft only after a confirmed successful submission", async () => {
       vi.stubGlobal("fetch", vi.fn(async () => Response.json({ success: true })));
       const { text, title, body } = fill();
-      expect(await screen.findByRole("dialog", { name: text.successTitle })).toHaveTextContent("My title");
+      const dialog = await screen.findByRole("dialog", { name: text.successTitle });
+      const summaryTitle = within(dialog).getByText("My title", { selector: "dd" });
+      expect(summaryTitle).not.toHaveClass("truncate");
+      expect(summaryTitle.closest("dl")).not.toHaveClass("border");
       expect(title).toHaveValue("");
       expect(body).toHaveValue("");
     });

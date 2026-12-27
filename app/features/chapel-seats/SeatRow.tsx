@@ -17,9 +17,22 @@ export function SeatRow({ seat }: { seat: ChapelSeat }) {
     const scroller = scrollerRef.current;
     const selected = scroller?.querySelector<HTMLElement>('[data-selected="true"]');
     if (!scroller || !selected) return;
-    const item = selected.getBoundingClientRect();
-    const viewport = scroller.getBoundingClientRect();
-    scroller.scrollLeft += item.left - viewport.left - (scroller.clientWidth - item.width) / 2;
+    let lastWidth = 0;
+    const revealSeat = () => {
+      const width = scroller.clientWidth;
+      if (!width || width === lastWidth) return;
+      const initial = lastWidth === 0;
+      lastWidth = width;
+      const item = selected.getBoundingClientRect();
+      const viewport = scroller.getBoundingClientRect();
+      if (!initial && item.left >= viewport.left && item.right <= viewport.right) return;
+      scroller.scrollLeft += item.left - viewport.left - (width - item.width) / 2;
+    };
+    revealSeat();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(revealSeat);
+    observer.observe(scroller);
+    return () => observer.disconnect();
   }, [seat.id]);
 
   return <section className={styles.rowDetail} aria-labelledby="chapel-row-title">

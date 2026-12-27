@@ -136,7 +136,7 @@ export function CafeteriaPageClient({
                     className="mb-8"
                     title={dictionary.home.dashboard.loadFailedTitle}
                     message={text.staleMenuMessage}
-                    action={<Button type="button" onClick={() => refetch()}>{dictionary.home.dashboard.retry}</Button>}
+                    action={<Button variant="secondary" onClick={() => refetch()}>{dictionary.home.dashboard.retry}</Button>}
                   />
                 )}
                 {!isLoading && !isError && hasStaleMenuData && (weeklyUnavailable || !todayInfo.isWeekend) && (

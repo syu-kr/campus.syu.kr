@@ -6,6 +6,7 @@ import { Button } from "@/app/components/Button";
 import { Modal } from "@/app/components/Modal";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import type { Dictionary } from "@/lib/i18n";
+import { TransitArrivalValues } from "./TransitArrivalValues";
 
 type BusInfoDictionary = Dictionary["pages"]["busInfo"];
 
@@ -184,18 +185,12 @@ function ArrivalEstimate({
   stops?: number;
 }) {
   const text = useDictionary().pages.busInfo;
-  const space = useLocale() === "ko" ? "" : " ";
 
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <span className="text-neutral-600">{text.arrivingIn}</span>
       <div className="ml-auto flex flex-wrap items-baseline justify-end gap-x-2 text-neutral-700">
-        {stops !== undefined && stops > 0 && (
-          <span className="whitespace-nowrap">{stops}{space}{text.stopsBefore}</span>
-        )}
-        <span className={clsx("whitespace-nowrap text-xl font-bold", current && "text-blue-600")}>
-          {Math.ceil(minutes)}{space}{text.minutesUnit}
-        </span>
+        <TransitArrivalValues detail next={!current} stops={stops} minutes={minutes} />
       </div>
     </div>
   );

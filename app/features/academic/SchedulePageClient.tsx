@@ -15,6 +15,7 @@ import { getKoreaNow, getTodayInfo } from "@/lib/home";
 import { formatDateRange } from "@/lib/utils";
 import { Fragment, useState, useMemo, useEffect } from "react";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
+import { countLabel } from "@/lib/i18n/academic-count";
 import { useUrlSearch } from "@/lib/use-url-search";
 import type { AcademicSchedule, AnswerSource } from "@/types";
 import type { PublicHolidaySnapshot } from "@/types/public-holidays";
@@ -151,7 +152,7 @@ export default function SchedulePageClient({
           month: "long",
         });
   const formatItemCount = (count: number) =>
-    `${text.itemCountPrefix}${count}${text.itemCountSuffix}`;
+    `${text.itemCountPrefix}${count}${countLabel(count, text.itemCountSuffix)}`;
   const getScheduleTypeLabel = (schedule: AcademicSchedule) =>
     isPublicHoliday(schedule) ? holidayText.label : schedule.category === "exam" ? text.exam : text.schedule;
 

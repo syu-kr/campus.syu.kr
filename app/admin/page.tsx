@@ -49,6 +49,7 @@ const emptyCounts: Record<SubmissionStatus, number> = {
 };
 
 const statusFilters = [{ value: "all", label: "전체 상태" }, ...statuses] as const;
+const selectionLabelClass = "-ml-4 flex size-12 shrink-0 cursor-pointer items-center justify-center has-[:disabled]:cursor-not-allowed";
 const PAGE_LIMIT = 20;
 const emptyPagination: AdminSubmissionPagination = {
   page: 1,
@@ -792,16 +793,18 @@ export default function AdminPage() {
 
         <section className="grid items-start gap-5 lg:grid-cols-[420px_minmax(0,1fr)]">
           <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  disabled={filteredSubmissions.length === 0}
-                  onChange={() => toggleAllVisibleSelection()}
-                  aria-label="현재 페이지 항목 전체 선택"
-                  className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
-                />
+            <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-1.5">
+              <div className="flex items-center">
+                <label className={selectionLabelClass}>
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    disabled={filteredSubmissions.length === 0}
+                    onChange={() => toggleAllVisibleSelection()}
+                    aria-label="현재 페이지 항목 전체 선택"
+                    className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                  />
+                </label>
                 <h2 className="text-sm font-bold text-neutral-900">
                   접수 목록 {filteredSubmissions.length} / {pagination.total}
                 </h2>
@@ -827,17 +830,19 @@ export default function AdminPage() {
                   return (
                     <div
                       key={key}
-                      className={`flex gap-3 border-b border-neutral-100 px-4 py-4 hover:bg-neutral-50 ${
+                      className={`flex border-b border-neutral-100 px-4 py-4 hover:bg-neutral-50 ${
                         isFocused ? "bg-primary-50" : "bg-white"
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleSubmissionSelection(item)}
-                        aria-label={`${item.title} 선택`}
-                        className="mt-1 h-4 w-4 flex-shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
-                      />
+                      <label className={`${selectionLabelClass} -mt-3`}>
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSubmissionSelection(item)}
+                          aria-label={`${item.title} 선택`}
+                          className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                        />
+                      </label>
                       <button
                         type="button"
                         onClick={() => setSelectedKey(key)}

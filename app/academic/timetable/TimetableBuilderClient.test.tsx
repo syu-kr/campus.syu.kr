@@ -136,10 +136,15 @@ describe("timetable recovery and mobile editing", () => {
     const view = render(<LocaleProvider locale={locale}><TimetableBuilderClient /></LocaleProvider>);
     expect(screen.getByText(text.loadFailedMessage)).toBeInTheDocument();
     expect(screen.queryByText("Internal provider traceback")).not.toBeInTheDocument();
+    const retry = screen.getByRole("button", { name: text.retry });
+    expect(retry).toHaveClass("ui-button-secondary");
+    fireEvent.click(retry);
+    expect(responses.refetchTimetable).toHaveBeenCalledOnce();
     responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [] } };
     view.rerender(<LocaleProvider locale={locale}><TimetableBuilderClient /></LocaleProvider>);
     expect(screen.getByText(text.emptyCoursesTitle)).toBeInTheDocument();
     expect(screen.queryByText(text.loadFailedTitle)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.retry })).toHaveClass("ui-button-secondary");
   });
 
   it.each(["ko", "en"] as const)("uses localized share recovery copy in %s", (locale) => {
@@ -367,9 +372,52 @@ describe("timetable recovery and mobile editing", () => {
         .closest<HTMLElement>('[aria-hidden="true"]')!;
       expect(within(exported).getByText(filled)).toBeInTheDocument();
       expect(within(exported).getByText(empty)).toBeInTheDocument();
+      const [first, second] = exported.querySelectorAll("section");
+      expect(within(first).getByRole("heading", { name: text.timeMissing, hidden: true })).toBeInTheDocument();
+      expect(within(first).getAllByRole("listitem", { hidden: true })).toHaveLength(2);
+      for (const title of ["테스트 강의 0", "테스트 강의 1"]) {
+        expect(within(first).getByText(title)).toBeInTheDocument();
+      }
+      expect(second).not.toHaveTextContent(text.timeMissing);
       expect(await screen.findByText(text.imageDownloaded)).toBeVisible();
       expect(download).toHaveBeenCalledOnce();
       expect(exported).not.toBeInTheDocument();
+    } finally {
+      download.mockRestore();
+    }
+  });
+
+  it("exports scheduled and time-missing classes with their details and keeps conflict counts readable", async () => {
+    const sunday = { day: "일", startPeriod: 1, endPeriod: 1 };
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
+      { id: "lab", courseName: "Lab", normalizedName: "Lab", professor: "Lee", place: "A101", credits: 4, timeSlots: [sunday] },
+      { id: "art", courseName: "Art", normalizedName: "Art", credits: 4, timeSlots: [sunday] },
+      { id: "field", courseName: "Fieldwork", normalizedName: "Fieldwork", professor: "Kim", place: "B104", credits: 2, timeSlots: [] },
+    ] } };
+    responses.search = "share=current";
+    responses.share = { success: true, data: { year: "2026", semester: "2", courseIds: ["lab", "art", "field"] } };
+    const text = getDictionary("en").pages.timetable;
+    const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      const { container } = render(<LocaleProvider locale="en"><TimetableBuilderClient /></LocaleProvider>);
+      const summary = within(container.querySelector<HTMLElement>(".m3-timetable-summary")!);
+      const credits = summary.getByText(text.totalCredits).nextElementSibling!;
+      const conflicts = summary.getByText(text.conflicts).nextElementSibling!;
+      expect(credits).toHaveTextContent("10 credits");
+      expect(credits.querySelector("span")).toHaveTextContent("credits");
+      expect(conflicts).toHaveTextContent("1 case");
+      expect(conflicts.parentElement).toHaveClass("bg-red-50");
+
+      fireEvent.click(screen.getByRole("button", { name: text.downloadImage }));
+      const exported = container.querySelector<HTMLElement>(".m3-timetable-export")!;
+      const scheduled = within(exported).getByText("Lab").parentElement!;
+      expect(scheduled).toHaveTextContent("Lee · A101");
+      expect(scheduled.querySelector(".hidden")).toBeNull();
+      const unscheduled = within(exported).getByText("Fieldwork").closest("li");
+      expect(unscheduled).toHaveTextContent("Kim · B104 · 2 credits");
+      expect(within(exported).getAllByRole("listitem", { hidden: true })).toHaveLength(1);
+      expect(await screen.findByText(text.imageDownloaded)).toBeVisible();
+      expect(download).toHaveBeenCalledOnce();
     } finally {
       download.mockRestore();
     }
@@ -564,7 +612,7 @@ describe("timetable recovery and mobile editing", () => {
     const text = getDictionary(locale).pages.timetable;
     expect(screen.getByText(text.staleDataNotice)).toBeInTheDocument();
     expect(screen.queryByText(/강의 원본 갱신일|마지막 정상 조회|Course source updated|Last successful fetch/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: text.retry })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.retry })).toHaveClass("ui-button-secondary");
   });
 
   it("retries a rejected share after the current semester data recovers", () => {

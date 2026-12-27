@@ -5,15 +5,32 @@ import { getRoommateText } from "@/lib/i18n/roommates";
 import RoommateMine from "./RoommateMine";
 import { HabitValues } from "./RoommateShared";
 
+const mineQuery = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({}),
-  useQuery: () => ({ data: { post: {
-    id: "mine", dorm: "eden", status: "recruiting", roomSize: 2, roommatesNeeded: 1,
-    nickname: "student", stayStart: "2099-03-01", stayEnd: "2099-06-01", recruitUntil: "2099-03-01", habits: {},
-  } } }),
+  useQuery: mineQuery,
 }));
 
+it.each(["ko", "en"] as const)("aligns the empty listing with the hold and prevents creating while held (%s)", locale => {
+  const text = getRoommateText(locale);
+  mineQuery.mockReturnValue({ data: { post: null, holdUntil: "2099-03-01T00:00:00Z", holdReason: "작성 제한 사유" } });
+  const ui = () => <LocaleProvider locale={locale}><RoommateMine /></LocaleProvider>;
+  const { rerender } = render(ui());
+  expect(screen.getByRole("complementary")).toHaveClass("rounded-card", "p-5", "bg-amber-50");
+  expect(screen.getByText(text.noMine).parentElement).toHaveClass("rounded-card", "p-5", "bg-white");
+  expect(screen.getByRole("button", { name: text.inquiry })).toBeEnabled();
+  expect(screen.queryByRole("link", { name: text.create })).toBeNull();
+  mineQuery.mockReturnValue({ data: { post: null, holdUntil: null, holdReason: null } });
+  rerender(ui());
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(screen.getByRole("link", { name: text.create })).toHaveAttribute("href", locale === "en" ? "/en/campus/roommates/new" : "/campus/roommates/new");
+});
+
 it.each(["ko", "en"] as const)("distinguishes deletion from completion and preserves cancellation (%s)", async locale => {
+  mineQuery.mockReturnValue({ data: { post: {
+    id: "mine", dorm: "eden", status: "recruiting", roomSize: 2, roommatesNeeded: 1,
+    nickname: "student", stayStart: "2099-03-01", stayEnd: "2099-06-01", recruitUntil: "2099-03-01", habits: {},
+  } } });
   const text = getRoommateText(locale);
   render(<LocaleProvider locale={locale}><RoommateMine /></LocaleProvider>);
   const trigger = screen.getByRole("button", { name: text.delete });

@@ -4,14 +4,14 @@ import { getDictionary } from "@/lib/i18n";
 import type { CampusTip } from "@/types";
 import CampusTipsPage from "./CampusTipsPageClient";
 
-const state = vi.hoisted(() => ({ tips: [] as CampusTip[] }));
+const state = vi.hoisted(() => ({ tips: [] as CampusTip[], isError: false, refetch: vi.fn() }));
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => navigation,
   usePathname: () => "/campus/campus-tips",
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: state.tips, isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: state.tips, isLoading: false, isError: state.isError, refetch: state.refetch }) }));
 vi.mock("./CampusTipSuggestionForm", () => ({ CampusTipSuggestionForm: () => null }));
 
 function tip(id: string, category: CampusTip["category"], contentKind: CampusTip["contentKind"]): CampusTip {
@@ -19,6 +19,8 @@ function tip(id: string, category: CampusTip["category"], contentKind: CampusTip
 }
 
 beforeEach(() => {
+  state.isError = false;
+  state.refetch.mockClear();
   window.history.replaceState(null, "", "/campus/campus-tips?lang=en#tips");
   const navigate = (href: string) => window.history.replaceState(null, "", href);
   navigation.push.mockReset().mockImplementation(navigate);
@@ -29,6 +31,16 @@ beforeEach(() => {
     tip("study-review", "reference", "study-review"),
     tip("external-career", "career", "external-directory"),
   ];
+});
+
+it("keeps existing tips visible while offering a secondary retry after a failed refresh", () => {
+  state.isError = true;
+  render(<CampusTipsPage />);
+  const retry = within(screen.getByRole("alert")).getByRole("button", { name: getDictionary("ko").home.dashboard.retry });
+  expect(retry).toHaveClass("ui-button-secondary");
+  expect(screen.getByRole("heading", { name: "school-01" })).toBeVisible();
+  fireEvent.click(retry);
+  expect(state.refetch).toHaveBeenCalledOnce();
 });
 
 it("shows a hint only at the edges with more filter choices", () => {

@@ -128,7 +128,6 @@ export const koDictionary = {
       loadFailedMessage:
         "잠시 후 다시 시도하거나 네트워크 상태를 확인해 주세요.",
       retry: "다시 검색",
-      cancel: "검색 취소",
       viewAll: "전체보기",
       otherCategories: "다른 카테고리 전체보기",
     },
@@ -537,7 +536,7 @@ export const koDictionary = {
         resetSearch: "검색 초기화",
         noSearchResults: "검색 결과가 없습니다.",
         itemCountPrefix: "",
-        itemCountSuffix: "개",
+        itemCountSuffix: countForms("개"),
         answer: {
           eyebrow: "핵심 안내",
           title: "오늘 학사일정",
@@ -1173,6 +1172,7 @@ export const koDictionary = {
         ended: "운행종료",
         lowFloor: "저상",
         noArrivalInfo: "도착 예정 정보 없음",
+        stopBefore: "정거장 전",
         stopsBefore: "정거장 전",
         minutesUnit: "분",
         minutesAfter: "분 후",

@@ -173,6 +173,7 @@ it("uses the filtered route and KST date for holiday status and reveals read-onl
       holidays: { schemaVersion: 1, sourceUrl: PUBLIC_HOLIDAY_SOURCE_URL, lastSuccessAt: nowIso, years: [2026], holidays: [{ date: "2026-12-10", names: ["휴무"] }] },
     }, archivedSpecials: [{
       id: "archive-1", noticeId: "notice", name: "종료된 이전 일정", startDate: "2026-12-07", endDate: "2026-12-07",
+      sourceUrl: "https://example.test/archive",
       description: "보관 안내", routes: ["shuttle-2"], applicableDates: ["2026-12-07"], addedTimes: ["19:00"],
     }],
   }} busy={false} {...handlers} />);
@@ -188,6 +189,14 @@ it("uses the filtered route and KST date for holiday status and reveals read-onl
   fireEvent.change(screen.getByLabelText("날짜 필터 (KST)"), { target: { value: "2026-12-07" } });
   expect(screen.getByText("종료 시간표", { exact: false }).closest("details")).toHaveAttribute("open");
   expect(screen.getByText("종료된 이전 일정")).toBeVisible();
+  const archive = screen.getByText("종료된 이전 일정").closest("summary")!;
+  expect(archive.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(archive);
+  const source = screen.getByRole("link", { name: "공지 원문 보기" });
+  expect(source).toHaveClass("inline-flex", "min-h-12", "items-center", "underline");
+  expect(source).toHaveAttribute("href", "https://example.test/archive");
+  expect(source).toHaveAttribute("target", "_blank");
+  expect(source).toHaveAttribute("rel", "noopener noreferrer");
   expect(screen.queryByRole("button", { name: "게시 취소 미리보기" })).not.toBeInTheDocument();
 });
 

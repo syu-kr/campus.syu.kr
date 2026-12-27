@@ -46,6 +46,8 @@
   letter-spacing:-.015em;
 }
 /* Timetable: a quiet metric strip, a broad calendar, and a separate course workspace. */
+.m3-timetable-export{font-family:var(--font-ui)}
+.m3-content .timetable-page .m3-timetable-export h1{font-size:32px}
 .timetable-page>div:first-child{
   margin-bottom:24px;
 }
@@ -63,17 +65,19 @@
   gap:12px;
 }
 .timetable-page>section.rounded-card>div:first-child>div{
+  display:flex;
+  flex-direction:column;
+  align-self:stretch;
+  justify-content:flex-end;
   border:0;
   border-radius:12px;
   padding:4px 12px;
   background:transparent;
 }
-.timetable-page>section.rounded-card>div:first-child>div:not(.bg-red-50)>p:last-child{
-  color:var(--academic-ink);
+.timetable-page>section.rounded-card>div:first-child>div>p:last-child{
   font-size:23px;
-  font-weight:700;
-  font-variant-numeric:tabular-nums;
 }
+.timetable-page>section.rounded-card>div:first-child>div:not(.bg-red-50)>p:last-child{color:var(--academic-ink)}
 .timetable-page>section.rounded-card>div:first-child>div.bg-red-50{
   background:#ffedee;
 }

@@ -282,7 +282,7 @@ function ArchiveSchedule({ period, scope, status }: { period: ShuttleSpecialPeri
       const formatted = formatShuttleAdditionalService(service, "ko");
       return <p key={index}>{formatted.value}</p>;
     })}
-    {source && <a className="admin-content-preview-link" href={source} target="_blank" rel="noopener noreferrer">공지 원문 보기</a>}
+    {source && <a className="admin-content-preview-link inline-flex min-h-12 items-center underline underline-offset-4" href={source} target="_blank" rel="noopener noreferrer">공지 원문 보기</a>}
   </details>;
 }
 

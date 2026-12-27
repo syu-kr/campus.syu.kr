@@ -142,7 +142,9 @@ describe("cafeteria menu content and sources", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(text.staleMenuMessage);
     expect(screen.getAllByText(text.staleMenuMessage)).toHaveLength(1);
     expect(screen.queryByText(text.staleMenuTitle)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: getDictionary("ko").home.dashboard.retry })).toBeVisible();
+    const retry = screen.getByRole("button", { name: getDictionary("ko").home.dashboard.retry });
+    expect(retry).toBeVisible();
+    expect(retry).toHaveClass("ui-button-secondary");
     expect(screen.queryByText("비빔밥")).not.toBeInTheDocument();
     expect(container.querySelector("time")).toBeNull();
   });
