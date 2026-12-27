@@ -54,9 +54,13 @@
   font-weight: 700;
 }
 
-.m3-calendar-day:focus-visible {
-  outline: 2px solid var(--sys-primary);
-  outline-offset: -2px;
+.m3-root button.m3-calendar-day:focus-visible {
+  outline: none;
+}
+
+.m3-calendar-day:focus-visible .m3-calendar-number {
+  outline: 3px solid var(--sys-primary);
+  outline-offset: 0;
 }
 
 @media (hover: hover) {

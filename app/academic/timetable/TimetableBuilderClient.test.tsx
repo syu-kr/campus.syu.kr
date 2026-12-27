@@ -434,6 +434,31 @@ describe("timetable recovery and mobile editing", () => {
     expect(article.getByText("Nursing").closest(".whitespace-nowrap")).toBeNull();
   });
 
+  it("keeps selected-course totals in sync and distinguishes clearing the list from removing one row", () => {
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
+      { id: "lab", courseName: "Lab", normalizedName: "Lab", credits: 1, timeSlots: [{ day: "월", startPeriod: 1, endPeriod: 1 }] },
+      { id: "arts", courseName: "Arts", normalizedName: "Arts", credits: 1, timeSlots: [{ day: "월", startPeriod: 1, endPeriod: 1 }] },
+    ] } };
+    responses.search = "share=current";
+    responses.share = { success: true, data: { year: "2026", semester: "2", courseIds: ["lab", "arts"] } };
+    render(<LocaleProvider locale="en"><TimetableBuilderClient /></LocaleProvider>);
+    const clear = screen.getByRole("button", { name: "Clear All" });
+    expect(clear).toHaveClass("ui-button-danger");
+    expect(clear).toHaveAccessibleDescription("Selected Courses");
+    const panel = within(clear.parentElement!.parentElement!);
+    expect(panel.getAllByRole("definition")[0]).toHaveTextContent("2 credits / 2 courses");
+    const rows = panel.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    const remove = within(rows[0]).getByRole("button", { name: "Remove" });
+    expect(remove).toHaveClass("ui-button-secondary");
+    fireEvent.click(remove);
+    expect(panel.getAllByRole("definition")[0]).toHaveTextContent("1 credit / 1 course");
+    expect(panel.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(clear);
+    expect(panel.queryByRole("list")).toBeNull();
+    expect(panel.getByText("No courses selected.")).toBeVisible();
+  });
+
   it("uses singular English course, credit, item and class labels for a single class", () => {
     responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
       { id: "unit", courseName: "Lab", normalizedName: "Lab", credits: 1, timeSlots: [{ day: "월", startPeriod: 1, endPeriod: 1 }] },

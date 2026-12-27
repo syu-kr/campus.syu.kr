@@ -143,6 +143,19 @@ describe("graduation selection preserves progress", () => {
     expect(window.confirm).not.toHaveBeenCalled();
   });
 
+  it("moves the visible completion check with the pressed choice", () => {
+    renderSavedProgress();
+    const completed = screen.getAllByRole("button", { name: "이수" })[0];
+    const incomplete = screen.getAllByRole("button", { name: "미이수" })[0];
+    for (const [selected, other] of [[incomplete, completed], [completed, incomplete]]) {
+      fireEvent.click(selected);
+      expect(selected).toHaveAttribute("aria-pressed", "true");
+      expect(selected.querySelector("svg")).toBeInTheDocument();
+      expect(other).toHaveAttribute("aria-pressed", "false");
+      expect(other.querySelector("svg")).toBeNull();
+    }
+  });
+
   it("keeps course search and checklist notes labeled after typing", () => {
     renderSavedProgress();
     const courseSearch = screen.getByRole("searchbox", {

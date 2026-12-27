@@ -45,6 +45,11 @@
   line-height:1.5;
   letter-spacing:-.015em;
 }
+.m3-root :is(.m3-academic-day-picker,.m3-competition-filters)>button:focus-visible{
+  outline-color:currentColor;
+  outline-offset:-5px;
+}
+
 /* Timetable: a quiet metric strip, a broad calendar, and a separate course workspace. */
 .m3-timetable-export{font-family:var(--font-ui)}
 .m3-content .timetable-page .m3-timetable-export h1{font-size:32px}

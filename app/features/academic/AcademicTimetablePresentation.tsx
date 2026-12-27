@@ -118,7 +118,23 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
       <div className="m3-academic-weekly">{renderWeek(openCourse)}</div>
       <section className="m3-academic-agenda" aria-label={scopedLabel(copy.agendaLabel)}>
         <div className="m3-academic-day-picker" role="group" aria-label={scopedLabel(copy.dayPickerLabel)}>
-          {days.map((value) => <button type="button" key={value} aria-label={dayName(value)} aria-pressed={value === activeDay} onClick={() => setDay(value)}>{dayLabel(value)}</button>)}
+          {days.map((value) => (
+            <button
+              type="button"
+              key={value}
+              aria-label={dayName(value)}
+              aria-pressed={value === activeDay}
+              onFocus={({ currentTarget }) => {
+                const picker = currentTarget.parentElement;
+                if (picker && picker.scrollWidth > picker.clientWidth) {
+                  currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }
+              }}
+              onClick={() => setDay(value)}
+            >
+              {dayLabel(value)}
+            </button>
+          ))}
         </div>
         <p className="m3-academic-agenda-summary" role="status" aria-live="polite">
           {countLabel(rows.length, copy.dayClassCount).replace("{day}", dayName(activeDay)).replace("{count}", String(rows.length))}
