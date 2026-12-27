@@ -29,6 +29,12 @@ tsconfig.tsbuildinfo
 !.env.example
 .vercel/
 
+# Private curriculum PDF paths and original files
+/.curriculum-sources.local.json
+/졸업요건/2025학년도-삼육대학교요람_졸업요건.pdf
+/졸업요건/★2025학년도-삼육대학교요람_국문수정.pdf
+/2026-삼육대학교-학부-교육과정_최종.pdf
+
 # OS
 Thumbs.db
 

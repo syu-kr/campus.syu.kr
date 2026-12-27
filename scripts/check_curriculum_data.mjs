@@ -1,18 +1,14 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 
 const root = process.cwd();
 const readJson = (relativePath) =>
   JSON.parse(fs.readFileSync(path.join(root, relativePath), "utf8"));
-const sourcePath = (filePath) => path.isAbsolute(filePath) ? filePath : path.join(root, filePath);
-const exists = (filePath) => fs.existsSync(sourcePath(filePath));
-const sha256 = (relativePath) =>
-  crypto
-    .createHash("sha256")
-    .update(fs.readFileSync(sourcePath(relativePath)))
-    .digest("hex")
-    .toUpperCase();
+const sourceKeys = ["source-2025", "full-source-2025", "source-2026"];
+const localConfig = ".curriculum-sources.local.json";
+const { requireSources, sourcePaths } = readSourceOptions();
 
 const ocrData = readJson("data-source/curriculum/curriculum-courses-2025-ocr.json");
 const verificationData = readJson(
@@ -219,11 +215,13 @@ if (selectionRuleData.exclusiveGroups.length !== 45) {
   errors.push("검증된 상호배타 과목 선택 규칙 수가 45개가 아닙니다.");
 }
 verifySourceHash(
+  "source-2025",
   metadata.sourceFile,
   metadata.sourceSha256,
   "졸업요건 발췌 PDF",
 );
 verifySourceHash(
+  "full-source-2025",
   metadata.fullSourceFile,
   metadata.fullSourceSha256,
   "전체 국문 요람 PDF",
@@ -339,20 +337,12 @@ for (const group of selectionRules2026.exclusiveGroups) {
     groupedCourseIds2026.add(courseId);
   }
 }
-const source2026ArgumentIndex = process.argv.indexOf("--source-2026");
-const source2026File = source2026ArgumentIndex < 0
-  ? curriculum2026.metadata.sourceFile
-  : process.argv[source2026ArgumentIndex + 1];
-if (source2026ArgumentIndex >= 0 && (!source2026File || source2026File.startsWith("--"))) {
-  errors.push("--source-2026 다음에 2026 원본 PDF 경로를 지정하세요.");
-} else {
-  verifySourceHash(
-    source2026File,
-    curriculum2026.metadata.sourceSha256,
-    "2026 학부 교육과정 PDF",
-    source2026ArgumentIndex >= 0,
-  );
-}
+verifySourceHash(
+  "source-2026",
+  curriculum2026.metadata.sourceFile,
+  curriculum2026.metadata.sourceSha256,
+  "2026 학부 교육과정 PDF",
+);
 
 if (errors.length > 0) {
   console.error(errors.map((error) => `- ${error}`).join("\n"));
@@ -363,8 +353,12 @@ if (warnings.length > 0) {
   console.warn(warnings.map((warning) => `- ${warning}`).join("\n"));
 }
 
-if (source2026ArgumentIndex >= 0) {
-  console.log("2026 원본 PDF SHA256 확인 완료");
+if (requireSources) {
+  console.log(`원본 PDF ${sourceKeys.length}개 SHA-256 확인 완료`);
+} else {
+  for (const key of sourceKeys) {
+    if (sourcePaths[key]) console.log(`--${key} 원본 PDF SHA-256 확인 완료`);
+  }
 }
 console.log(
   `교육과정 검증 데이터 확인 완료: 원본 ${ocrData.courses.length}개, 수동 검증 ${recordsById.size}개, 검토 대기 ${auditData.summary.unreviewed}개`,
@@ -373,22 +367,80 @@ console.log(
   `2026 교육과정 데이터 확인 완료: 전체 ${curriculum2026.courses.length}개, 확정 ${humanVerified2026.length}개, 전체 페이지 대조 학과 ${reviewedDepartments2026.length}개, 전체 검증 학과 ${fullyVerifiedDepartments2026.length}개`,
 );
 
-function verifySourceHash(relativePath, expectedHash, label, requireFile = false) {
-  if (!relativePath || !expectedHash) {
+function readSourceOptions() {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      options: {
+        ...Object.fromEntries(sourceKeys.map((key) => [key, { type: "string" }])),
+        "require-sources": { type: "boolean" },
+      },
+      tokens: true,
+    });
+  } catch {
+    console.error(`원본 PDF 옵션과 경로를 확인하세요. 사용 가능 옵션: --${sourceKeys.join(", --")}, --require-sources`);
+    process.exit(1);
+  }
+  const flags = parsed.tokens.filter((token) => token.kind === "option").map((token) => token.name);
+  if (new Set(flags).size !== flags.length) {
+    console.error("원본 PDF 옵션은 각각 한 번만 지정하세요.");
+    process.exit(1);
+  }
+  const { "require-sources": requireSources = false, ...overrides } = parsed.values;
+  for (const [key, value] of Object.entries(overrides)) {
+    if (!value.trim()) {
+      console.error(`--${key} 다음에 원본 PDF 경로를 지정하세요.`);
+      process.exit(1);
+    }
+  }
+  const local = requireSources ? readLocalSourcePaths() : {};
+  return { requireSources, sourcePaths: { ...local, ...overrides } };
+}
+
+function readLocalSourcePaths() {
+  let local;
+  try {
+    local = readJson(localConfig);
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    console.error(`${localConfig} 파일을 JSON으로 읽을 수 없습니다.`);
+    process.exit(1);
+  }
+  if (
+    !local || typeof local !== "object" || Array.isArray(local) ||
+    Object.entries(local).some(([key, value]) =>
+      !sourceKeys.includes(key) || typeof value !== "string" || !value.trim())
+  ) {
+    console.error(`${localConfig}의 원본 PDF 설정 키와 경로를 확인하세요.`);
+    process.exit(1);
+  }
+  return local;
+}
+
+function verifySourceHash(key, defaultPath, expectedHash, label) {
+  if (!defaultPath || !expectedHash) {
     errors.push(`${label} 해시 검증 메타데이터가 누락되었습니다.`);
     return;
   }
 
-  if (!exists(relativePath)) {
-    if (requireFile) {
-      errors.push(`${label} 지정한 원본 파일이 없습니다: ${relativePath}`);
-    } else {
-      warnings.push(`${label} 원본 파일이 없어 해시 검사를 건너뜁니다: ${relativePath}`);
+  const override = sourcePaths[key];
+  const file = path.resolve(root, override ?? defaultPath);
+  try {
+    if (!fs.statSync(file).isFile()) {
+      errors.push(`${label} 파일 경로를 확인하세요 (--${key}).`);
+      return;
     }
-    return;
-  }
-
-  if (sha256(relativePath) !== expectedHash) {
-    errors.push(`${label} 해시가 검증 당시와 다릅니다.`);
+    const hash = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").toUpperCase();
+    if (hash !== expectedHash) {
+      errors.push(`${label} 해시가 검증 당시와 다릅니다.`);
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      errors.push(`${label} 원본 파일을 읽을 수 없습니다 (--${key}).`);
+    } else if (requireSources || override) {
+      errors.push(`${label} 지정한 원본 파일이 없습니다 (--${key}).`);
+    } else {
+      warnings.push(`${label} 원본 파일이 없어 해시 검사를 건너뜁니다: ${defaultPath}`);
+    }
   }
 }
