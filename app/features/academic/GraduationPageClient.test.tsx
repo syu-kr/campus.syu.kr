@@ -291,13 +291,21 @@ describe("graduation selection preserves progress", () => {
 
   it("leaves the selected conditions unchanged when another major is canceled", () => {
     renderSavedProgress();
-    const trigger = screen.getByRole("button", { name: "소프트웨어전공" });
+    const conditions = within(screen.getByRole("heading", { name: "1. 내 조건 선택" }).parentElement!);
+    const selected = conditions.getAllByRole("button", { pressed: true });
+    expect(selected).toHaveLength(5);
+    for (const choice of selected) {
+      expect(choice.querySelector('[aria-hidden="true"] svg')).toBeInTheDocument();
+    }
+    const trigger = conditions.getByRole("button", { name: "소프트웨어전공", pressed: false });
     trigger.focus();
     fireEvent.click(trigger);
 
     expect(screen.getByRole("dialog", { name: "입력한 이수 현황을 초기화할까요?" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
     expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-pressed", "false");
+    expect(conditions.getByRole("button", { name: "컴퓨터공학전공", pressed: true })).toBeVisible();
     expect(readSavedState()).toEqual(savedState);
   });
 
@@ -326,6 +334,8 @@ describe("graduation selection preserves progress", () => {
 
     expect(readSavedState()).toEqual(savedState);
     fireEvent.click(screen.getByRole("button", { name: "초기화하고 변경" }));
+    expect(screen.getByRole("button", { name: "소프트웨어전공", pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "컴퓨터공학전공", pressed: false })).toBeVisible();
     expect(readSavedState()).toEqual({
       selection: {
         ...savedState.selection,

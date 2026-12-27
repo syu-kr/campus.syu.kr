@@ -8,6 +8,7 @@ import { Badge } from "@/app/components/Badge";
 import { buttonStyles } from "@/app/components/Button";
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
+import { Icon } from "@/app/components/Icon";
 import { ContactModal } from "@/app/components/ContactModal";
 import { Modal } from "@/app/components/Modal";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
@@ -1122,19 +1123,21 @@ function ChoiceButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={selected}
       className={clsx(
-        "rounded-lg border p-3 text-left transition",
+        "grid grid-cols-[minmax(0,1fr)_auto] content-center rounded-lg border p-3 text-left transition",
         selected
           ? "border-primary-500 bg-primary-50 ring-2 ring-primary-100"
           : "border-neutral-200 hover:border-primary-300 hover:bg-primary-50/40",
       )}
     >
-      <span lang={/\p{Script=Hangul}/u.test(title) ? "ko" : undefined} className="block font-semibold text-neutral-900">{title}</span>
+      <span lang={/\p{Script=Hangul}/u.test(title) ? "ko" : undefined} className="wrap-anywhere font-semibold text-neutral-900">{title}</span>
       {description && (
-        <span lang={/\p{Script=Hangul}/u.test(description) ? "ko" : undefined} className="mt-1 block text-xs text-neutral-500">
+        <span lang={/\p{Script=Hangul}/u.test(description) ? "ko" : undefined} className="col-start-1 mt-1 wrap-anywhere text-xs text-neutral-500">
           {description}
         </span>
       )}
+      {selected && <Icon name="check-circle" size={20} className="col-start-2 row-span-2 row-start-1 ml-2 self-center text-primary-700" />}
     </button>
   );
 }

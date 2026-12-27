@@ -10,7 +10,7 @@ import clsx from "clsx";
 import { Card } from "@/app/components/Card";
 import { buttonStyles } from "@/app/components/Button";
 import { Container } from "@/app/components/Container";
-import { countLabel, formatAcademicCount as formatCount } from "@/lib/i18n/academic-count";
+import { academicCountParts, countLabel, formatAcademicCount as formatCount } from "@/lib/i18n/academic-count";
 import { Modal } from "@/app/components/Modal";
 import { M3Select } from "@/app/components/M3Select";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
@@ -918,19 +918,23 @@ export function TimetableBuilderClient() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
           <SummaryMetric
             label={text.totalCredits}
-            value={formatCredits(totalCredits, text)}
+            value={totalCredits}
+            unit={text.creditsUnit}
           />
           <SummaryMetric
             label={text.selected}
-            value={formatCount(selectedCourses.length, text.itemsUnit)}
+            value={selectedCourses.length}
+            unit={text.itemsUnit}
           />
           <SummaryMetric
             label={text.unscheduled}
-            value={formatCount(unscheduledCount, text.itemsUnit)}
+            value={unscheduledCount}
+            unit={text.itemsUnit}
           />
           <SummaryMetric
             label={text.conflicts}
-            value={formatCount(conflictSummary.pairCount, text.casesUnit)}
+            value={conflictSummary.pairCount}
+            unit={text.casesUnit}
             isWarning={conflictSummary.pairCount > 0}
           />
           <button
@@ -1090,7 +1094,7 @@ export function TimetableBuilderClient() {
             <button
               type="button"
               onClick={() => refetch()}
-              className={buttonStyles("primary")}
+              className={buttonStyles("secondary")}
             >
               {text.retry}
             </button>
@@ -1303,12 +1307,15 @@ export function TimetableBuilderClient() {
 function SummaryMetric({
   label,
   value,
+  unit,
   isWarning = false,
 }: {
   label: string;
-  value: string;
+  value: number;
+  unit: TimetableDictionary["creditsUnit"];
   isWarning?: boolean;
 }) {
+  const { number, suffix } = academicCountParts(value, unit);
   return (
     <div
       className={clsx(
@@ -1319,7 +1326,9 @@ function SummaryMetric({
       )}
     >
       <p className="text-xs font-medium text-neutral-500">{label}</p>
-      <p className="mt-0.5 text-base font-bold">{value}</p>
+      <p className="mt-0.5 font-bold tabular-nums">
+        {number}<span className="text-sm font-semibold">{suffix}</span>
+      </p>
     </div>
   );
 }
@@ -1493,7 +1502,7 @@ function TimetableExportSurface({
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 bg-white p-8 text-neutral-900"
+      className="m3-timetable-export pointer-events-none fixed top-0 bg-white p-8 text-neutral-900"
       style={{
         left: "-10000px",
         width: workspace.isCompareMode ? "1320px" : "920px",
@@ -1514,6 +1523,7 @@ function TimetableExportSurface({
       >
         {timetables.map((timetable, timetableIndex) => {
           const courses = getCoursesForTimetable(timetable, courseById);
+          const unscheduled = courses.filter((course) => course.timeSlots.length === 0);
           const conflictSummary = getConflictSummary(courses);
 
           return (
@@ -1535,6 +1545,29 @@ function TimetableExportSurface({
                 compact
                 exportMode
               />
+              {unscheduled.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="text-sm font-bold">{text.timeMissing}</h3>
+                  <ul className="divide-y divide-neutral-200 text-xs">
+                    {unscheduled.map((course) => (
+                      <li key={course.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 wrap-anywhere">
+                        <PublicContentTranslation source={{ kind: "course", id: course.id }} content={publicCourseFields(course)}>
+                          {(translation) => (
+                            <>
+                              <strong lang={translation.lang}>{translation.text("courseName", course.courseName)}</strong>
+                              <span className="text-neutral-700">
+                                <span lang={course.professor ? "ko" : undefined} translate="no">{course.professor || text.professorMissing}</span>
+                                {" · "}{translation.text("place", course.place || text.placeMissing)}
+                                {course.credits != null && ` · ${formatCredits(course.credits, text)}`}
+                              </span>
+                            </>
+                          )}
+                        </PublicContentTranslation>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           );
         })}
@@ -2112,6 +2145,12 @@ function TimetableGrid({
   const visiblePeriods = getVisibleTimetablePeriods(referenceCourses ?? selectedCourses);
   const gridTemplateColumns = `56px repeat(${visibleDays.length}, minmax(0, 1fr))`;
   const minimumGridWidth = 56 + visibleDays.length * 68;
+  const headerPadding = exportMode ? "px-2 py-3" : "px-1 py-2 sm:px-2 sm:py-3";
+  const periodHeight = exportMode
+    ? "min-h-[52px]"
+    : compact
+      ? "min-h-[52px] sm:min-h-[56px]"
+      : "min-h-[64px] sm:min-h-[68px] lg:min-h-[72px]";
 
   return (
     <div
@@ -2131,28 +2170,23 @@ function TimetableGrid({
       )}
     >
       <div
-        className={clsx(
-          "max-w-none",
-          exportMode
-            ? "w-full"
-            : "w-full",
-        )}
+        className="w-full max-w-none"
         style={exportMode ? undefined : { minWidth: `${minimumGridWidth}px` }}
       >
         <div
           className={clsx(
-            "top-0 z-10 grid border-b border-neutral-200 bg-neutral-50 text-center text-[11px] font-bold text-neutral-700 sm:text-sm",
-            !exportMode && "sticky",
+            "top-0 z-10 grid border-b border-neutral-200 bg-neutral-50 text-center font-bold text-neutral-700",
+            exportMode ? "text-sm" : "sticky text-[11px] sm:text-sm",
           )}
           style={{ gridTemplateColumns }}
         >
-          <div className="border-r border-neutral-200 px-1 py-2 sm:px-2 sm:py-3">
+          <div className={clsx("border-r border-neutral-200", headerPadding)}>
             {text.period}
           </div>
           {visibleDays.map((day) => (
             <div
               key={day}
-              className="border-r border-neutral-200 px-1 py-2 last:border-r-0 sm:px-2 sm:py-3"
+              className={clsx("border-r border-neutral-200 last:border-r-0", headerPadding)}
             >
               {getDayLabel(day, text)}
             </div>
@@ -2165,16 +2199,12 @@ function TimetableGrid({
             data-timetable-period={period}
             className={clsx(
               "m3-timetable-period-row grid border-b border-neutral-200 last:border-b-0",
-              compact
-                ? exportMode
-                  ? "min-h-[52px]"
-                  : "min-h-[52px] sm:min-h-[56px]"
-                : "min-h-[64px] sm:min-h-[68px] lg:min-h-[72px]",
+              periodHeight,
             )}
             style={{ gridTemplateColumns }}
           >
             <div className="flex flex-col items-center justify-center border-r border-neutral-200 bg-neutral-50 px-0.5 text-center font-semibold text-neutral-600">
-              <span className="text-[11px] leading-4 sm:text-sm">
+              <span className={exportMode ? "text-sm" : "text-[11px] leading-4 sm:text-sm"}>
                 {formatPeriodLabel(period, text)}
               </span>
               <span className="text-[10px] leading-4 text-neutral-600">
@@ -2192,12 +2222,9 @@ function TimetableGrid({
                 <div
                   key={`${day}-${period}`}
                   className={clsx(
-                    "border-r border-neutral-100 p-0.5 last:border-r-0 sm:p-1.5",
-                    compact
-                      ? exportMode
-                        ? "min-h-[52px]"
-                        : "min-h-[52px] sm:min-h-[56px]"
-                      : "min-h-[64px] sm:min-h-[68px] lg:min-h-[72px]",
+                    "border-r border-neutral-100 last:border-r-0",
+                    exportMode ? "p-1.5" : "p-0.5 sm:p-1.5",
+                    periodHeight,
                   )}
                 >
                   <div className="space-y-1">
@@ -2206,19 +2233,20 @@ function TimetableGrid({
                         course={course}
                         onOpenCourse={onOpenCourse}
                         className={clsx(
-                          "min-w-0 rounded border px-1 py-1 text-[11px] leading-4 sm:px-2 sm:py-1.5",
+                          "min-w-0 rounded border text-[11px] leading-4",
+                          exportMode ? "px-2 py-1.5" : "px-1 py-1 sm:px-2 sm:py-1.5",
                           conflictCourseIds.has(course.id)
                             ? "border-red-300 bg-red-50 text-red-900"
                             : "border-primary-200 bg-primary-50 text-primary-900",
                         )}
                       >
-                        <p className="line-clamp-2 break-words font-bold sm:text-xs">
+                        <p className={clsx("wrap-anywhere font-bold", exportMode ? "text-xs" : "line-clamp-2 sm:text-xs")}>
                           {translation.text("courseName", course.courseName)}
                         </p>
-                        <p translate="no" className="mt-0.5 break-words text-[10px] text-neutral-700 sm:text-[11px]">
+                        <p translate="no" className={clsx("mt-0.5 break-words text-neutral-700", exportMode ? "text-[11px]" : "text-[10px] sm:text-[11px]")}>
                           {course.classTime || text.timeMissing}
                         </p>
-                        <p className="mt-0.5 hidden text-[10px] text-neutral-600 sm:line-clamp-2 sm:block">
+                        <p className={clsx("mt-0.5 text-[10px] text-neutral-600", exportMode ? "wrap-anywhere" : "hidden sm:line-clamp-2 sm:block")}>
                           <span lang="ko" translate="no">{course.professor}</span>{course.professor && course.place ? " · " : ""}{translation.text("place", course.place ?? "")}
                         </p>
                       </AcademicTimetableCell>}</PublicContentTranslation>
