@@ -39,7 +39,15 @@ export default function RoommateMine() {
     {!query.isPending && !query.error && !post && <div className="rounded-xl border border-neutral-200 bg-white p-6"><p className="text-neutral-600">{text.noMine}</p>{!held && <Link prefetch={false} href={localizePath("/campus/roommates/new", locale)} className={`${primaryClass} mt-4`}>{text.create}</Link>}</div>}
     {post && !query.error && (editing && !held && post.status === "recruiting" ? <RoommateForm key={`${post.id}:${post.version}`} post={post} onSubmit={update} onCancel={() => setEditing(false)} /> : <article className="rounded-xl border border-neutral-200 bg-white p-5 sm:p-6"><p className="text-sm font-medium text-neutral-600">{text.statuses[post.status]}</p><RoommatePostHeading post={post} text={text} /><div className="mt-5"><HabitValues habits={post.habits} /></div>{post.description && <p className="mt-5 whitespace-pre-wrap break-words text-neutral-700">{post.description}</p>}<div className="mt-5 flex flex-wrap gap-2">{post.status === "recruiting" && <>{!held && <button type="button" onClick={() => setEditing(true)} className={primaryClass}>{text.edit}</button>}<button type="button" onClick={() => setAction("complete")} className={secondaryClass}>{text.complete}</button></>}{post.status !== "deleted" && <button type="button" onClick={() => setAction("delete")} className={secondaryClass}>{text.delete}</button>}{post.status !== "recruiting" && !held && <Link prefetch={false} href={localizePath("/campus/roommates/new", locale)} className={primaryClass}>{text.create}</Link>}</div></article>)}
     <p className="mt-5 text-sm leading-relaxed text-neutral-500">{text.termsHint}</p>
-    <Modal isOpen={!!action} title={action === "delete" ? text.deleteTitle : text.completeTitle} description={action === "delete" ? text.deleteHelp : text.completeHelp} onClose={() => { if (!busy) setAction(null); }} size="sm">{error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}<div className="flex gap-2"><button type="button" disabled={busy} onClick={confirm} className={primaryClass}>{busy ? text.submitting : action === "delete" ? text.delete : text.complete}</button><button type="button" disabled={busy} onClick={() => setAction(null)} className={secondaryClass}>{text.cancel}</button></div></Modal>
+    <Modal isOpen={!!action} title={action === "delete" ? text.deleteTitle : text.completeTitle} description={action === "delete" ? text.deleteHelp : text.completeHelp} onClose={() => { if (!busy) setAction(null); }} size="sm">
+      {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant={action === "delete" ? "danger" : "primary"} disabled={busy} onClick={confirm}>
+          {busy ? text.submitting : action === "delete" ? text.deleteListing : text.complete}
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => setAction(null)}>{text.cancel}</Button>
+      </div>
+    </Modal>
     <ContactModal isOpen={contactOpen} onClose={() => setContactOpen(false)} />
   </>;
 }
