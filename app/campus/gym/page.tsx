@@ -3,6 +3,7 @@
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { FacilityNotice } from "../FacilityNotice";
 
 interface GymFacility {
   name: string;
@@ -44,12 +45,7 @@ export default function GymPage() {
         </div>
       </Card>
 
-      <Card
-        className="mb-6 border border-amber-200 bg-amber-50/70"
-        hover={false}
-      >
-        <p className="text-sm leading-6 text-amber-900">{text.notice}</p>
-      </Card>
+      <FacilityNotice tone="warning" title={text.noticeTitle} message={text.notice} />
 
       <FacilitySection
         title={text.sections.firstFloor}

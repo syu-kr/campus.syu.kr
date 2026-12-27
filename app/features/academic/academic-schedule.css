@@ -225,8 +225,19 @@
   border-color: var(--sys-error);
 }
 
-.m3-schedule-search input {
+.m3-root .m3-schedule-search input {
   min-height: 56px;
+  border-radius: var(--shape-full);
+  font-size: 16px;
+}
+
+.m3-root .m3-site .m3-schedule-search button.m3-icon-button {
+  background-color: transparent;
+  color: var(--sys-on-surface-variant);
+}
+
+.m3-root .m3-site .m3-schedule-search button.m3-icon-button:focus-visible {
+  outline-offset: -3px;
 }
 
 @container calendar (width < 36rem) {

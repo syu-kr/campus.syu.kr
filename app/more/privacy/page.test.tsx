@@ -54,7 +54,9 @@ describe("NotificationPrivacyPage", () => {
     expect(screen.getByText(text.analyticsCookies)).toBeInTheDocument();
     expect(screen.getByText(text.analyticsRefusal)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: text.analyticsOptOutLink })).toHaveAttribute("href", `https://tools.google.com/dlpage/gaoptout?hl=${locale}`);
-    expect(screen.getByRole("link", { name: text.privacyPolicyLink })).toHaveAttribute("href", locale === "en" ? "/en/privacy" : "/privacy");
+    const policy = screen.getByRole("link", { name: text.privacyPolicyLink });
+    expect(policy).toHaveAttribute("href", locale === "en" ? "/en/privacy" : "/privacy");
+    expect(policy).toHaveClass("ui-button", "ui-button-secondary");
     expect(enablePushNotifications).not.toHaveBeenCalled();
     expect(disablePushNotifications).not.toHaveBeenCalled();
   });

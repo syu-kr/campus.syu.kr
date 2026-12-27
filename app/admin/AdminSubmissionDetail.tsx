@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/app/components/Button";
 import { Icon } from "@/app/components/Icon";
 import type {
   AdminSubmissionItem,
@@ -231,17 +232,16 @@ function AiClassificationPanel({
   const classification = item.aiClassification;
 
   return (
-    <section className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <section className="border-b border-neutral-200 pb-5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-sm font-bold text-neutral-900">AI 분류</h3>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           disabled={isClassifying}
           onClick={() => void onClassify(item)}
-          className="ui-button ui-button-secondary rounded-md bg-neutral-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isClassifying ? "분류 중" : classification ? "분류 확인" : "분류"}
-        </button>
+        </Button>
       </div>
 
       {classification ? (
@@ -321,7 +321,7 @@ function ResponseTemplatePanel({ item }: { item: AdminSubmissionItem }) {
             type="button"
             onClick={() => setActiveTemplateId(template.id)}
             aria-pressed={activeTemplateId === template.id}
-            className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ${
+            className={`min-h-12 rounded-full px-2.5 py-1.5 text-sm font-semibold ${
               activeTemplateId === template.id
                 ? "bg-primary-600 text-white"
                 : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"

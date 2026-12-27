@@ -15,6 +15,8 @@ import {
   type Auth,
   type User,
 } from "firebase/auth";
+import { Button } from "@/app/components/Button";
+import { Icon } from "@/app/components/Icon";
 import { RoommateAdmin } from "./RoommateAdmin";
 import { AdminDashboard } from "./AdminDashboard";
 import type {
@@ -676,39 +678,36 @@ export default function AdminPage() {
               <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center px-2 text-sm font-semibold text-primary-600">
                 사이트 보기 ↗
               </a>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => { void loadSubmissions(); setDashboardRefresh(value => value + 1); }}
-                className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-50"
               >
                 새로고침
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
                 onClick={() => { if (authRef.current) void signOut(authRef.current); }}
-                className="rounded-lg bg-neutral-900 px-3 py-2 text-sm font-semibold text-white hover:bg-neutral-800"
               >
                 로그아웃
-              </button>
+              </Button>
             </div>
           </div>
         </header>
 
         <AdminDashboard key={generation} user={user} counts={counts} countsReady={countsLoaded && !isLoading && !pageError} submissionScope={kindFilter === "all" ? "문의·제보" : kindLabels[kindFilter]} refreshKey={dashboardRefresh} onAccessLost={handleAccessLost} roommates={<RoommateAdmin key={generation} user={user} onAccessLost={handleAccessLost} />}>
 
-        <div role="group" aria-label="접수 상태" className="admin-status-filters mb-4 grid grid-cols-2 gap-2 min-[375px]:grid-cols-3 md:grid-cols-6">
+        <div role="group" aria-label="접수 상태" className="admin-view-switcher admin-status-filters mb-4">
           {statusFilters.map((status) => (
             <button
               key={status.value}
               type="button"
               aria-pressed={statusFilter === status.value}
               onClick={() => setStatusFilter(status.value)}
-              className="text-left"
+              className="flex flex-wrap items-center justify-center gap-1"
             >
-              <span className="text-sm font-medium text-neutral-600">
-                {status.label}
-              </span>
-              <strong className="mt-1 block break-words text-xl">
+              {statusFilter === status.value && <Icon name="check-circle" size={16} />}
+              <span>{status.label}</span>
+              <strong className="tabular-nums">
                 {status.value === "all"
                   ? statuses.reduce((sum, { value }) => sum + counts[value], 0)
                   : counts[status.value]}
@@ -793,8 +792,8 @@ export default function AdminPage() {
 
         <section className="grid items-start gap-5 lg:grid-cols-[420px_minmax(0,1fr)]">
           <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-1.5">
-              <div className="flex items-center">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-neutral-200 px-4 py-1.5">
+              <div className="flex flex-wrap items-center">
                 <label className={selectionLabelClass}>
                   <input
                     type="checkbox"
@@ -805,8 +804,11 @@ export default function AdminPage() {
                     className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                   />
                 </label>
-                <h2 className="text-sm font-bold text-neutral-900">
-                  접수 목록 {filteredSubmissions.length} / {pagination.total}
+                <h2 className="admin-list-heading flex flex-wrap items-baseline gap-x-2 text-lg font-bold text-neutral-900">
+                  접수 목록
+                  <span className="text-sm font-medium tabular-nums text-neutral-600">
+                    {filteredSubmissions.length} / {pagination.total}
+                  </span>
                 </h2>
               </div>
               {isLoading && (

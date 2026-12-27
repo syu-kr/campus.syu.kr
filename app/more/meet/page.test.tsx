@@ -113,8 +113,13 @@ describe.each(["ko", "en"] as const)("Meet invitation navigation privacy (%s)", 
     const text = show(locale);
     fireEvent.click(screen.getByRole("button", { name: text.createMode }));
     fireEvent.change(screen.getByLabelText(text.titleLabel), { target: { value: "모임" } });
-    fireEvent.click(screen.getByRole("button", { name: text.createInvite }));
+    const create = screen.getByRole("button", { name: text.createInvite });
+    expect(create).toHaveClass("ui-button-primary");
+    fireEvent.click(create);
     const invitation = await screen.findByRole("link", { name: text.goToRoom });
+    expect(create).toHaveClass("ui-button-secondary");
+    expect(create).toBeEnabled();
+    expect(screen.getByRole("button", { name: text.copyLink })).toHaveClass("ui-button-primary");
     const destination = localizePath("/more/meet/dummy-private-invite", locale);
     expect(invitation).toHaveAttribute("href", destination);
     expect(analyticsWindow[ANALYTICS_DISABLE_KEY]).toBeUndefined();

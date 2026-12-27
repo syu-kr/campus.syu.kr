@@ -1272,7 +1272,7 @@ function CurriculumCourseSelector({
               <p className="mb-2 text-sm font-semibold text-neutral-900">
                 {label}
               </p>
-              <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid gap-x-4 sm:grid-cols-2 2xl:grid-cols-3">
                 {groupCourses.map((course) => {
                   const selected = selectedCourseIds.includes(course.id);
                   return (
@@ -1282,10 +1282,10 @@ function CurriculumCourseSelector({
                       aria-pressed={selected}
                       onClick={() => onToggle(course.id)}
                       className={clsx(
-                        "flex items-start justify-between gap-3 rounded-lg border p-3 text-left transition",
+                        "flex items-center justify-between gap-2 border-t border-neutral-200 px-2 py-3 text-start transition-colors",
                         selected
-                          ? "border-primary-500 bg-primary-50 ring-2 ring-primary-100"
-                          : "border-neutral-200 hover:border-primary-300 hover:bg-primary-50/40",
+                          ? "bg-[var(--sys-secondary-container)]"
+                          : "hover:bg-[var(--sys-surface-low)]",
                       )}
                     >
                       <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -1296,9 +1296,10 @@ function CurriculumCourseSelector({
                           {getCourseCategoryLabel(text, course.category)}
                         </span>
                       </span>
-                      <Badge color={selected ? "blue" : "gray"} className="shrink-0 whitespace-nowrap">
+                      <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-medium tabular-nums">
+                        {selected && <Icon name="check-circle" size={20} className="text-primary-700" />}
                         {formatAcademicCount(course.credits, text.units.credit)}
-                      </Badge>
+                      </span>
                     </button>
                   );
                 })}
@@ -1547,9 +1548,9 @@ function ResultRow({
 
   return (
     <li className="py-3 text-sm first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="font-semibold text-neutral-900">{label}</p>
-        <Badge color={getEvaluationBadgeColor(item.status)}>{statusLabel}</Badge>
+      <div className="flex flex-col items-start gap-x-3 gap-y-1 sm:flex-row sm:justify-between">
+        <p className="min-w-0 wrap-anywhere font-semibold text-neutral-900">{label}</p>
+        <Badge color={getEvaluationBadgeColor(item.status)} className="shrink-0 sm:max-w-2/5">{statusLabel}</Badge>
       </div>
       <p className="mt-1 text-xs text-neutral-600">{detail}</p>
       {(!sharedEvidence || evidenceKey(item) !== evidenceKey(sharedEvidence)) && (

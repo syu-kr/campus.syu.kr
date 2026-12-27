@@ -7,6 +7,8 @@ import GymPage from "./page";
 it.each(["ko", "en"] as const)("groups gym facilities and links each contact label to its number (%s)", locale => {
   const text = getDictionary(locale).pages.gym;
   render(<LocaleProvider locale={locale}><GymPage /></LocaleProvider>);
+  expect(screen.getByRole("heading", { name: text.noticeTitle, level: 2 })).toBeVisible();
+  expect(screen.getByText(text.notice)).toBeVisible();
   for (const section of ["firstFloor", "secondFloor", "outdoor"] as const) {
     const list = screen.getByRole("list", { name: text.sections[section] });
     const items = within(list).getAllByRole("listitem");

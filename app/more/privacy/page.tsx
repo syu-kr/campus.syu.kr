@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
-import { Button } from "@/app/components/Button";
+import { Button, buttonStyles } from "@/app/components/Button";
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { Icon } from "@/app/components/Icon";
@@ -273,7 +273,7 @@ export default function NotificationPrivacyPage() {
           </a>
           <Link
             href={localizePath("/privacy", locale)}
-            className="mt-4 inline-flex rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-neutral-50"
+            className={buttonStyles("secondary", "mt-4")}
           >
             {text.privacyPolicyLink}
           </Link>

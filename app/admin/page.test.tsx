@@ -145,7 +145,10 @@ it("keeps only the urgency badge outlined among read-only classification values"
   } };
   const classify = vi.fn();
   render(<SubmissionDetail item={item} isSaving={false} isClassifying={false} onStatusChange={vi.fn()} onClassify={classify} />);
-  const panel = within(screen.getByRole("heading", { name: "AI 분류" }).closest("section")!);
+  const section = screen.getByRole("heading", { name: "AI 분류" }).closest("section")!;
+  expect(section).toHaveClass("border-b");
+  expect(section).not.toHaveClass("border");
+  const panel = within(section);
   expect(panel.getByText("긴급도 높음")).toHaveClass("ring-1");
   for (const value of ["오류", "신뢰도 중간", "오류 재현 확인"]) {
     expect(panel.getByText(value)).not.toHaveClass("ring-1");
@@ -162,6 +165,7 @@ it("keeps the template editor and choices together without an inner card", () =>
   expect(panel).toHaveClass("border-b");
   expect(panel).not.toHaveClass("border");
   const choice = within(panel).getByRole("button", { name: "추가 정보 요청" });
+  expect(choice).toHaveClass("text-sm", "min-h-12");
   fireEvent.click(choice);
   expect(choice).toHaveAttribute("aria-pressed", "true");
   expect(editor).toHaveDisplayValue(/추가 정보가 필요합니다/);
@@ -184,10 +188,17 @@ describe("admin submission page counts", () => {
     const fetchMock = mockRequests((token, _init, input) => paginatedResponse(input, fixtureItem(token), pending));
     render(<AdminPage />);
     await emitAuth(fixtureUser("admin-a"));
-    const filters = within(await screen.findByRole("group", { name: "접수 상태" }));
+    const group = await screen.findByRole("group", { name: "접수 상태" });
+    expect(group).toHaveClass("admin-view-switcher");
+    const filters = within(group);
     expect(filters.getAllByRole("button")).toHaveLength(6);
     expect(await filters.findByRole("button", { name: /^대기\s*41$/, pressed: true })).toBeVisible();
     expect(filters.getByRole("button", { name: /^전체 상태\s*43$/, pressed: false })).toBeVisible();
+    expect(screen.getByRole("button", { name: "새로고침" })).toHaveClass("ui-button-secondary");
+    expect(screen.getByRole("button", { name: "로그아웃" })).toHaveClass("ui-button-ghost");
+    const heading = screen.getByRole("heading", { name: /접수 목록/ });
+    expect(heading).toHaveClass("text-lg");
+    expect(within(heading).getByText("1 / 41")).toHaveClass("text-sm", "tabular-nums");
     expect(screen.queryByRole("option", { name: "전체 상태" })).not.toBeInTheDocument();
     expect(String(fetchMock.mock.calls[0][0])).not.toContain("includeCounts=false");
 
@@ -203,6 +214,8 @@ describe("admin submission page counts", () => {
 
     fireEvent.click(filters.getByRole("button", { name: /^반영예정\s*0$/, pressed: false }));
     expect(filters.getByRole("button", { pressed: true })).toHaveTextContent("반영예정");
+    expect(filters.getByRole("button", { pressed: true }).querySelector("svg")).toBeInTheDocument();
+    expect(group.querySelectorAll("svg")).toHaveLength(1);
     await waitFor(() => expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("status=accepted&page=1"));
     expect(String(fetchMock.mock.calls.at(-1)![0])).not.toContain("includeCounts=false");
 

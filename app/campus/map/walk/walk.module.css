@@ -60,7 +60,7 @@
 .destination small, .destination strong { display: block; }
 .destination > div { min-width: 0; }
 .destination > svg, .bearing { flex-shrink: 0; }
-.destination small { color: #cee0d9; font-size: .7rem; }
+.destination small { color: #cee0d9; font-size: var(--type-caption-size); }
 .destination strong { font-size: .94rem; line-height: 1.5; }
 .bearing, .mapPlayer::after {
   width: 16px;
@@ -146,7 +146,7 @@
   padding: 4px 10px;
   background: #162c30cf;
   color: white;
-  font-size: .73rem;
+  font-size: var(--type-caption-size);
   pointer-events: none;
 }
 .message {
@@ -187,7 +187,16 @@
   border-radius: var(--shape-full);
   color: var(--sys-on-surface);
 }
-.destinations button { font-size: inherit; font-weight: 600; }
+.destinations button {
+  border-color: transparent;
+  font-size: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.destinations button svg { flex: none; }
+.destinations button[aria-pressed="false"]:enabled:hover { background: var(--sys-surface-low); }
 .itinerary .destinations select { max-width: 100%; min-width: 0; font-size: 16px; cursor: pointer; }
 .destinations button[aria-pressed="true"] {
   background: var(--sys-secondary-container);
@@ -228,8 +237,13 @@
   .minimap { right: 10px; top: 10px; }
   .joystick { left: 14px; bottom: 14px; }
   .itinerary { padding: 7px 10px; }
-  .destinations { gap: 5px; }
-  .destinations button { gap: 4px; padding: 8px 6px; }
+  .destinations {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .destinations strong, .destinations select { grid-column: 1 / -1; }
+  .destinations button { gap: 4px; padding: 6px; border-radius: var(--shape-control); }
   .footer { flex-wrap: wrap; gap: 0; }
   .footer p { width: 100%; }
 }

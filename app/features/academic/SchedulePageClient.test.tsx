@@ -41,7 +41,12 @@ describe("academic schedule search", () => {
     expect(within(october()).getByText("시험")).toBeVisible();
     expect(screen.getAllByRole("heading", { name: "중간고사" })).toHaveLength(1);
     expect(screen.queryByRole("heading", { name: "겨울방학" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "검색 초기화" }));
+    const reset = screen.getByRole("button", { name: "검색 초기화" });
+    expect(reset).toHaveClass("absolute");
+    expect(input).toHaveClass("w-full", "pr-14");
+    fireEvent.click(reset);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("");
     expect(within(october()).getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "겨울방학" })).toBeInTheDocument();
   });
