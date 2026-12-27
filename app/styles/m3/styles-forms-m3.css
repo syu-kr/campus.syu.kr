@@ -256,10 +256,14 @@
 .m3-content[data-site-route^="/campus/roommates"] form > #roommate-form-error {
   margin: 0 24px 20px;
 }
+.m3-content[data-site-route="/campus/roommates/me"] div.rounded-card,
 .m3-content[data-site-route^="/campus/roommates"] :is(article, aside, form:has(#roommate-email)) {
   border-radius: 20px;
   border-color: var(--forms-outline);
   box-shadow: none;
+}
+.m3-content[data-site-route="/campus/roommates/me"] aside.bg-amber-50 {
+  background: var(--color-amber-50);
 }
 .m3-content[data-site-route^="/campus/roommates"] article {
   padding: 24px;
