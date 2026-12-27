@@ -25,6 +25,9 @@ it.each([
   container.innerHTML = renderToString(ui);
   const input = container.querySelector<HTMLInputElement>("#roommate-email")!;
   const button = container.querySelector("button[type=submit]")!;
+  expect(input.closest("form")).toHaveClass("roommate-auth-card");
+  expect(button).toHaveClass("ui-button-primary", "w-full");
+  expect(container.querySelector("[type=checkbox]")).toHaveAttribute("aria-describedby", "roommate-remember-help");
   expect(input).toHaveValue("");
   expect(button).toBeDisabled();
   expect(container.querySelector("[type=checkbox]")).toBeDisabled();

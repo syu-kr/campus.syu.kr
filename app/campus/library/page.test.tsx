@@ -20,6 +20,10 @@ it("keeps the page title outside the operating hours column while seats load", (
   expect(hours).toHaveClass("library-hours");
   expect(title).not.toHaveClass("library-hours");
   expect(within(hours).getByRole("button", { name: text.semester })).toBeVisible();
+  const notes = within(hours).getByRole("heading", { name: text.noticesTitle });
+  expect(notes.closest(".rounded-card")).toBeNull();
+  expect(within(hours).getByText(text.noticeHoliday)).toBeVisible();
+  expect(within(hours).getByText(text.noticeSchedule)).toBeVisible();
 });
 
 it("hides unused rooms from both lists and preserves the eighth room's seat-modal destination", () => {

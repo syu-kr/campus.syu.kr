@@ -66,6 +66,8 @@ describe("NotificationPrivacyPage", () => {
       const dictionary = dictionaries[locale];
       renderPage(locale);
       const dismiss = screen.getByRole("button", { name: dictionary.notificationPrompt.dismiss });
+      const enable = screen.getByRole("button", { name: dictionary.pages.notificationPrivacy.enableAction });
+      expect(dismiss.nextElementSibling).toBe(enable);
       fireEvent.click(dismiss);
       expect(getNotificationPreference()).toBe("disabled");
       expect(dismiss).not.toBeInTheDocument();

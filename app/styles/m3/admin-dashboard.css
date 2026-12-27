@@ -1,5 +1,9 @@
 .admin-dashboard{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:start}
 .admin-dashboard-nav{position:sticky;top:calc(var(--header-height,76px) + 16px);display:grid;gap:8px;padding:12px;border:1px solid var(--sys-outline-variant);border-radius:var(--shape-panel);background:var(--sys-surface-lowest)}
+.admin-view-switcher{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.admin-view-switcher>button{min-height:var(--target-min);padding:8px 4px;border:0;border-radius:var(--shape-full);font-size:14px;font-weight:600;color:var(--sys-on-surface-variant);background:transparent;word-break:keep-all}
+.admin-view-switcher>button:hover{background:var(--sys-surface-container)}
+.admin-view-switcher>button:is([aria-selected=true],[aria-pressed=true]){color:var(--sys-on-secondary-container);background:var(--sys-secondary-container)}
 .admin-dashboard-nav button{display:flex;align-items:center;min-height:48px;padding:10px 16px;border:0;border-radius:var(--shape-full);color:var(--sys-on-surface-variant);background:transparent;text-align:left;font-weight:600}
 .admin-dashboard-nav [aria-current=page]{color:var(--sys-on-secondary-container);background:var(--sys-secondary-container)}
 .admin-dashboard-main,.admin-content-editor,.admin-content-workspace>*{min-width:0}

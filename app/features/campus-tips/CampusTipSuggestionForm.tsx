@@ -350,15 +350,14 @@ export function CampusTipSuggestionForm({
             id={`${contactId}-help`}
             className="mt-1 text-xs leading-5 text-neutral-500"
           >
-            {text.contactHelpPrefix}{" "}
-            <Link
-              href={localizePath("/privacy", locale)}
-              className="text-primary-600 underline underline-offset-2 hover:text-primary-700"
-            >
-              {text.privacyPolicy}
-            </Link>
-            {text.contactHelpSuffix}
+            {text.contactHelp}
           </p>
+          <Link
+            href={localizePath("/privacy", locale)}
+            className="inline-flex min-h-12 w-fit items-center whitespace-nowrap text-sm text-primary-700 underline underline-offset-4"
+          >
+            {text.privacyPolicy}
+          </Link>
         </div>
 
         <button

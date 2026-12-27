@@ -63,6 +63,17 @@ it("keeps its hook order when pagination appears and restores focus after Escape
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 });
 
+it("keeps the current page as the only primary action on short service notice lists", () => {
+  render(<PaginationControls currentPage={1} totalPages={3} onPageChange={vi.fn()} getPageHref={page => `/service/notices?page=${page}`} />);
+  const nav = screen.getByRole("navigation");
+  expect(nav).toHaveClass("m3-pagination");
+  expect(nav.querySelectorAll(".ui-button-primary")).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "1" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("button")).toBeDisabled();
+  expect(nav.querySelectorAll(".ui-button-ghost")).toHaveLength(4);
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+});
+
 it("exposes crawlable page URLs and preserves modified-click navigation", () => {
   const onPageChange = vi.fn();
   render(<PaginationControls currentPage={1} totalPages={4} onPageChange={onPageChange} getPageHref={(page) => `/announcements?page=${page}&lang=en`} />);

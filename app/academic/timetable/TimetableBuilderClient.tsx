@@ -2042,7 +2042,9 @@ function CourseResultCard({
           <p className="mt-1 text-sm text-neutral-600">
             <span lang={course.professor ? "ko" : locale} translate="no">{course.professor || text.professorMissing}</span>
             {course.departmentName && <> · <span lang={translation.lang}>{translation.text("departmentName", course.departmentName)}</span></>}
-            {course.grade ? <> · {formatGrade(course.grade.toString(), text, locale)}</> : null}
+            {course.grade ? (
+              <> <span className="whitespace-nowrap">· {formatGrade(course.grade.toString(), text, locale)}</span></>
+            ) : null}
           </p>
           {visibleSearchMatches.length > 0 && (
             <p className="mt-2 text-xs font-semibold text-primary-700">

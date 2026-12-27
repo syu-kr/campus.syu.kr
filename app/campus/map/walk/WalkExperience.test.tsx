@@ -33,7 +33,15 @@ it.each(["automatic", "retry"])("keeps the walk on %s WebGL recovery and still r
   const text = getDictionary("ko").pages.map.walk;
   const { container } = render(<WalkExperience from="fountain" />);
   expect(screen.getByRole("link", { name: text.back })).toHaveAttribute("href", "/campus/map");
+  expect(screen.getByRole("link", { name: "© OpenStreetMap contributors · ODbL" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
   fireEvent.click(screen.getByText(text.sources));
+  const buildings = screen.getByRole("link", { name: "East Asian Buildings · Qian Shi et al." });
+  const license = screen.getByRole("link", { name: "CC BY 4.0" });
+  expect(buildings).toHaveAttribute("href", "https://zenodo.org/records/8174931");
+  expect(license).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
+  expect(buildings.closest("li")).toContainElement(license);
+  expect(screen.getByRole("link", { name: "© Overture Maps Foundation" })).toHaveAttribute("href", "https://docs.overturemaps.org/attribution/#buildings");
+  expect(screen.getByRole("link", { name: "Mapzen Terrain Tiles · USGS" })).toHaveAttribute("href", "https://registry.opendata.aws/terrain-tiles/");
   for (const name of [text.actualGate, text.practiceVr, text.eastView, text.campusVr]) {
     const link = screen.getByRole("link", { name });
     expect(link).toHaveAttribute("target", "_blank");

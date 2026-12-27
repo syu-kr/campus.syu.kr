@@ -38,8 +38,13 @@ describe("Header weather query", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: /날씨: 20°C/ })).toHaveLength(1));
     expect(fetchMock).toHaveBeenCalledOnce();
     fireEvent.click(screen.getAllByRole("button", { name: /날씨: 20°C/ })[0]);
-    expect(within(await screen.findByRole("dialog", { name: text.weather.label })).getByText("20°C")).toBeInTheDocument();
-    expect(within(screen.getByRole("dialog", { name: text.weather.label })).getByRole("link", { name: text.weather.sourceCredit })).toHaveAttribute("href", "https://www.data.go.kr/data/15084084/openapi.do");
+    const dialog = await screen.findByRole("dialog", { name: text.weather.label });
+    expect(dialog).toHaveAccessibleDescription(`20°C ${text.weather.clear}`);
+    expect(within(dialog).getByText("20°C")).toBeInTheDocument();
+    expect(within(dialog).getByText(text.weather.clear)).toBeInTheDocument();
+    const source = within(dialog).getByRole("link", { name: text.weather.sourceCredit });
+    expect(source).toHaveAttribute("href", "https://www.data.go.kr/data/15084084/openapi.do");
+    expect(source).toHaveClass("min-h-12");
     expect(fetchMock).toHaveBeenCalledOnce();
 
     fetchMock.mockResolvedValueOnce({ ...weather, temperature: 23 });

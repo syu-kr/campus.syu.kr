@@ -423,6 +423,17 @@ describe("timetable recovery and mobile editing", () => {
     }
   });
 
+  it.each(["ko", "en"] as const)("keeps the separator and grade together without locking the department width in %s", locale => {
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
+      { id: "grade", courseName: "Chapel", normalizedName: "Chapel", professor: "Kim", departmentName: "Nursing", grade: 1, credits: 0, timeSlots: [] },
+    ] } };
+    render(<LocaleProvider locale={locale}><TimetableBuilderClient /></LocaleProvider>);
+    fireEvent.click(screen.getAllByRole("button", { name: locale === "ko" ? "강의 추가" : "Add Course" }).at(-1)!);
+    const article = within(screen.getByRole("article"));
+    expect(article.getByText(locale === "ko" ? "· 1학년" : "· Year 1")).toHaveClass("whitespace-nowrap");
+    expect(article.getByText("Nursing").closest(".whitespace-nowrap")).toBeNull();
+  });
+
   it("uses singular English course, credit, item and class labels for a single class", () => {
     responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
       { id: "unit", courseName: "Lab", normalizedName: "Lab", credits: 1, timeSlots: [{ day: "월", startPeriod: 1, endPeriod: 1 }] },

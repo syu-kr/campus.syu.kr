@@ -105,6 +105,31 @@ describe.each(["ko", "en"])("privacy policy (%s)", (locale) => {
     ]);
   });
 
+  it("keeps provider rows and their mobile labels paired, with a single link per contact", async () => {
+    request.locale = locale;
+    const { container } = render(await PrivacyPage());
+    const sharing = container.querySelector("#privacy-article-4") as HTMLElement;
+    const tables = within(sharing).getAllByRole("table");
+    expect(tables).toHaveLength(locale === "en" ? 1 : 2);
+    tables.forEach((table, index) => {
+      const headings = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows).toHaveLength(index === 0 ? 4 : 5);
+      for (const row of rows) {
+        expect(within(row).getByRole("rowheader")).toHaveAttribute("scope", "row");
+        const labels = within(row).getAllByRole("cell").map((cell) =>
+          cell.querySelector('[aria-hidden="true"]')?.textContent
+        );
+        expect(labels).toEqual(headings.slice(1));
+      }
+    });
+    const contact = within(sharing).getByRole("link", {
+      name: locale === "en" ? "Firebase privacy contact" : "Firebase 개인정보 문의",
+    });
+    expect(contact).toHaveAttribute("href", "https://firebase.google.com/support/privacy/dpo");
+    expect(contact).toHaveClass("min-h-12");
+  });
+
   it("preserves the roommate retention, disclosure, transfer, and contact facts", async () => {
     request.locale = locale;
     const { container } = render(await PrivacyPage());

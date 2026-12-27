@@ -377,15 +377,15 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
           ))}
         </div>
 
-        <Card className="mt-6 bg-neutral-50 border border-neutral-300">
+        <div className="mt-5">
           <h3 className="font-semibold text-neutral-900 mb-3">
             {text.noticesTitle}
           </h3>
-          <ul className="text-sm text-neutral-700 space-y-1">
-            <li>• {text.noticeHoliday}</li>
-            <li>• {text.noticeSchedule}</li>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-neutral-700">
+            <li>{text.noticeHoliday}</li>
+            <li>{text.noticeSchedule}</li>
           </ul>
-        </Card>
+        </div>
       </section>
 
       <Card className="mb-6">

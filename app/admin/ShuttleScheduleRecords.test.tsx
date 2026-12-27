@@ -233,6 +233,7 @@ it("keeps archived all-route intervals discoverable under a route filter", () =>
 
 it("moves tab focus with arrows and keeps the selection until activation", () => {
   render(<ShuttleScheduleRecords data={data} busy={false} {...handlers} />);
+  expect(screen.getByRole("tablist", { name: "셔틀 관리 목록" })).toHaveClass("admin-view-switcher");
   const timetable = screen.getByRole("tab", { name: "시간표" });
   const requests = screen.getByRole("tab", { name: "발행 요청" });
   const audit = screen.getByRole("tab", { name: "발행 이력" });
