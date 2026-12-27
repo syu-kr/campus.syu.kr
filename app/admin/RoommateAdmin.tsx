@@ -100,10 +100,9 @@ export function RoommateAdmin({ user, onAccessLost }: { user: User; onAccessLost
         ))}
       </dl>
       <p className="mt-1 text-xs text-neutral-600">UTC 기준. 실패 포함 앱 요청 수이며 실제 수신·Firebase 잔여 한도가 아닙니다.</p>
-      <div role="group" aria-label="룸메이트 관리 항목" className="my-4 flex flex-wrap gap-1">
+      <div role="group" aria-label="룸메이트 관리 항목" className="admin-view-switcher my-4">
         {([["reports", "신고"], ["posts", "모집글"], ["holds", "작성 보류"]] as const).map(([value, label]) => (
-          <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}
-            className="min-h-12 rounded-full px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 aria-pressed:bg-[var(--sys-secondary-container)] aria-pressed:text-[var(--sys-on-secondary-container)]">
+          <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}>
             {label}
           </button>
         ))}

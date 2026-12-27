@@ -18,6 +18,9 @@ it("reviews report evidence and saves a versioned report change without mutating
   render(<RoommateAdmin user={{ uid: "admin-fixture", getIdToken: async () => "token-fixture" } as User} />);
   fireEvent.click(await screen.findByRole("button", { name: /작성자 · 광고/ }));
   expect(screen.getByText("신고 당시 소개")).toBeVisible();
+  const snapshot = screen.getByRole("heading", { name: /접수 당시 글 \(version/ }).parentElement!;
+  expect(snapshot).toHaveClass("border-t");
+  expect(snapshot).not.toHaveClass("border");
   const evidence = screen.getByRole("link", { name: "접수 당시 오픈채팅 링크" });
   expect(evidence).toHaveAttribute("href", "https://open.kakao.com/o/fixture");
   expect(evidence).toHaveClass("min-h-12", "items-center");
@@ -76,7 +79,9 @@ it("keeps counts read-only, preserves partial totals and switches the selected m
   await screen.findByText("12+");
   expect(screen.getAllByRole("definition").map(dd => dd.textContent)).toEqual(["3", "0", "12+"]);
   expect(screen.getByText(/UTC 기준/)).toBeVisible();
-  const group = within(screen.getByRole("group", { name: "룸메이트 관리 항목" }));
+  const switcher = screen.getByRole("group", { name: "룸메이트 관리 항목" });
+  expect(switcher).toHaveClass("admin-view-switcher");
+  const group = within(switcher);
   for (const name of ["신고", "모집글", "작성 보류"]) {
     fireEvent.click(group.getByRole("button", { name }));
     expect(group.getByRole("button", { pressed: true })).toHaveTextContent(name);

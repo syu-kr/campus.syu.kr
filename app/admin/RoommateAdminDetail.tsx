@@ -20,7 +20,7 @@ export function RoommateReportDetail({ item, busy, onSave, onOpenPost }: { item:
       <h3 className="font-bold text-neutral-950">{text.reasons[item.reason as keyof typeof text.reasons] || item.reason}</h3>
       <p className="mt-2 text-sm text-neutral-600">접수 {formatDateTime(item.createdAt)} · 근거 정리 예정 {formatDateTime(item.expiresAt)}</p>
       <p className="mt-3 whitespace-pre-wrap break-words text-sm">{item.description || "추가 설명 없음"}</p>
-      <div className="mt-4 rounded-md border border-neutral-200 bg-neutral-50 p-3 text-sm">
+      <div className="mt-4 border-t border-neutral-200 pt-4 text-sm">
         <h4 className="font-semibold">접수 당시 글 (version {item.evidence.version})</h4>
         <p className="mt-2">{item.evidence.nickname} · {text.dorms[item.evidence.dorm as keyof typeof text.dorms] || item.evidence.dorm} {item.evidence.roomSize}인실</p>
         <p className="mt-2 whitespace-pre-wrap break-words">{item.evidence.description || "소개 없음"}</p>

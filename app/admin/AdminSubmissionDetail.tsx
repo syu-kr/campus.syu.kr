@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/app/components/Icon";
 import type {
   AdminSubmissionItem,
   AdminSubmissionKind,
@@ -192,8 +193,8 @@ export function SubmissionDetail({
 
           <ResponseTemplatePanel item={item} />
 
-          <section className="m3-admin-status-options space-y-3">
-            <h3 className="text-sm font-bold text-neutral-900">처리 상태</h3>
+          <section className="m3-admin-status-options">
+            <h3 className="mb-2 text-sm font-bold text-neutral-900">처리 상태</h3>
             {statuses.map((status) => (
               <button
                 key={status.value}
@@ -201,13 +202,14 @@ export function SubmissionDetail({
                 disabled={isSaving}
                 onClick={() => void onStatusChange(item, status.value)}
                 aria-pressed={item.status === status.value}
-                className={`w-full rounded-lg border px-3 py-2.5 text-left text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`flex min-h-12 w-full items-center justify-between gap-2 border-t border-neutral-200 px-3 py-2.5 text-left text-sm font-semibold first-of-type:border-t-0 disabled:cursor-not-allowed disabled:opacity-60 ${
                   item.status === status.value
-                    ? "border-primary-500 bg-primary-50 text-primary-700"
-                    : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
+                    ? "bg-primary-50 text-primary-700"
+                    : "bg-white text-neutral-700 hover:bg-neutral-50"
                 }`}
               >
                 {status.label}
+                {item.status === status.value && <Icon name="check-circle" size={20} />}
               </button>
             ))}
           </section>
