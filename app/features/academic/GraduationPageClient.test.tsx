@@ -1,6 +1,6 @@
 import { bundledGraduationReference } from "@/lib/graduation";
 import { createGraduationClientReference } from "@/lib/server/graduation-data";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientLocaleProvider } from "@/app/components/LocaleContext";
 import { getDictionary } from "@/lib/i18n";
@@ -152,6 +152,8 @@ describe("graduation selection preserves progress", () => {
       name: /.+:\s*확인 방법이나 이수 계획을 메모하세요/,
     })[0];
 
+    expect(courseSearch).not.toHaveAttribute("placeholder");
+    expect(plan).not.toHaveAttribute("placeholder");
     fireEvent.change(courseSearch, { target: { value: "프로그래밍" } });
     fireEvent.change(plan, { target: { value: "담당 부서에 확인" } });
 
@@ -159,6 +161,34 @@ describe("graduation selection preserves progress", () => {
     expect(plan).toHaveAccessibleName(
       /.+:\s*확인 방법이나 이수 계획을 메모하세요/,
     );
+  });
+
+  it("keeps credits, status counts and evidence together as progress changes", () => {
+    renderSavedProgress();
+    const total = screen.getByRole("spinbutton", { name: /총 취득학점.*참고 요구학점 140/ });
+    expect(total).toHaveValue(120);
+    expect(total.closest("label")).not.toHaveClass("border");
+    const results = within(screen.getByRole("heading", { name: "5. 진단 결과" }).parentElement!);
+    const [credits, checklist] = results.getAllByRole("list");
+    const creditRows = within(credits).getAllByRole("listitem");
+    const checklistRows = within(checklist).getAllByRole("listitem");
+    const counts = results.getAllByRole("definition");
+    expect(counts).toHaveLength(3);
+    expect(counts[0]).toHaveTextContent(String(creditRows.length + checklistRows.length));
+    const satisfied = Number(counts[1].textContent);
+    const remaining = Number(counts[2].textContent);
+    expect(creditRows[0]).toHaveTextContent("20학점 부족");
+    expect(creditRows[0]).toHaveTextContent("요구 140 / 입력 120");
+    expect(creditRows[0]).toHaveTextContent("근거 쪽");
+    expect(checklistRows[0]).toHaveTextContent("입력");
+    expect(checklistRows[0]).toHaveTextContent("근거");
+
+    fireEvent.change(total, { target: { value: "140" } });
+    expect(creditRows[0]).toHaveTextContent("충족");
+    expect(creditRows[0]).toHaveTextContent("요구 140 / 입력 140");
+    expect(counts[1]).toHaveTextContent(String(satisfied + 1));
+    expect(counts[2]).toHaveTextContent(String(remaining - 1));
+    expect(readSavedState().completedCredits.totalCredits).toBe(140);
   });
 
   it.each(["ko", "en"] as const)("labels and selects the fallback share link after clipboard failure in %s", async (locale) => {
