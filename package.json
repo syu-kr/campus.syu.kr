@@ -49,6 +49,7 @@
     "check:python": "python scripts/check_python_syntax.py && python scripts/check_crawler_utils.py && python scripts/check_monthly_crawl_data.py && python scripts/check_public_holidays.py",
     "check:graduation": "node scripts/check_graduation_data.mjs",
     "check:curriculum": "node scripts/check_curriculum_data.mjs",
+    "check:curriculum:sources": "node scripts/check_curriculum_data.mjs --require-sources",
     "check:crawl-data": "ts-node --files --project tsconfig.json scripts/publish-crawl-data.ts --dry-run",
     "test:unit": "vitest run",
     "check:campus": "vitest run app/campus/map app/features/public-content-translation.integration.test.tsx --update=none",
