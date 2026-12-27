@@ -13,6 +13,7 @@ import { useEffect, useState, useMemo, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { replaceBusQuery, useBusQuery } from "./useBusQuery";
 import BusDetailModal from "./BusDetailModal";
+import { TransitArrivalValues } from "./TransitArrivalValues";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import type { Dictionary } from "@/lib/i18n";
 
@@ -168,7 +169,7 @@ export default function PublicTransitSection() {
       )}
 
       {!isLoading && !error && (
-        <div className="mb-4 -mx-4 px-4 overflow-x-auto">
+        <div className="transit-stop-row mb-4 -mx-4 px-4 overflow-x-auto">
           <div className="flex gap-2 min-w-max pb-2">
             {TRANSIT_STOPS.map((stop) => (
               <button
@@ -257,12 +258,12 @@ export default function PublicTransitSection() {
                 onClick={() => openBusDetail(arrival)}
                 onKeyDown={(event) => handleBusCardKeyDown(event, arrival)}
                 className={clsx(
-                  "p-3 sm:p-4 hover:shadow-card-hover transition-shadow border-l-4 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2",
+                  "p-3 sm:p-4 hover:shadow-card-hover transition-shadow cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2",
                   isNoInfo
-                    ? "border-l-gray-300 hover:bg-gray-50"
+                    ? "transit-no-info hover:bg-gray-50"
                     : arrival.locationNo1 === 1
-                      ? "border-l-red-500 hover:bg-red-50"
-                      : "border-l-blue-500 hover:bg-blue-50",
+                      ? "hover:bg-red-50"
+                      : "hover:bg-blue-50",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -312,32 +313,15 @@ export default function PublicTransitSection() {
                       </p>
                     ) : (
                       <>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-xs sm:text-sm text-blue-600 font-semibold">
-                            {arrival.locationNo1 && arrival.locationNo1 > 0
-                              ? `${arrival.locationNo1}${
-                                  locale === "ko" ? "" : " "
-                                }${text.stopsBefore} | `
-                              : ""}
-                            {Math.ceil(arrival.predictTime1 || 0)}
-                            {locale === "ko" ? "" : " "}
-                            {text.minutesAfter}
-                          </p>
-                        </div>
+                        <p className="flex flex-wrap items-baseline gap-x-2 text-xs sm:text-sm text-blue-600 font-semibold">
+                          <TransitArrivalValues stops={arrival.locationNo1} minutes={arrival.predictTime1 ?? 0} />
+                        </p>
 
-                        {arrival.predictTime2 &&
+                        {arrival.predictTime2 !== undefined &&
                           arrival.predictTime2 > 0 &&
                           arrival.predictTime2 < Infinity && (
-                            <p className="text-xs text-neutral-500 mt-1">
-                              {text.next}{" "}
-                              {arrival.locationNo2 && arrival.locationNo2 > 0
-                                ? `${arrival.locationNo2}${
-                                    locale === "ko" ? "" : " "
-                                  }${text.stopsBefore} | `
-                                : ""}
-                              {Math.ceil(arrival.predictTime2)}
-                              {locale === "ko" ? "" : " "}
-                              {text.minutesAfter}
+                            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-neutral-500">
+                              <TransitArrivalValues next stops={arrival.locationNo2} minutes={arrival.predictTime2} />
                             </p>
                           )}
                       </>

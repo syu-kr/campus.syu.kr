@@ -68,6 +68,31 @@ async function openBusDetail(locale: "ko" | "en" = "ko") {
 describe("public transit details", () => {
   const validStop = transitPayload(5).data[0];
   it.each([
+    ["ko", "1정거장 전", "13분 후", "다음: 12정거장 전", "25분 후"],
+    ["en", "1 stop away", "13 min later", "Next: 12 stops away", "25 min later"],
+  ] as const)("keeps stop counts and arrival times intact on the route card and in details (%s)", async (locale, stop, time, nextStop, nextTime) => {
+    const payload = transitPayload(13);
+    Object.assign(payload.data[0].arrivals[0], { locationNo1: 1, locationNo2: 12, predictTime2: 25 });
+    vi.mocked(fetchJson).mockResolvedValue(payload);
+    const card = await openBusDetail(locale);
+    for (const value of [stop, time, nextStop, nextTime]) {
+      expect(within(card).getByText(value)).toHaveClass("whitespace-nowrap");
+    }
+    expect(card).not.toHaveTextContent("|");
+    expect(card).not.toHaveClass("border-l-4");
+    expect(within(screen.getByRole("dialog")).getByText(stop)).toBeVisible();
+  });
+
+  it("keeps the unavailable route distinct without showing an arrival estimate", async () => {
+    vi.mocked(fetchJson).mockResolvedValue(transitPayload(0));
+    const card = await openBusDetail("en");
+    expect(card).toHaveClass("transit-no-info");
+    expect(card).not.toHaveClass("border-l-4");
+    expect(card).toHaveTextContent(getDictionary("en").pages.busInfo.noArrivalInfo);
+    expect(card).not.toHaveTextContent("min later");
+  });
+
+  it.each([
     ["ko", ["4정거장 전", "6분", "12정거장 전", "17분"]],
     ["en", ["4 stops away", "6 min", "12 stops away", "17 min"]],
   ] as const)("keeps both arrival units together and restores focus after the secondary close action (%s)", async (locale, estimates) => {

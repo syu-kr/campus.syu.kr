@@ -121,6 +121,7 @@ describe("academic schedule content and sources", () => {
     const source = screen.getByRole("link", { name: dictionary.pages.academicSchedule.title });
     const holidaySource = screen.getByRole("link", { name: dictionary.publicHolidays.source });
 
+    expect(screen.getByText(locale === "en" ? "(2 items)" : "(2개)")).toBeVisible();
     expect(screen.getByRole("button", { name: locale === "ko" ? /한글날/ : /Hangeul Day/ })).toBeInTheDocument();
     expect(source).toHaveAttribute("href", "https://www.syu.ac.kr/academic/major-schedule/");
     expect(holidaySource).toHaveAttribute("href", PUBLIC_HOLIDAY_SOURCE_URL);
@@ -131,6 +132,10 @@ describe("academic schedule content and sources", () => {
     expect(screen.queryByText(dictionary.answerSummary.basisLabel, { exact: false })).not.toBeInTheDocument();
     expect(screen.queryByText(dictionary.answerSummary.unknownCheckedAt, { exact: false })).not.toBeInTheDocument();
     expect(container.querySelector("time, [data-answer-text], #academic-schedule-answer-schema")).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: dictionary.pages.academicSchedule.searchPlaceholder }), {
+      target: { value: "중간고사" },
+    });
+    expect(screen.getByText(locale === "en" ? "(1 item)" : "(1개)")).toBeVisible();
   });
 
   it("updates calendar and list data while search leaves the selected day's schedules intact", () => {

@@ -134,7 +134,6 @@ export const enDictionary = {
       loadFailedMessage:
         "Please try again shortly or check your network connection.",
       retry: "Search again",
-      cancel: "Cancel search",
       viewAll: "View all",
       otherCategories: "View all other categories",
     },
@@ -544,7 +543,7 @@ export const enDictionary = {
         resetSearch: "Reset search",
         noSearchResults: "No search results.",
         itemCountPrefix: "",
-        itemCountSuffix: " items",
+        itemCountSuffix: countForms(" item", " items"),
         answer: {
           eyebrow: "Key information",
           title: "Today's academic schedule",
@@ -1191,6 +1190,7 @@ export const enDictionary = {
         ended: "Ended",
         lowFloor: "Low-floor",
         noArrivalInfo: "No arrival information",
+        stopBefore: "stop away",
         stopsBefore: "stops away",
         minutesUnit: "min",
         minutesAfter: "min later",
