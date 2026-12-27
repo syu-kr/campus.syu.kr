@@ -69,7 +69,7 @@ it.each(walkCases)("links to the campus walk in the current language ($locale, g
   }
 }, walkGroupTimeout);
 
-it.each(["ko", "en"] as const)("uses the searched facility entrance until a new selection (%s)", async locale => {
+async function renderFacilitySearch(locale: "ko" | "en") {
   const sdk = mockKakaoMaps();
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   const { container } = render(<LocaleProvider locale={locale}><MapPage /></LocaleProvider>);
@@ -78,21 +78,33 @@ it.each(["ko", "en"] as const)("uses the searched facility entrance until a new 
   const link = screen.getByRole("link", { name: text.walk.entry });
   const input = screen.getByRole("textbox");
   const path = (locale === "en" ? "/en" : "") + "/campus/map/walk?from=";
-  for (const [ko, en, start, index = 0] of [
-    ["부속유치원", "Kindergarten", "kindergarten"],
-    ["운화옥산 세미나실", "Unhwa Oksan", "scienceTwoAnnex"],
-    ["스튜디오", "Studio", "scienceTwoAnnex"],
-    ["이명준홀", "Lee Myeong-jun Hall", "theologyBasement"],
-    ["주차장", "Parking Garage", "scienceThreeParking"],
-    ["다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking"],
-    ["다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking", 1],
-    ["SU 라운지", "su lounge", "studentLounge"],
-    ["CU", "cu", "studentStore"],
-  ] as const) {
+  function selectFacility(ko: string, en: string, start: string, index = 0) {
     fireEvent.change(input, { target: { value: locale === "en" ? en : ko } });
     fireEvent.click(container.querySelectorAll("button h4")[index]);
     expect(link).toHaveAttribute("href", path + start);
   }
+  return { selectFacility, sdk, link, text, input, path };
+}
+
+it.each(["ko", "en"] as const)("links searched facilities to their specific entrances (%s)", async locale => {
+  const { selectFacility } = await renderFacilitySearch(locale);
+  selectFacility("부속유치원", "Kindergarten", "kindergarten");
+  selectFacility("운화옥산 세미나실", "Unhwa Oksan", "scienceTwoAnnex");
+  selectFacility("스튜디오", "Studio", "scienceTwoAnnex");
+  selectFacility("이명준홀", "Lee Myeong-jun Hall", "theologyBasement");
+});
+
+it.each(["ko", "en"] as const)("links both Daniel Hall parking results to the same entrance (%s)", async locale => {
+  const { selectFacility } = await renderFacilitySearch(locale);
+  selectFacility("주차장", "Parking Garage", "scienceThreeParking");
+  selectFacility("다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking");
+  selectFacility("다니엘관 주차장", "Daniel Hall Parking Garage", "danielParking", 1);
+});
+
+it.each(["ko", "en"] as const)("replaces the searched facility entrance on marker and gate selection (%s)", async locale => {
+  const { selectFacility, sdk, link, text, input, path } = await renderFacilitySearch(locale);
+  selectFacility("SU 라운지", "su lounge", "studentLounge");
+  selectFacility("CU", "cu", "studentStore");
   const marker = sdk.markers[buildings.findIndex(b => b.id === "student-association")];
   const click = sdk.event.addListener.mock.calls.find(([target, event]) => target === marker && event === "click")!;
   act(() => (click[2] as () => void)());
