@@ -169,8 +169,8 @@ export default function PublicTransitSection() {
       )}
 
       {!isLoading && !error && (
-        <div className="transit-stop-row mb-4 -mx-4 px-4 overflow-x-auto">
-          <div className="flex gap-2 min-w-max pb-2">
+        <div className="transit-stop-row mb-6">
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
             {TRANSIT_STOPS.map((stop) => (
               <button
                 key={stop.id}
@@ -178,7 +178,7 @@ export default function PublicTransitSection() {
                 aria-pressed={selectedStopId === stop.id}
                 onClick={() => replaceBusQuery("stop", stop.id)}
                 className={clsx(
-                  "min-h-11 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all",
+                  "min-h-12 rounded-full px-3 py-2 text-sm font-medium text-balance transition-colors md:px-4",
                   selectedStopId === stop.id
                     ? "bg-primary-600 text-white shadow-sm"
                     : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200",

@@ -67,10 +67,13 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
       key={place}
       href={localizePath("/campus/map/walk", locale) + (place === "gate" ? "" : "?from=" + place)}
       prefetch={false}
-      className="block p-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus:bg-neutral-50"
+      className="flex items-start gap-3 p-3 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus:bg-neutral-50"
     >
-      {text.walk[place]}{" "}
-      <span className="mt-0.5 block text-xs font-normal text-neutral-600">{text.walk.entry}</span>
+      <Icon name="map-pin" size={12} className="mt-1 shrink-0 text-primary-600" />
+      <span className="min-w-0">
+        {text.walk[place]}{" "}
+        <span className="mt-0.5 block text-xs font-normal text-neutral-600">{text.walk.entry}</span>
+      </span>
     </Link>
   );
 
@@ -157,27 +160,11 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                   className="w-full p-3 text-left transition-colors hover:bg-neutral-50 focus:bg-neutral-50"
                 >
                   <div className="flex items-start gap-3">
-                    {result.facility && (
-                      <div className="mt-1 flex flex-shrink-0 items-center gap-1">
-                        <div
-                          className="h-3 w-3 rounded-full"
-                          style={{
-                            backgroundColor:
-                              categoryColors[result.facility.category!] ||
-                              "#95A5A6",
-                          }}
-                        />
-                        <span className="text-xs text-neutral-500">
-                          {getFacilityCategoryLabel(
-                            result.facility.category,
-                            text,
-                          )}
-                        </span>
-                      </div>
-                    )}
-                    {!result.facility && (
-                      <div className="w-3 h-3 rounded-full flex-shrink-0 mt-1 bg-blue-600" />
-                    )}
+                    <span
+                      aria-hidden="true"
+                      className="mt-1 size-3 shrink-0 rounded-full bg-blue-600"
+                      style={result.facility ? { backgroundColor: categoryColors[result.facility.category ?? ""] ?? "#95A5A6" } : undefined}
+                    />
                     <div className="flex-1 min-w-0">
                       {result.facility ? (
                         <>
@@ -185,6 +172,9 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                             {fixedFacilityName ?? translation.text(`${prefix}.name`, result.facility.name ?? "")}
                           </h4>
                           <p className="text-xs text-neutral-600 mt-0.5">
+                            {result.facility.category && (
+                              <><span>{getFacilityCategoryLabel(result.facility.category, text)}</span> · </>
+                            )}
                             <span lang={fixedName ? "en" : translation.lang}>{fixedName ?? translation.text("name", result.building.name)}</span>{" "}
                             {formatMapFloor(result.floor!.floor, locale, text)}
                           </p>

@@ -127,14 +127,14 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
         )}
       </Card>
 
-      <div className="space-y-2">
+      {building.floors.length > 0 && <Card className="map-floor-list overflow-hidden divide-y divide-[var(--sys-outline-variant)]">
         {building.floors.map((floor, floorIndex) => {
           const isExpanded = expandedFloors.has(floor.floor);
           const panelId = `${id}-floor-${floorIndex}`;
           const floorLabelId = `${panelId}-label`;
 
           return (
-            <Card key={floor.floor} className="p-0 overflow-hidden">
+            <div key={floor.floor}>
               <button
                 type="button"
                 onClick={() => toggleFloor(floor.floor)}
@@ -240,10 +240,10 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                   )}
                 </div>
               )}
-            </Card>
+            </div>
           );
         })}
-      </div>
+      </Card>}
     </div>
   );
 }

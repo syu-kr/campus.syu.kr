@@ -148,39 +148,33 @@ function PhoneSearchResultCard({
   phone: PhoneNumber;
   query: string;
 }) {
-  const dictionary = useDictionary();
   const translation = useContentTranslation({ kind: "phone", id: phone.department }, { department: phone.department, ...(phone.description ? { description: phone.description } : {}) });
 
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <h3 lang={translation.lang} className="font-medium text-neutral-900">
-            {highlightText(translation.text("department", phone.department), query)}
-          </h3>
-          <p className="text-sm text-primary-600 font-semibold mt-1 break-words">
-            {getPhoneDisplayText(phone).split(", ").map((number, index) => (
-              <Fragment key={`${number}-${index}`}>
-                {index > 0 && ", "}
-                <span className="inline-block max-w-full">{highlightText(number, query)}</span>
-              </Fragment>
-            ))}
+    <div className="flex items-center justify-between gap-3 p-4">
+      <div className="min-w-0 flex-1">
+        <h3 lang={translation.lang} className="font-semibold text-neutral-900">
+          {highlightText(translation.text("department", phone.department), query)}
+        </h3>
+        <p className="text-sm text-neutral-600 mt-1 break-words">
+          {getPhoneDisplayText(phone).split(", ").map((number, index) => (
+            <Fragment key={`${number}-${index}`}>
+              {index > 0 && ", "}
+              <span className="inline-block max-w-full">{highlightText(number, query)}</span>
+            </Fragment>
+          ))}
+        </p>
+        {phone.description && (
+          <p lang={translation.lang} className="mt-1 text-sm text-neutral-500 line-clamp-2">
+            {highlightText(translation.text("description", phone.description), query)}
           </p>
-          {phone.description && (
-            <p lang={translation.lang} className="mt-1 text-xs text-neutral-600 line-clamp-2">
-              {highlightText(translation.text("description", phone.description), query)}
-            </p>
-          )}
-        </div>
-        <PhoneCallButton
-          department={translation.text("department", phone.department)}
-          phone={phone.phone}
-          phoneNumbers={phone.phoneNumbers}
-          className="shrink-0 px-3"
-        >
-          {dictionary.labels.phone}
-        </PhoneCallButton>
+        )}
       </div>
-    </Card>
+      <PhoneCallButton
+        department={translation.text("department", phone.department)}
+        phone={phone.phone}
+        phoneNumbers={phone.phoneNumbers}
+      />
+    </div>
   );
 }

@@ -176,6 +176,21 @@ describe("public transit details", () => {
     expect(refresh).toHaveFocus();
   });
 
+  it.each(["ko", "en"] as const)("keeps all four directions together for a back gate deep link (%s)", async locale => {
+    window.history.replaceState(null, "", "?tab=public-transit&stop=humun-down");
+    vi.mocked(fetchJson).mockResolvedValue(transitPayload(10));
+    render(<QueryClientProvider client={client}>
+      <LocaleProvider locale={locale}><PublicTransitSection /></LocaleProvider>
+    </QueryClientProvider>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+
+    const labels = getDictionary(locale).pages.busInfo.stopLabels;
+    const selected = screen.getByRole("button", { name: labels.humunDown, pressed: true });
+    expect(selected.parentElement).toHaveClass("grid-cols-2");
+    expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(3);
+    expect(selected).not.toHaveFocus();
+  });
+
   it("announces the selected stop and updates its state independently of bus details", async () => {
     vi.mocked(fetchJson).mockResolvedValue(transitPayload(10));
     const { rerender } = render(<QueryClientProvider client={client}><PublicTransitSection /></QueryClientProvider>);
