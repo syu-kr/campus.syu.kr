@@ -26,6 +26,8 @@ gh() { [[ "$*" == "api repos/syu-kr/campus.syu.kr/git/ref/heads/main --jq .objec
   const result = spawnSync(bash, ["--noprofile", "--norc", "-e", "-c", mocked + guard], {
     cwd, encoding: "utf8", env: { ...process.env, SOURCE_SHA: sha, GITHUB_REPOSITORY: "syu-kr/campus.syu.kr", GITHUB_OUTPUT: output, MOCK_CHECKOUT: sha, MOCK_LATEST: sha, MOCK_API_FAILURE: "false", ...overrides },
   });
+  if (result.error) throw result.error;
+  expect(result.signal).toBeNull();
   let outputs = "";
   try { outputs = readFileSync(output, "utf8"); } catch { /* A rejected source must not enable publishing. */ }
   return { ...result, outputs };
@@ -64,7 +66,8 @@ describe("reviewed reference data publication", () => {
   });
   it.each(invalidSources)("fails closed for invalid source, wrong checkout or GitHub read failure: %j", overrides => {
     const result = runGuard(overrides);
-    expect(result.status).not.toBe(0); expect(result.outputs).not.toContain("publish=true");
+    expect(result.status, result.stderr).toBe(overrides.MOCK_API_FAILURE ? 21 : 1);
+    expect(result.outputs).not.toContain("publish=true");
   });
   it("keeps collection as a reviewed PR and detects content without a last-commit-only diff", () => {
     expect(monthly).toContain('gh api --method POST "repos/$GITHUB_REPOSITORY/pulls"');

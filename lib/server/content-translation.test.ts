@@ -362,6 +362,7 @@ describe("public content translation", () => {
     expect([...memory.documents.entries()].find(([key])=>key.startsWith("public_content_translation_usage/"))?.[1].characters).toBe(7);
   });
   it("keeps a shared daily limit across simultaneous different public requests", async () => {
+    freezeTranslationBudgetDay();
     memory.fields={title:"공지 제목",content:"다른 제목"};vi.stubEnv("CONTENT_TRANSLATION_DAILY_CHARACTERS","5");
     const results=await Promise.allSettled([translatePublicContent(request()),translatePublicContent({...request(),fields:["content"]})]);
     expect(results.filter(result=>result.status==="fulfilled")).toHaveLength(1);

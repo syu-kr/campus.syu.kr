@@ -48,7 +48,8 @@ describe("automatic page translation", () => {
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ requests: [{ source: { kind: "announcement", id: expect.any(String), category: "academic" }, fields: ["title"], target: "en" }] });
   });
   it("keeps the original on failure and exposes recovery once per page", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ code: "TRANSLATION_UNAVAILABLE" }, { status: 503 })));
+    const fetcher = vi.fn(async () => Response.json({ code: "TRANSLATION_UNAVAILABLE" }, { status: 503 }));
+    vi.stubGlobal("fetch", fetcher);
     render(view());
     expect(await screen.findByRole("button", { name: "Retry translation" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "공개 공지" })).toBeVisible();
@@ -58,6 +59,8 @@ describe("automatic page translation", () => {
     fireEvent.click(retry);
     expect(screen.getByRole("status")).toHaveFocus();
     expect(await screen.findByRole("button", { name: "Retry translation" })).toBeVisible();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("status")).toHaveTextContent("currently unavailable");
     expect(screen.getByRole("status")).toHaveFocus();
   });
   it("shows only the Korean availability notice when translation requests are rate limited", async () => {
