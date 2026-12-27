@@ -1,12 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { getRoommateText } from "@/lib/i18n/roommates";
 import { DAY_MS, koreaDate } from "@/lib/roommates";
 import type { RoommatePost } from "@/types/roommates";
 import RoommateForm from "./RoommateForm";
-
-afterEach(() => vi.unstubAllGlobals());
+import { RoommateApiError } from "./client";
 
 function listing(): RoommatePost {
   const now = Date.now();
@@ -20,9 +19,51 @@ function listing(): RoommatePost {
   };
 }
 
+describe("roommate listing errors", () => {
+  it.each(["ko", "en"] as const)("shows the nickname error below the focused input in %s", async (locale) => {
+    const text = getRoommateText(locale);
+    const submit = vi.fn();
+    render(<LocaleProvider locale={locale}><RoommateForm post={listing()} onSubmit={submit} /></LocaleProvider>);
+    const input = screen.getByLabelText(text.nickname);
+    fireEvent.change(input, { target: { value: "A " } });
+    fireEvent.click(screen.getByRole("checkbox", { name: text.disclosureAgree }));
+    await act(async () => fireEvent.submit(input.closest("form")!));
+    expect(submit).not.toHaveBeenCalled();
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleName(text.nickname);
+    expect(input).toHaveAccessibleDescription(text.validation.nickname);
+    expect(input.closest("label")?.nextElementSibling).toBe(screen.getByRole("alert"));
+  });
+
+  it("associates server validation with the relevant control and keeps unknown errors by submit", async () => {
+    const text = getRoommateText("ko");
+    const submit = vi.fn()
+      .mockRejectedValueOnce(new RoommateApiError(400, "INVALID_INPUT", "openChatUrl"))
+      .mockRejectedValueOnce(new RoommateApiError(400, "INVALID_INPUT", "habits.sleepHabits"))
+      .mockRejectedValueOnce(new RoommateApiError(400, "INVALID_INPUT", "body"));
+    render(<RoommateForm post={listing()} onSubmit={submit} />);
+    const button = screen.getByRole("button", { name: text.save });
+    const form = button.closest("form")!;
+    fireEvent.click(screen.getByRole("checkbox", { name: text.disclosureAgree }));
+    await act(async () => fireEvent.submit(form));
+    const link = screen.getByLabelText(text.openChat);
+    expect(link).toHaveFocus();
+    expect(link).toHaveAccessibleDescription(`${text.contactHelp} ${text.validation.openChatUrl}`);
+    await act(async () => fireEvent.submit(form));
+    const habits = screen.getByRole("group", { name: text.habitLabels.sleepHabits });
+    expect(within(habits).getAllByRole("checkbox")[0]).toHaveFocus();
+    expect(within(habits).getByRole("alert")).toHaveTextContent(text.validation.habits);
+    expect(link).toHaveAccessibleDescription(text.contactHelp);
+    await act(async () => fireEvent.submit(form));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(text.invalid);
+    expect(alert.nextElementSibling).toContainElement(button);
+    expect(form.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+});
+
 describe("roommate listing disclosure consent", () => {
   it("shows the disclosure notice and blocks new submissions until the writer explicitly agrees", async () => {
-    vi.stubGlobal("CSS", { escape: (value: string) => value });
     const text = getRoommateText("ko"); const submit = vi.fn().mockResolvedValue(undefined);
     render(<RoommateForm onSubmit={submit} />);
     for (const copy of [text.disclosureRecipients, text.disclosurePurpose, text.disclosureItems, text.disclosurePeriod, text.disclosureRefusal, text.disclosureWithdrawal]) {
@@ -49,7 +90,6 @@ describe("roommate listing disclosure consent", () => {
   });
 
   it("requires a fresh unchecked consent when editing and localizes the privacy policy link", async () => {
-    vi.stubGlobal("CSS", { escape: (value: string) => value });
     const text = getRoommateText("en"); const submit = vi.fn().mockResolvedValue(undefined); const post = listing();
     render(<LocaleProvider locale="en"><RoommateForm post={post} onSubmit={submit} /></LocaleProvider>);
     expect(screen.getByRole("link", { name: text.privacyPolicy })).toHaveAttribute("href", "/en/privacy");

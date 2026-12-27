@@ -18,5 +18,5 @@ export default async function ProtectedRoommatePage({ children, path }: { childr
   }
   // The cookie is only a routing hint. No private children mount until auth/session
   // validates the current session; each data API also verifies it independently.
-  return <Container className="py-6 sm:py-8"><RoommateSession>{children}</RoommateSession></Container>;
+  return <Container className="pt-6 sm:pt-8"><RoommateSession>{children}</RoommateSession></Container>;
 }

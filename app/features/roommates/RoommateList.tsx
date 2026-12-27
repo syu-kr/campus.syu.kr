@@ -91,9 +91,9 @@ function RoommateListContent() {
     {(query.isPending || query.isFetching) && !hasLoadedPages && !error && <div role="status" aria-label={text.loading} className="space-y-3">{[1, 2, 3].map((item) => <div key={item} className="h-28 animate-pulse rounded-xl bg-neutral-100" />)}</div>}
     {listNotice && <div role="alert" className="mb-4 rounded-xl border border-neutral-200 bg-white p-4"><p>{roommateErrorMessage(listNotice, text, locale)}</p>{!urlState.error && <Button variant="secondary" disabled={actionsDisabled} onClick={() => void query.refetch({ cancelRefetch: false })} className="mt-2">{text.retry}</Button>}</div>}
     {hasLoadedPages && !error && posts.length === 0 && <p role="status" className="rounded-xl border border-neutral-200 bg-white p-6 text-neutral-600">{query.hasNextPage ? text.moreCandidates : text.empty}</p>}
-    <div className="space-y-3">{posts.map((post) => <article key={post.id} className="rounded-xl border border-neutral-200 bg-white p-5">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">{posts.map((post) => <article key={post.id} className="rounded-xl border border-neutral-200 bg-white p-5">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm"><span className="rounded-md bg-primary-50 px-2 py-1 font-medium text-primary-700">{text.statuses.recruiting}</span><span className="text-neutral-500">{post.nickname}</span></div>
-      <h2 className="text-lg font-semibold"><Link prefetch={false} href={localizePath(`/campus/roommates/${post.id}`, locale)} className="text-neutral-900 hover:text-primary-700 hover:underline">{postTitle(post, text)}</Link></h2>
+      <h2 className="break-keep text-lg font-semibold"><Link prefetch={false} href={localizePath(`/campus/roommates/${post.id}`, locale)} className="text-neutral-900 hover:text-primary-700 hover:underline">{postTitle(post, text)}</Link></h2>
       <p className="mt-2 text-sm text-neutral-600">{post.stayStart} – {post.stayEnd}</p><p className="mt-1 text-sm text-neutral-500">{text.deadline}: {post.recruitUntil}</p>
       <HabitSummary habits={post.habits} />
     </article>)}</div>

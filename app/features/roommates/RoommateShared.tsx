@@ -24,23 +24,34 @@ export function RoommateHeading({ children, navigationEnabled = true }: { childr
     { href: "/campus/roommates/new", label: text.create },
   ];
   return <header className="mb-6">
-    <h1 className="mt-2 text-2xl font-bold text-neutral-900 sm:text-3xl">{title}</h1>
+    <div className="flex items-center justify-between gap-2">
+      <h1 className="min-w-0 break-keep text-2xl font-bold text-neutral-900 sm:text-3xl">{title}</h1>
+      {children}
+    </div>
     {pathname === "/campus/roommates" && <p className="mt-2 text-neutral-600">{text.description}</p>}
-    <div className="mt-4 flex items-start justify-between gap-3">
-    <nav aria-label={text.title} className="flex flex-wrap gap-2">
+    <nav aria-label={text.title} className="mt-4 flex w-fit max-w-full flex-wrap gap-2">
       {links.map(({ href, label }) => {
         const className = buttonStyles(pathname === href ? "primary" : "ghost");
         return navigationEnabled ? <Link key={href} prefetch={false} href={localizePath(href, locale)} aria-current={pathname === href ? "page" : undefined} className={className}>{label}</Link>
           : <span key={href} aria-disabled="true" className={className}>{label}</span>;
       })}
     </nav>
-    <div className="shrink-0">{children}</div>
-    </div>
   </header>;
 }
 
 export function postTitle(post: Pick<RoommatePostSummary, "dorm" | "roomSize" | "roommatesNeeded">, text: RoommateText): string {
   return text.titleTemplate.replace("{dorm}", text.dorms[post.dorm]).replace("{size}", String(post.roomSize)).replace("{people}", String(post.roommatesNeeded));
+}
+
+export function RoommatePostHeading({ post, text }: { post: RoommatePostSummary; text: RoommateText }) {
+  return <>
+    <h2 className="mt-2 break-keep text-xl font-bold">{postTitle(post, text)}</h2>
+    <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-neutral-600">
+      <span>{post.nickname}</span>
+      <span><time className="whitespace-nowrap">{post.stayStart}</time> – <time className="whitespace-nowrap">{post.stayEnd}</time></span>
+    </p>
+    <p className="mt-2 text-sm text-neutral-500">{text.deadline}: <time className="whitespace-nowrap">{post.recruitUntil}</time></p>
+  </>;
 }
 
 export function HabitValues({ habits }: { habits: RoommateHabits }) {
@@ -62,18 +73,31 @@ export function HabitSummary({ habits }: { habits: RoommateHabits }) {
   return <ul aria-label={text.habits} className="mt-3 flex flex-wrap gap-2">{entries.map((entry) => <li key={entry.key} className="rounded-md bg-neutral-100 px-2 py-1 text-xs text-neutral-700">{entry.label}</li>)}</ul>;
 }
 
-export function HabitFields({ value, onChange, emptyLabel }: { value: RoommateHabits; onChange: (value: RoommateHabits) => void; emptyLabel?: string }) {
+export function HabitFields({ value, onChange, emptyLabel, error }: {
+  value: RoommateHabits;
+  onChange: (value: RoommateHabits) => void;
+  emptyLabel?: string;
+  error?: { field: string; alert: ReactNode };
+}) {
   const text = getRoommateText(useLocale());
   return <div className="grid gap-4 sm:grid-cols-2">{Object.entries(ROOMMATE_HABIT_OPTIONS).map(([key, options]) => {
     const field = key as keyof RoommateHabits;
+    const name = `habits.${field}`;
+    const invalid = error?.field === name;
+    const controlProps = { name, "aria-invalid": invalid, "aria-describedby": invalid ? "roommate-form-error" : undefined };
     if (field === "sleepHabits" || field === "temperature") {
       const selected = value[field] ?? [];
-      return <fieldset key={field} className="rounded-lg border border-neutral-200 p-3"><legend className="px-1 text-sm font-medium">{text.habitLabels[field]}</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{options.map((option) => <label key={option} className="inline-flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={(selected as readonly string[]).includes(option)} onChange={(event) => {
+      return <fieldset key={field} className="rounded-lg border border-neutral-200 p-3"><legend className="px-1 text-sm font-medium">{text.habitLabels[field]}</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{options.map((option) => <label key={option} className="inline-flex min-h-10 items-center gap-2 text-sm"><input {...controlProps} type="checkbox" checked={(selected as readonly string[]).includes(option)} onChange={(event) => {
         let next = (selected as readonly string[]).filter((item) => item !== option);
         if (event.target.checked) { next = field === "sleepHabits" && (option === "none" || option === "unknown") ? [option] : [...next.filter((item) => field !== "sleepHabits" || (item !== "none" && item !== "unknown")), option]; }
         onChange({ ...value, [field]: next });
-      }} className="h-4 w-4 accent-primary-600" />{text.options[option]}</label>)}</div></fieldset>;
+      }} className="h-4 w-4 accent-primary-600" />{text.options[option]}</label>)}</div>
+        {invalid && error.alert}
+      </fieldset>;
     }
-    return <label key={field} className="text-sm font-medium">{text.habitLabels[field]}<select name={`habits.${field}`} value={value[field] ?? ""} className={inputClass} onChange={(event) => { const next = { ...value }; if (event.target.value) (next as Record<string, unknown>)[field] = event.target.value; else delete next[field]; onChange(next); }}><option value="">{emptyLabel ?? text.unspecified}</option>{options.map((option) => <option key={option} value={option}>{text.options[option]}</option>)}</select></label>;
+    return <div key={field} className="min-w-0">
+      <label className="block text-sm font-medium">{text.habitLabels[field]}<select {...controlProps} value={value[field] ?? ""} className={inputClass} onChange={(event) => { const next = { ...value }; if (event.target.value) (next as Record<string, unknown>)[field] = event.target.value; else delete next[field]; onChange(next); }}><option value="">{emptyLabel ?? text.unspecified}</option>{options.map((option) => <option key={option} value={option}>{text.options[option]}</option>)}</select></label>
+      {invalid && error.alert}
+    </div>;
   })}</div>;
 }
