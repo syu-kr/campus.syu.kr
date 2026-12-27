@@ -284,9 +284,8 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
           <h2 className="mb-4 text-xl font-bold text-neutral-900">1. Purposes of Processing</h2>
           <div className="space-y-3 text-neutral-700">
             <p className="text-sm">
-              Sanghyeok Seo, the individual operator using the service name
-              SYU KR, processes personal information for SYU CAMPUS only as
-              needed to operate and improve the service.
+              Sanghyeok Seo, the individual who operates SYU CAMPUS, processes
+              personal information only as needed to operate and improve the service.
             </p>
             <ul className="list-disc list-inside space-y-1 text-sm text-neutral-600 ml-1">
               <li>Providing and operating service features</li>
@@ -577,8 +576,8 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
           <div className="space-y-3 text-neutral-700">
             <div className="p-3 bg-gray-50 rounded border border-gray-200">
               <p className="font-semibold text-sm mb-2">Privacy Contact</p>
+              <p className="text-sm text-neutral-600">Service name: SYU CAMPUS</p>
               <p className="text-sm text-neutral-600">Operator and privacy officer: Sanghyeok Seo (individual)</p>
-              <p className="text-sm text-neutral-600">Service operating name: SYU KR</p>
               <p className="text-sm text-neutral-600">
                 Email: singhic@outlook.kr
               </p>
@@ -659,10 +658,9 @@ export default async function PrivacyPage() {
           </h2>
           <div className="space-y-3 text-neutral-700">
             <p className="text-sm">
-              서상혁(개인, 서비스 운영 명칭 &quot;SYU KR&quot;)은 SYU CAMPUS
-              (이하 &quot;서비스&quot;)의 운영자로서 「개인정보 보호법」 제30조에
-              따라 이 방침을 공개하며 다음의 목적을 위하여 개인정보를
-              처리합니다.
+              SYU CAMPUS(이하 &quot;서비스&quot;)의 운영자 서상혁(개인)은
+              「개인정보 보호법」 제30조에 따라 이 방침을 공개하며 다음의
+              목적으로 개인정보를 처리합니다.
             </p>
             <div>
               <h3 className="font-semibold text-sm mb-2">처리 목적</h3>
@@ -1423,8 +1421,8 @@ export default async function PrivacyPage() {
             </p>
             <div className="p-3 bg-gray-50 rounded border border-gray-200">
               <h3 className="font-semibold text-sm mb-2">개인정보 보호책임자</h3>
+              <p className="text-sm text-neutral-600">서비스명: SYU CAMPUS</p>
               <p className="text-sm text-neutral-600">운영자 및 개인정보 보호책임자: 서상혁(개인)</p>
-              <p className="text-sm text-neutral-600">서비스 운영 명칭: SYU KR</p>
               <p className="text-sm text-neutral-600">
                 연락처: singhic@outlook.kr
               </p>
