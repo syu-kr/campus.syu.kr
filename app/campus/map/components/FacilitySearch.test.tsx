@@ -41,23 +41,28 @@ it("tracks room below the search field as the page and visible viewport move, on
   expect(bounds).not.toHaveBeenCalled();
 });
 
-it.each(["ko", "en"] as const)("opens outdoor places in the current language from either language (%s)", locale => {
-  const walk = getDictionary(locale).pages.map.walk;
-  const path = (locale === "en" ? "/en" : "") + "/campus/map/walk";
-  render(<LocaleProvider locale={locale}><FacilitySearch /></LocaleProvider>);
-  const input = screen.getByRole("textbox");
-  for (const place of [
+for (const locale of ["ko", "en"] as const) {
+  it.each([
     "gate", "eastGate", "solomon", "shuttle", "fountain", "lake", "facultyTennisEdge", "basketball",
     "futsal", "courtyard", "scienceOneCourtyard", "complexSunken", "danielParking",
     "studentTennisEdge", "lakePavilion", "libraryParking", "musicParking", "sportsParking",
     "scienceThreeParking", "samuelGrove", "samuelSayPath", "libraryDiagonal", "designPath", "labPath", "danielPlaza",
-  ] as const) {
+  ] as const)(`opens %s in the current language from either language (${locale})`, place => {
+    const walk = getDictionary(locale).pages.map.walk;
+    const path = (locale === "en" ? "/en" : "") + "/campus/map/walk";
+    render(<LocaleProvider locale={locale}><FacilitySearch /></LocaleProvider>);
+    const input = screen.getByRole("textbox");
     for (const lang of ["ko", "en"] as const) {
       fireEvent.change(input, { target: { value: getDictionary(lang).pages.map.walk[place] } });
       const result = screen.getByRole("link", { name: walk[place] + " " + walk.entry });
       expect(result).toHaveAttribute("href", path + (place === "gate" ? "" : "?from=" + place));
     }
-  }
+  });
+}
+
+it.each(["ko", "en"] as const)("shows outdoor links for parking searches and clears them for CU (%s)", locale => {
+  render(<LocaleProvider locale={locale}><FacilitySearch /></LocaleProvider>);
+  const input = screen.getByRole("textbox");
   fireEvent.change(input, { target: { value: "주차장" } });
   expect(screen.getAllByRole("link")).toHaveLength(5);
   expect(screen.getAllByRole("button").filter(b => b.querySelector("h4"))).toHaveLength(3);

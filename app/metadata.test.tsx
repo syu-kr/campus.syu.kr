@@ -19,7 +19,7 @@ vi.mock("./announcements/UispOriginal", () => ({ UispOriginal: () => null }));
 beforeEach(() => { request.locale = "ko"; request.pathname = "/"; });
 
 describe("route metadata exports", () => {
-  it.each([
+  const routes = [
     ["/academic", () => import("./academic/page")],
     ["/campus", () => import("./campus/page")],
     ["/announcements", () => import("./announcements/layout")],
@@ -48,15 +48,18 @@ describe("route metadata exports", () => {
     ["/privacy", () => import("./privacy/page")],
     ["/terms", () => import("./terms/page")],
     ["/service/notices", () => import("./service/notices/page")],
-  ] as const)("shares the actual %s page title, description, image and locale", async (pathname, load) => {
-    const route = await load();
-    for (const locale of ["ko", "en"] as const) {
+  ] as const;
+
+  for (const locale of ["ko", "en"] as const) {
+    it.each(routes)(`shares the actual %s page title, description, image and locale (${locale})`, async (pathname, load) => {
+      // Set the mock before yielding so a timed-out import cannot change the next test's locale.
       request.locale = locale;
+      const route = await load();
       const metadata = await route.generateMetadata();
       expect(metadata.openGraph).toMatchObject({ title: metadata.title, description: metadata.description, url: `https://campus.syu.kr${locale === "en" ? "/en" : ""}${pathname}`, images: [expect.objectContaining({ url: "/images/syu-campus-app-icon-512-m3-smile.png" })] });
       expect(metadata.twitter).toMatchObject({ title: metadata.title, description: metadata.description, images: ["/images/syu-campus-app-icon-512-m3-smile.png"] });
-    }
-  });
+    });
+  }
 
   it("keeps private pages noindex and avoids private room details in social URLs", async () => {
     request.locale = "en";
