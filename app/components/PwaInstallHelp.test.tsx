@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { LocaleProvider } from "./LocaleProvider";
@@ -20,10 +20,11 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState(null, "", "/"); });
 
-function renderHelp(locale: Locale) {
+async function renderHelp(locale: Locale) {
   render(<LocaleProvider locale={locale}><PwaInstallHelpButton /></LocaleProvider>);
   const trigger = screen.getByRole("button", { name: getDictionary(locale).home.pwaHelpAction });
   fireEvent.click(trigger);
+  await act(() => vi.dynamicImportSettled());
   return trigger;
 }
 
@@ -33,7 +34,7 @@ describe("installation help", () => {
     vi.stubGlobal("navigator", { userAgent: androidWebView, clipboard: { writeText } });
     localStorage.setItem("syu-campus:pwa-install-dismissed", "true");
     window.history.replaceState(null, "", "/more/meet/private-room?token=private#secret");
-    const trigger = renderHelp(locale);
+    const trigger = await renderHelp(locale);
     const text = getDictionary(locale).home;
     const dialog = await screen.findByRole("dialog", { name: text.pwaAction });
     expect(dialog).toHaveTextContent(text.pwaInstallIos);
@@ -52,7 +53,7 @@ describe("installation help", () => {
 
   it.each(["missing", "rejected"])("keeps a selectable address when clipboard is %s", async (mode) => {
     vi.stubGlobal("navigator", { userAgent: iosWebView, ...(mode === "rejected" ? { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } } : {}) });
-    renderHelp("ko");
+    await renderHelp("ko");
     const text = getDictionary("ko").home;
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByRole("link", { name: text.pwaOpenSafari })).toHaveAttribute("href", "x-safari-https://campus.syu.kr/");
@@ -71,7 +72,7 @@ describe("installation help", () => {
     vi.stubGlobal("navigator", {
       userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
     });
-    renderHelp("ko");
+    await renderHelp("ko");
     const text = getDictionary("ko").home;
     const dialog = await screen.findByRole("dialog", { name: text.pwaAction });
     expect(dialog).toHaveTextContent(text.pwaInstallIos);
