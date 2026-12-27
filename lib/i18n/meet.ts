@@ -5,8 +5,7 @@ export const koMeetPages = {
         joinMode: "초대 코드로 참여",
         createMode: "새 방 만들기",
         joinCodeLabel: "초대 링크 또는 코드",
-        joinCodePlaceholder:
-          "https://campus.syu.kr/more/meet/abc... 또는 abc...",
+        joinCodePlaceholder: "예: aB3dEf7g",
         joinRequired: "초대 링크 또는 코드를 입력해주세요.",
         joinAction: "방에 참여하기",
         titleLabel: "방 제목",
@@ -140,8 +139,7 @@ export const enMeetPages = {
         joinMode: "Join with Invite Code",
         createMode: "Create New Room",
         joinCodeLabel: "Invite link or code",
-        joinCodePlaceholder:
-          "https://campus.syu.kr/en/more/meet/abc... or abc...",
+        joinCodePlaceholder: "e.g. aB3dEf7g",
         joinRequired: "Enter an invite link or code.",
         joinAction: "Join Room",
         titleLabel: "Room title",

@@ -319,7 +319,7 @@
   padding: 24px;
 }
 
-/* Meet keeps its original controls and grid while gaining a desktop side column. */
+/* Only poll results with a summary need a desktop side column. */
 .m3-content[data-site-route="/more/meet"] > .mx-auto > div:has(> button[aria-pressed]) {
   gap: 4px;
   padding: 4px;
@@ -368,9 +368,11 @@
   background: var(--forms-container-low);
 }
 .m3-content[data-site-route="/more/meet/[roomId]"] .rounded-card h2 {
-  margin-bottom: 12px;
   font-size: 17px;
   line-height: 1.5;
+}
+.m3-content[data-site-route="/more/meet/[roomId]"] .rounded-card h2:not(:last-child) {
+  margin-bottom: 12px;
 }
 
 /* Management is intentionally denser; status cards and record rows stay distinct. */
@@ -475,14 +477,6 @@
 }
 
 @media (min-width: 1024px) {
-  .m3-content[data-site-route="/more/meet"] > .mx-auto > div.grid:has(form) {
-    grid-template-columns: minmax(0, 1.65fr) minmax(260px, .85fr);
-    align-items: start;
-    gap: 24px;
-  }
-  .m3-content[data-site-route="/more/meet"] > .mx-auto > div.grid:has(form) > .rounded-card:nth-child(3) {
-    grid-column: 1 / -1;
-  }
   .m3-content[data-site-route="/campus/roommates"] .space-y-3:has(> article) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -493,7 +487,7 @@
   }
 }
 @media (min-width: 1280px) {
-  .m3-content[data-site-route="/more/meet/[roomId]"] > .mx-auto > .grid {
+  .m3-content[data-site-route="/more/meet/[roomId]"] > .mx-auto > .grid:has(> div.grid) {
     grid-template-columns: minmax(0, 1fr) 300px;
     align-items: start;
   }
