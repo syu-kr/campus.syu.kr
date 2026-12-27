@@ -48,6 +48,9 @@ it("keeps original text, translations and visible AI fields while omitting inges
   );
   expect(container.querySelector(".whitespace-pre-wrap")?.textContent).toBe(source.content);
   expect(screen.getByText("신청 요약")).toBeVisible();
+  const keywords = screen.getByRole("list", { name: getDictionary("en").labels.aiSummaryDetails.fields.keywords });
+  expect(Array.from(keywords.children, item => item.textContent)).toEqual(["장학", "교육"]);
+  expect(keywords.querySelector("a,button")).toBeNull();
   expect(screen.getByRole("heading", { name: getDictionary("en").pages.announcements.aiInsightTitle })).toBeVisible();
   expect(screen.queryByText(getDictionary("en").labels.aiSummary)).not.toBeInTheDocument();
   expect(screen.getByRole("link")).toHaveAttribute("href", source.url);

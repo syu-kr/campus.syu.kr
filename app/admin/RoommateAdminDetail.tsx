@@ -10,7 +10,6 @@ import { formatDateTime } from "./AdminSubmissionDetail";
 
 export const reportStatuses: Record<AdminReportStatus, string> = { pending: "미처리", reviewing: "검토 중", done: "처리 완료", rejected: "기각" };
 const text = getRoommateText("ko");
-const buttonClass = "ui-button ui-button-secondary rounded-md border border-neutral-300 px-3 py-2 text-sm font-semibold hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50";
 
 export function RoommateReportDetail({ item, busy, onSave, onOpenPost }: { item: AdminRoommateReport; busy: boolean; onSave: (status: AdminReportStatus, memo: string) => Promise<void>; onOpenPost: () => void }) {
   const [status, setStatus] = useState(item.status);
@@ -54,7 +53,19 @@ export function RoommatePostDetail({ item, busy, onAction }: { item: AdminRoomma
       <a href={item.openChatUrl} target="_blank" rel="noopener noreferrer" className={`${standaloneLinkClass} text-sm`}>현재 글 오픈채팅 링크</a>
       {item.holdUntil && <p className="mt-4 rounded-md bg-orange-50 p-3 text-sm text-orange-900">작성 보류 종료 {formatDateTime(item.holdUntil)} · {item.holdReason}</p>}
       <label className="mt-4 block text-sm font-semibold">조치 사유 (숨김 시 필수, 최대 300자)<textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} rows={2} className="mt-1 block w-full rounded-md border border-neutral-300 p-2 font-normal" /></label>
-      <div className="mt-3 flex flex-wrap gap-2">{(["hide", "restore", "delete"] as const).map((value) => <button type="button" key={value} className={buttonClass} disabled={busy || (value === "hide" && (item.status !== "recruiting" || !reason.trim())) || (value === "restore" && item.status !== "hidden") || (value === "delete" && item.status === "deleted")} onClick={() => setAction(value)}>{actionLabels[value]}</button>)}</div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(["hide", "restore", "delete"] as const).map((value) => (
+          <Button
+            key={value}
+            variant={value === "delete" ? "ghost" : "secondary"}
+            className={value === "delete" ? "ui-delete-trigger ms-auto" : undefined}
+            disabled={busy || (value === "hide" && (item.status !== "recruiting" || !reason.trim())) || (value === "restore" && item.status !== "hidden") || (value === "delete" && item.status === "deleted")}
+            onClick={() => setAction(value)}
+          >
+            {actionLabels[value]}
+          </Button>
+        ))}
+      </div>
       <p className="mt-3 text-xs text-neutral-600">복구는 마감 전 숨김 글에만 가능하며 다른 활성 글이 없어야 합니다. 글 복구는 작성 보류를 해제하지 않습니다. 완료·삭제 글은 복구할 수 없습니다.</p>
       <Modal isOpen={Boolean(action)} title={action ? `${actionLabels[action]} 조치를 진행할까요?` : "조치 확인"} onClose={() => { if (!busy) setAction(null); }} size="sm">
         <p className="text-sm text-neutral-700">{action === "delete" ? "연락과 열람을 차단하고 이 글은 복구할 수 없습니다." : action === "hide" ? "글을 숨기고 작성자를 기본 30일 보류합니다. 기존 보류를 단축하지 않습니다." : "글만 복구합니다. 작성 보류는 별도 해제해야 합니다."}</p>

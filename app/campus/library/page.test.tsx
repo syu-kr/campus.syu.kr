@@ -243,7 +243,12 @@ it("keeps one named reading-room region through loading, error, retry and succes
   setResponse(false, true);
   rerender(<LibraryPage />);
   expect(region).toHaveAttribute("aria-busy", "false");
-  expect(within(region).getByText(text.loadError)).toBeInTheDocument();
+  const live = getDictionary("ko").liveData;
+  const alert = within(region).getByRole("alert");
+  expect(alert).toHaveTextContent(text.loadError);
+  expect(alert).toHaveTextContent(live.updated);
+  expect(alert).toHaveTextContent(live.sources.library);
+  expect(within(region).queryByText(live.statuses.error)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: text.refresh }));
   expect(refetch).toHaveBeenCalledTimes(1);
   setResponse(false, false, true);
@@ -254,4 +259,9 @@ it("keeps one named reading-room region through loading, error, retry and succes
   expect(seatButton).toBeEnabled();
   expect(seatButton).toHaveAccessibleDescription(/12.*40.*30%.*여유/);
   expect(screen.queryByRole("button", { name: text.showRooms.replace("{count}", "1") })).not.toBeInTheDocument();
+  setResponse(false, true, true);
+  rerender(<LibraryPage />);
+  expect(within(region).getByText("1층 집중실")).toBeInTheDocument();
+  expect(within(region).getByText(live.statuses.error)).toBeInTheDocument();
+  expect(within(region).queryByRole("alert")).not.toBeInTheDocument();
 });

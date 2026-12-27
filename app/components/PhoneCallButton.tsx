@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Modal } from "@/app/components/Modal";
 import { Icon } from "@/app/components/Icon";
 import { useDictionary } from "@/app/components/LocaleProvider";
@@ -11,16 +11,12 @@ interface PhoneCallButtonProps {
   department: string;
   phone: string;
   phoneNumbers?: string[];
-  className?: string;
-  children?: ReactNode;
 }
 
 export function PhoneCallButton({
   department,
   phone,
   phoneNumbers,
-  className,
-  children,
 }: PhoneCallButtonProps) {
   const dictionary = useDictionary();
   const text = dictionary.pages.phone;
@@ -29,7 +25,8 @@ export function PhoneCallButton({
     () => getPhoneNumberOptions({ phone, phoneNumbers }),
     [phone, phoneNumbers],
   );
-  const label = children ?? (
+  const callClass = buttonStyles("primary", "m3-phone-call shrink-0");
+  const label = (
     <>
       <Icon name="phone" size={14} />
       <span>{text.call}</span>
@@ -40,7 +37,7 @@ export function PhoneCallButton({
     return (
       <a
         href={getTelHref(numbers[0] ?? phone)}
-        className={buttonStyles("primary", className)}
+        className={callClass}
         aria-label={`${department} ${text.call}`}
       >
         {label}
@@ -53,7 +50,7 @@ export function PhoneCallButton({
       <button
         type="button"
         onClick={() => setIsPickerOpen(true)}
-        className={buttonStyles("primary", className)}
+        className={callClass}
         aria-haspopup="dialog"
         aria-label={`${department} ${text.call}`}
       >

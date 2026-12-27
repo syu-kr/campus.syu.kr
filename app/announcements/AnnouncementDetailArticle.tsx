@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { AnnouncementKeywords } from "@/app/components/AnnouncementAiSummary";
 import { Badge } from "@/app/components/Badge";
 import { buttonStyles } from "@/app/components/Button";
 import { useDictionary } from "@/app/components/LocaleProvider";
@@ -127,17 +128,11 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
                       <h3 className="text-xs font-semibold text-neutral-600">
                         {aiLabels.fields.keywords}
                       </h3>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {announcement.aiSummary.keywords.map((keyword, index) => (
-                          <span
-                            key={keyword}
-                            lang={translation.lang}
-                            className="rounded-md bg-white px-2 py-1 text-xs font-medium text-neutral-700"
-                          >
-                            {translation.text(`aiSummary.keywords.${index}`, keyword)}
-                          </span>
-                        ))}
-                      </div>
+                      <AnnouncementKeywords
+                        keywords={announcement.aiSummary.keywords}
+                        label={aiLabels.fields.keywords}
+                        translation={translation}
+                      />
                     </div>
                   )}
 

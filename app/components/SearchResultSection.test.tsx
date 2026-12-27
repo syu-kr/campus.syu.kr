@@ -1,7 +1,31 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { getDictionary } from "@/lib/i18n";
 import { SearchResultSection } from "./SearchResultSection";
+
+it("groups contacts without losing direct calls or number selection", () => {
+  const { pages } = getDictionary("ko");
+  render(<SearchResultSection searchQuery="센터" categorizedResults={{
+    phoneNumbers: {
+      label: "연락처",
+      linkPath: "/campus/phone",
+      items: [
+        { department: "지원센터", phone: "02-1234-0001" },
+        { department: "교육센터", phone: "02-1234-0002", phoneNumbers: ["02-1234-0002", "02-1234-0003"] },
+      ],
+    },
+  }} />);
+  const link = screen.getByRole("link", { name: `지원센터 ${pages.phone.call}` });
+  const picker = screen.getByRole("button", { name: `교육센터 ${pages.phone.call}` });
+  expect(link).toHaveAttribute("href", "tel:0212340001");
+  expect(link.closest(".rounded-card")).toContainElement(picker);
+  for (const action of [link, picker]) {
+    expect(action.querySelector("svg")).toBeInTheDocument();
+    expect(action).toHaveTextContent(pages.phone.call);
+  }
+  fireEvent.click(picker);
+  expect(screen.getByRole("link", { name: "02-1234-0003" })).toHaveAttribute("href", "tel:0212340003");
+});
 
 it("links even a short preview to the fully filtered list", () => {
   const dictionary = getDictionary("ko");

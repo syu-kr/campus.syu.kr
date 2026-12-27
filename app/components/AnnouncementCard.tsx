@@ -34,6 +34,8 @@ function AnnouncementCardComponent({
   external = false,
 }: AnnouncementCardProps) {
   const dictionary = useDictionary(), locale = useLocale();
+  const categoryLabel = getCategoryLabel(announcement.category, dictionary.categories);
+  const author = announcement.author || dictionary.labels.sahmyookUniversity;
   const isUisp = announcement.category === "uisp";
   const uispUrl = isUisp ? getPublicUispNoticeUrl(announcement.id) : undefined;
   const href = isUisp
@@ -96,7 +98,7 @@ function AnnouncementCardComponent({
       >
         <div className="flex items-center gap-2 flex-wrap">
           <Badge color={getCategoryColor(announcement.category)} size="sm">
-            {getCategoryLabel(announcement.category, dictionary.categories)}
+            {categoryLabel}
           </Badge>
           {announcement.isPinned && (
             <Badge color="red" size="sm">
@@ -123,7 +125,10 @@ function AnnouncementCardComponent({
         )}
         <div className="flex items-center justify-between text-xs text-neutral-500 pt-2 border-t border-neutral-100">
           <span>{formatDateWithYear(announcement.date)}</span>
-          <span lang={announcement.author ? "ko" : undefined} translate={announcement.author ? "no" : undefined}>{announcement.author || dictionary.labels.sahmyookUniversity}</span>
+          <span className={author === categoryLabel ? "sr-only" : undefined}>
+            <span className="sr-only">{dictionary.pages.announcements.author} </span>
+            <span lang={announcement.author ? "ko" : undefined} translate={announcement.author ? "no" : undefined}>{author}</span>
+          </span>
         </div>
       </div>
     </Card>

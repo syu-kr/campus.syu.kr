@@ -3,6 +3,7 @@
 import type { Locale } from "@/lib/i18n";
 import type { LiveDataSourceStatus } from "@/types/live-data";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { Icon } from "./Icon";
 import clsx from "clsx";
 
 interface LiveDataStatusBadgeProps {
@@ -11,6 +12,7 @@ interface LiveDataStatusBadgeProps {
   timestamp?: string | Date | null;
   stale?: boolean;
   sourceStatus?: LiveDataSourceStatus;
+  errorMessage?: string;
   className?: string;
 }
 
@@ -26,37 +28,46 @@ export function LiveDataStatusBadge({
   timestamp,
   stale = false,
   sourceStatus,
+  errorMessage,
   className,
 }: LiveDataStatusBadgeProps) {
   const text = useDictionary().liveData;
   const status = sourceStatus === "error" ? "error" : stale || sourceStatus === "stale" ? "stale" : sourceStatus === "partial" ? "partial" : "fresh";
   if (status === "fresh") return null;
   const formattedTime = formatTimestamp(timestamp, locale, text.unavailable);
+  const showError = status === "error" && Boolean(errorMessage);
 
   return (
     <div
       className={clsx(
-        "flex flex-wrap items-center gap-2 text-xs text-neutral-500",
+        "@container flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500",
         className,
       )}
-      aria-live="polite"
+      role={showError ? "alert" : undefined}
+      aria-live={showError ? undefined : "polite"}
     >
-      <span
-        className={clsx(
-          "inline-flex items-center rounded-full border px-2 py-0.5 font-semibold",
-          STATUS_STYLES[status],
-        )}
-      >
-        {text.statuses[status]}
-      </span>
+      {showError ? (
+        <span className="flex basis-full items-start gap-2 text-sm text-red-700">
+          <Icon name="alert-circle" size={18} className="mt-0.5 shrink-0" />
+          <span>{errorMessage}</span>
+        </span>
+      ) : (
+        <span
+          className={clsx(
+            "inline-flex items-center rounded-full border px-2 py-0.5 font-semibold",
+            STATUS_STYLES[status],
+          )}
+        >
+          {text.statuses[status]}
+        </span>
+      )}
       <span>
         {text.updated}: {formattedTime}
       </span>
       {sourceLabel && (
-        <>
-          <span className="text-neutral-400">|</span>
-          <span>{text.source}: {sourceLabel}</span>
-        </>
+        <span className="basis-full @lg:basis-auto @lg:border-s @lg:border-neutral-300 @lg:ps-2">
+          {text.source}: {sourceLabel}
+        </span>
       )}
     </div>
   );

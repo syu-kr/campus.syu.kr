@@ -73,6 +73,20 @@ it.each(["ko", "en"] as const)("labels the dated tenant list and associates it w
   );
 });
 
+it("groups floors in a single card and keeps each toggle independent", () => {
+  const building = data.buildings.find(item => item.floors.length > 1)!;
+  render(<LocaleProvider locale="ko"><FacilityPanel buildingId={building.id} /></LocaleProvider>);
+  const floors = screen.getAllByRole("button", { expanded: true });
+  expect(floors).toHaveLength(building.floors.length);
+  const card = floors[0].closest(".rounded-card");
+  expect(card).not.toBeNull();
+  expect(floors.every(button => button.closest(".rounded-card") === card)).toBe(true);
+  fireEvent.click(floors[0]);
+  expect(floors[0]).toHaveAttribute("aria-expanded", "false");
+  expect(floors[1]).toHaveAttribute("aria-expanded", "true");
+  expect(document.getElementById(floors[1].getAttribute("aria-controls")!)).toBeVisible();
+});
+
 it.each(data.buildings)("renders $id in both languages without automatic translation", building => {
   const { id, floors } = building;
   const panel = (locale: "ko" | "en") => (

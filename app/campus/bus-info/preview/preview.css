@@ -131,10 +131,14 @@
 .shuttle-estimated-bus>svg { display:block; }
 .shuttle-estimated-bus>small { position:absolute; left:50%; top:-10px; transform:translateX(-50%); padding:1px 4px; border:1px solid var(--route-color); border-radius:var(--shape-full); background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:10px; line-height:14px; font-weight:650; white-space:nowrap; }
 .shuttle-timeline-bus { position:absolute; z-index:4; width:32px; height:38px; max-width:none; transform:translate(-14px,-50%); transition:top 1s linear; filter:drop-shadow(0 2px 2px #0003); }
+.shuttle-timetable { container:shuttle-timetable / inline-size; }
 .shuttle-table-categories { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px; }
-.shuttle-table-categories button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:64px; padding:8px 4px; border:1px solid var(--sys-outline-variant); border-radius:var(--shape-control); font-size:13px; line-height:18px; overflow-wrap:anywhere; }
+@container shuttle-timetable (width < 20rem) {
+  .shuttle-table-categories[data-category-count="4"] { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.shuttle-table-categories button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:64px; padding:8px 4px; border:1px solid var(--sys-outline-variant); border-radius:var(--shape-control); font-size:13px; line-height:18px; word-break:keep-all; text-wrap:balance; overflow-wrap:anywhere; }
 .shuttle-table-categories button[aria-pressed="true"] { background:var(--sys-secondary-container); color:var(--sys-on-secondary-container); border-color:var(--sys-primary); }
-.shuttle-table-categories small { font-size:11px; line-height:14px; border-radius:var(--shape-full); background:var(--sys-surface-low); color:var(--sys-on-surface); padding:1px 8px; }
+.shuttle-table-categories small { font-size:12px; line-height:16px; border-radius:var(--shape-full); background:var(--sys-surface-low); color:var(--sys-on-surface); padding:1px 6px; white-space:nowrap; }
 @media(prefers-reduced-motion:reduce) { .shuttle-timeline-bus { transition:none; } }
 .shuttle-stop-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .shuttle-stop-heading h2 { min-width:0; margin:0; }

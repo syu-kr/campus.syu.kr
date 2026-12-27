@@ -142,6 +142,7 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
     refetchInterval: 5 * 60 * 1000,
   });
   const rooms = getVisibleReadingRooms(readingRoomStatus.data);
+  const showLoadError = isError && rooms.length === 0;
   // Preview two rooms on mobile and four on desktop.
   const previewRooms = expanded ? rooms : rooms.slice(0, 4);
 
@@ -197,12 +198,13 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
         >
           {!isLoading && (
             <LiveDataStatusBadge
-              className="mb-3"
+              className={showLoadError ? undefined : "mb-3"}
               locale={locale}
               sourceLabel={dictionary.liveData.sources.library}
               timestamp={readingRoomStatus.timestamp}
               stale={readingRoomStatus.stale}
               sourceStatus={isError ? "error" : readingRoomStatus.sourceStatus}
+              errorMessage={showLoadError ? text.loadError : undefined}
             />
           )}
           {isLoading ? (
@@ -210,8 +212,8 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
               <Skeleton count={2} height="44px" />
               <div className="mt-4 hidden lg:block"><Skeleton count={2} height="44px" /></div>
             </div>
-          ) : rooms.length === 0 ? (
-            <StateCard type={isError ? "error" : "info"} message={isError ? text.loadError : text.emptySeats} />
+          ) : showLoadError ? null : rooms.length === 0 ? (
+            <StateCard type="info" message={text.emptySeats} />
           ) : (
             <ul className="divide-y divide-neutral-200">
               {previewRooms.map(({ room, sourceIndex, seatMapUrl }, index) => (

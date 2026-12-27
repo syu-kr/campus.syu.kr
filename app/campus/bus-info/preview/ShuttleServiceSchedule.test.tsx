@@ -127,6 +127,18 @@ it("offers both exam dates in advance while the semester table remains current",
   expect(screen.getByRole("link",{name:"특별운행 공지"})).toHaveAttribute("href",expect.stringContaining("안내11-23-11-24"));
 });
 
+it.each(["ko", "en"] as const)("keeps all four timetable types and the current label in the compact picker (%s)", locale => {
+  const data = currentData("2026-11-02T07:00:00+09:00");
+  const copy = getShuttleServiceCopy(locale);
+  render(<LocaleProvider locale={locale}>
+    <ShuttleServiceSchedule route={hwarangdae} now={new Date(data.nowISO)} data={data} />
+  </LocaleProvider>);
+  const picker = screen.getByRole("group", { name: copy.tableCategory });
+  expect(picker).toHaveAttribute("data-category-count", "4");
+  expect(within(picker).getAllByRole("button")).toHaveLength(4);
+  expect(within(picker).getByRole("button", { pressed: true })).toHaveAccessibleName(`${copy.online} ${copy.current}`);
+});
+
 it("shows both Seokgye finals departures in advance without marking the reference dates current", () => {
   const data = currentData("2026-11-30T17:00:00+09:00");
   render(<ShuttleServiceSchedule route={seokgye} now={new Date(data.nowISO)} data={data} />);

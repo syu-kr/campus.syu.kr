@@ -129,7 +129,10 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "모집글" }));
   fireEvent.click(await screen.findByRole("button", { name: /작성자/ }));
   fireEvent.change(screen.getByLabelText(/조치 사유/), { target: { value: "확인 사유" } });
-  fireEvent.click(screen.getByRole("button", { name: trigger }));
+  const opener = screen.getByRole("button", { name: trigger });
+  if (variant === "danger") expect(opener).toHaveClass("ui-button-ghost", "ui-delete-trigger");
+  else expect(opener).toHaveClass("ui-button-secondary");
+  fireEvent.click(opener);
   const dialog = within(await screen.findByRole("dialog"));
   const action = dialog.getByRole("button", { name: confirm });
   expect(action).toHaveClass(`ui-button-${variant}`);

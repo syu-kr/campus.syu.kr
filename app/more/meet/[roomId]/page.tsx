@@ -464,14 +464,14 @@ export default function MeetRoomPage({ params }: PageProps) {
           {text.invitePrivacyNotice}
         </p>
         {ownerToken && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             onClick={() => setDeleteConfirmOpen(true)}
             disabled={isDeleting}
-            className="ui-button ui-button-danger mt-3 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="ui-delete-trigger mt-3"
           >
             {isDeleting ? text.deletingRoom : text.deleteRoom}
-          </button>
+          </Button>
         )}
       </div>
 

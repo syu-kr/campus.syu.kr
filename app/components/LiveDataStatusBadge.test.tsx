@@ -12,7 +12,7 @@ it.each(["ko", "en"] as const)("can omit the source while retaining live status 
   </LocaleProvider>);
 
   expect(screen.getByText(`${text.source}: SYU Shuttle`)).toBeInTheDocument();
-  expect(screen.getByText("|")).toBeInTheDocument();
+  expect(screen.queryByText("|")).not.toBeInTheDocument();
   view.rerender(<LocaleProvider locale={locale}><LiveDataStatusBadge {...props} /></LocaleProvider>);
 
   expect(screen.getByText(text.statuses.stale)).toBeInTheDocument();

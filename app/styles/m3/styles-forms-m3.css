@@ -38,6 +38,9 @@
 }
 
 /* Form layout and surfaces; shared field states live in styles-controls-m3.css. */
+.m3-site .ui-button-ghost.ui-delete-trigger {
+  color: var(--forms-error);
+}
 .m3-content:is([data-site-route^="/more"],[data-site-route^="/campus/roommates"]) .rounded-card.bg-neutral-50{background:var(--sys-surface-low)}
 .m3-content:is([data-site-route^="/more"],[data-site-route^="/campus/roommates"]) .rounded-card.bg-neutral-100{background:var(--sys-surface-container)}
 .m3-site :is(.m3-content[data-site-route^="/campus/roommates"], .m3-content[data-site-route^="/more/meet"], .m3-content[data-site-route="/admin"], [role="dialog"]:has(#inquiry-type)) :is(input[type="checkbox"], input[type="radio"]) {
@@ -170,7 +173,7 @@
   color: var(--forms-muted);
   font-size: 13px;
 }
-.m3-content[data-site-route^="/campus/roommates"] header nav [aria-current="page"] {
+.m3-content[data-site-route^="/campus/roommates"] header nav :is([aria-current="page"], [aria-current="location"]) {
   background: var(--forms-tonal);
   color: var(--forms-on-container);
   box-shadow: none;
@@ -228,6 +231,7 @@
   min-height: 48px;
   padding: 6px 8px;
   border-radius: 10px;
+  font-size: var(--type-label-size);
 }
 .m3-content[data-site-route^="/campus/roommates"] form fieldset:has(> div > label > input[type="checkbox"]) label:has(input:checked) {
   background: var(--forms-tonal);
@@ -335,7 +339,13 @@
 }
 .m3-content[data-site-route^="/more/meet"] button[data-slot][aria-pressed="true"] {
   background: var(--forms-primary);
-  color: #fff;
+  color: var(--sys-on-primary);
+}
+.m3-content[data-site-route^="/more/meet"] button[data-slot]:focus-visible {
+  outline-offset: -5px;
+}
+.m3-content[data-site-route^="/more/meet"] button[data-slot][aria-pressed="true"]:focus-visible {
+  outline-color: var(--sys-on-primary);
 }
 @media(hover:hover){
   .m3-content[data-site-route^="/more/meet"] button[data-slot]:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--sys-primary)}

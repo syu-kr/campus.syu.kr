@@ -45,7 +45,10 @@ export function SearchResultSection({
               </Link>
             </div>
 
-            <div className="space-y-2">
+            <div className={key === "phoneNumbers"
+              ? "rounded-card border border-[var(--sys-outline-variant)] bg-white divide-y divide-[var(--sys-outline-variant)]"
+              : "space-y-2"}
+            >
               {category.items.slice(0, 3).map((item) => (
                 <SearchResultCard
                   key={getSearchResultKey(item)}

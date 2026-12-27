@@ -70,8 +70,10 @@ it("requires site confirmation before deleting with the original owner token", a
   vi.stubGlobal("fetch", fetchMock);
   await act(async () => { render(<Suspense fallback={null}><MeetRoomPage params={Promise.resolve({ roomId: "test-room" })} /></Suspense>); });
   const trigger = await screen.findByRole("button", { name: "이 방 삭제" });
+  expect(trigger).toHaveClass("ui-button-ghost", "ui-delete-trigger");
   fireEvent.click(trigger);
   let dialog = screen.getByRole("dialog", { name: "이 방 삭제" });
+  expect(within(dialog).getByRole("button", { name: "이 방 삭제" })).toHaveClass("ui-button-danger");
   expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(0);
   fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
