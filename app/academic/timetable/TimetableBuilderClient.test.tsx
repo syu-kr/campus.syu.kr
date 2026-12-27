@@ -47,12 +47,14 @@ function resizeViewport(width: number) {
   act(() => mediaListeners.forEach((listener) => listener()));
 }
 
-function setManyCourses() {
+const manyCourseNumbers = Array.from({ length: 320 }, (_, index) => index);
+
+function setCourses(courseNumbers: readonly number[]) {
   responses.timetable = {
     success: true,
     data: {
       year: "2026", semester: "2",
-      courses: Array.from({ length: 320 }, (_, index) => ({
+      courses: courseNumbers.map(index => ({
         id: `course-${index}`,
         courseName: `테스트 강의 ${index}`,
         normalizedName: `테스트 강의 ${index}`,
@@ -221,7 +223,7 @@ describe("timetable recovery and mobile editing", () => {
 
   it.each([1023, 1024, 1279, 1280, 1440])("mounts only the usable course picker at %ipx", (width) => {
     viewportWidth = width;
-    setManyCourses();
+    setCourses(manyCourseNumbers);
     const { container } = render(<TimetableBuilderClient />);
     expect(container.querySelectorAll("article")).toHaveLength(width < 1024 ? 0 : 300);
     expect(screen.queryAllByRole("searchbox")).toHaveLength(width < 1024 ? 0 : 1);
@@ -242,8 +244,15 @@ describe("timetable recovery and mobile editing", () => {
     expect(data.semester).toBe("2학기 정규");expect(data.updatedAt).toBe("'26.09.10.(목)");
   });
 
+  it("limits the mobile course picker to 300 rendered results", () => {
+    setCourses(manyCourseNumbers);
+    render(<TimetableBuilderClient />);
+    fireEvent.click(screen.getByRole("button", { name: "강의 추가" }));
+    expect(screen.getByRole("dialog").querySelectorAll("article")).toHaveLength(300);
+  });
+
   it("mounts mobile results only while the sheet is open and keeps detailed filters collapsed", () => {
-    setManyCourses();
+    setCourses([0]);
     render(<TimetableBuilderClient />);
     expect(screen.queryAllByRole("article")).toHaveLength(0);
     const add = screen.getByRole("button", { name: "강의 추가" });
@@ -251,7 +260,7 @@ describe("timetable recovery and mobile editing", () => {
     expect(add).not.toHaveClass("fixed");
     fireEvent.click(add);
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getAllByRole("article")).toHaveLength(300);
+    expect(within(dialog).getAllByRole("article")).toHaveLength(1);
     const course = within(dialog).getByText("course-0").closest("article")!;
     expect(course).toHaveClass("border");
     expect(within(course).getByText("course-0")).not.toHaveClass("border");
@@ -268,12 +277,13 @@ describe("timetable recovery and mobile editing", () => {
     expect(filters).toHaveAttribute("open");
     expect(within(dialog).getByRole("checkbox", { name: "월" })).toBeChecked();
     fireEvent.click(within(dialog).getByRole("button", { name: "모달 닫기" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryAllByRole("article")).toHaveLength(0);
   });
 
   it("keeps search and selected courses when the picker moves between layouts", () => {
     viewportWidth = 1024;
-    setManyCourses();
+    setCourses([0, 29, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299]);
     render(<TimetableBuilderClient />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "강의 29" } });
     const selectedCard = screen.getByRole("heading", { name: "테스트 강의 29" }).closest("article")!;
@@ -342,7 +352,7 @@ describe("timetable recovery and mobile editing", () => {
     ["en", "6 credits · 2 courses · Conflicts 0 cases", "0 credits · 0 courses · Conflicts 0 cases"],
   ] as const)("uses the same localized counts in comparison and image export (%s)", async (locale, filled, empty) => {
     const text = getDictionary(locale).pages.timetable;
-    setManyCourses();
+    setCourses(manyCourseNumbers);
     responses.search = "share=current";
     responses.share = { success: true, data: { year: "2026", semester: "2", courseIds: ["course-0", "course-1"] } };
     const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});

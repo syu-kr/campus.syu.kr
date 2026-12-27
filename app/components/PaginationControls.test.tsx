@@ -34,17 +34,27 @@ it.each([1, 10])("preserves the original jump options and reports the selected p
   expect(onPageChange).toHaveBeenCalledExactlyOnceWith(20);
 });
 
+it("lists the current page and every jump destination for a large result set", async () => {
+  render(<PaginationControls currentPage={1} totalPages={531} onPageChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("combobox", { name: "페이지 선택" }));
+  const list = await screen.findByRole("listbox");
+  const options = list.querySelectorAll('[role="option"]');
+  expect(Array.from(options, option => option.textContent)).toEqual([
+    "1", ...Array.from({ length: 526 }, (_, index) => String(index + 6)),
+  ]);
+});
+
 it("keeps its hook order when pagination appears and restores focus after Escape", async () => {
   const onPageChange = vi.fn();
   const { rerender } = render(<PaginationControls currentPage={1} totalPages={1} onPageChange={onPageChange} />);
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-  rerender(<PaginationControls currentPage={1} totalPages={531} onPageChange={onPageChange} />);
+  rerender(<PaginationControls currentPage={1} totalPages={6} onPageChange={onPageChange} />);
   const trigger = screen.getByRole("combobox", { name: "페이지 선택" });
   expect(trigger.querySelector(".m3-select-leading")).toHaveAttribute("aria-hidden", "true");
   trigger.focus();
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   const options = await screen.findAllByRole("option");
-  expect(options).toHaveLength(527);
+  expect(options).toHaveLength(2);
   fireEvent.keyDown(options[0], { key: "Escape" });
   await waitFor(() => expect(trigger).toHaveFocus());
   expect(trigger).toHaveAttribute("aria-expanded", "false");

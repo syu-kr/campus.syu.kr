@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDictionary } from "@/lib/i18n";
 import { ClientLocaleProvider } from "./components/LocaleContext";
+import * as serviceNoticesPage from "./service/notices/page";
 
 const request = vi.hoisted(() => ({ locale: "ko", pathname: "/" }));
 // Metadata comes from the server page. Keep the WebGL scene out of its import graph in this test.
@@ -47,7 +48,7 @@ describe("route metadata exports", () => {
     ["/more/privacy", () => import("./more/privacy/layout")],
     ["/privacy", () => import("./privacy/page")],
     ["/terms", () => import("./terms/page")],
-    ["/service/notices", () => import("./service/notices/page")],
+    ["/service/notices", () => serviceNoticesPage],
   ] as const;
 
   for (const locale of ["ko", "en"] as const) {

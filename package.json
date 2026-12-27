@@ -75,6 +75,7 @@
     "data:snapshot": "ts-node --files --project tsconfig.json scripts/public-data-snapshot.ts",
     "migrate:service-notices": "ts-node --files --project tsconfig.json scripts/migrate-service-notices.ts",
     "check": "npm run lint && npm run type-check && npm run check:i18n && npm run check:twa && npm run check:unused && npm run check:python && npm run check:graduation && npm run check:curriculum && npm run check:crawl-data && npm run check:campus-surfaces && npm run test:unit && npm run build",
+    "check:windows": "node scripts/check-windows.mjs",
     "send-daily-notification": "ts-node --project tsconfig.json scripts/send-daily-notification.ts",
     "observe:daily-push": "ts-node --project tsconfig.json scripts/observe-daily-push.ts",
     "cleanup-tokens": "ts-node --project tsconfig.json scripts/cleanup_old_tokens.ts",

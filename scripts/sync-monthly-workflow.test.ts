@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -24,13 +25,16 @@ const bash = process.platform === "win32" ? path.join(process.env.ProgramFiles ?
 const localWindowsBashTimeout = process.platform === "win32" && !process.env.CI ? 15_000 : undefined;
 const roots: string[] = [];
 const expectedHead = "1111111111111111111111111111111111111111";
+const stagedDiff = "fixed data diff";
+// Check both attempts independently against the staged content without repeating the first run.
+const expectedBranch = "automation/monthly-reference-data-" + createHash("sha256").update(stagedDiff).digest("hex");
 const mocked = `git() {
   [[ "$GH_TOKEN" == "workflow-test-token" ]] || return 92
   if [[ "$*" == "diff --name-only -z HEAD" ]]; then printf '%s\\0' "$MOCK_PATH"; return 0; fi
   if [[ "$*" == "ls-files --others --exclude-standard -z" ]]; then return 0; fi
   if [[ "$1" == "config" || "$*" == "add -- public/data/phone-numbers.json public/data/schedules-major.json" ]]; then return 0; fi
   if [[ "$*" == "diff --cached --quiet" ]]; then [[ "$MOCK_CASE" == "unchanged" ]]; return $?; fi
-  if [[ "$*" == "diff --cached --binary -- public/data/phone-numbers.json public/data/schedules-major.json" ]]; then printf '%s' 'fixed data diff'; return 0; fi
+  if [[ "$*" == "diff --cached --binary -- public/data/phone-numbers.json public/data/schedules-major.json" ]]; then printf '%s' '${stagedDiff}'; return 0; fi
   if [[ "$1" == "ls-remote" ]]; then
     [[ "$MOCK_CASE" == "remote-failure" ]] && return 28
     if grep -q '^git push ' "$MOCK_TRACE"; then
@@ -168,11 +172,11 @@ describe("reviewed monthly crawl PR", () => {
   });
 
   it("creates one data-only branch and reviewed PR", () => {
-    const result = run("normal");
+    const result = run("normal", "1");
     expect(result.status, result.stderr).toBe(0);
     expect(result.calls.match(/git push /g)).toHaveLength(1);
     expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
-    expect(result.branch).toMatch(/^automation\/monthly-reference-data-[a-f0-9]{64}$/);
+    expect(result.branch).toBe(expectedBranch);
   });
 
   it("opens the PR after a failed push when the remote branch is at the expected commit", () => {
@@ -198,14 +202,14 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.summary).toContain(reason);
     expect(result.summary).toContain(`Expected commit \`${expectedHead}\` on \`refs/heads/automation/monthly-reference-data-`);
     expect(result.summary).not.toContain("open a PR manually");
-  });
+  }, localWindowsBashTimeout);
 
   it("uses the same content branch across attempts", () => {
-    const first = run("normal", "1");
-    const second = run("normal", "2");
-    expect(first.status, first.stderr).toBe(0);
-    expect(second.status, second.stderr).toBe(0);
-    expect(first.branch).toBe(second.branch);
+    const result = run("normal", "2");
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.branch).toBe(expectedBranch);
+    expect(result.calls.match(/git push /g)).toHaveLength(1);
+    expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
   }, localWindowsBashTimeout);
 
   it("reuses an existing matching PR without committing or pushing again", () => {
@@ -220,7 +224,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.calls).toContain("gh api --method POST");
     expect(result.calls).not.toMatch(/git (commit|push)/);
-  });
+  }, localWindowsBashTimeout);
 
   it("reuses the open PR when one appears during creation", () => {
     const result = run("concurrent-create");
