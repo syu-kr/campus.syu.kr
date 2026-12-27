@@ -171,14 +171,14 @@ describe("Firebase public snapshots", () => {
   });
   it("publishes only the collector's menu and preserves all 23 files and daily health", async () => {
     const { store } = memoryStore();
-    const baseline: PublicDataManifest = structuredClone(fixture.manifest);
+    const baseline: PublicDataManifest = structuredClone(publication.manifest);
     baseline.sourceHealth = Object.fromEntries(DAILY_CRAWL_DATA_FILES.map(file => [file, {
       status: "fresh" as const, lastAttemptAt: "2026-10-25T00:00:00Z", lastSuccessAt: "2026-10-25T00:00:00Z",
     }]));
     baseline.sourceHealth["public-holidays.json"] = {
       status: "stale", lastAttemptAt: "2026-10-25T00:00:00Z", lastSuccessAt: "2026-10-24T00:00:00Z", errorCode: "CRAWLER_FAILED",
     };
-    await uploadPublicSnapshot(store, baseline, fixture.payloads);
+    await uploadPublicSnapshot(store, baseline, publication.payloads);
     await activatePublicSnapshot(store, baseline, null);
     const previous = (await store.readActive())!;
     const base = await mkdtemp(path.join(tmpdir(), "public-menu-snapshot-"));
@@ -198,7 +198,7 @@ describe("Firebase public snapshots", () => {
       const preserved = PUBLIC_DATA_FILES.filter(file => file !== "student-restaurant-1.json");
       expect(preserved).toHaveLength(23);
       for (const file of preserved) {
-        expect(next.payloads.get(file)?.equals(fixture.payloads.get(file)!), file).toBe(true);
+        expect(next.payloads.get(file)?.equals(publication.payloads.get(file)!), file).toBe(true);
         expect(next.manifest.files[file]?.sha256).toBe(baseline.files[file]?.sha256);
         expect(next.manifest.files[file]?.size).toBe(baseline.files[file]?.size);
       }

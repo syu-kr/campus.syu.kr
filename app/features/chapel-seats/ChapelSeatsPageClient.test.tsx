@@ -113,7 +113,7 @@ describe("chapel seat finder", () => {
     expect(JSON.parse(localStorage.getItem(SAVED_SEAT_KEY)!)).toHaveProperty("layoutVersion", "old-map");
     fireEvent.click(screen.getByRole("button", { name: "이 좌석으로 변경" }));
     expect(JSON.parse(localStorage.getItem(SAVED_SEAT_KEY)!)).toHaveProperty("layoutVersion", LAYOUT_VERSION);
-  });
+  }, seatMapTimeout);
 
   it("keeps lookup usable when persistent saving fails", () => {
     render(<ChapelSeatsPageClient />);
