@@ -54,7 +54,7 @@ describe.each(["ko", "en"] as const)("Meet response window (%s)", (locale) => {
     expect(screen.queryAllByRole("heading", { name: new RegExp("^" + text.participantsPrefix) })).toHaveLength(summaries);
     if (count) {
       const participant = screen.getByText("Test", { selector: "dt" });
-      expect(participant.nextElementSibling).toHaveTextContent(`1${text.countSeparator}${text.slotsUnit}`);
+      expect(participant.nextElementSibling).toHaveTextContent(locale === "en" ? "1 slot" : "1칸");
       expect(screen.getByText(`1${text.countSeparator}${text.availableCountSuffix}`, { selector: "dd" })).toBeVisible();
     }
     if (!open) {
@@ -167,7 +167,7 @@ describe.each(["ko", "en"] as const)("Meet room recovery (%s)", (locale) => {
 });
 const thirdSlot = "2026-10-05T11:00:00+09:00";
 
-async function renderSelectableRoom() {
+async function renderSelectableRoom(locale: "ko" | "en" = "ko") {
   const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
     Response.json(init?.method === "PUT"
       ? { editToken: "test-edit-token" }
@@ -176,12 +176,12 @@ async function renderSelectableRoom() {
   vi.stubGlobal("fetch", fetchMock);
   await act(async () => {
     render(
-      <Suspense fallback={null}>
+      <LocaleProvider locale={locale}><Suspense fallback={null}>
         <MeetRoomPage params={Promise.resolve({ roomId: "test-room" })} />
-      </Suspense>,
+      </Suspense></LocaleProvider>,
     );
   });
-  await screen.findByLabelText("닉네임");
+  await screen.findByLabelText(getDictionary(locale).pages.meetRoom.nickname);
   const slotButtons = (value: string) =>
     document.querySelectorAll<HTMLButtonElement>(`button[data-slot="${value}"]`);
   return { fetchMock, slotButtons };
@@ -194,6 +194,17 @@ function pointerEvent(type: string, pointerType: "touch" | "mouse") {
 }
 
 describe("Meet availability selection", () => {
+  it("shows the selected slot count in each mobile date option, including singular and plural", async () => {
+    const { slotButtons } = await renderSelectableRoom("en");
+    const option = screen.getByRole("option", { name: /0 slots$/ });
+    fireEvent.click(slotButtons(slot)[1], { detail: 0 });
+    expect(option).toHaveTextContent(/1 slot$/);
+    expect(screen.getByText("Selected available times: 1 slot")).toBeVisible();
+    fireEvent.click(slotButtons(secondSlot)[1], { detail: 0 });
+    expect(option).toHaveTextContent(/2 slots$/);
+    expect(screen.queryByText(/2 slots$/, { selector: "span" })).not.toBeInTheDocument();
+  });
+
   it("allows touch panning without selecting and saves a subsequent tap once", async () => {
     const { fetchMock, slotButtons } = await renderSelectableRoom();
     const button = slotButtons(slot)[1];
