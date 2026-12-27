@@ -39,6 +39,7 @@ npm run test:notice-recovery:integration # 공지 복구 Firestore·Storage 통�
 npm run test:shuttle:benchmark     # 셔틀 저장 트랜잭션의 모의 읽기·쓰기 측정
 npm run build                     # 프로덕션 빌드
 npm run check                     # 아래에 설명한 전체 로컬 검사
+npm run check:windows             # Windows 로컬 전체 검사, Vitest 워커 1개
 npm run generate:announcement-ai  # 공지 AI 요약 메타데이터 생성
 npm run pull:crawl-data           # 현재 Pages 일일 데이터 스냅샷 복원
 npm run prepare:crawl-data-pages -- OUTPUT_DIR # 새 Pages 배포 아티팩트 준비
@@ -57,6 +58,8 @@ npm run notification-lock -- <dedupeKey> # 알림 dedupe lock 조회/복구
 교육과정 원본을 대조할 때는 [Google Drive 경로 설정 방법](./data-source/curriculum/README.md#원본-pdf-검증)에 따라 `npm run check:curriculum:sources`를 별도로 실행합니다. 전체 검사와 CI에서는 기본 경로에 없는 원본의 해시 검사를 건너뜁니다.
 
 Windows 로컬에서는 Git Bash와 ESLint를 함께 실행할 때 발생하는 시간 초과를 줄이기 위해 Vitest 단위 테스트의 동시 작업 수를 가용 논리 프로세서 수의 절반으로 제한합니다(최소 1개, 최대 4개). CI와 별도 통합 테스트에는 이 제한을 적용하지 않습니다.
+
+다른 작업으로 PC 부하가 높을 때는 `npm run check:windows`를 사용합니다. 기존 `npm run check`의 모든 단계를 실행하면서 Windows 로컬의 단위 테스트만 워커 1개로 실행합니다. 이 설정은 해당 명령에서만 적용되며 CI와 다른 운영체제의 워커 수는 바뀌지 않습니다.
 
 ### 공지 복구와 셔틀 저장량 별도 검사
 

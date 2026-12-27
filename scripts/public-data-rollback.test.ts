@@ -16,13 +16,9 @@ if (start < 0 || end < 0) throw new Error("Rollback CLI branch changed; update i
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => (...args: unknown[]) => Promise<void>;
 const cliBranch = new AsyncFunction("args", "value", "store", "active", "readStoredPublicManifest", "activatePublicSnapshot", "console", "UISP_NOTICE_FILE", "canPublishUisp", "scope", "composePublicDataRestore", "randomUUID", "uploadPublicSnapshot", source.slice(start, end));
 
-let fixture: Awaited<ReturnType<typeof buildPublicDataSnapshot>>;
-beforeAll(async () => { fixture = await buildPublicDataSnapshot("public", "rollback-a"); });
-async function setup(cancelShuttle = false) {
-  let active: ActivePublicData | null = null;
+function createStore(active: ActivePublicData | null = null, objects = new Map<string, Buffer>()) {
   let writes = 0;
   let beforeCompare: (() => Promise<void>) | undefined;
-  const objects = new Map<string, Buffer>();
   const store: PublicDataStore = {
     async readActive() { return active; },
     async readObject(key, max) { const bytes = objects.get(key); if (!bytes || bytes.length > max) throw new Error("Missing or oversized object"); return bytes; },
@@ -34,6 +30,18 @@ async function setup(cancelShuttle = false) {
       active = { ...active, manifest, revision: (expected ?? 0) + 1 }; writes++;
     },
   };
+  return { store, objects, writes: () => writes, race(callback: () => Promise<void>) { beforeCompare = callback; } };
+}
+
+let fixture: Awaited<ReturnType<typeof buildPublicDataSnapshot>>;
+let baseline: Awaited<ReturnType<typeof prepareRollback>>;
+beforeAll(async () => {
+  fixture = await buildPublicDataSnapshot("public", "rollback-a");
+  baseline = await prepareRollback(false);
+});
+
+async function prepareRollback(cancelShuttle: boolean) {
+  const { store, objects } = createStore();
   await uploadPublicSnapshot(store, fixture.manifest, fixture.payloads);
   await activatePublicSnapshot(store, fixture.manifest, null);
   const a = (await store.readActive())!;
@@ -56,11 +64,20 @@ async function setup(cancelShuttle = false) {
   await activatePublicSnapshot(store, next.manifest, a);
   const b = (await store.readActive())!;
   if (canceledId) b.shuttleOwnership = { revision: 1, specialIds: [canceledId], regularRouteIds: [] };
+  return { a, b, objects };
+}
+
+async function setup(cancelShuttle = false) {
+  const seed = cancelShuttle ? await prepareRollback(true) : baseline;
+  // Stored payloads are read-only. Give each test its own pointers and map for new versions.
+  const a = structuredClone(seed.a);
+  const b = structuredClone(seed.b);
+  const { store, writes, race } = createStore(b, new Map(seed.objects));
   const run = async (target: string, expected?: string, scope = "all") => {
     const args = ["--rollback", target, ...(expected === undefined ? [] : ["--expected-current", expected])];
     await cliBranch(args, (flag: string) => { const index = args.indexOf(flag); return index < 0 ? undefined : args[index + 1]; }, store, b, readStoredPublicManifest, activatePublicSnapshot, { log() {} }, UISP_NOTICE_FILE, canPublishUisp, scope, composePublicDataRestore, randomUUID, uploadPublicSnapshot);
   };
-  return { store, a, b, run, writes: () => writes, race(callback: () => Promise<void>) { beforeCompare = callback; } };
+  return { store, a, b, run, writes, race };
 }
 function hashes(manifest: PublicDataManifest) {
   return Object.fromEntries(Object.entries(manifest.files).map(([file, entry]) => [file, entry!.sha256]));
@@ -146,4 +163,4 @@ it("recomposes automatic reference publication after a newer admin cancellation 
   expect(active.manifest.files[monthly]?.sha256).toBe(test.a.manifest.files[monthly]?.sha256);
   expect(active.manifest.files["announcements-academic.json"]?.sha256).toBe(test.b.manifest.files["announcements-academic.json"]?.sha256);
   expect(active.manifest.retainedVersions).not.toContain("reference-first-attempt");
-});
+}, process.platform === "win32" && !process.env.CI ? 15_000 : undefined);
