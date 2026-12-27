@@ -320,19 +320,17 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
                           {translation.text("note", tip.note)}
                         </p>
                       )}
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {tip.tags.map((tag, index) => (
-                          <span
-                            key={tag}
-                            lang={translation.lang}
-                            className="rounded bg-neutral-100 px-2 py-1 text-xs text-neutral-600"
-                          >
-                            #{translation.text(`tags.${index}`, tag)}
-                          </span>
-                        ))}
-                      </div>
+                      {tip.tags.length > 0 && (
+                        <p lang={translation.lang} className="mt-2 flex flex-wrap gap-x-2 text-xs leading-5 text-neutral-600">
+                          {tip.tags.map((tag, index) => (
+                            <span key={tag} className="wrap-anywhere">
+                              #{translation.text(`tags.${index}`, tag)}
+                            </span>
+                          ))}
+                        </p>
+                      )}
                     </div>
-                    <span lang={tip.urlLabel ? translation.lang : locale} className="shrink-0 text-sm font-medium text-primary-600">
+                    <span lang={tip.urlLabel ? translation.lang : locale} className="text-sm font-semibold text-primary-600 underline underline-offset-4 sm:max-w-[40%]">
                       {translation.text("urlLabel", tip.urlLabel || text.externalUrlFallback)}
                     </span>
                   </div>

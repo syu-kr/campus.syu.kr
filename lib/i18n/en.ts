@@ -1579,6 +1579,7 @@ export const enDictionary = {
         directoryLink: "Search the university directory",
       },
       gym: {
+        noticeTitle: "Before you register or book",
         title: "Sports Facilities",
         metaDescription:
           "Check Sahmyook University sports facilities and Sports Culture Center information.",
@@ -1689,6 +1690,7 @@ export const enDictionary = {
         },
       },
       healthCenter: {
+        emergencyTitle: "In an emergency",
         title: "Health Center",
         metaDescription:
           "Check Sahmyook University Health Center location, hours, and services.",

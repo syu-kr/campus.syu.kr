@@ -1556,6 +1556,7 @@ export const koDictionary = {
         directoryLink: "학교 전화번호부에서 찾기",
       },
       gym: {
+        noticeTitle: "등록·대관 전 확인",
         title: "체육시설",
         metaDescription:
           "삼육대학교 체육시설과 체육문화센터 이용 정보를 확인하세요.",
@@ -1664,6 +1665,7 @@ export const koDictionary = {
         },
       },
       healthCenter: {
+        emergencyTitle: "응급 상황 안내",
         title: "건강증진센터",
         metaDescription:
           "삼육대학교 건강증진센터 위치, 운영시간, 제공 서비스를 확인하세요.",

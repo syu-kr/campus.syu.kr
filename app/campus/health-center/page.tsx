@@ -3,6 +3,7 @@
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { FacilityNotice } from "../FacilityNotice";
 
 export default function HealthCenterPage() {
   const dictionary = useDictionary();
@@ -33,14 +34,7 @@ export default function HealthCenterPage() {
         </div>
       </Card>
 
-      <Card
-        className="mb-6 border border-red-200 bg-red-50/70"
-        hover={false}
-      >
-        <p className="text-sm leading-6 text-red-900">
-          {text.emergencyNotice}
-        </p>
-      </Card>
+      <FacilityNotice tone="emergency" title={text.emergencyTitle} message={text.emergencyNotice} />
 
       <div className="mb-6">
         <h2 className="text-lg font-bold text-neutral-900 mb-4">
