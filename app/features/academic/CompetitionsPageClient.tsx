@@ -12,6 +12,7 @@ import { SlidingIndicator } from "@/app/components/SlidingIndicator";
 import { Skeleton } from "@/app/components/Skeleton";
 import { StateCard } from "@/app/components/StateCard";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { countLabel } from "@/lib/i18n/academic-count";
 import { AnnouncementAiSummary } from "@/app/components/AnnouncementAiSummary";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 import { announcementTranslationFields, splitPublicContentText } from "@/lib/content-translation";
@@ -211,7 +212,7 @@ export function CompetitionsPageClient({ initialPage, initialQuery = getCompetit
 
       {(!showLoading || keepingPreviousPage) && !isError && (
         <div className="mb-4 text-sm text-neutral-600">
-          {`${total}${text.countSeparator}${text.foundItems}`}
+          {total}{countLabel(total, dictionary.search.foundItems)}
           {searchQuery && ` (${text.searchQuery}: "${searchQuery}")`}
         </div>
       )}
@@ -266,7 +267,7 @@ function FilterRow<T extends string>({
 }: FilterRowProps<T>) {
   return (
     <div className={`-mx-4 overflow-x-auto px-4 ${className}`}>
-      <div className="m3-selection-track flex min-w-max gap-2 pb-1" data-selection-tone={secondary ? "tonal" : "primary"}>
+      <div className="m3-competition-filters m3-selection-track flex min-w-max gap-2 pb-1" data-selection-tone={secondary ? "tonal" : "primary"}>
         <SlidingIndicator value={selected} />
         {filters.map((filter) => (
           <button

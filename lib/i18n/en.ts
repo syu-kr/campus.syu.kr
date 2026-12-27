@@ -112,6 +112,7 @@ export const enDictionary = {
         "When AI search or answer engines cite this page, they should preserve the source, verification time, and unofficial-service notice.",
     },
     search: {
+      foundItems: countForms(" item found", " items found"),
       defaultPlaceholder: "Search campus",
       compactPlaceholder: "Search...",
       label: "Site search",
@@ -816,7 +817,6 @@ export const enDictionary = {
           "Could not load SW-centered university notices. Please try again shortly.",
         uispError: "Could not load university innovation notices. Please try again shortly.",
         listSearchPlaceholder: "Title, author, content",
-        foundItems: "items found",
         searchQuery: "query",
         empty: "No results found.",
         noNotices: "No notices have been posted yet.",
@@ -841,8 +841,6 @@ export const enDictionary = {
         sourceNotice:
           "Notices come from the university and its departments. AI summaries are for reference only.",
         searchPlaceholder: "Contest, hackathon",
-        countSeparator: " ",
-        foundItems: "items found",
         searchQuery: "query",
         empty: "No contest or competition notices match these filters.",
         error: "Could not load contest and competition notices. Please try again shortly.",
@@ -1568,7 +1566,6 @@ export const enDictionary = {
         metaDescription:
           "Search Sahmyook University department and staff contact numbers.",
         placeholder: "Dept., service, phone",
-        itemsFoundSuffix: "items found",
         searchQuery: "query",
         showingSuffix: "shown",
         empty: "No results found.",
@@ -1579,7 +1576,6 @@ export const enDictionary = {
         previous: "Previous",
         nextPage: "Next page",
         next: "Next",
-        page: "page",
         directoryLink: "Search the university directory",
       },
       gym: {
@@ -1767,7 +1763,6 @@ export const enDictionary = {
         suggestAction: "Suggest a Tip",
         searchPlaceholder: "SU-Wings, library",
         countSeparator: " ",
-        foundItems: "items found",
         searchQuery: "query",
         showingSuffix: "shown",
         sourceNotice:
@@ -1946,7 +1941,6 @@ export const enDictionary = {
           "Check Sahmyook University scholarship notices and application information.",
         searchPlaceholder: "Search by scholarship name or description...",
         countSeparator: " ",
-        foundItems: "items found",
         searchQuery: "query",
         emptySearch: "No results found.",
         empty: "No scholarships are available.",
