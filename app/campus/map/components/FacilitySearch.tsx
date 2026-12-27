@@ -83,7 +83,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
       setIsOpen(false);
     }}>
       <div className={`relative ${isOpen && hasResults ? "z-50" : ""}`}>
-        <div className="flex h-14 items-center gap-2 bg-white border border-neutral-300 rounded-lg px-3 py-1 focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent">
+        <div className="map-search-field flex h-14 items-center gap-2 bg-white border border-neutral-300 rounded-lg px-3 py-1">
           <Icon
             name="search"
             size={18}
@@ -103,7 +103,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
               setIsOpen(true);
             }}
             onFocus={() => setIsOpen(true)}
-            className="min-w-0 flex-1 outline-none text-sm text-neutral-900 placeholder-neutral-500"
+            className="min-w-0 flex-1 text-sm text-neutral-900 placeholder-neutral-500"
           />
           {query && (
             <button
@@ -132,7 +132,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
               {query ? text.noResults : text.enterQuery}
             </div>
           ) : (
-            <div className="divide-y">
+            <div className="divide-y divide-[var(--sys-outline-variant)]">
               {places.exact.map(walkLink)}
               {results.map((result) => {
                 const fixedName = getEnglishBuildingName(result.building.id, locale);
@@ -154,7 +154,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                     setQuery("");
                     setIsOpen(false);
                   }}
-                  className="w-full p-3 text-left transition-colors hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset"
+                  className="w-full p-3 text-left transition-colors hover:bg-neutral-50 focus:bg-neutral-50"
                 >
                   <div className="flex items-start gap-3">
                     {result.facility && (
@@ -167,7 +167,7 @@ export function FacilitySearch({ onSelect }: FacilitySearchProps) {
                               "#95A5A6",
                           }}
                         />
-                        <span className="text-[10px] text-neutral-500">
+                        <span className="text-xs text-neutral-500">
                           {getFacilityCategoryLabel(
                             result.facility.category,
                             text,

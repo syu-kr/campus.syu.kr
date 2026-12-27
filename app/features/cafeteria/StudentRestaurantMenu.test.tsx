@@ -91,7 +91,7 @@ describe("Manna House menu", () => {
     expect(document.querySelector(`time[datetime="${menu.updatedAt}"]`)).toBeNull();
     expect(screen.queryByRole("button", { name: getDictionary("ko").home.overview.refresh })).not.toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      cafeteriaText.todayMenu, cafeteriaText.weeklyMenu,
+      cafeteriaText.todayMenu, cafeteriaText.operationHours, cafeteriaText.weeklyMenu,
     ]);
     const today = screen.getByRole("region", { name: cafeteriaText.todayMenu });
     expect(today).toHaveAttribute("id", "today-menu");
@@ -125,9 +125,11 @@ describe("Manna House menu", () => {
     const today = screen.getByRole("region", { name: copy.todayMenu });
     expect(note.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(copy.studentRestaurant.extractionNote)).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: copy.operationHours })).toBeVisible();
     const meals = locale === "en" ? ["Breakfast", "Lunch", "Dinner"] : ["아침", "점심", "저녁"];
     for (const [index, hours] of ["07:40 ~ 08:50", "11:45 ~ 13:20", "16:50 ~ 18:20"].entries()) {
-      expect(screen.getByText(hours).parentElement).toHaveTextContent(meals[index]);
+      const value = screen.getByText(hours, { selector: "dd" });
+      expect(value.previousElementSibling).toHaveTextContent(meals[index]);
     }
     expect(screen.getByText(copy.studentRestaurant.hoursReference)).toHaveTextContent("학식");
     expect(screen.queryByText(/08:00/)).not.toBeInTheDocument();
@@ -183,7 +185,9 @@ describe("Manna House menu", () => {
     renderMenu("2026-10-19", locale, true, undefined, { menu, fetchedAt: Date.now() });
     expect(screen.getByText(copy.pages.cafeteria.studentRestaurant.empty)).toBeInTheDocument();
     expect(screen.queryByText("2026-10-15")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /02-3399-3416/ })).toHaveAttribute("href", "tel:0233993416");
+    const contact = screen.getByRole("link", { name: /02-3399-3416/ });
+    expect(contact).toHaveAttribute("href", "tel:0233993416");
+    expect(contact).toHaveClass("min-h-12");
     fireEvent.click(screen.getByRole("button", { name: copy.home.overview.refresh }));
     expect(await screen.findByRole("alert")).toHaveTextContent(copy.pages.cafeteria.studentRestaurant.errorMessage);
     expect(screen.queryByText(copy.pages.cafeteria.studentRestaurant.empty)).not.toBeInTheDocument();

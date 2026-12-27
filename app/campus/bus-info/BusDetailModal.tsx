@@ -2,6 +2,7 @@
 
 import { BusArrival } from "@/types";
 import clsx from "clsx";
+import { Button } from "@/app/components/Button";
 import { Modal } from "@/app/components/Modal";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import type { Dictionary } from "@/lib/i18n";
@@ -73,23 +74,7 @@ export default function BusDetailModal({
                 </div>
               ) : (
                 <div className="bg-blue-50 rounded-lg p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-neutral-600">{text.arrivingIn}</span>
-                    <div className="flex items-baseline gap-2">
-                      {bus.locationNo1 && bus.locationNo1 > 0 && (
-                        <span className="text-neutral-700">
-                          {formatStopsBefore(bus.locationNo1, text, locale)} |
-                        </span>
-                      )}
-                      <span className="text-xl font-bold text-blue-600">
-                        {formatMinutes(
-                          Math.ceil(bus.predictTime1 || 0),
-                          text,
-                          locale,
-                        )}
-                      </span>
-                    </div>
-                  </div>
+                  <ArrivalEstimate current minutes={bus.predictTime1} stops={bus.locationNo1} />
 
                   {bus.nextStation1 && (
                     <div className="flex items-center justify-between text-sm">
@@ -130,7 +115,7 @@ export default function BusDetailModal({
               )}
             </div>
 
-            {bus.predictTime2 &&
+            {bus.predictTime2 !== undefined &&
               bus.predictTime2 > 0 &&
               bus.predictTime2 < Infinity && (
                 <div className="space-y-4">
@@ -139,23 +124,7 @@ export default function BusDetailModal({
                   </h3>
 
                   <div className="bg-neutral-50 rounded-lg p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-neutral-600">{text.arrivingIn}</span>
-                      <div className="flex items-baseline gap-2">
-                        {bus.locationNo2 && bus.locationNo2 > 0 && (
-                          <span className="text-neutral-700">
-                            {formatStopsBefore(bus.locationNo2, text, locale)} |
-                          </span>
-                        )}
-                        <span className="text-xl font-bold text-neutral-700">
-                          {formatMinutes(
-                            Math.ceil(bus.predictTime2 || 0),
-                            text,
-                            locale,
-                          )}
-                        </span>
-                      </div>
-                    </div>
+                    <ArrivalEstimate minutes={bus.predictTime2} stops={bus.locationNo2} />
 
                     {bus.nextStation2 && (
                       <div className="flex items-center justify-between text-sm">
@@ -198,33 +167,36 @@ export default function BusDetailModal({
                 </div>
               )}
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full bg-gray-200 hover:bg-gray-300 text-gray-900 font-medium py-3 rounded-lg transition"
-            >
+            <Button variant="secondary" className="w-full" onClick={onClose}>
               {text.close}
-            </button>
+            </Button>
     </Modal>
   );
 }
 
-function formatStopsBefore(
-  count: number,
-  text: BusInfoDictionary,
-  locale: "ko" | "en",
-) {
-  return locale === "ko"
-    ? `${count}${text.stopsBefore}`
-    : `${count} ${text.stopsBefore}`;
-}
+function ArrivalEstimate({
+  current = false,
+  minutes,
+  stops,
+}: {
+  current?: boolean;
+  minutes: number;
+  stops?: number;
+}) {
+  const text = useDictionary().pages.busInfo;
+  const space = useLocale() === "ko" ? "" : " ";
 
-function formatMinutes(
-  minutes: number,
-  text: BusInfoDictionary,
-  locale: "ko" | "en",
-) {
-  return locale === "ko"
-    ? `${minutes}${text.minutesUnit}`
-    : `${minutes} ${text.minutesUnit}`;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span className="text-neutral-600">{text.arrivingIn}</span>
+      <div className="ml-auto flex flex-wrap items-baseline justify-end gap-x-2 text-neutral-700">
+        {stops !== undefined && stops > 0 && (
+          <span className="whitespace-nowrap">{stops}{space}{text.stopsBefore}</span>
+        )}
+        <span className={clsx("whitespace-nowrap text-xl font-bold", current && "text-blue-600")}>
+          {Math.ceil(minutes)}{space}{text.minutesUnit}
+        </span>
+      </div>
+    </div>
+  );
 }

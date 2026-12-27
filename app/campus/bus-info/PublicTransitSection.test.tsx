@@ -52,18 +52,43 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function openBusDetail() {
+async function openBusDetail(locale: "ko" | "en" = "ko") {
   render(
     <QueryClientProvider client={client}>
-      <PublicTransitSection />
+      <LocaleProvider locale={locale}><PublicTransitSection /></LocaleProvider>
     </QueryClientProvider>,
   );
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-  fireEvent.click(screen.getByRole("button", { name: /^200 / }));
+  const trigger = screen.getByRole("button", { name: /^200 / });
+  trigger.focus();
+  fireEvent.click(trigger);
+  return trigger;
 }
 
 describe("public transit details", () => {
   const validStop = transitPayload(5).data[0];
+  it.each([
+    ["ko", ["4정거장 전", "6분", "12정거장 전", "17분"]],
+    ["en", ["4 stops away", "6 min", "12 stops away", "17 min"]],
+  ] as const)("keeps both arrival units together and restores focus after the secondary close action (%s)", async (locale, estimates) => {
+    const payload = transitPayload(6);
+    Object.assign(payload.data[0].arrivals[0], { locationNo1: 4, locationNo2: 12, predictTime2: 17 });
+    vi.mocked(fetchJson).mockResolvedValue(payload);
+    const trigger = await openBusDetail(locale);
+    const dialog = screen.getByRole("dialog");
+    const copy = getDictionary(locale);
+    expect(within(dialog).getByRole("button", { name: copy.labels.closeModal })).toHaveFocus();
+    for (const estimate of estimates) {
+      expect(within(dialog).getByText(estimate)).toHaveClass("whitespace-nowrap");
+    }
+    expect(dialog).not.toHaveTextContent("|");
+    const close = within(dialog).getByRole("button", { name: copy.pages.busInfo.close });
+    expect(close).toHaveClass("ui-button-secondary");
+    fireEvent.click(close);
+    expect(dialog).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it.each([
     ["absent list", undefined],
     ["non-array", {}],

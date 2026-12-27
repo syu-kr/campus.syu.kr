@@ -198,12 +198,15 @@
 .m3-content[data-site-route="/campus/map"] .grid>[class*="shadow-lg"]{border-color:var(--cm-outline);border-radius:22px;box-shadow:none;}
 .m3-content[data-site-route="/campus/map"] input{min-height:48px;}
 .m3-content[data-site-route="/campus/map"] .map-search{scroll-margin-block:var(--header-height) calc(var(--bottom-nav-height) + 6rem);}
-.m3-content[data-site-route="/campus/map"] .h-14:has(input){height:58px;border-color:var(--sys-outline);border-radius:var(--shape-full);padding-inline:20px;}
+.m3-content[data-site-route="/campus/map"] .map-search-field{height:58px;border-color:var(--sys-outline);border-radius:var(--shape-full);padding-inline:20px;}
+.m3-content[data-site-route="/campus/map"] .map-search-field:has(>input:focus){outline:3px solid var(--sys-primary);outline-offset:2px;}
+.m3-content[data-site-route="/campus/map"] .map-search-field:has(>input:focus)>input{outline:none;box-shadow:none;}
 .m3-content[data-site-route="/campus/map"] .map-search-results{
   max-height:clamp(5rem,var(--search-space,100dvh) - var(--bottom-nav-height) - 14px,24rem);
   padding:6px;border-color:var(--cm-outline);border-radius:20px;box-shadow:0 14px 35px #19325714;
 }
-.m3-content[data-site-route="/campus/map"] .map-search-results button{min-height:64px;border-radius:12px;}
+.m3-content[data-site-route="/campus/map"] .map-search-results button{min-height:64px;border-radius:0;}
+.m3-content[data-site-route="/campus/map"] .map-search-results :is(a,button):focus-visible{outline-offset:-3px;}
 .m3-content[data-site-route="/campus/map"] .rounded-card:has(>button[aria-controls]){padding:0;border-radius:16px;}
 .m3-content[data-site-route="/campus/map"] button[aria-controls]{min-height:58px;padding:18px 20px;}
 .m3-content[data-site-route="/campus/map"] .map-floor-content{padding:20px;background:var(--cm-low);border-color:var(--cm-outline);}
@@ -213,7 +216,6 @@
   .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>*{grid-column:1/-1;}
   .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>#today-menu{grid-column:1;}
   .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>.rounded-card{grid-column:2;}
-  .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>.rounded-card .grid.gap-2{grid-template-columns:minmax(0,1fr);}
 }
 @media(min-width:768px){
   .m3-content:is([data-site-route="/campus/cafeteria"],:has(>[data-bus-view]))>.mx-auto:has(>.m3-segmented){position:sticky;top:var(--header-height);z-index:30;}

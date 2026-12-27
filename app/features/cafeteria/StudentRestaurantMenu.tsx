@@ -72,7 +72,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
       <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
         {isFetching ? dictionary.home.overview.status.loading : dictionary.home.overview.refresh}
       </Button>
-      <a className="inline-flex min-h-11 flex-wrap items-center gap-x-1 font-medium text-primary-800 underline" href="tel:0233993416">
+      <a className="inline-flex min-h-12 flex-wrap items-center gap-x-1 font-medium text-primary-800 underline" href="tel:0233993416">
         {text.contact} <span>02-3399-3416</span>
       </a>
     </div>

@@ -23,15 +23,13 @@ export default function HealthCenterPage() {
             <p className="font-semibold text-neutral-900">{text.location}</p>
             <p className="text-neutral-700">{text.locationName}</p>
           </div>
-          <div>
-            <p className="font-semibold text-neutral-900">{text.phone}</p>
-            <a
-              href="tel:0233993182"
-              className="text-lg font-semibold text-primary-700 hover:underline"
-            >
-              02-3399-3182
-            </a>
-          </div>
+          <a
+            href="tel:0233993182"
+            className="flex min-h-12 w-fit flex-col font-semibold hover:underline"
+          >
+            <span className="text-neutral-900">{text.phone}</span>{" "}
+            <span className="text-lg text-primary-700">02-3399-3182</span>
+          </a>
         </div>
       </Card>
 

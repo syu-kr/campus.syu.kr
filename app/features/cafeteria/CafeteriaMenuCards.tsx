@@ -212,40 +212,31 @@ export function CafeteriaInfoCards({
 
   return (
     <>
-      <Card className="mb-6 border border-neutral-200 shadow-none" hover={false}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
+      <Card className="@container mb-6 border border-neutral-200 shadow-none" hover={false}>
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
             <Icon name="clock" size={18} color="currentColor" />
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="mb-2 font-semibold text-neutral-900">
-              {restaurant === "su-lounge" && !lunchOnly ? text.termOperatingHours : text.operationHours}
-            </p>
-            {!lunchOnly && (
-              <div className="grid gap-2 sm:grid-cols-3">
-                {operatingHours.map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5"
-                  >
-                    <p className="text-xs font-semibold text-neutral-500">
-                      {item.label}
-                    </p>
-                    <p className="mt-1 break-keep text-sm font-medium leading-5 text-neutral-800">
-                      {item.detail || item.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-            {showLunchOnlyNotice && (
-              <p className="mt-2 text-sm leading-5 text-neutral-800">{text.lunchOnlyNotice}</p>
-            )}
-            {restaurant === "manna" && <p className="mt-3 text-xs leading-5 text-neutral-600">
-              {text.studentRestaurant.hoursReference}
-            </p>}
-          </div>
+          <h2 className="font-semibold text-neutral-900">
+            {restaurant === "su-lounge" && !lunchOnly ? text.termOperatingHours : text.operationHours}
+          </h2>
         </div>
+        {!lunchOnly && (
+          <dl className="mt-2 grid divide-y divide-[var(--sys-outline-variant)] text-sm @3xl:grid-cols-3 @3xl:gap-x-8 @3xl:divide-y-0">
+            {operatingHours.map(({ label, detail }) => (
+              <div key={label} className="flex items-baseline justify-between gap-2 py-2">
+                <dt className="shrink-0 font-medium text-neutral-600">{label}</dt>
+                <dd className="break-keep text-right font-medium tabular-nums text-neutral-800">{detail}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {showLunchOnlyNotice && (
+          <p className="mt-2 text-sm leading-5 text-neutral-800">{text.lunchOnlyNotice}</p>
+        )}
+        {restaurant === "manna" && <p className="mt-3 text-xs leading-5 text-neutral-600">
+          {text.studentRestaurant.hoursReference}
+        </p>}
       </Card>
 
       <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3">
