@@ -26,7 +26,7 @@
 .mapHeading { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
 .mapHeading h2 { margin:0; }
 .mapHeader p { color:var(--sys-on-surface-variant); font-size:13px; }
-.mapControls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) 48px 48px; gap:4px; }
+.mapControls { display:grid; grid-template-columns:auto auto 48px 48px; gap:4px; }
 .mapControls>button { min-width:0; padding-inline:8px; white-space:nowrap; }
 .mapControls>button[aria-pressed="true"]:enabled {
   border-color:var(--sys-primary);
