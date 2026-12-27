@@ -344,21 +344,13 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
       </div>
 
       {!isLoading && totalPages > 1 && (
-        <div className="flex flex-col items-center gap-4">
-          <PaginationControls
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={changePage}
-            getPageHref={pageHref}
-            pageRange={pageRange}
-          />
-
-          <p className="text-sm text-neutral-600">
-            {text.pageIndicatorPrefix}
-            {currentPage} / {totalPages}
-            {text.pageIndicatorSuffix}
-          </p>
-        </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={changePage}
+          getPageHref={pageHref}
+          pageRange={pageRange}
+        />
       )}
 
       <Modal

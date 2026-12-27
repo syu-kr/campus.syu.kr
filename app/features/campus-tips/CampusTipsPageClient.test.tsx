@@ -88,7 +88,11 @@ it("preserves search and page/category reset rules while view changes replace av
   expect(categories.querySelectorAll("button[data-selection-value]")).toHaveLength(3);
   fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.tipsLabel }), { target: { value: "needle" } });
   fireEvent.click(within(categories).getByRole("button", { name: text.categories.finance }));
+  expect(screen.getAllByText(/1 \/ 2/)).toHaveLength(1);
   fireEvent.click(screen.getByRole("link", { name: "2" }));
+  expect(screen.getAllByText(/2 \/ 2/)).toHaveLength(1);
+  expect(within(screen.getByRole("navigation")).getByRole("status")).toHaveTextContent("2 / 2");
+  expect(screen.getByRole("link", { name: "2" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByText("finance-13")).toBeInTheDocument();
   fireEvent.click(within(view).getByRole("button", { name: text.views.study }));
   expect(screen.getByText("study-review")).toBeInTheDocument();

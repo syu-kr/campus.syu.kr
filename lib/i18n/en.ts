@@ -1781,8 +1781,6 @@ export const enDictionary = {
         previous: "Previous",
         nextPage: "Next page",
         next: "Next",
-        pageIndicatorPrefix: "Page ",
-        pageIndicatorSuffix: "",
         views: {
           campusTips: "Campus Tips",
           essential: "Official Links",
@@ -1852,12 +1850,10 @@ export const enDictionary = {
         notePlaceholder: "Add anything the admin should check.",
         contactLabel: "Contact",
         optional: "Optional",
-        contactPlaceholder:
-          "Email or contact information if confirmation is needed",
-        contactHelpPrefix:
-          "This is optional contact information for review and does not guarantee an individual reply. Processing follows the",
+        contactPlaceholder: "Email or phone number",
+        contactHelp:
+          "Contact details are optional and used for review. Individual replies are not guaranteed. Processing follows the Privacy Policy.",
         privacyPolicy: "Privacy Policy",
-        contactHelpSuffix: ".",
         submitting: "Submitting...",
         submit: "Suggest a tip",
         titleRequired: "Please enter a title",
