@@ -277,6 +277,13 @@
 }
 
 @media (max-width: 699px) {
+  .admin-shuttle-draft-rows > .admin-shuttle-row {
+    padding: 16px 0 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
   .admin-shuttle-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { Badge } from "@/app/components/Badge";
 import { buttonStyles } from "@/app/components/Button";
-import { localizePath, stripLocalePrefix } from "@/lib/i18n";
+import { localizePath } from "@/lib/i18n";
+import { getSitePresentationRoute } from "@/lib/site-presentation";
 import { getRoommateText, type RoommateText } from "@/lib/i18n/roommates";
 import type { RoommateHabits, RoommatePostSummary } from "@/types/roommates";
 import { ROOMMATE_HABIT_OPTIONS } from "@/lib/roommates";
@@ -34,7 +35,7 @@ export function RoommateRemember({ checked, onChange, disabled }: {
 
 export function RoommateHeading({ children, navigationEnabled = true }: { children: ReactNode; navigationEnabled?: boolean }) {
   const locale = useLocale(); const text = getRoommateText(locale);
-  const pathname = stripLocalePrefix(usePathname());
+  const pathname = getSitePresentationRoute(usePathname());
   const title = pathname === "/campus/roommates/new" ? text.create : pathname === "/campus/roommates/me" ? text.mine : text.title;
   const links = [
     { href: "/campus/roommates", label: text.list },
@@ -49,8 +50,10 @@ export function RoommateHeading({ children, navigationEnabled = true }: { childr
     {pathname === "/campus/roommates" && <p className="mt-2 text-neutral-600">{text.description}</p>}
     <nav aria-label={text.title} className="mt-4 flex w-fit max-w-full flex-wrap gap-2">
       {links.map(({ href, label }) => {
-        const className = buttonStyles(pathname === href ? "primary" : "ghost");
-        return navigationEnabled ? <Link key={href} prefetch={false} href={localizePath(href, locale)} aria-current={pathname === href ? "page" : undefined} className={className}>{label}</Link>
+        const isParent = pathname === "/campus/roommates/[postId]" && href === "/campus/roommates";
+        const current = pathname === href ? "page" : isParent ? "location" : undefined;
+        const className = buttonStyles(current ? "primary" : "ghost");
+        return navigationEnabled ? <Link key={href} prefetch={false} href={localizePath(href, locale)} aria-current={current} className={className}>{label}</Link>
           : <span key={href} aria-disabled="true" className={className}>{label}</span>;
       })}
     </nav>

@@ -3,13 +3,26 @@ import { describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import { getRoommateText } from "@/lib/i18n/roommates";
 import RoommateList from "./RoommateList";
-import { postTitle } from "./RoommateShared";
+import { postTitle, RoommateHeading } from "./RoommateShared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock("@tanstack/react-query", () => ({ useInfiniteQuery: () => ({
   isPending: false, error: null, hasNextPage: false,
   data: { pages: [{ items: [{ id: "sample", dorm: "eden", roomSize: 3, roommatesNeeded: 1, nickname: "student", status: "recruiting", stayStart: "2026-10-01", stayEnd: "2026-12-31", recruitUntil: "2099-12-31", habits: { bedtime: "before22", wakeTime: "6to8", cleaning: "regular", calls: "outside", smoking: "nonsmoker" } }] }] },
 }) }));
+
+it.each([
+  ["/campus/roommates", "모집 목록", "page"],
+  ["/en/campus/roommates/sample", "모집 목록", "location"],
+  ["/campus/roommates/me", "내 글 관리", "page"],
+  ["/campus/roommates/new", "모집글 작성", "page"],
+])("marks the current roommate menu on %s", (path, label, current) => {
+  window.history.replaceState(null, "", path);
+  render(<RoommateHeading>{null}</RoommateHeading>);
+  const active = screen.getByRole("link", { name: label });
+  expect(active).toHaveAttribute("aria-current", current);
+  expect(screen.getAllByRole("link").filter(link => link.hasAttribute("aria-current"))).toEqual([active]);
+});
 
 describe("roommate list filters and cards", () => {
   it("initializes the form from the URL, updates history and clears an old cursor on apply/reset", () => {

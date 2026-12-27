@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent } from "react";
+import { Icon } from "@/app/components/Icon";
 import type { MeetParticipant } from "@/types/meet";
 import type { Locale } from "@/lib/i18n";
 
@@ -41,7 +42,7 @@ export function TimeRow({
 
   return (
     <>
-      <div className="sticky left-0 z-10 border-b border-r border-neutral-200 bg-white p-2 text-xs font-semibold text-neutral-600">
+      <div className="sticky left-0 z-10 flex items-center border-b border-r border-neutral-200 bg-white p-2 text-xs font-semibold tabular-nums text-neutral-600">
         {time}
       </div>
       {dates.map((date) => {
@@ -75,7 +76,7 @@ export function TimeRow({
             }}
             aria-pressed={selected}
             aria-label={`${dateLabel} ${time}, ${stateLabel}${participantLabel}`}
-            className={`${compact ? "h-11" : "h-10"} border-b border-r border-neutral-200 text-xs transition-colors focus-visible:relative focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${
+            className={`${compact ? "h-11" : "h-10"} relative flex items-center justify-center border-b border-r border-neutral-200 text-xs transition-colors ${
               selected
                 ? "bg-primary-600 text-white"
                 : participants.length > 0
@@ -88,6 +89,7 @@ export function TimeRow({
                 : selectableTitle
             }
           >
+            {selected && <Icon name="check-circle" size={16} className="pointer-events-none absolute left-2" />}
             {participants.length > 0 ? participants.length : ""}
           </button>
         );

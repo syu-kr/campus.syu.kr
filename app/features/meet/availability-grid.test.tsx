@@ -37,16 +37,15 @@ describe("TimeRow", () => {
   it("announces the date, time, and selected state", () => {
     renderTimeRow({ selected: true });
 
-    expect(
-      screen.getByRole("button", {
-        name: /Jul 25.*09:00, Selected/,
-      }),
-    ).toHaveAttribute("aria-pressed", "true");
+    const button = screen.getByRole("button", { name: /Jul 25.*09:00, Selected/ });
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(button.querySelector('[aria-hidden="true"] svg')).toBeInTheDocument();
   });
 
   it("toggles from a keyboard-generated click", () => {
     const { onToggle } = renderTimeRow();
     const button = screen.getByRole("button");
+    expect(button.querySelector("svg")).toBeNull();
 
     fireEvent.click(button, { detail: 0 });
 

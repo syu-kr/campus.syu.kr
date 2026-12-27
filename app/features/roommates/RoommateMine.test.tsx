@@ -45,6 +45,7 @@ it.each(["ko", "en"] as const)("distinguishes deletion from completion and prese
   const text = getRoommateText(locale);
   render(<LocaleProvider locale={locale}><RoommateMine /></LocaleProvider>);
   const trigger = screen.getByRole("button", { name: text.delete });
+  expect(trigger).toHaveClass("ui-button-ghost", "ui-delete-trigger");
   trigger.focus();
   fireEvent.click(trigger);
   const dialog = await screen.findByRole("dialog", { name: text.deleteTitle });
