@@ -373,7 +373,7 @@
 /* Management is intentionally denser; status cards and record rows stay distinct. */
 .m3-content[data-site-route="/admin"] > .min-h-screen {
   min-height: auto;
-  padding: 8px 16px 24px;
+  padding: 8px 16px 0;
   background: transparent;
 }
 .m3-content[data-site-route="/admin"] > div > .max-w-7xl {
@@ -547,9 +547,6 @@
   }
   .m3-content[data-site-route="/admin"] > .min-h-screen {
     padding-inline: 16px;
-  }
-  .m3-content[data-site-route="/admin"] header > div:last-child {
-    flex-wrap: wrap;
   }
   .m3-content[data-site-route="/admin"] section.grid:has(> button.text-left) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

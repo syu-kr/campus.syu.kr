@@ -668,22 +668,27 @@ export default function AdminPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-neutral-600">{user.email}</span>
-            <button
-              type="button"
-              onClick={() => { void loadSubmissions(); setDashboardRefresh(value => value + 1); }}
-              className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-50"
-            >
-              새로고침
-            </button>
-            <button
-              type="button"
-              onClick={() => { if (authRef.current) void signOut(authRef.current); }}
-              className="rounded-lg bg-neutral-900 px-3 py-2 text-sm font-semibold text-white hover:bg-neutral-800"
-            >
-              로그아웃
-            </button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="min-w-0 break-all text-sm text-neutral-600">{user.email}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center px-2 text-sm font-semibold text-primary-600">
+                사이트 보기 ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => { void loadSubmissions(); setDashboardRefresh(value => value + 1); }}
+                className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-50"
+              >
+                새로고침
+              </button>
+              <button
+                type="button"
+                onClick={() => { if (authRef.current) void signOut(authRef.current); }}
+                className="rounded-lg bg-neutral-900 px-3 py-2 text-sm font-semibold text-white hover:bg-neutral-800"
+              >
+                로그아웃
+              </button>
+            </div>
           </div>
         </header>
 
@@ -743,7 +748,7 @@ export default function AdminPage() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="현재 페이지에서 제목, 내용, 연락처, URL 검색"
+            placeholder="페이지 내 제목·내용·연락처·URL"
             aria-label="현재 페이지 접수 내역 검색"
             className="rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
