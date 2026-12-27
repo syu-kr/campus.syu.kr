@@ -500,7 +500,13 @@ it("requires saving before publishing the preview of a published timetable with 
   expect(within(dialog).getByLabelText("변경 사유")).toBeDisabled();
   expect(submitted).toHaveLength(1);
   expect(submitted[0]).toMatchObject({ action: "preview", draft: { name: "현재 게시 시간표" } });
-  fireEvent.keyDown(dialog, { key: "Escape" });
+  const closeButton = within(dialog).getByRole("button", { name: "모달 닫기" });
+  await waitFor(() => {
+    expect(closeButton).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "검토 닫기" })).toBeEnabled();
+  });
+  fireEvent.keyDown(closeButton, { key: "Escape" });
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
   await waitFor(() => expect(trigger).toHaveFocus());
   const draft = screen.getByRole("button", { name: /기말고사 증편/ });
   fireEvent.click(draft);
