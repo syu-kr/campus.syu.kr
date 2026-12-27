@@ -51,6 +51,8 @@ npm run notification-lock -- <dedupeKey> # 알림 dedupe lock 조회/복구
 
 `npm run check`는 lint → type-check → i18n → TWA → unused → Python → graduation → curriculum → crawl-data → unit test → build 순서로 실행하며 앞 단계가 실패하면 중단합니다. `npm audit`, Python 의존성 감사, 룸메이트/서비스 흐름 Emulator 통합·브라우저 테스트, TWA release 검사는 별도입니다. CI의 설정과 필수 검사는 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml), 기능별 추가 검증은 [문서 색인](./docs/README.md)을 확인합니다. 검사 통과 기록에는 실행한 커밋·도구 버전·명령과 생략한 외부 연동을 함께 남깁니다.
 
+Windows 로컬에서는 Git Bash와 ESLint를 함께 실행할 때 발생하는 시간 초과를 줄이기 위해 Vitest 단위 테스트의 동시 작업 수를 가용 논리 프로세서 수의 절반으로 제한합니다(최소 1개, 최대 4개). CI와 별도 통합 테스트에는 이 제한을 적용하지 않습니다.
+
 ## 프로젝트 구조
 
 ```text
