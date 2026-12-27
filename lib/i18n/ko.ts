@@ -653,6 +653,7 @@ export const koDictionary = {
           answerPrefix: "입력",
           answerUnknown: "미입력",
           evidencePrefix: "근거",
+          sharedEvidencePrefix: "별도 표시가 없는 항목의 근거",
           additionalCheckTitle: "추가 확인 안내",
           selectAllConditionsWarning:
             "조건을 모두 선택하면 참고 요건을 확인할 수 있습니다.",

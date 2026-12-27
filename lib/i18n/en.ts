@@ -664,6 +664,7 @@ export const enDictionary = {
           answerPrefix: "Input",
           answerUnknown: "Not entered",
           evidencePrefix: "Evidence",
+          sharedEvidencePrefix: "Evidence unless otherwise noted",
           additionalCheckTitle: "Additional Checks",
           selectAllConditionsWarning:
             "Select all conditions to view reference requirements.",

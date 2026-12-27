@@ -171,6 +171,12 @@ describe("graduation selection preserves progress", () => {
     const section = within(screen.getByRole("heading", { name: text.sections.coursesTitle }).parentElement!);
     const totals = section.getAllByRole("definition");
     expect(totals).toHaveLength(4);
+    const search = section.getByRole("searchbox", { name: text.placeholders.courseSearch });
+    expect(search.compareDocumentPosition(totals[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const summary = totals[0].closest("dl")!.parentElement!;
+    expect(summary).not.toHaveClass("border");
+    expect(within(summary).getByText(text.courses.description)).toBeVisible();
+    expect(within(summary).getByText(text.courses.autoApply)).toBeVisible();
     expect(totals[0]).toHaveTextContent(/^0 items$/);
     expect(totals[1]).toHaveTextContent(/^0 credits$/);
     const badge = section.getAllByText("1 credit")[0];
@@ -200,9 +206,11 @@ describe("graduation selection preserves progress", () => {
     const remaining = Number(counts[2].textContent);
     expect(creditRows[0]).toHaveTextContent("20학점 부족");
     expect(creditRows[0]).toHaveTextContent("요구 140 / 입력 120");
-    expect(creditRows[0]).toHaveTextContent("근거 쪽");
+    const evidence = results.getByText(/근거 쪽/);
+    expect(evidence).toHaveTextContent(/2026학년도.*2026-10-04.*근거 쪽: 7, 362, 363, 365/);
+    expect(evidence.closest("li")).toBeNull();
     expect(checklistRows[0]).toHaveTextContent("입력");
-    expect(checklistRows[0]).toHaveTextContent("근거");
+    expect(checklistRows[0]).not.toHaveTextContent("근거");
 
     fireEvent.change(total, { target: { value: "140" } });
     expect(creditRows[0]).toHaveTextContent("충족");
@@ -210,6 +218,36 @@ describe("graduation selection preserves progress", () => {
     expect(counts[1]).toHaveTextContent(String(satisfied + 1));
     expect(counts[2]).toHaveTextContent(String(remaining - 1));
     expect(readSavedState().completedCredits.totalCredits).toBe(140);
+  });
+
+  it("keeps different pages and department sources on their own rows", () => {
+    const rule = {
+      id: "other-page", departmentId: "ff_computer", sourceYear: clientReference.requirements.metadata.sourceYear,
+      label: "별도 쪽 확인", description: "", sourceIds: ["syu-2026-handbook"], sourcePages: [99],
+      verificationStatus: "verified" as const,
+    };
+    const source = { ...clientReference.sources.sources[0], id: "department", title: "학과별 자료" };
+    const rules = [rule, { ...rule, id: "other-source", label: "학과별 확인", sourceIds: [source.id] }];
+    localStorage.setItem(GRADUATION_STORAGE_KEY, JSON.stringify(savedState));
+    render(<GraduationPageClient snapshot={{
+      ...clientReference, departmentRules: { rules }, sources: { sources: [...clientReference.sources.sources, source] },
+    }} />);
+    const results = within(screen.getByRole("heading", { name: "5. 진단 결과" }).parentElement!);
+    expect(results.getByText(/별도 표시가 없는 항목의 근거/)).toHaveTextContent("근거 쪽: 7, 362, 363, 365");
+    expect(results.getByText("별도 쪽 확인").closest("li")).toHaveTextContent(/요람.*근거 쪽: 99/);
+    expect(results.getByText("학과별 확인").closest("li")).toHaveTextContent(/학과별 자료.*근거 쪽: 99/);
+  });
+
+  it("does not imply shared evidence when a department reference is unavailable", () => {
+    localStorage.setItem(GRADUATION_STORAGE_KEY, JSON.stringify(savedState));
+    render(<GraduationPageClient snapshot={{ ...clientReference, departmentRules: { rules: [{
+      id: "unknown", departmentId: "ff_computer", sourceYear: clientReference.requirements.metadata.sourceYear,
+      label: "확인 중인 자료", description: "", sourceIds: ["unavailable"], verificationStatus: "needsReview",
+    }] } }} />);
+    const results = within(screen.getByRole("heading", { name: "5. 진단 결과" }).parentElement!);
+    expect(results.queryByText(/별도 표시가 없는 항목의 근거/)).toBeNull();
+    expect(results.getByText("확인 중인 자료").closest("li")).not.toHaveTextContent("근거 쪽");
+    expect(results.getByText("총 취득학점").closest("li")).toHaveTextContent("근거 쪽");
   });
 
   it.each(["ko", "en"] as const)("labels and selects the fallback share link after clipboard failure in %s", async (locale) => {
@@ -224,7 +262,11 @@ describe("graduation selection preserves progress", () => {
       </ClientLocaleProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: dictionary.pages.graduation.sidebar.shareProgress }));
+    const { sidebar } = dictionary.pages.graduation;
+    expect(screen.getByRole("button", { name: sidebar.print })).toHaveClass("ui-button-secondary");
+    const share = screen.getByRole("button", { name: sidebar.shareProgress });
+    expect(share).toHaveClass("ui-button-primary");
+    fireEvent.click(share);
     const input = await screen.findByRole("textbox", { name: dictionary.pages.graduation.sidebar.shareProgress }) as HTMLInputElement;
     expect(input).toHaveAttribute("readonly");
     expect(input.value).toBe(writeText.mock.calls[0][0]);
