@@ -118,11 +118,11 @@ export default function SchedulePageClient({
     publicHolidays?.lastSuccessAt &&
     publicHolidays.years.includes(currentMonth.getFullYear()),
   );
+  const query = searchQuery.trim().toLowerCase();
   const groupedByMonth = useMemo(() => {
-    if (!schedules) return {};
-
     const months: Record<string, typeof schedules> = {};
     schedules.forEach((schedule) => {
+      if (query && !schedule.title.toLowerCase().includes(query)) return;
       const monthKey = schedule.startDate.substring(0, 7);
       if (!months[monthKey]) {
         months[monthKey] = [];
@@ -131,7 +131,7 @@ export default function SchedulePageClient({
     });
 
     return months;
-  }, [schedules]);
+  }, [query, schedules]);
 
   const selectedDateSchedules = selectedDate ? calendarDaySchedules(schedules, selectedDate) : [];
 
@@ -154,6 +154,57 @@ export default function SchedulePageClient({
     `${text.itemCountPrefix}${count}${text.itemCountSuffix}`;
   const getScheduleTypeLabel = (schedule: AcademicSchedule) =>
     isPublicHoliday(schedule) ? holidayText.label : schedule.category === "exam" ? text.exam : text.schedule;
+
+  const renderMonth = (month: string) => {
+    const items = groupedByMonth[month];
+    const id = `schedule-month-${month.replace(".", "-")}`;
+    const MonthHeading = query ? "h3" : "h2";
+    const Title = query ? "h4" : "h3";
+    return (
+      <div key={month}>
+        <div className="mb-2 flex items-center gap-3">
+          <MonthHeading
+            id={id}
+            tabIndex={-1}
+            className={`scroll-mt-24 font-semibold text-neutral-900 ${query ? "text-sm" : "text-lg"}`}
+          >
+            {month}
+          </MonthHeading>
+          <span className="text-sm text-neutral-600">({formatItemCount(items.length)})</span>
+        </div>
+        <ul
+          role="list"
+          aria-labelledby={id}
+          className={`divide-y divide-[var(--sys-outline-variant)] ${query ? "" : "rounded-card bg-white px-4"}`}
+        >
+          {items.map((schedule) => {
+            const holiday = schedule.id.startsWith("public-holiday-");
+            return (
+              <li key={schedule.id} className="flex items-start justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex items-center gap-2">
+                    {schedule.category === "exam" && (
+                      <span className="size-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
+                    )}
+                    <PublicContentTranslation source={{ kind: "schedule", id: schedule.id }} content={holiday ? {} : { title: schedule.title }}>
+                      {translation => (
+                        <Title lang={holiday ? locale : translation.lang} className={`wrap-anywhere font-semibold text-neutral-900 ${query ? "text-sm" : ""}`}>
+                          {translation.text("title", scheduleTitle(schedule))}
+                        </Title>
+                      )}
+                    </PublicContentTranslation>
+                  </div>
+                  <p className="text-xs text-neutral-600">{formatDateRange(schedule.startDate, schedule.endDate, locale)}</p>
+                </div>
+                <span className="text-xs font-semibold text-neutral-600">{getScheduleTypeLabel(schedule)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  };
+  const months = Object.keys(groupedByMonth).sort();
 
   return (
     <Container className="m3-schedule-page pb-6 sm:pb-8">
@@ -368,7 +419,7 @@ export default function SchedulePageClient({
               )}
             </div>
 
-            {!searchQuery.trim() && Boolean(groupedByMonth[thisMonthKey]?.length) && (
+            {!query && Boolean(groupedByMonth[thisMonthKey]?.length) && (
               <a
                 href={`#schedule-month-${thisMonthKey.replace(".", "-")}`}
                 className={buttonStyles("secondary", "mt-2")}
@@ -377,128 +428,16 @@ export default function SchedulePageClient({
               </a>
             )}
 
-            {searchQuery.trim().length > 0 && (
-              <div className="space-y-6 mt-4">
-                {(() => {
-                  const filteredSchedules = schedules
-                    ? schedules.filter((schedule) =>
-                        schedule.title
-                          .toLowerCase()
-                          .includes(searchQuery.trim().toLowerCase()),
-                      )
-                    : [];
-
-                  if (filteredSchedules.length === 0) {
-                    return (
-                      <div className="text-center py-6">
-                        <p className="text-sm text-neutral-600">
-                          {text.noSearchResults}
-                        </p>
-                      </div>
-                    );
-                  }
-
-                  const searchGroupedByMonth: Record<string, typeof schedules> =
-                    {};
-                  filteredSchedules.forEach((schedule) => {
-                    const monthKey = schedule.startDate.substring(0, 7);
-                    if (!searchGroupedByMonth[monthKey]) {
-                      searchGroupedByMonth[monthKey] = [];
-                    }
-                    searchGroupedByMonth[monthKey].push(schedule);
-                  });
-
-                  return Object.entries(searchGroupedByMonth)
-                    .sort()
-                    .map(([month, items]) => (
-                      <div key={month}>
-                        <div className="flex items-center gap-3 mb-3 pb-2 border-b border-neutral-200">
-                          <h3 className="text-sm font-semibold text-neutral-900">
-                            {month}
-                          </h3>
-                          <span className="text-xs text-neutral-600">
-                            ({formatItemCount(items?.length || 0)})
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          {items?.map((schedule) => (
-                            <Card key={schedule.id} className="p-3">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1">
-                                  <div className="flex items-center gap-2 mb-1">
-                                    {schedule.category === "exam" && (
-                                      <span className="inline-block w-2 h-2 rounded-full bg-red-500"></span>
-                                    )}
-                                    <PublicContentTranslation source={{ kind: "schedule", id: schedule.id }} content={schedule.id.startsWith("public-holiday-") ? {} : { title: schedule.title }}>{translation => <h4 lang={schedule.id.startsWith("public-holiday-") ? locale : translation.lang} className="font-medium text-sm text-neutral-900">{translation.text("title", scheduleTitle(schedule))}</h4>}</PublicContentTranslation>
-                                  </div>
-                                  <p className="text-xs text-neutral-600">
-                                    {formatDateRange(
-                                      schedule.startDate,
-                                      schedule.endDate,
-                                      locale,
-                                    )}
-                                  </p>
-                                </div>
-                                <div className="text-xs font-semibold text-neutral-600">
-                                  {getScheduleTypeLabel(schedule)}
-                                </div>
-                              </div>
-                            </Card>
-                          ))}
-                        </div>
-                      </div>
-                    ));
-                })()}
+            {query && (
+              <div className="mt-4 space-y-6">
+                {months.length ? months.map(renderMonth) : (
+                  <p className="py-6 text-center text-sm text-neutral-600">{text.noSearchResults}</p>
+                )}
               </div>
             )}
           </Card>
 
-          {!searchQuery.trim() && <div className="space-y-6">
-            {Object.entries(groupedByMonth)
-              .sort()
-              .map(([month, items]) => (
-                <div key={month}>
-                  <div className="flex items-center gap-3 mb-4 pb-3 border-b border-neutral-300">
-                    <h2
-                      id={`schedule-month-${month.replace(".", "-")}`}
-                      tabIndex={-1}
-                      className="scroll-mt-24 text-lg font-semibold text-neutral-900"
-                    >
-                      {month}
-                    </h2>
-                    <span className="text-sm text-neutral-600">
-                      ({formatItemCount(items?.length || 0)})
-                    </span>
-                  </div>
-                  <div className="space-y-3">
-                    {items?.map((schedule) => (
-                      <Card key={schedule.id}>
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
-                              {schedule.category === "exam" && (
-                                <span className="inline-block w-2 h-2 rounded-full bg-red-500"></span>
-                              )}
-                              <PublicContentTranslation source={{ kind: "schedule", id: schedule.id }} content={schedule.id.startsWith("public-holiday-") ? {} : { title: schedule.title }}>{translation => <h3 lang={schedule.id.startsWith("public-holiday-") ? locale : translation.lang} className="font-semibold text-neutral-900">{translation.text("title", scheduleTitle(schedule))}</h3>}</PublicContentTranslation>
-                            </div>
-                            <p className="text-xs text-neutral-600 mb-2">
-                              {formatDateRange(
-                                schedule.startDate,
-                                schedule.endDate,
-                                locale,
-                              )}
-                            </p>
-                          </div>
-                          <div className="text-xs font-semibold text-neutral-600">
-                            {getScheduleTypeLabel(schedule)}
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
-                </div>
-              ))}
-          </div>}
+          {!query && <div className="space-y-6">{months.map(renderMonth)}</div>}
         </div>
       )}
       <SourceAttribution sources={sources} />

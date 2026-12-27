@@ -879,12 +879,9 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
             title={text.sections.sourcesTitle}
             description={text.sections.sourcesDescription}
           >
-            <div className="space-y-3">
+            <ul role="list" className="divide-y divide-[var(--sys-outline-variant)]">
               {displaySources.map((source) => (
-                <div
-                  key={source.id}
-                  className="rounded-lg border border-neutral-200 p-4"
-                >
+                <li key={source.id} className="py-3 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold text-neutral-900">
@@ -908,9 +905,9 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
                       {text.sources.openOfficialPage}
                     </a>
                   )}
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </Section>
         </div>
 

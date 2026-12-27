@@ -249,6 +249,10 @@ describe("timetable recovery and mobile editing", () => {
     fireEvent.click(add);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByRole("article")).toHaveLength(300);
+    const course = within(dialog).getByText("course-0").closest("article")!;
+    expect(course).toHaveClass("border");
+    expect(within(course).getByText("course-0")).not.toHaveClass("border");
+    expect(within(course).getByText("3학점")).not.toHaveClass("border");
     const filters = dialog.querySelector("details")!;
     expect(filters).not.toHaveAttribute("open");
     expect(within(dialog).getByRole("searchbox")).toBeInTheDocument();

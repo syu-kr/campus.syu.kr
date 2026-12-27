@@ -29,19 +29,16 @@ export default function GymPage() {
             <p className="font-semibold text-neutral-900">{text.location}</p>
             <p className="text-neutral-700">{text.locationName}</p>
           </div>
-          <div className="grid grid-cols-1 gap-3 border-t border-neutral-200 pt-3 sm:grid-cols-3">
+          <div className="grid divide-y divide-[var(--sys-outline-variant)] border-t border-[var(--sys-outline-variant)] lg:grid-cols-3 lg:gap-x-8 lg:divide-y-0">
             {text.contactInfo.map((info) => (
-              <div key={info.title}>
-                <p className="mb-1 text-xs font-medium text-neutral-500">
-                  {info.title}
-                </p>
-                <a
-                  href={`tel:${info.phone.replace(/-/g, "")}`}
-                  className="font-semibold text-primary-700 hover:underline"
-                >
-                  {info.phone}
-                </a>
-              </div>
+              <a
+                key={info.title}
+                href={`tel:${info.phone.replace(/-/g, "")}`}
+                className="flex min-h-12 flex-wrap items-center justify-between gap-x-2 py-2 hover:underline"
+              >
+                <span className="text-sm font-medium text-neutral-600">{info.title}</span>{" "}
+                <span className="whitespace-nowrap font-semibold text-primary-700">{info.phone}</span>
+              </a>
             ))}
           </div>
         </div>
@@ -124,22 +121,25 @@ function FacilitySection({
 }) {
   return (
     <div className="mb-8">
-      <h2 className="text-xl font-bold text-neutral-900 mb-4 border-b-2 border-primary-600 pb-2">
+      <h2 className="mb-3 text-lg font-bold text-neutral-900">
         {title}
       </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <ul aria-label={title} className="rounded-card grid bg-white px-4 md:grid-cols-2 md:gap-x-6">
         {facilities.map((facility) => (
-          <Card key={facility.name}>
-            <h3 className="text-lg font-bold text-neutral-900 mb-2">
+          <li
+            key={facility.name}
+            className="border-[var(--sys-outline-variant)] py-3 max-md:nth-[n+2]:border-t md:nth-[n+3]:border-t"
+          >
+            <h3 className="mb-1 text-base font-semibold text-neutral-900">
               {facility.name}
             </h3>
             <p className="text-sm text-neutral-600 mb-2">
               {facility.description}
             </p>
             <p className="text-xs text-neutral-500">{facility.specs}</p>
-          </Card>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

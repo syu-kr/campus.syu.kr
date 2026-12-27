@@ -61,6 +61,10 @@ describe("graduation selection preserves progress", () => {
 
   it("starts with the next available condition and keeps pending steps compact without dropping their guidance", () => {
     render(<GraduationPageClient snapshot={clientReference} />);
+    const handbook = publicSources.sources.find(source => source.id === "syu-2026-handbook")!;
+    const source = screen.getByText(handbook.title, { selector: "li p" }).closest("li");
+    expect(source).toHaveTextContent(handbook.scope);
+    expect(source).toHaveTextContent(handbook.verifiedAt);
     expect(screen.getByText("입학년도를 먼저 선택하세요.")).toBeVisible();
     expect(screen.queryByText("대학을 먼저 선택하세요.")).not.toBeInTheDocument();
     const pending = screen.getByText("3. 학점 입력").closest("details")!;

@@ -25,16 +25,24 @@ afterEach(() => vi.useRealTimers());
 describe("academic schedule search", () => {
   it("shows only matching list results during search and restores the full list after clearing", () => {
     render(<SchedulePageClient initialDateStringDot="2026.10.04" initialNowIso="2026-10-04T03:00:00Z" initialSchedules={[
+      { id: "fall", title: "가을 행사", startDate: "2026.10.10", endDate: "2026.10.10", category: "event" },
       { id: "exam", title: "중간고사", startDate: "2026.10.20", endDate: "2026.10.24", category: "exam" },
       { id: "holiday", title: "겨울방학", startDate: "2026.12.20", endDate: "2026.12.31", category: "holiday" },
     ]} />);
-    expect(screen.getByRole("heading", { name: "중간고사" })).toBeInTheDocument();
+    const october = () => screen.getByRole("list", { name: "2026.10" });
+    expect(within(october()).getAllByRole("heading").map(h => h.textContent)).toEqual(["가을 행사", "중간고사"]);
+    expect(october().querySelector(".rounded-card")).toBeNull();
+    expect(screen.getByRole("link", { name: "이번 달 일정으로 이동" })).toHaveAttribute("href", "#schedule-month-2026-10");
     expect(screen.getByRole("heading", { name: "겨울방학" })).toBeInTheDocument();
     const input = screen.getByRole("textbox", { name: "일정 검색..." });
     fireEvent.change(input, { target: { value: " 중간 " } });
+    expect(october()).not.toHaveClass("rounded-card");
+    expect(within(october()).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(october()).getByText("시험")).toBeVisible();
     expect(screen.getAllByRole("heading", { name: "중간고사" })).toHaveLength(1);
     expect(screen.queryByRole("heading", { name: "겨울방학" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "검색 초기화" }));
+    expect(within(october()).getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "겨울방학" })).toBeInTheDocument();
   });
 });

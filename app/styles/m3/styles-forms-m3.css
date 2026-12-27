@@ -243,14 +243,9 @@
   background: var(--forms-tonal);
   color: var(--forms-on-container);
 }
-.m3-content[data-site-route^="/campus/roommates"] #roommate-disclosure-help {
-  padding: 0 16px;
-  border: 1px solid var(--forms-outline);
-  border-radius: 16px;
-  background: var(--forms-container-low);
-}
 .m3-content[data-site-route^="/campus/roommates"] #roommate-disclosure-help > div {
   padding-block: 14px;
+  border-color: var(--forms-outline);
 }
 .m3-content[data-site-route^="/campus/roommates"] label:has(> [name="disclosureConsent"]) {
   border: 1px solid var(--forms-outline);
