@@ -460,16 +460,19 @@ it("refreshes a mismatched timetable once, and refreshes again after a long hidd
     expect(refresh).toHaveBeenCalledTimes(2);
   } finally {unmount();vi.useRealTimers();}
 });
-it("fills the timetable category row when only semester remains",()=>{
+function expectOnlySemesterTimetable(){
+  const timetable=within(screen.getByRole("region",{name:"출발 시간표"}));
+  expect(timetable.queryByRole("group",{name:"시간표 종류"})).not.toBeInTheDocument();
+  expect(timetable.getByRole("heading",{name:"학기중"})).toBeVisible();
+  expect(timetable.getByText("오늘 적용")).toBeVisible();
+}
+it("shows the current semester heading without a category picker when the online period disappears",()=>{
   const nowISO="2026-11-02T13:20:00+09:00";
   const data={...testServiceData,nowISO,holidays:{...testServiceData.holidays,lastSuccessAt:nowISO}};
   const view=render(<ShuttleServicePreview data={data}/>);
   fireEvent.click(screen.getByRole("button",{name:/^온라인수업 권장 주간/}));
   view.rerender(<ShuttleServicePreview data={{...data,specialPeriods:{...data.specialPeriods,specialPeriods:[]}}}/>);
-  const categories=screen.getByRole("group",{name:"시간표 종류"});
-  expect(categories).toHaveAttribute("data-category-count","1");
-  expect(within(categories).getAllByRole("button")).toHaveLength(1);
-  expect(within(categories).getByRole("button",{name:"학기중 현재"})).toHaveAttribute("aria-pressed","true");
+  expectOnlySemesterTimetable();
 });
 it("replaces the ended essay timetable with the upcoming finals extension on the affected route",()=>{
   const nowISO="2026-11-25T13:20:00+09:00";
@@ -485,8 +488,8 @@ it("replaces the ended essay timetable with the upcoming finals extension on the
   expect(within(categories()).getByRole("button",{name:"방학"})).toBeVisible();
   expect(within(categories()).queryByRole("button",{name:"특별운행"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"별내역 순환"}));
-  expect(categories()).toHaveAttribute("data-category-count","1");
-  expect(within(categories()).queryByRole("button",{name:"방학"})).not.toBeInTheDocument();
+  expectOnlySemesterTimetable();
+  expect(screen.queryByRole("button",{name:"방학"})).not.toBeInTheDocument();
 });
 it("preserves the selected exam date across routes and resets it on each Korea midnight",()=>{
   const nowISO="2026-11-22T23:59:59+09:00",now=Date.parse(nowISO);
@@ -507,7 +510,8 @@ it("preserves the selected exam date across routes and resets it on each Korea m
     expect(screen.getByRole("button",{name:"특별운행 현재"})).toHaveAttribute("aria-pressed","true");
     expect(screen.getByRole("button",{name:"11/24(화)"})).toHaveAttribute("aria-pressed","true");
     act(()=>{vi.setSystemTime(Date.parse("2026-11-25T00:00:00+09:00"));tick();});
-    expect(screen.getByRole("button",{name:"학기중 현재"})).toHaveAttribute("aria-pressed","true");
+    expectOnlySemesterTimetable();
+    expect(screen.queryByRole("button",{name:"11/24(화)"})).not.toBeInTheDocument();
     expect(screen.queryByRole("button",{name:/특별운행/})).not.toBeInTheDocument();
   } finally {view.unmount();vi.useRealTimers();}
 });
