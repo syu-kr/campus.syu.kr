@@ -10,6 +10,7 @@ import clsx from "clsx";
 import { Card } from "@/app/components/Card";
 import { buttonStyles } from "@/app/components/Button";
 import { Container } from "@/app/components/Container";
+import { Icon } from "@/app/components/Icon";
 import { academicCountParts, countLabel, formatAcademicCount as formatCount } from "@/lib/i18n/academic-count";
 import { Modal } from "@/app/components/Modal";
 import { M3Select } from "@/app/components/M3Select";
@@ -1735,25 +1736,20 @@ function CoursePicker({
             {text.advancedFilters}
           </summary>
           <div className="space-y-4">
-            <fieldset aria-describedby={dayFilterHelpId}>
+            <fieldset className="@container min-w-0" aria-describedby={dayFilterHelpId}>
               <legend className="text-sm font-semibold text-neutral-800">
                 {text.classDay}
               </legend>
               <p id={dayFilterHelpId} className="mt-1 text-xs text-neutral-500">
                 {text.classDayDescription}
               </p>
-              <div className="mt-2 grid grid-cols-7 gap-1 max-[360px]:grid-cols-4">
+              <div className="mt-2 grid grid-cols-4 gap-1 @min-[26rem]:grid-cols-7">
                 {FILTERABLE_LECTURE_DAYS.map((day) => {
                   const isChecked = dayFilters.includes(day);
                   return (
                     <label
                       key={day}
-                      className={clsx(
-                        "cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-600",
-                        isChecked
-                          ? "border-primary-600 bg-primary-50 text-primary-800"
-                          : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50",
-                      )}
+                      className="cursor-pointer text-neutral-700 transition-colors hover:bg-neutral-50"
                     >
                       <input
                         type="checkbox"
@@ -1761,6 +1757,7 @@ function CoursePicker({
                         onChange={() => onDayFilterToggle(day)}
                         className="sr-only"
                       />
+                      {isChecked && <Icon name="check-circle" size={14} />}
                       {getDayLabel(day, text)}
                     </label>
                   );
@@ -2230,7 +2227,7 @@ function TimetableGrid({
                             : "border-primary-200 bg-primary-50 text-primary-900",
                         )}
                       >
-                        <p className={clsx("wrap-anywhere font-bold", exportMode ? "text-xs" : "line-clamp-2 sm:text-xs")}>
+                        <p className={clsx("wrap-anywhere font-bold", exportMode ? "text-xs" : "line-clamp-2 text-[13px] leading-4")}>
                           {translation.text("courseName", course.courseName)}
                         </p>
                         <p translate="no" className={clsx("mt-0.5 break-words text-neutral-700", exportMode ? "text-[11px]" : "text-[10px] sm:text-[11px]")}>

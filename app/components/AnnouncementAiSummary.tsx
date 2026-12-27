@@ -17,6 +17,23 @@ interface AnnouncementAiSummaryProps {
 
 const importanceBadgeColor = { high: "red", normal: "yellow", low: "gray" } as const;
 
+export function AnnouncementKeywords({ keywords, label, translation }: {
+  keywords: readonly string[];
+  label: string;
+  translation?: ReturnType<typeof useContentTranslation>;
+}) {
+  if (!keywords.length) return null;
+  return (
+    <ul className="notice-inline-summary-keywords" aria-label={label}>
+      {keywords.map((keyword, index) => (
+        <li lang={translation?.lang ?? "ko"} key={keyword + "-" + index}>
+          {translation?.text(`aiSummary.keywords.${index}`, keyword) ?? keyword}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "action", translation, detailTranslation = translation, onExpandedChange }: AnnouncementAiSummaryProps) {
   const dictionary = useDictionary();
   const locale = useLocale();
@@ -70,11 +87,7 @@ export function AnnouncementAiSummary({ aiSummary, compact = false, variant = "a
             <div><dt>{labels.fields.target}</dt><dd lang={target?.lang ?? locale}>{target?.text ?? labels.empty}</dd></div>
           </dl>
           <p className="notice-inline-summary-confidence">{labels.confidence[aiSummary.confidence]}</p>
-          {aiSummary.keywords.length > 0 && (
-            <ul className="notice-inline-summary-keywords" aria-label={labels.fields.keywords}>
-              {aiSummary.keywords.map((keyword, index) => <li lang={detailTranslation?.lang ?? "ko"} key={keyword + "-" + index}>{detailTranslation?.text(`aiSummary.keywords.${index}`, keyword) ?? keyword}</li>)}
-            </ul>
-          )}
+          <AnnouncementKeywords keywords={aiSummary.keywords} label={labels.fields.keywords} translation={detailTranslation} />
           <p className="notice-inline-summary-source">{dictionary.pages.announcements.sourceNotice}</p>
         </div>
       </details>

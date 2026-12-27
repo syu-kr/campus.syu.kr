@@ -49,6 +49,20 @@ it("uses the category label from the current provider", () => {
   expect(screen.getByText(dictionary.categories.academic)).toBeInTheDocument();
 });
 
+it("keeps the author for assistive technology when it repeats the localized category", () => {
+  const ko = getDictionary("ko");
+  const card = { ...announcement, id: "uisp-743", category: "uisp" as const, author: ko.categories.uisp, isPinned: true };
+  const { rerender } = render(<AnnouncementCard announcement={card} />);
+  const author = screen.getByText(ko.pages.announcements.author).parentElement!;
+  expect(author).toHaveClass("sr-only");
+  expect(author).toHaveTextContent(card.author);
+  expect(screen.getByText(ko.labels.pinned)).toBeVisible();
+
+  rerender(<LocaleProvider locale="en"><AnnouncementCard announcement={card} /></LocaleProvider>);
+  expect(screen.getByText(getDictionary("en").categories.uisp)).toBeVisible();
+  expect(screen.getByText(card.author).parentElement).not.toHaveClass("sr-only");
+});
+
 it("keeps the original notice as the only link when no AI summary is available", () => {
   const dictionary = getDictionary("ko");
   const { container } = render(<AnnouncementCard announcement={announcement} href={announcement.url} external />);
@@ -114,7 +128,7 @@ it("shows summary, deadline and action inline while preserving the original noti
   fireEvent.click(summary);
   expect(details).toHaveAttribute("open");
   expect(screen.getByText("전체 재학생")).toBeVisible();
-  expect(screen.getByText("신청")).toBeVisible();
+  expect(screen.getByRole("list", { name: labels.fields.keywords })).toHaveTextContent("신청");
   expect(screen.getByText(labels.confidence.high)).toBeVisible();
   expect(screen.getByText(dictionary.pages.announcements.sourceNotice)).toBeVisible();
   expect(container.querySelector("a a")).toBeNull();
