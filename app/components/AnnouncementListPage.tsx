@@ -198,6 +198,7 @@ export function AnnouncementListPage({
       </div>
 
       <SearchBar
+        label={dictionary.search.noticesLabel}
         className="mb-6"
         defaultValue={inputQuery}
         placeholder={dictionary.pages.announcements.listSearchPlaceholder}

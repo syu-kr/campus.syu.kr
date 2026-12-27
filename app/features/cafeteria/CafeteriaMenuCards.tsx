@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { Badge } from "@/app/components/Badge";
 import { Card } from "@/app/components/Card";
 import { Icon } from "@/app/components/Icon";
@@ -151,16 +151,6 @@ function MenuSections({
 }) {
   const text = useDictionary().pages.cafeteria;
 
-  if (isCafeteriaClosedDay(menu)) {
-    return (
-      <CafeteriaClosedCard
-        compact
-        title={text.closedDayTitle}
-        message={text.closedDayMessage}
-      />
-    );
-  }
-
   const dividerColor = highlighted ? "border-green-200" : "border-neutral-200";
 
   return (
@@ -179,13 +169,11 @@ export function CafeteriaClosedCard({
   message,
   action,
   className = "",
-  compact = false,
 }: {
   title: string;
   message: string;
   action?: ReactNode;
   className?: string;
-  compact?: boolean;
 }) {
   const content = (
     <div className="flex items-start gap-3">
@@ -201,16 +189,6 @@ export function CafeteriaClosedCard({
       </div>
     </div>
   );
-
-  if (compact) {
-    return (
-      <div
-        className={`rounded-lg border border-neutral-200 bg-neutral-50 p-4 ${className}`}
-      >
-        {content}
-      </div>
-    );
-  }
 
   return (
     <Card
@@ -346,6 +324,28 @@ export function TodayMenuCard({ menu }: { menu: CafeteriaMenu }) {
   );
 }
 
+export function WeeklyMenus({ menus, today }: { menus: CafeteriaMenu[]; today?: string }) {
+  const text = useDictionary().pages.cafeteria;
+  const groups: { closed: boolean; days: CafeteriaMenu[] }[] = [];
+  for (const menu of menus) {
+    const closed = isCafeteriaClosedDay(menu);
+    const previous = groups.at(-1);
+    if (closed && previous?.closed) previous.days.push(menu);
+    else groups.push({ closed, days: [menu] });
+  }
+
+  const renderDay = (menu: CafeteriaMenu) => (
+    <WeeklyMenuCard key={menu.id} menu={menu} isToday={menu.date === today} />
+  );
+  const lastClosure = groups.map(group => group.closed).lastIndexOf(true);
+  return groups.map(({ closed, days }, index) => closed ? (
+    <div key={days[0].id} className="divide-y divide-[var(--sys-outline-variant)] rounded-[var(--shape-card)] border border-[var(--sys-outline-variant)] bg-white px-4">
+      {days.map(renderDay)}
+      {index === lastClosure && <p className="py-4 text-sm leading-6 text-neutral-600">{text.closedDayMessage}</p>}
+    </div>
+  ) : renderDay(days[0]));
+}
+
 export function WeeklyMenuCard({
   menu,
   isToday,
@@ -357,46 +357,54 @@ export function WeeklyMenuCard({
   const locale = useLocale();
 
   const scrollToTodayMenu = () => {
-    if (!isToday) return;
-
     document
       .getElementById("today-menu")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  return (
-    <Card
-      className={
-        isToday
-          ? "border border-neutral-200 bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-          : ""
-      }
-      clickable={isToday}
-      role={isToday ? "button" : undefined}
-      tabIndex={isToday ? 0 : undefined}
-      aria-label={isToday ? text.todayMenuAria : undefined}
-      onClick={scrollToTodayMenu}
-      onKeyDown={(event) => {
-        if (!isToday || (event.key !== "Enter" && event.key !== " ")) return;
+  const shortcut: HTMLAttributes<HTMLDivElement> = isToday ? {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": text.todayMenuAria,
+    onClick: scrollToTodayMenu,
+    onKeyDown(event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      scrollToTodayMenu();
+    },
+  } : {};
+  const shortcutStyle = isToday
+    ? "cursor-pointer bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+    : "";
+  const closed = isCafeteriaClosedDay(menu);
+  const heading = (
+    <div className={closed ? "min-w-0" : "mb-4"}>
+      <h2 className={`text-lg font-bold text-neutral-900 ${closed ? "mb-0.5" : "mb-2"}`}>
+        {formatCafeteriaDay(menu.dayOfWeek, locale, text)} ({menu.date})
+        {isToday && (
+          <span className="ml-2 text-base font-semibold text-primary-700">
+            ({text.todayMarker})
+          </span>
+        )}
+      </h2>
+      <PublicContentTranslation source={{ kind: "cafeteria", id: menu.id }} content={{ location: menu.location }}>{translation => <p lang={translation.lang} className="text-sm text-neutral-600">{translation.text("location", menu.location)}</p>}</PublicContentTranslation>
+    </div>
+  );
 
-        event.preventDefault();
-        scrollToTodayMenu();
-      }}
-    >
-      <div className="mb-4">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-lg font-bold text-neutral-900">
-            {formatCafeteriaDay(menu.dayOfWeek, locale, text)} ({menu.date})
-            {isToday && (
-              <span className="ml-2 text-base font-semibold text-primary-700">
-                ({text.todayMarker})
-              </span>
-            )}
-          </h2>
-        </div>
-        <PublicContentTranslation source={{ kind: "cafeteria", id: menu.id }} content={{ location: menu.location }}>{translation => <p lang={translation.lang} className="text-sm text-neutral-600">{translation.text("location", menu.location)}</p>}</PublicContentTranslation>
+  if (closed) {
+    return (
+      <div {...shortcut} className={`flex items-center justify-between gap-3 py-4 ${shortcutStyle}`}>
+        {heading}
+        <span className="shrink-0 rounded-lg bg-[var(--sys-surface-container)] px-2 py-1 text-[13px] font-semibold text-neutral-600">
+          {text.closedDayTitle}
+        </span>
       </div>
+    );
+  }
 
+  return (
+    <Card {...shortcut} clickable={isToday} className={shortcutStyle}>
+      {heading}
       {isToday ? (
         <p className="text-sm text-neutral-600">
           {text.todayMenuRedirect}

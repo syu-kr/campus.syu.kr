@@ -1,7 +1,7 @@
 "use client";
 import { PublicContentTranslation } from "@/app/components/ContentTranslation";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
@@ -34,6 +34,31 @@ import type {
 const ONE_HOUR = 60 * 60 * 1000;
 const ONE_DAY = 24 * ONE_HOUR;
 const ITEMS_PER_PAGE = 12;
+
+function TipFilterRow({ children, className }: { children: ReactNode; className: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    const updateEdges = () => {
+      row.toggleAttribute("data-more-left", row.scrollLeft > 1);
+      row.toggleAttribute("data-more-right", row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
+    };
+    updateEdges();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateEdges);
+    observer?.observe(row);
+    if (row.firstElementChild) observer?.observe(row.firstElementChild);
+    row.addEventListener("scroll", updateEdges);
+    return () => {
+      observer?.disconnect();
+      row.removeEventListener("scroll", updateEdges);
+    };
+  }, []);
+
+  return <div ref={ref} className={`tip-filter-row max-w-full overflow-x-auto ${className}`}>{children}</div>;
+}
+
 export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTip[] } = {}) {
   const dictionary = useDictionary();
   const locale = useLocale();
@@ -143,16 +168,17 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
 
   return (
     <Container className="py-6 sm:py-8" onCompositionStartCapture={searchNavigation.onCompositionStartCapture} onCompositionEndCapture={searchNavigation.onCompositionEndCapture}>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">
           {text.title}
         </h1>
-        <Button onClick={() => setIsSuggestionModalOpen(true)}>
+        <Button variant="secondary" onClick={() => setIsSuggestionModalOpen(true)}>
           {text.suggestAction}
         </Button>
       </div>
 
       <SearchBar
+        label={dictionary.search.tipsLabel}
         className="mb-4"
         defaultValue={searchQuery}
         placeholder={text.searchPlaceholder}
@@ -161,7 +187,7 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
         searchOnChange
       />
 
-      <div className="mb-3 max-w-full overflow-x-auto">
+      <TipFilterRow className="mb-3">
         <div className="m3-selection-track flex min-w-max gap-2 pb-1" data-selection-tone="primary">
           <SlidingIndicator value={selectedView} />
           {viewFilters.map((view) => (
@@ -181,9 +207,9 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
             </button>
           ))}
         </div>
-      </div>
+      </TipFilterRow>
 
-      <div className="mb-5 max-w-full overflow-x-auto">
+      <TipFilterRow className="mb-5">
         <div className="m3-selection-track flex min-w-max gap-2 pb-1" data-selection-tone="tonal">
           <SlidingIndicator value={effectiveCategory} />
           {availableCategoryFilters.map((category) => (
@@ -205,7 +231,7 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
             </button>
           ))}
         </div>
-      </div>
+      </TipFilterRow>
 
       {isError && (
         <StateCard

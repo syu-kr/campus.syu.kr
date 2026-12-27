@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { useDictionary } from "@/app/components/LocaleProvider";
 
 interface SearchBarProps {
+  label?: string;
   placeholder?: string;
   onSearch: (query: string) => void;
   onQueryChange?: (query: string) => void;
@@ -16,6 +17,7 @@ interface SearchBarProps {
 }
 
 function SearchBarComponent({
+  label,
   placeholder,
   onSearch,
   onQueryChange,
@@ -30,6 +32,7 @@ function SearchBarComponent({
   const inputRef = useRef<HTMLInputElement>(null);
   const previousDefaultValue = useRef<string | undefined>(undefined);
   const inputPlaceholder = placeholder ?? dictionary.search.defaultPlaceholder;
+  const searchLabel = label ?? dictionary.search.label;
 
   useEffect(() => {
     if (previousDefaultValue.current === undefined) {
@@ -77,7 +80,7 @@ function SearchBarComponent({
   }, [onClear, onSearch, onQueryChange]);
 
   return (
-    <form onSubmit={handleSubmit} className={className} role="search">
+    <form onSubmit={handleSubmit} className={className} role="search" aria-label={searchLabel}>
       <div className="relative">
         <input
           ref={inputRef}
@@ -86,28 +89,13 @@ function SearchBarComponent({
           onChange={handleChange}
           placeholder={inputPlaceholder}
           className={clsx(
-            "min-h-14 w-full px-4 py-3 pl-10 bg-neutral-50 border border-neutral-200 rounded-lg",
+            "min-h-14 w-full px-4 py-3 bg-neutral-50 border border-neutral-200 rounded-lg",
             query || isLoading ? "pr-28" : "pr-14",
             "text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent",
             "transition-colors",
           )}
-          aria-label={dictionary.search.label}
+          aria-label={searchLabel}
         />
-        <svg
-          className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-          />
-        </svg>
         {query && !isLoading && (
           <button
             type="button"

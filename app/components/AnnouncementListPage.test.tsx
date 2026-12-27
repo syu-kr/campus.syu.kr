@@ -128,7 +128,7 @@ it("keeps the same pagination DOM for a pending page of the same query while the
 
 it("hides previous pagination when the search changes or the new page fails", async () => {
   const { container, unmount } = render(page());
-  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.label }), { target: { value: "새 검색" } });
+  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.noticesLabel }), { target: { value: "새 검색" } });
   expect(container.querySelector(".m3-pagination")).toBeNull();
   unmount();
   client.clear();
@@ -148,7 +148,7 @@ it("releases a preserved page height immediately when a pending page is replaced
   vi.spyOn(results, "getBoundingClientRect").mockReturnValue({ height: 1800 } as DOMRect);
   fireEvent.click(screen.getByRole("link", { name: "2" }));
   await waitFor(() => expect(results.style.minHeight).toBe("1800px"));
-  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.label }), { target: { value: "다른 검색" } });
+  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.noticesLabel }), { target: { value: "다른 검색" } });
   expect(results.style.minHeight).toBe("");
   expect(container.querySelector(".m3-pagination")).toBeNull();
 });
@@ -199,7 +199,7 @@ it("recovers from a prior browser query failure when a valid server page arrives
 
 it("preserves input focus when updated search data arrives from an RSC navigation", async () => {
   const { rerender } = render(page());
-  const input = screen.getByRole("textbox", { name: getDictionary("ko").search.label });
+  const input = screen.getByRole("textbox", { name: getDictionary("ko").search.noticesLabel });
   input.focus();
   fireEvent.change(input, { target: { value: "장학" } });
   const searchedPage = { ...initialPage, items: [{ ...initialPage.items[0], title: "장학 검색 결과" }] };
@@ -232,7 +232,7 @@ it("resets a searched list to page one while preserving the locale query", () =>
   render(<QueryClientProvider client={client}>
     <AnnouncementListPage category="academic" title="학사공지" description="설명" errorMessage="실패" initialPage={{ ...initialPage, page: 2 }} />
   </QueryClientProvider>);
-  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.label }), { target: { value: "장학" } });
+  fireEvent.change(screen.getByRole("textbox", { name: getDictionary("ko").search.noticesLabel }), { target: { value: "장학" } });
   const params = new URLSearchParams(window.location.search);
   expect(params.get("search")).toBe("장학");
   expect(params.has("page")).toBe(false);

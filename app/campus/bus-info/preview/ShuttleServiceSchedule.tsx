@@ -48,9 +48,9 @@ export default function ShuttleServiceSchedule({route,now,data}:{route:ServiceRo
     &&(key==="exception"?specialDate===context.date:!regularDate&&friday===context.defaultFriday);
   return <section id="preview-timetable" tabIndex={-1} aria-label={copy.departureTimetable} className="shuttle-timetable p-4 space-y-3">
     <h2 className="text-base font-bold">{directional&&route.id==="hwarangdae"?live.vacationRoute:route.oneWay?`${copy.hwarangdae} → ${copy.school}`:`${copy.school} → ${copy[route.name]} → ${copy.school}`}</h2>
-    <div className="shuttle-table-categories" role="group" aria-label={live.tableCategory} data-category-count={categories.length}>
+    {categories.length>1&&<div className="shuttle-table-categories" role="group" aria-label={live.tableCategory} data-category-count={categories.length}>
       {categories.map(item=><button key={item.key} type="button" aria-label={`${item.label}${context.currentKey===item.key?` ${live.current}`:""}`} aria-pressed={key===item.key} onClick={()=>setChoice({key:item.key,friday})}>{item.label}{context.currentKey===item.key&&<small data-current-table={item.key}>{live.current}</small>}</button>)}
-    </div>
+    </div>}
     {key!=="exception"&&<div className="m3-segmented" role="group" aria-label={live.weekdayTable} data-selected-index={friday?1:0}>
       {[false,true].map(value=><button key={String(value)} type="button" aria-pressed={friday===value} onClick={()=>setChoice({key,friday:value,date:regularDate})}>{value?live.friday:live.weekdays}</button>)}
     </div>}

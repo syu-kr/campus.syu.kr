@@ -45,7 +45,8 @@ describe.each(["ko", "en"] as Locale[])("shared page pagination (%s)", (locale) 
     expect(within(navigation).getByRole("button", { name: dictionary.pagination.next })).toBeDisabled();
     const lastTitle = page === "phone" ? "부서25" : "정보25";
     expect(screen.getByRole("heading", { name: lastTitle })).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: dictionary.search.label }), { target: { value: lastTitle } });
+    const label = page === "phone" ? dictionary.search.contactsLabel : dictionary.search.tipsLabel;
+    fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: lastTitle } });
     expect(screen.getByRole("heading", { name: lastTitle })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: dictionary.pagination.label })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: dictionary.search.clear }));

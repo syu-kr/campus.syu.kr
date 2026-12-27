@@ -113,7 +113,11 @@ export const enDictionary = {
     search: {
       defaultPlaceholder: "Search campus",
       compactPlaceholder: "Search...",
-      label: "Search",
+      label: "Site search",
+      noticesLabel: "Search notices",
+      contactsLabel: "Search contacts",
+      competitionsLabel: "Search competitions",
+      tipsLabel: "Search campus tips",
       clear: "Clear search query",
       submit: "Run search",
       resultSuffix: "results",
@@ -429,6 +433,7 @@ export const enDictionary = {
         previewMore: "Actions, audience and notes",
         more: "Audience, keywords and notes",
         caution: "Check the original notice",
+        unconfirmedActions: "Check the original notice for deadlines and required actions.",
         title: "AI summary details",
         open: "View details",
         empty: "Check the original notice",
@@ -842,6 +847,7 @@ export const enDictionary = {
         error: "Could not load contest and competition notices. Please try again shortly.",
         originalLink: "View original notice",
         defaultAuthor: "Sahmyook University",
+        deadlineUnconfirmed: "Deadline unconfirmed",
         statusFilters: {
           all: "All",
         },
@@ -1271,7 +1277,7 @@ export const enDictionary = {
         weeklyMenu: "Weekly Menu",
         emptyWeekly: "No weekly cafeteria menu is available to display.",
         closedMeal: "Closed",
-        closedDayTitle: "Closed on this day",
+        closedDayTitle: "Closed",
         closedDayMessage:
           "Menus are not provided for holidays or non-operating days.",
         breakfast: "Breakfast",
@@ -1829,7 +1835,7 @@ export const enDictionary = {
         summaryCategory: "Category",
         summaryLink: "Link",
         titleLabel: "Title",
-        titlePlaceholder: "Example: Printing tips for the Central Library",
+        titlePlaceholder: "e.g. Library printing tips",
         categoryLabel: "Category",
         descriptionLabel: "Tip details",
         descriptionPlaceholder:

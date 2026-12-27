@@ -78,6 +78,7 @@ export default function PhonePageClient({
       </h1>
 
       <SearchBar
+        label={dictionary.search.contactsLabel}
         className="mb-6"
         defaultValue={searchQuery}
         placeholder={text.placeholder}

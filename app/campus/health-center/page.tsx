@@ -69,40 +69,39 @@ export default function HealthCenterPage() {
         <h2 className="text-lg font-bold text-neutral-900 mb-4">
           {text.servicesTitle}
         </h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <ul className="rounded-card grid grid-cols-2 bg-white px-4 md:grid-cols-3">
           {text.services.map((service) => (
-            <Card
+            <li
               key={service.title}
+              className="min-w-0 border-[var(--sys-outline-variant)] px-1 py-4 max-md:nth-[n+3]:border-t md:nth-[n+4]:border-t"
             >
-              <div className="text-center">
-                <h3 className="font-semibold text-neutral-900 text-sm mb-1">
-                  {service.title}
-                </h3>
-                <p className="text-xs text-neutral-600">
-                  {service.description}
-                </p>
-              </div>
-            </Card>
+              <h3 className="mb-1 text-sm font-semibold text-neutral-900">
+                {service.title}
+              </h3>
+              <p className="text-xs text-neutral-600">
+                {service.description}
+              </p>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
 
       <Card className="mb-6 border border-neutral-200 bg-white" hover={false}>
         <h2 className="text-lg font-bold text-neutral-900 mb-4">
           {text.processTitle}
         </h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <ol className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {text.processSteps.map((step) => (
-            <div key={step.num} className="text-center">
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary-600 text-lg font-bold text-white">
+            <li key={step.num} className="text-center">
+              <div className="mx-auto mb-2 flex size-[34px] items-center justify-center rounded-full bg-[var(--sys-surface-low)] text-[15px] font-bold text-[var(--sys-primary)]">
                 {step.num}
               </div>
               <p className="text-sm font-semibold text-neutral-900">
                 {step.title}
               </p>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </Card>
 
       <div>

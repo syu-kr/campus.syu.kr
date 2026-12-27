@@ -16,7 +16,7 @@ import {
   CafeteriaClosedCard,
   CafeteriaInfoCards,
   TodayMenuCard,
-  WeeklyMenuCard,
+  WeeklyMenus,
 } from "@/app/features/cafeteria/CafeteriaMenuCards";
 import { fetchCafeteriaSnapshot } from "@/lib/api";
 import { trackCampusAnalytics } from "@/lib/campus-analytics";
@@ -164,9 +164,7 @@ export function CafeteriaPageClient({
                   <div className="space-y-6">
                     {isLoading && <Skeleton count={3} height="200px" />}
                     {!isLoading && weeklyMenus.length === 0 && <StateCard type="info" message={text.emptyWeekly} />}
-                    {!isLoading && weeklyMenus.map((menu) => (
-                      <WeeklyMenuCard key={menu.id} menu={menu} isToday={menu.date === todayInfo.dateStringDash && !todayInfo.isWeekend} />
-                    ))}
+                    {!isLoading && <WeeklyMenus menus={weeklyMenus} today={todayInfo.isWeekend ? undefined : todayInfo.dateStringDash} />}
                   </div>
                 </section>
               )}

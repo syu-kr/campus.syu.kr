@@ -50,7 +50,7 @@
 .m3-home-schedule-row:focus-visible{outline:2px solid var(--m3-primary);outline-offset:3px;border-radius:var(--shape-card)}
 @media(hover:hover){.m3-home-schedule-row:hover .m3-home-schedule-title{text-decoration:underline}}
 .m3-content[data-site-route="/"] form[role=search]{margin:0}
-.m3-content[data-site-route="/"] form[role=search]>div>input{border-radius:var(--shape-full);background:var(--sys-surface-lowest);border:1px solid var(--sys-outline);min-height:56px;padding-left:48px}
+.m3-content[data-site-route="/"] form[role=search]>div>input{border-radius:var(--shape-full);background:var(--sys-surface-lowest);border:1px solid var(--sys-outline);min-height:56px;padding-left:16px}
 .m3-home-content>div:has(>h2.mb-3){display:flex;align-items:center;gap:22px;padding-bottom:24px;border-bottom:1px solid var(--m3-outline)}
 .m3-home-content>div:has(>h2.mb-3)>h2{margin:0;font-size:13px;white-space:nowrap;color:var(--m3-muted);font-weight:500}
 .m3-home-content>div:has(>h2.mb-3)>.grid{display:flex;flex-wrap:wrap;gap:6px 12px;width:100%}

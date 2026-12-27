@@ -8,6 +8,14 @@ import { SearchBar } from "./SearchBar";
 
 const text = getDictionary("ko").search;
 
+it("names the local search and keeps the magnifier only on the submit button", () => {
+  render(<SearchBar label={text.contactsLabel} onSearch={vi.fn()} />);
+  const form = screen.getByRole("search", { name: text.contactsLabel });
+  expect(within(form).getByRole("textbox", { name: text.contactsLabel })).toBeVisible();
+  expect(form.querySelectorAll("svg")).toHaveLength(1);
+  expect(within(form).getByRole("button", { name: text.submit }).querySelector("svg")).toBeTruthy();
+});
+
 it("reserves the second button's space only for clear or loading", () => {
   const onSearch = vi.fn();
   const { rerender } = render(<SearchBar onSearch={onSearch} />);
