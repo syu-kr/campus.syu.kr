@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/app/components/Button";
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { LiveDataStatusBadge } from "@/app/components/LiveDataStatusBadge";
@@ -159,14 +160,9 @@ export default function PublicTransitSection() {
           title={text.infoUnavailableTitle}
           message={text.infoUnavailableMessage}
           action={
-            <button
-              type="button"
-              disabled={isFetching}
-              onClick={() => refetch()}
-              className="ui-button ui-button-danger px-3 py-1 bg-red-600 text-white rounded text-xs hover:bg-red-700 transition"
-            >
+            <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
               {text.retry}
-            </button>
+            </Button>
           }
         />
       )}

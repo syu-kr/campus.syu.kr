@@ -5,7 +5,7 @@
 .search { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto; align-items:end; gap:12px; margin-bottom:16px; padding:20px; border:1px solid var(--sys-outline-variant); border-radius:16px; background:var(--sys-surface-lowest); }
 .search>div { min-width:0; }
 .search label { display:block; margin-bottom:8px; font-size:14px; font-weight:650; }
-.search input,.search select { width:100%; min-width:0; min-height:48px; padding:10px 12px; border:1px solid var(--sys-outline); border-radius:8px; background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:16px; }
+.search input,.search select { width:100%; min-width:0; min-height:48px; padding:10px 12px; border:1px solid var(--sys-outline); border-radius:var(--shape-control); background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:16px; }
 .search input:focus-visible,.search select:focus-visible { outline:2px solid var(--sys-primary); outline-offset:2px; }
 .search [aria-invalid=true] { border-color:var(--sys-error); }
 .search>button { min-height:48px; }
@@ -27,7 +27,12 @@
 .mapHeading h2 { margin:0; }
 .mapHeader p { color:var(--sys-on-surface-variant); font-size:13px; }
 .mapControls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) 48px 48px; gap:4px; }
-.mapControls>button { min-width:0; min-height:44px; padding-inline:8px; white-space:nowrap; font-size:13px; }
+.mapControls>button { min-width:0; padding-inline:8px; white-space:nowrap; }
+.mapControls>button[aria-pressed="true"]:enabled {
+  border-color:var(--sys-primary);
+  background-color:var(--sys-secondary-container);
+  color:var(--sys-on-secondary-container);
+}
 .mapContext { padding:8px 20px; font-size:13px; font-weight:650; background:var(--sys-surface-low); }
 .mapViewport { position:relative; width:100%; max-width:740px; margin-inline:auto; min-width:0; padding-left:28px; overflow:hidden; background:var(--sys-surface-low); }
 .mapViewport:focus-visible { outline:2px solid var(--sys-primary); outline-offset:-2px; }
@@ -81,7 +86,7 @@
   .result { padding:16px; }
   .mapHeader,.rowDetail { padding:12px 16px; }
   .mapHeader { grid-template-columns:1fr; }
-  .mapControls>button { padding-inline:4px; font-size:12px; }
+  .mapControls>button { padding-inline:4px; }
   .mapViewport[data-detail=false] .mapRowLabels span:not([data-major=true]):not([data-selected=true]) { display:none; }
   .saved .actions { width:100%; }
   .saved .actions>button { flex-grow:1; }

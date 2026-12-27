@@ -81,7 +81,9 @@ describe("public transit details", () => {
     const text = getDictionary("ko").pages.busInfo;
     expect(fetchJson).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("alert")).toHaveTextContent(text.infoUnavailableMessage);
-    fireEvent.click(screen.getByRole("button", { name: text.retry }));
+    const retry = screen.getByRole("button", { name: text.retry });
+    expect(retry).toHaveClass("ui-button-secondary");
+    fireEvent.click(retry);
     await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(screen.getByRole("button", { name: /^200 / })).toBeInTheDocument();
     expect(fetchJson).toHaveBeenCalledTimes(2);

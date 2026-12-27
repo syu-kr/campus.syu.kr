@@ -164,10 +164,13 @@ describe("chapel seat finder", () => {
     expect(map.querySelector('[data-seat-id="grand-auditorium:1:ga:9"]')).toBeNull();
     expect(map.querySelector("circle")).toBeNull();
     expect(screen.getByRole("button", { name: "좌석 확대" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "전체 보기" })).toHaveAttribute("aria-pressed", "false");
     expect(within(screen.getByRole("region", { name: "좌석 위치" })).getByText("✓")).toBeVisible();
     expect(within(screen.getByRole("region", { name: "선택한 줄" })).getByText("✓")).toBeVisible();
     expect(screen.getByText("↑ 무대 · 선택 좌석: 나열 53번 · 05줄")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "전체 보기" }));
+    expect(screen.getByRole("button", { name: "좌석 확대" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "전체 보기" })).toHaveAttribute("aria-pressed", "true");
     expect(map.querySelector('[data-seat-id="grand-auditorium:1:na:54"] text')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "확대" }));
     expect(map.querySelector('[data-seat-id="grand-auditorium:1:na:54"] text')).toHaveTextContent("54");

@@ -9,6 +9,7 @@ import {
   disablePushNotifications,
   enablePushNotifications,
   FCM_TOKEN_KEY,
+  getNotificationPreference,
   PushSubscriptionError,
   retryPushUnsubscription,
 } from "@/lib/push-notifications";
@@ -56,6 +57,25 @@ describe("NotificationPrivacyPage", () => {
     expect(screen.getByRole("link", { name: text.privacyPolicyLink })).toHaveAttribute("href", locale === "en" ? "/en/privacy" : "/privacy");
     expect(enablePushNotifications).not.toHaveBeenCalled();
     expect(disablePushNotifications).not.toHaveBeenCalled();
+  });
+
+  it.each(["ko", "en"] as const)("allows declining the %s prompt without requesting permission or unsubscribing", (locale) => {
+    const previous = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {} });
+    try {
+      const dictionary = dictionaries[locale];
+      renderPage(locale);
+      const dismiss = screen.getByRole("button", { name: dictionary.notificationPrompt.dismiss });
+      fireEvent.click(dismiss);
+      expect(getNotificationPreference()).toBe("disabled");
+      expect(dismiss).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: dictionary.pages.notificationPrivacy.enableAction })).toBeEnabled();
+      expect(enablePushNotifications).not.toHaveBeenCalled();
+      expect(disablePushNotifications).not.toHaveBeenCalled();
+    } finally {
+      if (previous) Object.defineProperty(navigator, "serviceWorker", previous);
+      else Reflect.deleteProperty(navigator, "serviceWorker");
+    }
   });
 
   it("omits the empty button row when notifications are unsupported", () => {

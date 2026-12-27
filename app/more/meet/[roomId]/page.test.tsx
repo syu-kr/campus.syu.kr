@@ -134,6 +134,9 @@ describe.each(["ko", "en"] as const)("Meet room recovery (%s)", (locale) => {
     expect(screen.getByRole("heading", { level: 1, name: dictionary.pages.meet.title })).toBeInTheDocument();
     expect(alert).toHaveTextContent(dictionary.pages.meetRoom.loadFailed);
     expect(alert).not.toHaveTextContent(dictionary.pages.meetRoom.errors.saveFailed);
+    const link = screen.getByRole("link", { name: dictionary.pages.meetRoom.createRoom });
+    expect(link).toHaveClass("ui-button-ghost");
+    expect(link).toHaveAttribute("href", locale === "ko" ? "/more/meet" : "/en/more/meet");
     fireEvent.click(screen.getByRole("button", { name: dictionary.home.dashboard.retry }));
     expect(await screen.findByRole("heading", { name: "모임" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);

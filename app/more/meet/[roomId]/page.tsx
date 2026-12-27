@@ -21,7 +21,7 @@ import {
   useLocale,
 } from "@/app/components/LocaleProvider";
 import { Modal } from "@/app/components/Modal";
-import { Button } from "@/app/components/Button";
+import { Button, buttonStyles } from "@/app/components/Button";
 import {
   formatDateLabel,
   formatDateTimeLabel,
@@ -418,15 +418,14 @@ export default function MeetRoomPage({ params }: PageProps) {
         <h1 className="mb-6">{dictionary.pages.meet.title}</h1>
         <Card className="border border-red-200 bg-red-50" hover={false}>
           <p className="text-sm text-red-700" role="alert">{error || text.notFound}</p>
-          <Button type="button" variant="secondary" className="mt-4 mr-2" onClick={() => void loadRoom()}>
-            {dictionary.home.dashboard.retry}
-          </Button>
-          <Link
-            href={localizePath("/more/meet", locale)}
-            className="ui-button ui-button-danger mt-4 inline-block rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white"
-          >
-            {text.createRoom}
-          </Link>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => void loadRoom()}>
+              {dictionary.home.dashboard.retry}
+            </Button>
+            <Link href={localizePath("/more/meet", locale)} className={buttonStyles("ghost")}>
+              {text.createRoom}
+            </Link>
+          </div>
         </Card>
       </Container>
     );
