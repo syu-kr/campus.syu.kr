@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { LocaleProvider } from "@/app/components/LocaleProvider";
 import RoommateList from "./RoommateList";
 
 vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(window.location.search) }));
@@ -21,6 +22,17 @@ describe("roommate list filters and cards", () => {
     // Next's URL hooks update on history navigation; rerender supplies the restored URL in this hook mock.
     window.history.replaceState(null, "", "/en/campus/roommates?dorm=eden&roomSize=3"); view.rerender(<RoommateList />);
     expect(screen.getByLabelText("기숙사")).toHaveValue("eden"); expect(screen.getByLabelText("인실")).toHaveValue("3");
+  });
+  it.each(["ko", "en"] as const)("extends the one title link across the %s card and keeps its localized route", locale => {
+    const path = locale === "en" ? "/en/campus/roommates" : "/campus/roommates";
+    window.history.replaceState(null, "", path);
+    render(<LocaleProvider locale={locale}><RoommateList /></LocaleProvider>);
+    const card = screen.getByRole("article");
+    const link = within(card).getByRole("link");
+    expect(within(card).getByRole("heading", { level: 2 })).toContainElement(link);
+    expect(link).toHaveAttribute("href", `${path}/sample`);
+    expect(card).toHaveClass("relative");
+    expect(link).toHaveClass("after:absolute", "after:inset-0", "focus-visible:after:outline");
   });
   it("shows at most four readable living-habit tags on a card", () => {
     window.history.replaceState(null, "", "/campus/roommates"); render(<RoommateList />);

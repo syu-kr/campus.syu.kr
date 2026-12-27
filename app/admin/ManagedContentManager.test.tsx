@@ -12,6 +12,31 @@ function view(onSaved = vi.fn(), account = user) { return <ManagedContentManager
 function open() { fireEvent.click(screen.getByRole("button", { name: /원본 공지/ })); }
 
 describe("managed content editing", () => {
+  it.each([["notice", "공지"], ["banner", "배너"]] as const)("shows a plain hint until a new %s editor opens", (kind, label) => {
+    render(<ManagedContentManager kind={kind} user={user} items={[]} mediaAvailable onSaved={vi.fn()} onReload={vi.fn()} />);
+    const hint = screen.getByText(`수정할 ${label}를 선택하거나 새로 작성하세요.`, { selector: "p" });
+    expect(hint).not.toHaveClass("admin-content-empty");
+    fireEvent.click(screen.getByRole("button", { name: `새 ${label}` }));
+    expect(hint).not.toBeInTheDocument();
+    expect(screen.getByLabelText("제목")).toBeVisible();
+  });
+
+  it("keeps the English draft and inclusion choice when collapsing the notice editor disclosure", () => {
+    render(view()); open();
+    const summary = screen.getByText("영문 작성", { selector: "summary" });
+    expect(summary).toHaveClass("min-h-12");
+    fireEvent.click(summary);
+    const include = screen.getByRole("checkbox", { name: "영문본 포함" });
+    expect(include).not.toBeChecked();
+    fireEvent.click(include);
+    fireEvent.change(screen.getByLabelText("영문 제목"), { target: { value: "Campus news" } });
+    fireEvent.click(summary);
+    expect(include).not.toBeVisible();
+    fireEvent.click(summary);
+    expect(include).toBeChecked();
+    expect(screen.getByLabelText("영문 제목")).toHaveValue("Campus news");
+  });
+
   it("saves only a draft and keeps publishing behind its concrete preview confirmation", async () => {
     const onSaved = vi.fn();
     const fetcher = vi.fn(async (_url, init) => {

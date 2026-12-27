@@ -117,7 +117,7 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
         {filtered.length === 0 && <p>표시할 {copy[kind]}가 없습니다.</p>}
         <ul>{filtered.map(item => <li key={item.id}><button type="button" disabled={busy} aria-pressed={editing?.id === item.id} onClick={() => choose(item)}><strong>{item.draft.title}</strong><span>{publicationLabel(item)}{item.published && JSON.stringify(item.draft) !== JSON.stringify(item.published) ? " · 수정 초안" : ""}</span></button></li>)}</ul>
       </aside>
-      {!draft || !editing ? <div className="admin-content-empty">수정할 {copy[kind]}를 선택하거나 새로 작성하세요.</div> : <div className="admin-content-editor">
+      {!draft || !editing ? <p className="admin-dashboard-help text-sm">수정할 {copy[kind]}를 선택하거나 새로 작성하세요.</p> : <div className="admin-content-editor">
         <form onSubmit={event => { event.preventDefault(); void mutate("save"); }}>
           <fieldset disabled={busy}><legend>{copy[kind]} 편집</legend>
             <Field label="제목"><input value={draft.title} required maxLength={120} onChange={event => update({ title: event.target.value })} /></Field>
@@ -125,7 +125,9 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
               <Field label="공지 주소"><input value={draft.slug} required pattern="[A-Za-z0-9][A-Za-z0-9-]*" maxLength={120} disabled={editing.revision > 0 || editing.source === "repository"} onChange={event => update({ slug: event.target.value })} /></Field>
               <Field label="목록 소개"><textarea value={draft.summary} maxLength={300} rows={2} onChange={event => update({ summary: event.target.value })} /></Field>
               <Field label="본문"><textarea value={draft.content} maxLength={50_000} rows={12} onChange={event => update({ content: event.target.value })} /><small>제목·목록·링크는 Markdown으로 작성할 수 있습니다.</small></Field>
-              <details><summary>영문 작성</summary><label className="admin-content-check"><input type="checkbox" checked={Boolean(draft.english)} onChange={event => update({ english: event.target.checked ? { title: "", summary: "", content: "" } : undefined })} />영문본 포함</label>
+              <details>
+                <summary className="min-h-12 cursor-pointer py-3 font-medium">영문 작성</summary>
+                <label className="admin-content-check"><input type="checkbox" checked={Boolean(draft.english)} onChange={event => update({ english: event.target.checked ? { title: "", summary: "", content: "" } : undefined })} />영문본 포함</label>
                 {draft.english && <><Field label="영문 제목"><input value={draft.english.title} maxLength={120} onChange={event => update({ english: { ...draft.english!, title: event.target.value } })} /></Field><Field label="영문 소개"><textarea value={draft.english.summary} maxLength={300} onChange={event => update({ english: { ...draft.english!, summary: event.target.value } })} /></Field><Field label="영문 본문"><textarea value={draft.english.content} maxLength={50_000} rows={8} onChange={event => update({ english: { ...draft.english!, content: event.target.value } })} /></Field></>}
               </details>
             </> : <>
