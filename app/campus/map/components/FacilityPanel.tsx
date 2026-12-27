@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { getBuildingById, categoryColors, childcareAreas, type FacilityLocation, type Floor } from "../lib/mapData";
 import { Card } from "@/app/components/Card";
+import { buttonStyles } from "@/app/components/Button";
 import { useContentTranslation } from "@/app/components/ContentTranslation";
 import { Badge } from "@/app/components/Badge";
 import { useId, useState } from "react";
@@ -118,7 +119,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
         {building.id === "grand-auditorium" && (
           <Link
             href={localizePath("/campus/chapel-seats", locale)}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            className={buttonStyles("ghost", "mt-4")}
           >
             <Icon name="map-pin" size={18} />
             {dictionary.campus.menus.chapelSeatsTitle}
@@ -137,7 +138,7 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
               <button
                 type="button"
                 onClick={() => toggleFloor(floor.floor)}
-                className="flex w-full items-center justify-between p-4 transition-colors hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-inset"
+                className="map-floor-trigger flex w-full items-center justify-between p-4 transition-colors hover:bg-neutral-50"
                 aria-expanded={isExpanded}
                 aria-controls={panelId}
               >

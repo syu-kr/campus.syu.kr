@@ -8,7 +8,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 44px;
+  min-height: var(--target-min);
   color: var(--site-muted);
   font-size: .875rem;
   font-weight: 600;
@@ -164,7 +164,16 @@
 }
 .itinerary { padding: 10px 16px; }
 .stopActions { display: flex; flex-wrap: wrap; column-gap: 16px; }
-.stopActions a { padding: 8px 0; color: var(--site-primary); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
+.stopActions a {
+  display: inline-flex;
+  min-height: var(--target-min);
+  align-items: center;
+  padding: 8px 0;
+  color: var(--site-primary);
+  font-size: var(--type-label-size);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .destinations, .alternative div, .footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .destinations { font-size: var(--type-label-size); }
 .destinations strong { margin-right: 4px; }
@@ -196,7 +205,7 @@
 .footer p, .note { font-size: .85rem; }
 .footer button { flex-shrink: 0; }
 .alternative { font-size: .85rem; }
-.alternative summary { width: fit-content; padding: 10px 2px; cursor: pointer; color: var(--site-primary); }
+.alternative summary { width: fit-content; min-height: var(--target-min); padding: 12px 2px; line-height: 24px; cursor: pointer; color: var(--site-primary); }
 .alternative div { margin: 0 0 10px; }
 .note { font-size: .78rem; }
 .note a { text-decoration: underline; text-underline-offset: 2px; }

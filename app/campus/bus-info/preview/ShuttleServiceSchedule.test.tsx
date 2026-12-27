@@ -72,6 +72,23 @@ it("puts the campus winter timetable before the station timetable and marks thei
   expect(campus.compareDocumentPosition(station)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 const [hwarangdae,seokgye,byeollae]=serviceRoutes;
+it.each(["ko","en"] as const)("uses matching two-way pickers without a current service label (%s)",locale=>{
+  const data=dataAt("2026-11-07T12:00:00+09:00");
+  const copy=getShuttleServiceCopy(locale);
+  render(<LocaleProvider locale={locale}>
+    <ShuttleServiceSchedule route={hwarangdae} now={new Date(data.nowISO)} data={data}/>
+  </LocaleProvider>);
+  const periods=screen.getByRole("group",{name:copy.tableCategory});
+  const weekdays=screen.getByRole("group",{name:copy.weekdayTable});
+  expect(periods).toHaveClass("m3-segmented");
+  expect(weekdays).toHaveClass("m3-segmented");
+  expect(periods).toHaveAttribute("data-selected-index","0");
+  const vacation=within(periods).getByRole("button",{name:copy.vacation});
+  fireEvent.click(vacation);
+  expect(vacation).toHaveAttribute("aria-pressed","true");
+  expect(periods).toHaveAttribute("data-selected-index","1");
+  expect(weekdays).toHaveAttribute("data-selected-index","0");
+});
 it("keeps the semester heading and weekday picker without a single-option category picker",()=>{
   const data=dataAt("2026-11-05T08:15:00+09:00");
   const copy=getShuttleServiceCopy("ko");
@@ -126,6 +143,7 @@ it("selects the finals timetable by default on an applicable date", () => {
   render(<ShuttleServiceSchedule route={seokgye} now={new Date(data.nowISO)} data={data} />);
 
   expect(screen.getByRole("button", { name: "특별운행 현재" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("group", { name: "시간표 종류" })).toHaveClass("shuttle-table-categories");
   expect(screen.getByText("오늘 적용")).toBeVisible();
   expect(slot("18:40", "기말고사 연장 운행")).toHaveAttribute("data-next", "true");
 });

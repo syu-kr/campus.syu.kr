@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
 import * as data from "../lib/mapData";
@@ -14,6 +14,21 @@ vi.mock("@/app/components/ContentTranslation", () => ({
     return { text: (_key: string, fallback: string) => fallback, lang: "ko" };
   },
 }));
+
+it.each(["ko", "en"] as const)("keeps focus on the auditorium floor trigger and links to the local seat finder (%s)", locale => {
+  render(<LocaleProvider locale={locale}><FacilityPanel buildingId="grand-auditorium" /></LocaleProvider>);
+  const chapel = screen.getByRole("link", { name: getDictionary(locale).campus.menus.chapelSeatsTitle });
+  expect(chapel).toHaveClass("ui-button-ghost");
+  expect(chapel).toHaveAttribute("href", (locale === "en" ? "/en" : "") + "/campus/chapel-seats");
+  const floor = screen.getAllByRole("button", { expanded: true })[0];
+  floor.focus();
+  for (const expanded of [false, true]) {
+    fireEvent.click(floor);
+    expect(floor).toHaveFocus();
+    expect(floor).toHaveAttribute("aria-expanded", String(expanded));
+    expect(Boolean(document.getElementById(floor.getAttribute("aria-controls")!))).toBe(expanded);
+  }
+});
 
 it.each(["ko", "en"] as const)("distinguishes guides from floor directories and explains conflicting floor labels (%s)", locale => {
   const { walk, locationNotes } = getDictionary(locale).pages.map;
