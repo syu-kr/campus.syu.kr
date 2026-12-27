@@ -7,6 +7,7 @@ import { Icon } from "@/app/components/Icon";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { useContentTranslation, PublicContentTranslation } from "@/app/components/ContentTranslation";
 import { getVisibleTimetableDays } from "@/lib/timetable-display";
+import { countLabel, formatAcademicCount } from "@/lib/i18n/academic-count";
 import type { LectureDay, LectureTimeSlot, LectureTimetableCourse } from "@/lib/lecture-timetable";
 import "./academic-presentation.css";
 
@@ -71,7 +72,7 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
   const openCourse = (course: LectureTimetableCourse) => setDetailId(course.id);
   const scopedLabel = (label: string) => contextLabel ? `${contextLabel} · ${label}` : label;
   const dayName = (value: LectureDay) => copy.fullDayLabel.replace("{day}", dayLabel(value));
-  const credit = (course: LectureTimetableCourse) => course.credits == null ? "—" : `${course.credits}${locale === "ko" ? "" : " "}${text.creditsUnit}`;
+  const credit = (course: LectureTimetableCourse) => course.credits == null ? "—" : formatAcademicCount(course.credits, text.creditsUnit);
   const slotClock = (slot: LectureTimeSlot) => {
     const start = periodTimeLabel(slot.startPeriod)?.split("-")[0];
     const end = periodTimeLabel(slot.endPeriod)?.split("-").at(-1);
@@ -120,7 +121,7 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
           {days.map((value) => <button type="button" key={value} aria-label={dayName(value)} aria-pressed={value === activeDay} onClick={() => setDay(value)}>{dayLabel(value)}</button>)}
         </div>
         <p className="m3-academic-agenda-summary" role="status" aria-live="polite">
-          {copy.dayClassCount.replace("{day}", dayName(activeDay)).replace("{count}", String(rows.length))}
+          {countLabel(rows.length, copy.dayClassCount).replace("{day}", dayName(activeDay)).replace("{count}", String(rows.length))}
         </p>
         {rows.length ? <ul className="m3-academic-agenda-list">{rows.map(({ course, slot, key }) => courseRow(course, slot, key))}</ul>
           : <div className="m3-academic-agenda-empty"><strong>{copy.emptyDayTitle}</strong><p>{copy.emptyDayDescription}</p></div>}
@@ -165,7 +166,7 @@ export function AcademicTimetablePresentation({ contextLabel, referenceCourses, 
           {detailCourse.teamTeaching && <Detail label={text.teamTeaching} value={<span translate="no">{detailCourse.teamTeaching}</span>} />}
           {detailCourse.note && <Detail label={text.note} value={translation.text("note", detailCourse.note)} />}
         </dl>
-        <button type="button" className={buttonStyles("primary", "m3-academic-detail-close")} onClick={() => setDetailId(null)}>{text.close}</button>
+        <button type="button" className={buttonStyles("secondary", "m3-academic-detail-close")} onClick={() => setDetailId(null)}>{text.close}</button>
       </Modal>}</TranslatedCourse>}
     </div>
   );

@@ -1,5 +1,6 @@
 import { koMeetPages } from "./meet";
 import { koChapelSeats } from "./chapel-seats";
+import { countForms } from "./academic-count";
 
 export const koDictionary = {
     managedBanners: {
@@ -645,7 +646,7 @@ export const koDictionary = {
         result: {
           requiredInput: "요구 {required} / 입력 {completed}",
           requiredCredits: "참고 요구학점 {required}",
-          creditShortage: "{shortage}학점 부족",
+          creditShortage: "{shortage} 부족",
           satisfied: "충족",
           incomplete: "미충족",
           checkRequired: "확인 필요",
@@ -703,7 +704,7 @@ export const koDictionary = {
         courses: {
           groupLabel: "{year}학년 {semester}학기",
           verifiedPrefix: "원문 대조 완료 과목",
-          countSuffix: "개",
+          countSuffix: countForms("개"),
           description:
             "선택한 과목의 합계를 학점 입력란에 반영합니다. 재수강·대체과목·편입 인정학점은 SU-WINGs 기준으로 직접 수정하세요. 택1 및 동일 과목의 양 학기 개설분은 하나만 선택됩니다.",
           reset: "과목 선택 초기화",
@@ -716,13 +717,13 @@ export const koDictionary = {
             "이 학과는 아직 교육과정 전체 페이지 검증이 완료되지 않았습니다.",
           majorFirstReason: "세부전공을 먼저 선택하세요.",
           partialReviewReason:
-            "원문 수치가 상충하거나 확인이 필요한 {count}개 과목은 선택 합계에서 제외했습니다.",
+            "원문 수치가 상충하거나 확인이 필요한 {count} 과목은 선택 합계에서 제외했습니다.",
           referenceReason:
             "{admissionYear}년 입학생도 현재 검증된 {sourceYear}년 교육과정을 기준으로 과목을 선택할 수 있습니다. 실제 적용 교육과정은 SU-WINGs와 학과사무실에서 반드시 확인하세요.",
         },
         units: {
-          credit: "학점",
-          item: "개",
+          credit: countForms("학점"),
+          item: countForms("개"),
           year: "년",
         },
         checklist: {
@@ -872,7 +873,7 @@ export const koDictionary = {
           agendaLabel: "요일별 시간표",
           dayPickerLabel: "수업 요일 선택",
           fullDayLabel: "{day}요일",
-          dayClassCount: "{day} · {count}개 수업",
+          dayClassCount: countForms("{day} · {count}개 수업"),
           emptyDayTitle: "이 요일에는 담은 수업이 없습니다.",
           emptyDayDescription: "강의 추가에서 수업을 찾아보세요.",
           unscheduledDescription: "수업 시간이 없는 강의도 선택한 시간표에 포함됩니다.",
@@ -892,10 +893,10 @@ export const koDictionary = {
         selected: "선택",
         unscheduled: "시간 미정",
         conflicts: "충돌",
-        creditsUnit: "학점",
-        coursesUnit: "과목",
-        itemsUnit: "개",
-        casesUnit: "건",
+        creditsUnit: countForms("학점"),
+        coursesUnit: countForms("과목"),
+        itemsUnit: countForms("개"),
+        casesUnit: countForms("건"),
         share: "공유",
         creatingShare: "공유 생성 중",
         downloadImage: "이미지 저장",
@@ -904,7 +905,7 @@ export const koDictionary = {
         imageDownloadFailed: "시간표 이미지를 만들지 못했습니다.",
         shareLoaded: "공유 시간표를 불러왔습니다.",
         shareSemesterMismatch: "공유 시간표의 학기가 현재 강의 정보와 다르거나 확인되지 않아 불러오지 않았습니다.",
-        shareCoursesMissing: "현재 강의 정보에 없는 {count}개 과목을 제외하고 공유 시간표를 불러왔습니다.",
+        shareCoursesMissing: countForms("현재 강의 정보에 없는 {count}개 과목을 제외하고 공유 시간표를 불러왔습니다."),
         staleDataNotice: "최근에 확인한 강의 정보를 보여드리고 있습니다. 수강신청 전 변경 사항을 SU-WINGs에서 확인해주세요.",
         shareCreateFailed: "공유 링크를 만들지 못했습니다. 선택한 강의는 유지됩니다. 잠시 후 다시 시도해주세요.",
         shareCreated: "공유 링크를 만들고 클립보드에 복사했습니다.",
@@ -977,7 +978,7 @@ export const koDictionary = {
         allGrades: "전체 학년",
         completionType: "이수구분",
         allCompletionTypes: "전체 구분",
-        results: "개 결과",
+        results: countForms("개 결과"),
         reset: "초기화",
         showingTop: "상위",
         showingTopSuffix: "개 표시",
@@ -1343,10 +1344,8 @@ export const koDictionary = {
         close: "닫기",
         seatStatusTitle: "좌석 현황",
         seatStatusIframeTitle: "좌석 현황",
-        externalSeatMapPrefix:
-          "좌석 현황은 외부 페이지를 표시합니다. 화면이 보이지 않으면",
+        externalSeatMapHelp: "외부 좌석표가 보이지 않으면 새 탭에서 열어 보세요.",
         openInNewTab: "새 탭에서 열기",
-        externalSeatMapSuffix: "를 사용하세요.",
       },
       map: {
         title: "캠퍼스 지도",

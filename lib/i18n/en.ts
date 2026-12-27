@@ -1,5 +1,6 @@
 import { enMeetPages } from "./meet";
 import { enChapelSeats } from "./chapel-seats";
+import { countForms } from "./academic-count";
 
 export const enDictionary = {
     managedBanners: {
@@ -656,7 +657,7 @@ export const enDictionary = {
         result: {
           requiredInput: "Required {required} / Entered {completed}",
           requiredCredits: "Reference required credits {required}",
-          creditShortage: "{shortage} credits short",
+          creditShortage: "{shortage} short",
           satisfied: "Satisfied",
           incomplete: "Incomplete",
           checkRequired: "Check required",
@@ -714,7 +715,7 @@ export const enDictionary = {
         courses: {
           groupLabel: "Year {year}, Semester {semester}",
           verifiedPrefix: "Verified against original source",
-          countSuffix: " courses",
+          countSuffix: countForms("course", "courses"),
           description:
             "Selected course totals are reflected in the credit fields. Retakes, substitutions, and transfer-recognized credits must be adjusted manually using SU-WINGs. For choose-one or same-course offerings across semesters, only one is selected.",
           reset: "Reset course selection",
@@ -727,13 +728,13 @@ export const enDictionary = {
             "This department's full curriculum pages have not been verified yet.",
           majorFirstReason: "Select a detailed major first.",
           partialReviewReason:
-            "Excluded {count} courses with conflicting source values or items that still need confirmation from selection totals.",
+            "Excluded {count} with conflicting source values or items that still need confirmation from selection totals.",
           referenceReason:
             "Students admitted in {admissionYear} can use the currently verified {sourceYear} curriculum as a course-selection reference. Always confirm your actual curriculum in SU-WINGs and with your department office.",
         },
         units: {
-          credit: " credits",
-          item: " items",
+          credit: countForms("credit", "credits"),
+          item: countForms("item", "items"),
           year: "",
         },
         checklist: {
@@ -884,7 +885,7 @@ export const enDictionary = {
           agendaLabel: "Daily timetable",
           dayPickerLabel: "Class day",
           fullDayLabel: "{day}",
-          dayClassCount: "{day} · {count} classes",
+          dayClassCount: countForms("{day} · {count} class", "{day} · {count} classes"),
           emptyDayTitle: "No selected classes on this day.",
           emptyDayDescription: "Use Add Course to find a class.",
           unscheduledDescription: "These courses are included without a scheduled time.",
@@ -904,10 +905,10 @@ export const enDictionary = {
         selected: "Selected",
         unscheduled: "Unscheduled",
         conflicts: "Conflicts",
-        creditsUnit: "credits",
-        coursesUnit: "courses",
-        itemsUnit: "items",
-        casesUnit: "cases",
+        creditsUnit: countForms("credit", "credits"),
+        coursesUnit: countForms("course", "courses"),
+        itemsUnit: countForms("item", "items"),
+        casesUnit: countForms("case", "cases"),
         share: "Share",
         creatingShare: "Creating link",
         downloadImage: "Save Image",
@@ -916,7 +917,10 @@ export const enDictionary = {
         imageDownloadFailed: "Could not create the timetable image.",
         shareLoaded: "Shared timetable loaded.",
         shareSemesterMismatch: "This shared timetable has a different or unverified semester and was not loaded.",
-        shareCoursesMissing: "Shared timetable loaded without {count} courses unavailable in the current course data.",
+        shareCoursesMissing: countForms(
+          "Shared timetable loaded without {count} course unavailable in the current course data.",
+          "Shared timetable loaded without {count} courses unavailable in the current course data.",
+        ),
         staleDataNotice: "Showing previously available course information. Check SU-WINGs for changes before registering for courses.",
         shareCreateFailed: "Could not create a share link. Your selected courses remain in place. Please try again shortly.",
         shareCreated: "Share link created and copied to clipboard.",
@@ -990,7 +994,7 @@ export const enDictionary = {
         allGrades: "All years",
         completionType: "Requirement",
         allCompletionTypes: "All requirements",
-        results: "results",
+        results: countForms("result", "results"),
         reset: "Reset",
         showingTop: "Showing top",
         showingTopSuffix: "items",
@@ -1361,10 +1365,8 @@ export const enDictionary = {
         close: "Close",
         seatStatusTitle: "Seat Status",
         seatStatusIframeTitle: "Seat status",
-        externalSeatMapPrefix:
-          "Seat status is shown from an external page. If it does not appear, use",
+        externalSeatMapHelp: "If the external seat map does not load, open it in a new tab.",
         openInNewTab: "Open in a new tab",
-        externalSeatMapSuffix: ".",
       },
       map: {
         title: "Campus Map",
