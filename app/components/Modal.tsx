@@ -13,7 +13,7 @@ interface ModalProps {
   isOpen: boolean;
   title: string;
   titleLang?: string;
-  description?: string;
+  description?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   size?: "sm" | "md" | "lg";

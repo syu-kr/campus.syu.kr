@@ -68,27 +68,19 @@ function WeatherModalComponent({
     <Modal
       isOpen={isOpen}
       title={dictionary.weather.label}
-      description={`${weather.temperature}°C, ${getSkyConditionDetail(weather.skyCondition)}`}
+      description={
+        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-2">
+            <WeatherIcon weather={weather} className="h-9 w-9" />
+            <strong className="text-2xl tabular-nums text-neutral-900">{weather.temperature}°C</strong>
+          </span>{" "}
+          <span>{getSkyConditionDetail(weather.skyCondition)}</span>
+        </span>
+      }
       onClose={onClose}
       size="sm"
       bodyClassName="space-y-5"
     >
-      <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-5 py-6 text-center">
-        <div className="mb-4 flex justify-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-neutral-200">
-            <WeatherIcon weather={weather} className="h-12 w-12" />
-          </div>
-        </div>
-        <div className="mb-2 text-4xl font-bold text-neutral-900">
-          {weather.temperature}°C
-        </div>
-        <div className="text-base font-medium text-neutral-700">
-          {dictionary.weather.current}{" "}
-          {getSkyConditionDetail(weather.skyCondition)}
-          {dictionary.weather.currentSuffix}
-        </div>
-      </div>
-
       <div className="space-y-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600">
@@ -147,34 +139,6 @@ function WeatherModalComponent({
             </p>
           </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-neutral-100 text-neutral-600">
-            <svg
-              className="h-6 w-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3v-6"
-              />
-            </svg>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-neutral-500">
-              {dictionary.weather.skyCondition}
-            </p>
-            <p className="text-sm font-semibold text-neutral-800">
-              {getSkyConditionDetail(weather.skyCondition)}
-            </p>
-          </div>
-        </div>
       </div>
 
       <div className="border-t border-neutral-200 pt-5">
@@ -227,7 +191,7 @@ function WeatherModalComponent({
           href="https://www.data.go.kr/data/15084084/openapi.do"
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 inline-block text-xs text-neutral-600 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="mt-2 inline-flex min-h-12 items-center text-sm text-primary-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {dictionary.weather.sourceCredit}
         </a>
