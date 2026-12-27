@@ -48,6 +48,7 @@ const emptyCounts: Record<SubmissionStatus, number> = {
   done: 0,
 };
 
+const statusFilters = [{ value: "all", label: "전체 상태" }, ...statuses] as const;
 const PAGE_LIMIT = 20;
 const emptyPagination: AdminSubmissionPagination = {
   page: 1,
@@ -694,30 +695,30 @@ export default function AdminPage() {
 
         <AdminDashboard key={generation} user={user} counts={counts} countsReady={countsLoaded && !isLoading && !pageError} submissionScope={kindFilter === "all" ? "문의·제보" : kindLabels[kindFilter]} refreshKey={dashboardRefresh} onAccessLost={handleAccessLost} roommates={<RoommateAdmin key={generation} user={user} onAccessLost={handleAccessLost} />}>
 
-        <section className="mb-6 grid gap-3 md:grid-cols-5">
-          {statuses.map((status) => (
+        <div role="group" aria-label="접수 상태" className="admin-status-filters mb-4 grid grid-cols-2 gap-2 min-[375px]:grid-cols-3 md:grid-cols-6">
+          {statusFilters.map((status) => (
             <button
               key={status.value}
               type="button"
+              aria-pressed={statusFilter === status.value}
               onClick={() => setStatusFilter(status.value)}
-              className={`rounded-lg border bg-white p-4 text-left shadow-sm hover:border-primary-300 ${
-                statusFilter === status.value
-                  ? "border-primary-400 ring-2 ring-primary-100"
-                  : "border-neutral-200"
-              }`}
+              className="text-left"
             >
               <span className="text-sm font-medium text-neutral-600">
                 {status.label}
               </span>
-              <strong className="mt-2 block text-2xl text-neutral-950">
-                {counts[status.value]}
+              <strong className="mt-1 block break-words text-xl">
+                {status.value === "all"
+                  ? statuses.reduce((sum, { value }) => sum + counts[value], 0)
+                  : counts[status.value]}
               </strong>
             </button>
           ))}
-        </section>
+        </div>
 
-        <section className="mb-4 grid gap-3 lg:grid-cols-[180px_180px_minmax(0,1fr)]">
+        <section className="mb-4 grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)]">
           <select
+            aria-label="접수 유형"
             value={kindFilter}
             onChange={(event) =>
               setKindFilter(event.target.value as "all" | AdminSubmissionKind)
@@ -727,21 +728,6 @@ export default function AdminPage() {
             <option value="all">전체 유형</option>
             <option value="inquiry">문의</option>
             <option value="campus-tip">꿀팁 제보</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as "all" | SubmissionStatus)
-            }
-            className="rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-          >
-            <option value="all">전체 상태</option>
-            {statuses.map((status) => (
-              <option key={status.value} value={status.value}>
-                {status.label}
-              </option>
-            ))}
           </select>
 
           <input
@@ -804,7 +790,7 @@ export default function AdminPage() {
           </p>
         )}
 
-        <section className="grid gap-5 lg:grid-cols-[420px_minmax(0,1fr)]">
+        <section className="grid items-start gap-5 lg:grid-cols-[420px_minmax(0,1fr)]">
           <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
               <div className="flex items-center gap-3">
