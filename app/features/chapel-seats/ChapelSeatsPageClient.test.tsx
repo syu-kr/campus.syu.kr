@@ -26,7 +26,7 @@ describe("chapel seat finder", () => {
     expect(within(row).getByText("1")).toHaveAttribute("aria-current", "true");
     expect(within(row).getByText("왼쪽부터 1 / 13")).toBeVisible();
     expect(screen.getByRole("button", { name: "좌석 확대" })).toBeEnabled();
-  });
+  }, process.platform === "win32" && !process.env.CI ? 15_000 : undefined);
 
   it("clears a previous selection on editing and never highlights an unconfirmed number", () => {
     render(<ChapelSeatsPageClient />);

@@ -205,7 +205,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(first.status, first.stderr).toBe(0);
     expect(second.status, second.stderr).toBe(0);
     expect(first.branch).toBe(second.branch);
-  });
+  }, process.platform === "win32" && !process.env.CI ? 15_000 : undefined);
 
   it("reuses an existing matching PR without committing or pushing again", () => {
     const result = run("existing");

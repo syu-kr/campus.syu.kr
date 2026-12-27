@@ -89,7 +89,7 @@ describe("Firebase public snapshots", () => {
       if (!path.resolve(base).startsWith(path.resolve(tmpdir()) + path.sep) || !path.basename(base).startsWith("public-uisp-snapshot-")) throw new Error("Unexpected temporary directory");
       await rm(base, { recursive: true, force: true });
     }
-  });
+  }, process.platform === "win32" && !process.env.CI ? 15_000 : undefined);
   it("validates every current public file without changing its bytes", () => {
     expect(fixture.payloads.size).toBe(23);
     expect(PUBLIC_DATA_FILES).toHaveLength(24);

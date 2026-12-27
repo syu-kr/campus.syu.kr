@@ -26,6 +26,12 @@ const request = () => parseTranslationRequest({ source: { kind: "announcement", 
 const provider = () => Response.json({ data: { translations: [{ translatedText: "Notice &amp; title" }] } });
 const fieldCaches = () => [...memory.documents.entries()].filter(([key]) => key.startsWith("public_content_translation_fields/"));
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+
+function freezeTranslationBudgetDay() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime("2026-10-26T12:00:00Z");
+}
+
 beforeEach(() => {
   memory.documents.clear(); memory.queue = Promise.resolve(); memory.fields = { title: "공지 제목", content: "내용" };memory.failRead=false;memory.failCacheWrite=false;
   vi.stubEnv("GOOGLE_TRANSLATION_API_KEY", "test-key");vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "test-only");vi.stubEnv("RATE_LIMIT_SECRET", "test-only");vi.stubEnv("CONTENT_TRANSLATION_DAILY_CHARACTERS", "25000");
@@ -191,6 +197,7 @@ describe("public content translation", () => {
     expect([...memory.documents.keys()].some(key=>key.startsWith("public_content_translation_usage/"))).toBe(false);
   });
   it("retries only rejected numeric fields once using budgeted opaque protection", async () => {
+    freezeTranslationBudgetDay();
     memory.fields={title:"2026.10.27 공지",content:"3학점"};
     vi.mocked(fetch).mockImplementationOnce(async(_url,options)=>{
       const payload=JSON.parse(options!.body as string);expect(payload.format).toBe("html");
@@ -206,6 +213,7 @@ describe("public content translation", () => {
     await translatePublicContent({...request(),fields:["title","content"]});expect(fetch).toHaveBeenCalledTimes(2);
   });
   it("does not let a fallback bypass the daily reservation limit", async () => {
+    freezeTranslationBudgetDay();
     memory.fields.title="3학점";
     vi.mocked(fetch).mockImplementationOnce(async(_url,options)=>{
       const payload=JSON.parse(options!.body as string);vi.stubEnv("CONTENT_TRANSLATION_DAILY_CHARACTERS",String([...payload.q[0]].length));
@@ -346,6 +354,7 @@ describe("public content translation", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
   it("only sends and reserves newly missing text when a request mixes cached and uncached fields", async () => {
+    freezeTranslationBudgetDay();
     await translatePublicContent(request());
     await translatePublicContent({...request(),fields:["title","content"]});
     expect(fetch).toHaveBeenCalledTimes(2);
