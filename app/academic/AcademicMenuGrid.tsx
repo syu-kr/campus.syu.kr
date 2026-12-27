@@ -102,7 +102,7 @@ export function AcademicMenuGrid() {
             className="cursor-pointer border border-neutral-200 bg-white transition-colors hover:border-primary-300 hover:bg-primary-50"
           >
             <div className="flex items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0 break-keep wrap-anywhere">
                 <h3 className="mb-1 text-lg font-bold text-neutral-900">
                   {menu.title}
                 </h3>

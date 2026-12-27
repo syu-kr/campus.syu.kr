@@ -191,12 +191,15 @@
 .m3-content[data-site-route="/campus/campus-tips"] .space-y-3 .shrink-0.text-sm{align-self:flex-start;padding-top:4px;color:var(--cm-primary);font-size:13px;}
 
 /* Only the external map surface changes; existing desktop/mobile panels keep their media rules. */
-.m3-content[data-site-route="/campus/map"] .grid:has(>[class*="shadow-lg"]){gap:24px;}
 .m3-content[data-site-route="/campus/map"] .grid>[class*="shadow-lg"]{border-color:var(--cm-outline);border-radius:22px;box-shadow:none;}
 .m3-content[data-site-route="/campus/map"] input{min-height:48px;}
+.m3-content[data-site-route="/campus/map"] .map-search{scroll-margin-block:var(--header-height) calc(var(--bottom-nav-height) + 6rem);}
 .m3-content[data-site-route="/campus/map"] .h-14:has(input){height:58px;border-color:var(--sys-outline);border-radius:var(--shape-full);padding-inline:20px;}
-.m3-content[data-site-route="/campus/map"] .top-14{top:64px;max-width:760px;padding:6px;border-color:var(--cm-outline);border-radius:20px;box-shadow:0 14px 35px #19325714;}
-.m3-content[data-site-route="/campus/map"] .top-14 button{min-height:64px;border-radius:12px;}
+.m3-content[data-site-route="/campus/map"] .map-search-results{
+  max-height:clamp(5rem,var(--search-space,100dvh) - var(--bottom-nav-height) - 14px,24rem);
+  padding:6px;border-color:var(--cm-outline);border-radius:20px;box-shadow:0 14px 35px #19325714;
+}
+.m3-content[data-site-route="/campus/map"] .map-search-results button{min-height:64px;border-radius:12px;}
 .m3-content[data-site-route="/campus/map"] .rounded-card:has(>button[aria-controls]){padding:0;border-radius:16px;}
 .m3-content[data-site-route="/campus/map"] button[aria-controls]{min-height:58px;padding:18px 20px;}
 .m3-content[data-site-route="/campus/map"] .map-floor-content{padding:20px;background:var(--cm-low);border-color:var(--cm-outline);}
@@ -210,10 +213,6 @@
 }
 @media(min-width:768px){
   .m3-content:is([data-site-route="/campus/cafeteria"],:has(>[data-bus-view]))>.mx-auto:has(>.m3-segmented){position:sticky;top:var(--header-height);z-index:30;}
-}
-@media(min-width:1024px){
-  .m3-content[data-site-route="/campus/map"] .grid:has(>[class*="shadow-lg"]){grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);}
-  .m3-content[data-site-route="/campus/map"] .grid:has(>[class*="shadow-lg"])>[class*="shadow-lg"]{grid-column:auto;}
 }
 @media(max-width:1099px){
   .m3-content[data-site-route="/campus/library"]>.mx-auto{grid-template-columns:minmax(0,1fr);gap:22px;}

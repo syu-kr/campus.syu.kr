@@ -147,21 +147,17 @@ interface TimetableConflictPair {
 
 type DraftPersistenceMode = "pending" | "local" | "shared" | "paused";
 type DesktopSidebarView = "courses" | "selected";
-type PickerLayout = "mobile" | "desktop" | "sidebar";
+type PickerLayout = "mobile" | "sidebar";
+const SIDEBAR_QUERY = "(min-width: 1024px)";
 
 function getPickerLayout(): PickerLayout {
-  if (window.matchMedia("(min-width: 1280px)").matches) return "sidebar";
-  return window.matchMedia("(min-width: 1024px)").matches ? "desktop" : "mobile";
+  return window.matchMedia(SIDEBAR_QUERY).matches ? "sidebar" : "mobile";
 }
 
 function subscribeToPickerLayout(onChange: () => void) {
-  const queries = [1024, 1280].map((width) =>
-    window.matchMedia(`(min-width: ${width}px)`),
-  );
-  queries.forEach((query) => query.addEventListener("change", onChange));
-  return () => {
-    queries.forEach((query) => query.removeEventListener("change", onChange));
-  };
+  const query = window.matchMedia(SIDEBAR_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
 
 function getServerPickerLayout(): PickerLayout {
@@ -1106,11 +1102,11 @@ export function TimetableBuilderClient() {
             type="button"
             onClick={() => setIsPickerOpen(true)}
             aria-haspopup="dialog"
-            className={buttonStyles("primary", "w-full py-3 lg:hidden")}
+            className={buttonStyles("primary", "w-full py-3 min-[1024px]:hidden")}
           >
             {text.addCourse}
           </button>
-          <section className="m3-timetable-workspace grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_440px]">
+          <section className="m3-timetable-workspace grid min-w-0 gap-6 min-[1024px]:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0">
               {timetableWorkspace.isCompareMode ? (
                 <>
@@ -1191,8 +1187,8 @@ export function TimetableBuilderClient() {
               )}
             </div>
 
-            {pickerLayout === "sidebar" && (
-              <div className="hidden xl:block">
+            {pickerLayout === "sidebar" ? (
+              <div className="min-w-0">
                 <DesktopWorkspaceSidebar
                   activeView={desktopSidebarView}
                   onViewChange={setDesktopSidebarView}
@@ -1232,7 +1228,6 @@ export function TimetableBuilderClient() {
                       conflictCourseIds={conflictSummary.courseIds}
                       idPrefix="desktop-sidebar"
                       listKey={courseListKey}
-                      compact
                     />
                   ) : (
                     <SelectedCoursesPanel
@@ -1246,10 +1241,8 @@ export function TimetableBuilderClient() {
                   )}
                 </DesktopWorkspaceSidebar>
               </div>
-            )}
-
-            {pickerLayout !== "sidebar" && (
-              <div className="xl:hidden">
+            ) : (
+              <div className="min-[1024px]:hidden">
                 <SelectedCoursesPanel
                   selectedCourses={selectedCourses}
                   conflictCourseIds={conflictSummary.courseIds}
@@ -1261,39 +1254,6 @@ export function TimetableBuilderClient() {
               </div>
             )}
           </section>
-
-          {pickerLayout === "desktop" && (
-            <div className="m3-timetable-inline-picker hidden lg:block xl:hidden">
-              <CoursePicker
-                completionTypeFilter={completionTypeFilter}
-                departments={departments}
-                departmentFilter={departmentFilter}
-                dayFilters={dayFilters}
-                endPeriodFilter={endPeriodFilter}
-                filteredCoursesCount={filteredCourses.length}
-                grades={grades}
-                gradeFilter={gradeFilter}
-                completionTypes={completionTypes}
-                onCompletionTypeFilterChange={setCompletionTypeFilter}
-                onDayFilterToggle={toggleDayFilter}
-                onDepartmentFilterChange={setDepartmentFilter}
-                onEndPeriodFilterChange={setEndPeriodFilter}
-                onGradeFilterChange={setGradeFilter}
-                onResetFilters={resetFilters}
-                onSearchQueryChange={setSearchQuery}
-                onStartPeriodFilterChange={setStartPeriodFilter}
-                onToggleCourse={toggleCourse}
-                searchQuery={searchQuery}
-                selectedIdSet={selectedIdSet}
-                startPeriodFilter={startPeriodFilter}
-                periodOptions={periodOptions}
-                visibleCourses={visibleCourses}
-                conflictCourseIds={conflictSummary.courseIds}
-                idPrefix="desktop"
-                listKey={courseListKey}
-              />
-            </div>
-          )}
 
           {pickerLayout === "mobile" && isPickerOpen && (
             <MobileCoursePickerSheet onClose={() => setIsPickerOpen(false)}>
@@ -1652,7 +1612,6 @@ function DesktopWorkspaceSidebar({
 
 function CoursePicker({
   activeTimetableId,
-  compact = false,
   collapseFilters = false,
   completionTypeFilter,
   completionTypes,
@@ -1684,7 +1643,6 @@ function CoursePicker({
   listKey,
 }: {
   activeTimetableId?: string;
-  compact?: boolean;
   collapseFilters?: boolean;
   completionTypeFilter: string;
   completionTypes: string[];
@@ -1773,7 +1731,7 @@ function CoursePicker({
               <p id={dayFilterHelpId} className="mt-1 text-xs text-neutral-500">
                 {text.classDayDescription}
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-2 grid grid-cols-7 gap-1 max-[360px]:grid-cols-4">
                 {FILTERABLE_LECTURE_DAYS.map((day) => {
                   const isChecked = dayFilters.includes(day);
                   return (
@@ -1830,12 +1788,7 @@ function CoursePicker({
               )}
             </div>
 
-            <div
-              className={clsx(
-                "grid gap-3",
-                compact ? "grid-cols-1 2xl:grid-cols-3" : "sm:grid-cols-3",
-              )}
-            >
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
               <FilterSelect
                 id={`${idPrefix}-grade-filter`}
                 label={text.grade}
@@ -1877,12 +1830,7 @@ function CoursePicker({
 
         <div
           key={listKey}
-          className={clsx(
-            "m3-academic-course-results grid gap-3 overflow-y-auto pr-1",
-            compact
-              ? "max-h-[520px] grid-cols-1"
-              : "max-h-[60vh] lg:max-h-[620px] lg:grid-cols-2 2xl:grid-cols-3",
-          )}
+          className="m3-academic-course-results grid max-h-[520px] grid-cols-1 gap-3 overflow-y-auto pr-1"
         >
           {visibleCourses.map((course) => {
             const isSelected = selectedIdSet.has(course.id);
@@ -1949,7 +1897,6 @@ function MobileCoursePickerSheet({
       title={text.addCourse}
       onClose={onClose}
       size="lg"
-      overlayClassName="lg:hidden"
       className="rounded-t-2xl sm:rounded-xl"
       bodyClassName="m3-academic-picker-body max-h-[calc(88vh-64px)] pb-2"
     >
@@ -2056,7 +2003,7 @@ function CourseResultCard({
   return (
     <article
       className={clsx(
-        "rounded-card border bg-white p-4 shadow-card [content-visibility:auto] [contain-intrinsic-size:auto_240px]",
+        "rounded-card border bg-white p-4 shadow-card wrap-anywhere [content-visibility:auto] [contain-intrinsic-size:auto_240px]",
         hasConflict
           ? "border-red-300"
           : isSelected
@@ -2064,7 +2011,7 @@ function CourseResultCard({
             : "border-neutral-200",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className={clsx("flex items-start justify-between gap-3", timetableMemberships && "flex-col")}>
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             <Badge tone="neutral">{course.id}</Badge>
@@ -2095,12 +2042,12 @@ function CourseResultCard({
           )}
         </div>
         {timetableMemberships && onToggleTimetable ? (
-          <div className="shrink-0">
-            <p className="mb-1 text-right text-[11px] font-semibold text-neutral-500">
+          <div className="w-full">
+            <p className="mb-1 text-xs font-semibold text-neutral-500">
               {text.addToTimetable}
             </p>
             <div
-              className="flex flex-wrap justify-end gap-1"
+              className="flex flex-wrap gap-2"
               role="group"
               aria-label={`${translation.text("courseName", course.courseName)} ${text.addToTimetable}`}
             >
@@ -2352,7 +2299,7 @@ function SelectedCoursesPanel({
               {text.totalSummaryPrefix} {formatCredits(totalCredits, text)} /{" "}
               {formatCount(selectedCourses.length, text.coursesUnit)}
             </p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+            <div className="mt-3 grid gap-2 sm:max-[1024px]:grid-cols-2">
               {completionStats.map((stat) => (
                 <div
                   key={stat.id}

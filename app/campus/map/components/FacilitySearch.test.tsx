@@ -14,7 +14,32 @@ vi.mock("@/app/components/ContentTranslation", () => ({
     translated.requests(source, content);return children({ text: (field, fallback) => translated.active && field in content ? `English ${field}` : fallback, lang: translated.active ? "en-x-mtfrom-ko" : "ko" });
   },
 }));
-afterEach(() => { translated.active = false;translated.requests.mockClear();vi.restoreAllMocks(); });
+afterEach(() => { translated.active = false;translated.requests.mockClear();vi.restoreAllMocks();vi.unstubAllGlobals(); });
+
+it("tracks room below the search field as the page and visible viewport move, only while open", () => {
+  const viewport = Object.assign(new EventTarget(), { height: 640, offsetTop: 0 });
+  vi.stubGlobal("visualViewport", viewport);
+  const { container } = render(<FacilitySearch />);
+  const search = container.firstElementChild as HTMLElement;
+  const bounds = vi.spyOn(search, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 211, 328, 58));
+  const input = screen.getByRole("textbox");
+  fireEvent.focus(input);
+  expect(search.style.getPropertyValue("--search-space")).toBe("371px");
+
+  viewport.height = 410;
+  viewport.offsetTop = 60;
+  viewport.dispatchEvent(new Event("resize"));
+  expect(search.style.getPropertyValue("--search-space")).toBe("201px");
+  bounds.mockReturnValue(new DOMRect(16, 111, 328, 58));
+  fireEvent.scroll(window);
+  expect(search.style.getPropertyValue("--search-space")).toBe("301px");
+
+  fireEvent.keyDown(input, { key: "Escape" });
+  bounds.mockClear();
+  viewport.dispatchEvent(new Event("resize"));
+  fireEvent.scroll(window);
+  expect(bounds).not.toHaveBeenCalled();
+});
 
 it.each(["ko", "en"] as const)("opens outdoor places in the current language from either language (%s)", locale => {
   const walk = getDictionary(locale).pages.map.walk;

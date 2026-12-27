@@ -88,11 +88,12 @@ describe("timetable recovery and mobile editing", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("moves the same sidebar indicator both ways without losing the course search", () => {
-    resizeViewport(1440);
+  it.each([1024, 1279, 1440])("switches sidebar views without losing the course search at %ipx", (width) => {
+    resizeViewport(width);
     render(<TimetableBuilderClient />);
     const text = getDictionary("ko").pages.timetable;
     const track = screen.getByRole("group", { name: text.desktopPanelLabel });
+    expect(screen.getByRole("complementary")).toContainElement(screen.getByRole("searchbox"));
     const add = within(track).getByRole("button", { name: text.addCourse });
     const selected = within(track).getByRole("button", { name: text.selectedCourses });
     const marker = track.querySelector(".m3-sliding-indicator");

@@ -165,7 +165,7 @@
 }
 
 /* Roommate page and form share the same segmented navigation and section rhythm. */
-.m3-content[data-site-route^="/campus/roommates"] > .mx-auto {
+.m3-content[data-site-route^="/campus/roommates"]:not([data-site-route^="/campus/roommates/verify"]) > .mx-auto {
   max-width: 1200px;
 }
 .m3-content[data-site-route^="/campus/roommates"] header > div:has(> nav) {

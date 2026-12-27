@@ -68,7 +68,7 @@ export default function GymPage() {
         <h2 className="text-lg font-bold text-neutral-900 mb-4">
           {text.usage.title}
         </h2>
-        <div className="space-y-4 text-sm">
+        <div className="grid gap-4 text-sm md:grid-cols-2">
           <UsageBlock
             title={text.usage.registrationTitle}
             items={text.usage.registrationItems}
@@ -88,7 +88,7 @@ export default function GymPage() {
         </div>
       </Card>
 
-      <Card className="mb-6 border border-neutral-200 bg-white" hover={false}>
+      <Card className="border border-neutral-200 bg-white" hover={false}>
         <h2 className="text-lg font-bold text-neutral-900 mb-3">
           {text.program.title}
         </h2>
@@ -130,15 +130,13 @@ function FacilitySection({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {facilities.map((facility) => (
           <Card key={facility.name}>
-            <div className="mb-3">
-              <h3 className="text-lg font-bold text-neutral-900 mb-2">
-                {facility.name}
-              </h3>
-              <p className="text-sm text-neutral-600 mb-2">
-                {facility.description}
-              </p>
-              <p className="text-xs text-neutral-500">{facility.specs}</p>
-            </div>
+            <h3 className="text-lg font-bold text-neutral-900 mb-2">
+              {facility.name}
+            </h3>
+            <p className="text-sm text-neutral-600 mb-2">
+              {facility.description}
+            </p>
+            <p className="text-xs text-neutral-500">{facility.specs}</p>
           </Card>
         ))}
       </div>

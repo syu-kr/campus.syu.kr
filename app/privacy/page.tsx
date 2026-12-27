@@ -269,7 +269,7 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
 }) {
   const lastUpdated = analyticsRevisionDate ?? (retentionEffective ? "December 5, 2026" : "November 3, 2026");
   return (
-    <Container className="py-6 sm:py-8">
+    <Container>
       <LegalPageHeader
         title="Privacy Policy"
         notice="This English version is provided for convenience. If it differs from the Korean Privacy Policy, the Korean version applies."
@@ -279,7 +279,7 @@ function EnglishPrivacyPage({ retentionEffective, analyticsRevisionDate }: {
       {analyticsRevisionDate && <AnalyticsPrivacyNotice locale="en" date={analyticsRevisionDate} />}
       <PrivacyContents english />
 
-      <div className="mb-8 space-y-6 [&_li]:leading-relaxed [&_p]:leading-relaxed">
+      <div className="space-y-6 [&_li]:leading-relaxed [&_p]:leading-relaxed">
         <Card as="section" id="privacy-article-1" hover={false} className="scroll-mt-24">
           <h2 className="mb-4 text-xl font-bold text-neutral-900">1. Purposes of Processing</h2>
           <div className="space-y-3 text-neutral-700">
@@ -643,7 +643,7 @@ export default async function PrivacyPage() {
   const lastUpdated = analyticsRevisionDate ?? (retentionEffective ? "2026년 12월 5일" : "2026년 11월 3일");
 
   return (
-    <Container className="py-6 sm:py-8">
+    <Container>
       <LegalPageHeader
         title="개인정보처리방침"
       />
@@ -652,7 +652,7 @@ export default async function PrivacyPage() {
       {analyticsRevisionDate && <AnalyticsPrivacyNotice locale="ko" date={analyticsRevisionDate} />}
       <PrivacyContents />
 
-      <div className="mb-8 space-y-6 [&_li]:leading-relaxed [&_p]:leading-relaxed">
+      <div className="space-y-6 [&_h2]:break-keep [&_h2]:wrap-anywhere [&_li]:leading-relaxed [&_p]:leading-relaxed">
         <Card as="section" id="privacy-article-1" hover={false} className="scroll-mt-24">
           <h2 className="text-xl font-bold text-neutral-900 mb-4">
             제1조 개인정보의 처리 목적
