@@ -26,7 +26,33 @@ function search(query: string) {
   return input;
 }
 
-it.each(["ko", "en"] as const)("links to the campus walk in the current language (%s)", async (locale) => {
+const walkStarts = [
+  ["baekjuyeon", "hall"], ["practice-center-1", "practice"], ["central-library", "library"],
+  ["zion", "zion"], ["paul", "paulNorth"], ["grand-auditorium", "auditorium"],
+  ["music", "music"], ["multipurpose", "multiHall"], ["university-church", "church"], ["manna-house", "dining"],
+  ["eden", "eden"], ["salem", "salem"], ["beniuel", "peniel"],
+  ["theology", "theology"], ["smith", "smith"], ["samuel", "samuel"], ["student-association", "student"],
+  ["counseling-center", "counseling"], ["sports-center", "sports"], ["international-education", "international"],
+  ["say-annex", "say"], ["newstart-center", "newStart"], ["childcare-arum", "childcareArum"],
+  ["childcare-daeum", "childcareDaeum"], ["food-nutrition-room", "foodLab"], ["lifelong-education", "lifelong"],
+  ["daniel", "danielMain"], ["esra", "esra"], ["science-1", "scienceOne"], ["science-2", "scienceTwo"],
+  ["science-3", "scienceThree"], ["design", "designEast"], ["museum", "museum"], ["john", "john"],
+  ["foreign-professor-residence", "facultyHousing"], ["rodem", "rodem"], ["experimental-animal", "animalLab"],
+  ["woodworking", "woodshop"], ["greenhouse", "greenhouse"], ["art-design", "artDesign"],
+];
+it("checks a walk starting point for every building", () => {
+  expect(walkStarts.map(([id]) => id).sort()).toEqual(buildings.map(building => building.id).sort());
+});
+
+const groupSize = 8;
+const walkGroupTimeout = process.platform === "win32" && !process.env.CI ? 15_000 : undefined;
+const walkCases = (["ko", "en"] as const).flatMap(locale =>
+  Array.from({ length: Math.ceil(walkStarts.length / groupSize) }, (_, index) => ({
+    locale, group: index + 1, starts: walkStarts.slice(index * groupSize, (index + 1) * groupSize),
+  })),
+);
+
+it.each(walkCases)("links to the campus walk in the current language ($locale, group $group)", async ({ locale, starts }) => {
   const sdk = mockKakaoMaps();
   render(<LocaleProvider locale={locale}><MapPage /></LocaleProvider>);
   const walkLink = screen.getByRole("link", { name: getDictionary(locale).pages.map.walk.entry });
@@ -34,19 +60,6 @@ it.each(["ko", "en"] as const)("links to the campus walk in the current language
     .toHaveAttribute("href", locale === "en" ? "/en/campus/map/walk" : "/campus/map/walk");
   await waitFor(() => expect(sdk.markers).toHaveLength(buildings.length));
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
-  const starts = [["baekjuyeon", "hall"], ["practice-center-1", "practice"], ["central-library", "library"],
-    ["zion", "zion"], ["paul", "paulNorth"], ["grand-auditorium", "auditorium"],
-    ["music", "music"], ["multipurpose", "multiHall"], ["university-church", "church"], ["manna-house", "dining"],
-    ["eden", "eden"], ["salem", "salem"], ["beniuel", "peniel"],
-    ["theology", "theology"], ["smith", "smith"], ["samuel", "samuel"], ["student-association", "student"],
-    ["counseling-center", "counseling"], ["sports-center", "sports"], ["international-education", "international"],
-    ["say-annex", "say"], ["newstart-center", "newStart"], ["childcare-arum", "childcareArum"],
-    ["childcare-daeum", "childcareDaeum"], ["food-nutrition-room", "foodLab"], ["lifelong-education", "lifelong"],
-    ["daniel", "danielMain"], ["esra", "esra"], ["science-1", "scienceOne"], ["science-2", "scienceTwo"],
-    ["science-3", "scienceThree"], ["design", "designEast"], ["museum", "museum"], ["john", "john"],
-    ["foreign-professor-residence", "facultyHousing"], ["rodem", "rodem"], ["experimental-animal", "animalLab"],
-    ["woodworking", "woodshop"], ["greenhouse", "greenhouse"], ["art-design", "artDesign"]];
-  expect(starts.map(([id]) => id).sort()).toEqual(buildings.map(building => building.id).sort());
   for (const [id, query] of starts) {
     const marker = sdk.markers[buildings.findIndex(b => b.id === id)];
     const click = sdk.event.addListener.mock.calls.find(([target, event]) => target === marker && event === "click")!;
@@ -54,7 +67,7 @@ it.each(["ko", "en"] as const)("links to the campus walk in the current language
     expect(walkLink)
       .toHaveAttribute("href", (locale === "en" ? "/en" : "") + "/campus/map/walk?from=" + query);
   }
-});
+}, walkGroupTimeout);
 
 it.each(["ko", "en"] as const)("uses the searched facility entrance until a new selection (%s)", async locale => {
   const sdk = mockKakaoMaps();

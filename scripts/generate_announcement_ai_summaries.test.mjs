@@ -1,13 +1,14 @@
-import { execFile } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getMatchingAnnouncementAiSummary } from "../lib/server/announcement-ai";
 import { fetchAnnouncementDetailContent, loadLocalEnvFiles } from "./generate_announcement_ai_summaries.mjs";
 
-const execFileAsync = promisify(execFile);
+const localWindows = process.platform === "win32" && !process.env.CI;
+const generatorTestOptions = localWindows ? { timeout: 15_000 } : {};
 const SCRIPT_PATH = path.resolve(
   process.cwd(),
   "scripts",
@@ -30,7 +31,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   await Promise.all(
     temporaryDirectories.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
+      rm(directory, { recursive: true, force: true, maxRetries: 3 }),
     ),
   );
 });
@@ -152,8 +153,13 @@ async function runGenerator(overrides, fixtures = {}) {
       return Response.json(${JSON.stringify(fixtures.openAiResponse)});
     };
   `)}`] : [];
-  const { stdout } = await execFileAsync(process.execPath, [...preload, SCRIPT_PATH], {
+  // Wait for the child to release its working directory even when it times out.
+  const stdout = execFileSync(process.execPath, [...preload, SCRIPT_PATH], {
     cwd: directory,
+    encoding: "utf8",
+    stdio: "pipe",
+    timeout: localWindows ? 12_000 : 5_000,
+    killSignal: "SIGKILL",
     env: {
       ...process.env,
       OPENAI_API_KEY: "",
@@ -175,7 +181,7 @@ async function runGenerator(overrides, fixtures = {}) {
   );
 }
 
-describe("announcement AI metadata artifact", () => {
+describe("announcement AI metadata artifact", generatorTestOptions, () => {
   it.each([
     ["reused", UISP_BOARD_URL],
     ["generated", UISP_BOARD_URL],
@@ -268,7 +274,6 @@ describe("announcement AI metadata artifact", () => {
       sources: { "announcements-uisp.json": announcements }, metadata: { version: 1, items },
     });
     expect(result.items).toEqual(items);
-    const { getMatchingAnnouncementAiSummary } = await import("../lib/server/announcement-ai");
     for (const item of announcements) {
       expect(getMatchingAnnouncementAiSummary(item, result.items)?.summary).toBe(`프로그램 안내 ${item.id}`);
     }

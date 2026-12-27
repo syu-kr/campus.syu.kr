@@ -44,6 +44,8 @@ function run(name: string, overrides: Record<string, string | undefined> = {}) {
       MOCK_LATEST: sha, MOCK_CHECKOUT: sha, MOCK_API_FAILURE: "false", MOCK_UNCHANGED: "false", ...overrides,
     },
   });
+  if (result.error) throw result.error;
+  expect(result.signal).toBeNull();
   const read = (file: string) => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
   return { ...result, outputs: read(output), writes: read(writes) };
 }
@@ -74,7 +76,8 @@ describe("latest verified Vercel mirror source", () => {
     { EVENT_NAME: "push", VERIFY_BEFORE_SYNC: "false" }, { MOCK_API_FAILURE: "true" }, { MOCK_LATEST: "main" },
   ])("does not authorize invalid or unverified sources: %j", overrides => {
     const result = run("Validate sync source", overrides);
-    expect(result.status).not.toBe(0); expect(result.outputs).not.toContain("sync=true");
+    expect(result.status, result.stderr).toBe("MOCK_API_FAILURE" in overrides ? 21 : 1);
+    expect(result.outputs).not.toContain("sync=true");
   });
   it("allows only the pinned latest checkout through the copy gate", () => {
     const result = run("Verify latest source before copying");
@@ -88,12 +91,16 @@ describe("latest verified Vercel mirror source", () => {
     const result = run("Push changes to destination repository", { MOCK_LATEST: newer });
     expect(result.status, result.stderr).toBe(0); expect(result.writes).toBe("");
   });
-  it.each(["Verify latest source before copying", "Push changes to destination repository"])("fails closed at %s", name => {
-    for (const overrides of [{ MOCK_API_FAILURE: "true" }, { MOCK_CHECKOUT: newer }, { SOURCE_SHA: "main" }, { MOCK_LATEST: "invalid" }]) {
+  for (const name of ["Verify latest source before copying", "Push changes to destination repository"]) {
+    it.each([
+      { MOCK_API_FAILURE: "true" }, { MOCK_CHECKOUT: newer }, { SOURCE_SHA: "main" }, { MOCK_LATEST: "invalid" },
+    ])(`fails closed at ${name}: %j`, overrides => {
       const result = run(name, overrides);
-      expect(result.status).not.toBe(0); expect(result.outputs).not.toContain("sync=true"); expect(result.writes).toBe("");
-    }
-  });
+      expect(result.status, result.stderr).toBe("MOCK_API_FAILURE" in overrides ? 21 : 1);
+      expect(result.outputs).not.toContain("sync=true");
+      expect(result.writes).toBe("");
+    });
+  }
   it("does not create another commit for an already mirrored SHA", () => {
     const result = run("Push changes to destination repository", { MOCK_UNCHANGED: "true" });
     expect(result.status, result.stderr).toBe(0); expect(result.writes).toBe("");

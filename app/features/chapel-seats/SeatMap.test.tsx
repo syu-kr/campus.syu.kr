@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { lookupSeat } from "@/lib/chapel-seats/lookup";
 import { SeatMap } from "./SeatMap";
 
+// Each movement test mounts the complete auditorium SVG.
+const seatMapOptions = process.platform === "win32" && !process.env.CI ? { timeout: 15_000 } : {};
+
 function setup(section = "na", number = "53") {
   const result = lookupSeat(section, number);
   if (result.status !== "found") throw new Error("Missing reviewed seat");
@@ -32,7 +35,7 @@ function viewBox(svg: HTMLElement) {
   return svg.getAttribute("viewBox")!.split(" ").map(Number);
 }
 
-describe("chapel map movement", () => {
+describe("chapel map movement", seatMapOptions, () => {
   it("leaves the complete map stationary so normal page scrolling is available", () => {
     const { svg, capture } = setup();
     pointer(svg, "pointerdown", 100, 100);
@@ -42,7 +45,7 @@ describe("chapel map movement", () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
-  it("moves with a scaled drag, stops after cancellation, and clamps at all map edges", () => {
+  it("moves with a scaled drag and stops after cancellation", () => {
     const { svg, capture } = setup();
     fireEvent.click(screen.getByRole("button", { name: "좌석 확대" }));
     expect(viewBox(svg)).toEqual([250, 214, 160, 144]);
@@ -53,7 +56,15 @@ describe("chapel map movement", () => {
     pointer(svg, "pointercancel", 140, 120);
     pointer(svg, "pointermove", 200, 200);
     expect(viewBox(svg)).toEqual([230, 204, 160, 144]);
+    expect(svg.releasePointerCapture).toHaveBeenCalledWith(1);
+    pointer(svg, "pointerdown", 100, 100);
+    expect(capture).toHaveBeenCalledTimes(2);
+    pointer(svg, "pointerup", 100, 100);
+  });
 
+  it("clamps consecutive drags at opposite map edges", () => {
+    const { svg } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "좌석 확대" }));
     pointer(svg, "pointerdown", 100, 100);
     pointer(svg, "pointermove", -100000, -100000);
     pointer(svg, "pointerup", -100000, -100000);
