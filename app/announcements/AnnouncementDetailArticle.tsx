@@ -76,7 +76,7 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
               </dl>
 
               {announcement.aiSummary && (
-                <section className="mb-6 rounded-lg border border-primary-100 bg-primary-50/70 p-4">
+                <section className="mb-6 rounded-[var(--shape-control)] bg-primary-50/70 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base font-bold text-neutral-900">
                       {text.aiInsightTitle}
@@ -98,7 +98,7 @@ export function AnnouncementDetailArticle({ announcement, locale, sourceContent 
                     {detail("summary")}
                   </p>
 
-                  <dl className="mt-4 grid gap-3 md:grid-cols-3">
+                  <dl className="mt-4 divide-y divide-primary-100">
                     <AiDetailItem
                       label={aiLabels.fields.target}
                       empty={aiLabels.empty}
@@ -180,9 +180,9 @@ function MetaItem({ label, value, lang }: { label: string; value: string; lang?:
 
 function AiDetailItem({ label, value, empty, locale, lang }: { label: string; value: string; empty: string; locale: string; lang: string }) {
   return (
-    <div className="rounded-lg bg-white/85 px-3 py-2">
-      <dt className="text-xs font-semibold text-neutral-500">{label}</dt>
-      <dd lang={value === empty ? locale : lang} className="mt-1 text-sm leading-6 text-neutral-800">{value}</dd>
+    <div className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
+      <dt className="text-sm font-semibold leading-6 text-neutral-700">{label}</dt>
+      <dd lang={value === empty ? locale : lang} className="min-w-0 text-sm leading-6 text-neutral-800 [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }
