@@ -418,23 +418,24 @@ export default function MeetCreatePage() {
               <p id="response-window" className="text-sm text-neutral-600">
                 {text.responseWindow}
               </p>
-              <button
+              <Button
                 type="submit"
                 aria-describedby="response-window"
                 disabled={!canSubmit}
-                className="ui-button ui-button-primary w-full rounded-lg bg-primary-600 px-4 py-3 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-300"
+                variant={inviteUrl ? "secondary" : "primary"}
+                className="w-full"
               >
                 {isSubmitting ? text.submitting : text.createInvite}
-              </button>
+              </Button>
             </form>
           </Card>
 
           {inviteUrl && (
-            <Card className="border border-green-200 bg-green-50" hover={false}>
-              <h2 className="text-base font-semibold text-neutral-900 mb-3">
+            <Card hover={false}>
+              <h2 className="text-base font-semibold text-neutral-900 mb-2">
                 {text.inviteLinkTitle}
               </h2>
-              <p className="break-all rounded-lg bg-white p-3 text-sm text-neutral-800 border border-green-200">
+              <p className="select-all wrap-anywhere text-sm leading-6 text-neutral-800">
                 {inviteUrl}
               </p>
               <p className="mt-2 text-xs text-green-900">
