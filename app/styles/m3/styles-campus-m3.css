@@ -54,8 +54,8 @@
 .m3-content:is([data-site-route="/announcements"],[data-site-route="/academic/announcements"],[data-site-route="/academic/scholarship"],[data-site-route="/academic/sw-notices"],[data-site-route="/academic/uisp-notices"],[data-site-route="/campus/announcements"]) article button[aria-haspopup="dialog"]{grid-column:2;grid-row:2;min-width:0;padding:12px 14px;border:0;border-radius:12px;background:var(--cm-low);}
 .m3-content:is([data-site-route="/announcements"],[data-site-route="/academic/announcements"],[data-site-route="/academic/scholarship"],[data-site-route="/academic/sw-notices"],[data-site-route="/academic/uisp-notices"],[data-site-route="/campus/announcements"]) article button[aria-haspopup="dialog"]>p{font-size:12px;line-height:1.7;}
 .m3-content[data-site-route="/announcements/[category]/[id]"]>.mx-auto{max-width:1040px;}
-.m3-content[data-site-route="/announcements/[category]/[id]"] .rounded-card{padding:32px;border-radius:24px;}
-.m3-content[data-site-route="/announcements/[category]/[id]"] h1{max-width:850px;font-size:30px;line-height:1.5;}
+.m3-content[data-site-route="/announcements/[category]/[id]"] .rounded-card{padding:32px;border-radius:var(--shape-card);}
+.m3-content[data-site-route="/announcements/[category]/[id]"] h1{max-width:850px;font-size:var(--type-headline-size);line-height:1.35;}
 .m3-content[data-site-route="/announcements/[category]/[id]"] .whitespace-pre-wrap{font-size:15px;line-height:1.95;}
 
 /* Source/status filters stay independent, and cards fill the available desktop width. */
@@ -209,6 +209,7 @@
 .m3-content[data-site-route="/campus/map"] .map-search-results :is(a,button):focus-visible{outline-offset:-3px;}
 .m3-content[data-site-route="/campus/map"] .rounded-card:has(>button[aria-controls]){padding:0;border-radius:16px;}
 .m3-content[data-site-route="/campus/map"] button[aria-controls]{min-height:58px;padding:18px 20px;}
+.m3-root .m3-content .map-floor-trigger:focus-visible{border-radius:inherit;outline-offset:-3px;}
 .m3-content[data-site-route="/campus/map"] .map-floor-content{padding:20px;background:var(--cm-low);border-color:var(--cm-outline);}
 
 @media(min-width:1280px){
@@ -278,7 +279,6 @@
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(even){border-left:0;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3 h2{font-size:15px;}
   .m3-content[data-site-route="/announcements/[category]/[id]"] .rounded-card{padding:22px;}
-  .m3-content[data-site-route="/announcements/[category]/[id]"] h1{font-size:24px;}
 }
 
 /* Map symbols keep their visual size while their input targets stay stable. */

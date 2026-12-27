@@ -138,7 +138,7 @@ function SpecialDraftRows({ rows, issues, onChange }: { rows: SpecialInput["rows
     {rows.map((row, index) => <section key={row.id} id={fieldId("row", row.id)} tabIndex={-1} className="admin-shuttle-row">
       <div className="admin-shuttle-row-heading">
         <h4>특별운행 {index + 1}</h4>
-        {rows.length > 1 && <Button variant="ghost" aria-label={`특별운행 ${index + 1} 삭제`} onClick={() => onChange(rows.filter(item => item.id !== row.id))}>행 삭제</Button>}
+        {rows.length > 1 && <Button variant="ghost" className="admin-shuttle-remove" aria-label={`특별운행 ${index + 1} 삭제`} onClick={() => onChange(rows.filter(item => item.id !== row.id))}>행 삭제</Button>}
       </div>
       <div className="admin-shuttle-fields">
         <ShuttleFilterSelect label="노선" id={fieldId("routeId", row.id)} invalid={isInvalid(issues, "routeId", row.id)} options={shuttleRouteOptions} value={row.routeId} onChange={value => replaceRow(index, { routeId: value as ShuttleAdminRouteId })} />
@@ -150,7 +150,7 @@ function SpecialDraftRows({ rows, issues, onChange }: { rows: SpecialInput["rows
         <div className="admin-shuttle-date-grid">
           {row.dates.map((date, dateIndex) => <div key={dateIndex} className="admin-shuttle-date-row">
             <input id={specialDateId(row.id, dateIndex)} aria-label={`운행 날짜 ${dateIndex + 1} (KST)`} type="date" value={date} aria-invalid={issues.some(issue => (!issue.rowId || issue.rowId === row.id) && (issue.date ? issue.date === date && (!issue.field || issue.field === "dates") : issue.field === "dates")) || undefined} onChange={event => replaceRow(index, { dates: row.dates.map((current, currentIndex) => currentIndex === dateIndex ? event.target.value : current) })} />
-            {row.dates.length > 1 && <Button variant="ghost" aria-label={`운행 날짜 ${dateIndex + 1} 삭제`} onClick={() => replaceRow(index, { dates: row.dates.filter((_, currentIndex) => currentIndex !== dateIndex) })}>삭제</Button>}
+            {row.dates.length > 1 && <Button variant="ghost" className="admin-shuttle-remove" aria-label={`운행 날짜 ${dateIndex + 1} 삭제`} onClick={() => replaceRow(index, { dates: row.dates.filter((_, currentIndex) => currentIndex !== dateIndex) })}>삭제</Button>}
           </div>)}
         </div>
         <Button variant="ghost" onClick={() => {
@@ -178,7 +178,7 @@ function RegularDraftProfiles({ profiles, issues, onChange }: { profiles: Regula
     {profiles.map((profile, index) => <section key={profile.id} id={fieldId("row", profile.id)} tabIndex={-1} className="admin-shuttle-row">
       <div className="admin-shuttle-row-heading">
         <h4>정규 편성 {index + 1}</h4>
-        {profiles.length > 1 && <Button variant="ghost" aria-label={`정규 편성 ${index + 1} 삭제`} onClick={() => onChange(profiles.filter(item => item.id !== profile.id))}>편성 삭제</Button>}
+        {profiles.length > 1 && <Button variant="ghost" className="admin-shuttle-remove" aria-label={`정규 편성 ${index + 1} 삭제`} onClick={() => onChange(profiles.filter(item => item.id !== profile.id))}>편성 삭제</Button>}
       </div>
       <div className="admin-shuttle-fields">
         <ShuttleFilterSelect label="노선" id={fieldId("routeId", profile.id)} invalid={isInvalid(issues, "routeId", profile.id)} options={shuttleRouteOptions} value={profile.routeId} onChange={value => replaceProfile(profile.id, { routeId: value as ShuttleAdminRouteId, origin: mainOrigin(value as ShuttleAdminRouteId) })} />

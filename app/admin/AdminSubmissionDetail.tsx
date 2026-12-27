@@ -308,7 +308,7 @@ function ResponseTemplatePanel({ item }: { item: AdminSubmissionItem }) {
   };
 
   return (
-    <section className="rounded-lg border border-neutral-200 bg-white p-4">
+    <section className="border-b border-neutral-200 pb-5">
       <div className="mb-3">
         <h3 className="text-sm font-bold text-neutral-900">답변 템플릿</h3>
         <p className="mt-1 text-xs leading-5 text-neutral-500">

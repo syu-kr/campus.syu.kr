@@ -441,26 +441,25 @@ export default function LibraryPageClient({ initialNowIso }: { initialNowIso: st
         title={text.seatStatusTitle}
         onClose={() => setSeatMapUrl(null)}
         size="lg"
-        bodyClassName="p-0"
+        bodyClassName="flex flex-col p-0"
       >
         {seatMapUrl && (
           <>
             <iframe
               src={seatMapUrl}
-              className="h-[70vh] w-full border-0"
+              className="h-[70vh] min-h-48 w-full border-0"
               title={text.seatStatusIframeTitle}
             />
-            <div className="border-t border-neutral-200 p-3 text-xs text-neutral-600">
-              {text.externalSeatMapPrefix}{" "}
+            <div className="shrink-0 border-t border-neutral-200 p-3">
+              <p className="text-sm text-neutral-600">{text.externalSeatMapHelp}</p>
               <a
                 href={seatMapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-primary-600 hover:text-primary-700"
+                className={buttonStyles("secondary", "mt-2 w-full")}
               >
                 {text.openInNewTab}
               </a>
-              {text.externalSeatMapSuffix}
             </div>
           </>
         )}

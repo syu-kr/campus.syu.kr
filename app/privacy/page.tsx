@@ -41,7 +41,7 @@ function PrivacyContents({ english = false }: { english?: boolean }) {
             <li key={index}>
               <a
                 href={`#privacy-article-${index + 1}`}
-                className="inline-flex min-h-11 items-center gap-2 py-2 text-sm text-neutral-700 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                className="inline-flex min-h-12 items-center gap-2 py-2 text-sm text-neutral-700 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
               >
                 <span className="shrink-0 text-neutral-600">{index + 1}.</span>
                 {english ? englishTitle : korean}
@@ -70,7 +70,7 @@ function SubmissionRetentionNotice({ locale }: { locale: Locale }) {
           : "2026년 12월 5일 00:00(한국 시간)부터 어떤 질문·제보가 있었는지 참고하기 위해 완료·기각 후 원문과 포함된 AI 분류 결과를 1년 보관하고, 이후 필요한 내용만 개인정보를 제거해 기록한 뒤 원문과 AI 결과를 수동 파기합니다. 그 전까지 아래 본문의 기존 목적과 보유기간을 유지합니다."}
       </p>
       <p className="mt-2">{english ? "Dedicated contact and browser-information fields are manually cleared when completion/rejection review ends. This does not remove personal information embedded in the original. The notice alone does not authorize extending retention of existing submissions." : "완료·기각 검토가 끝나면 전용 연락처·브라우저 정보는 수동으로 정리합니다. 원문 안의 개인정보까지 제거되는 것은 아니며, 이 공지만으로 기존 자료의 보존을 연장하지 않습니다."}</p>
-      <Link href={localizePath("/service/notices/022-submission-retention", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+      <Link href={localizePath("/service/notices/022-submission-retention", locale)} className="mt-2 inline-flex min-h-12 items-center font-medium underline underline-offset-4">
         {english ? "Existing and amended purposes, retention, and deletion requests" : "기존·개정 목적과 보유기간, 삭제 요청 안내"}
       </Link>
     </aside>
@@ -84,12 +84,12 @@ function PrivacyRevisionHistory({ locale }: { locale: Locale }) {
       <h3 className="font-semibold">{english ? "Revision history" : "개정 이력"}</h3>
       <ul>
         <li>
-          <Link href={localizePath("/service/notices/022-submission-retention", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+          <Link href={localizePath("/service/notices/022-submission-retention", locale)} className="inline-flex min-h-12 items-center text-primary-700 underline">
             {english ? "December 5, 2026 inquiry and suggestion retention amendment" : "2026년 12월 5일 문의·제보 보유기간 개정 공지"}
           </Link>
         </li>
         <li>
-          <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="inline-flex min-h-11 items-center text-primary-700 underline">
+          <Link href={localizePath("/service/notices/021-policy-clarifications", locale)} className="inline-flex min-h-12 items-center text-primary-700 underline">
             {english ? "Policy clarification notice and Terms amendment" : "설명 정정 및 이용약관 개정 공지"}
           </Link>
         </li>
@@ -108,7 +108,7 @@ function AnalyticsPrivacyNotice({ locale, date }: { locale: Locale; date: string
           ? "Google Analytics is on by default. You can turn off future collection in this browser. If browser storage cannot save your opt-out, a first-party cookie remembers it for up to 365 days."
           : "Google Analytics는 기본으로 켜져 있으며 이 브라우저의 향후 분석 수집을 끌 수 있습니다. 브라우저 저장소에 거부 선택을 저장할 수 없으면 자사 쿠키로 최대 365일간 기억합니다."}
       </p>
-      <Link href={localizePath("/more/privacy", locale)} className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+      <Link href={localizePath("/more/privacy", locale)} className="mt-2 inline-flex min-h-12 items-center font-medium underline underline-offset-4">
         {english ? "Open analytics settings" : "분석 수집 설정 열기"}
       </Link>
     </aside>

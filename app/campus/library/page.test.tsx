@@ -57,7 +57,12 @@ it("hides unused rooms from both lists and preserves the eighth room's seat-moda
   fireEvent.click(within(focusRoom).getByText("1층 집중실"));
   const dialog = screen.getByRole("dialog", { name: text.seatStatusTitle });
   expect(dialog.querySelector("iframe")).toHaveAttribute("src", ROOM_SEAT_MAP_URLS[7]);
-  expect(within(dialog).getByRole("link", { name: text.openInNewTab })).toHaveAttribute("href", ROOM_SEAT_MAP_URLS[7]);
+  const link = within(dialog).getByRole("link", { name: text.openInNewTab });
+  expect(link).toHaveAttribute("href", ROOM_SEAT_MAP_URLS[7]);
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(link).toHaveClass("ui-button-secondary");
+  expect(within(dialog).getByText(text.externalSeatMapHelp)).toBeVisible();
 });
 
 it("shows only English seat-room aliases and retains their original seat-map destinations", () => {
@@ -77,7 +82,12 @@ it("shows only English seat-room aliases and retains their original seat-map des
     expect(seats.queryByText(name, { exact: true })).not.toBeInTheDocument();
   }
   fireEvent.click(seats.getByRole("button", { name: `1F Focus Room ${text.viewSeats}` }));
-  expect(screen.getByRole("dialog", { name: text.seatStatusTitle }).querySelector("iframe")).toHaveAttribute("src", ROOM_SEAT_MAP_URLS[7]);
+  const dialog = screen.getByRole("dialog", { name: text.seatStatusTitle });
+  expect(dialog.querySelector("iframe")).toHaveAttribute("src", ROOM_SEAT_MAP_URLS[7]);
+  const link = within(dialog).getByRole("link", { name: text.openInNewTab });
+  expect(link).toHaveAttribute("href", ROOM_SEAT_MAP_URLS[7]);
+  expect(link).toHaveClass("ui-button-secondary");
+  expect(within(dialog).getByText(text.externalSeatMapHelp)).not.toContainElement(link);
 });
 
 it("distinguishes empty, full and unknown capacity without offering a missing seat map", () => {

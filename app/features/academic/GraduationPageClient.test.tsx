@@ -163,6 +163,27 @@ describe("graduation selection preserves progress", () => {
     );
   });
 
+  it("pairs the four course totals with their labels and inflects the selected course's credits", () => {
+    const dictionary = getDictionary("en");
+    const text = dictionary.pages.graduation;
+    localStorage.setItem(GRADUATION_STORAGE_KEY, JSON.stringify({ ...savedState, selectedCourseIds: [] }));
+    render(<ClientLocaleProvider locale="en" dictionary={dictionary}><GraduationPageClient snapshot={clientReference} /></ClientLocaleProvider>);
+    const section = within(screen.getByRole("heading", { name: text.sections.coursesTitle }).parentElement!);
+    const totals = section.getAllByRole("definition");
+    expect(totals).toHaveLength(4);
+    expect(totals[0]).toHaveTextContent(/^0 items$/);
+    expect(totals[1]).toHaveTextContent(/^0 credits$/);
+    const badge = section.getAllByText("1 credit")[0];
+    expect(badge).toHaveClass("shrink-0", "whitespace-nowrap");
+    fireEvent.click(badge);
+    expect(badge.closest("button")).toHaveAttribute("aria-pressed", "true");
+    expect(totals[0]).toHaveTextContent(/^1 item$/);
+    expect(totals[1]).toHaveTextContent(/^1 credit$/);
+    expect(readSavedState().completedCredits.totalCredits).toBe(1);
+    fireEvent.click(section.getByRole("button", { name: text.courses.reset }));
+    expect(totals[0]).toHaveTextContent(/^0 items$/);
+  });
+
   it("keeps credits, status counts and evidence together as progress changes", () => {
     renderSavedProgress();
     const total = screen.getByRole("spinbutton", { name: /총 취득학점.*참고 요구학점 140/ });

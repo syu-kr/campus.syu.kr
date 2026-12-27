@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/app/components/Button";
 import { Modal } from "@/app/components/Modal";
-import { HabitValues } from "@/app/features/roommates/RoommateShared";
+import { HabitValues, standaloneLinkClass } from "@/app/features/roommates/RoommateShared";
 import { getRoommateText } from "@/lib/i18n/roommates";
 import type { AdminPostAction, AdminRoommatePost, AdminRoommateReport, AdminReportStatus } from "@/lib/server/roommate-admin";
 import { formatDateTime } from "./AdminSubmissionDetail";
@@ -24,7 +24,7 @@ export function RoommateReportDetail({ item, busy, onSave, onOpenPost }: { item:
         <h4 className="font-semibold">접수 당시 글 (version {item.evidence.version})</h4>
         <p className="mt-2">{item.evidence.nickname} · {text.dorms[item.evidence.dorm as keyof typeof text.dorms] || item.evidence.dorm} {item.evidence.roomSize}인실</p>
         <p className="mt-2 whitespace-pre-wrap break-words">{item.evidence.description || "소개 없음"}</p>
-        <a href={item.evidence.openChatUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block break-all text-primary-700 underline">접수 당시 오픈채팅 링크</a>
+        <a href={item.evidence.openChatUrl} target="_blank" rel="noopener noreferrer" className={standaloneLinkClass}>접수 당시 오픈채팅 링크</a>
       </div>
       <Button variant="secondary" onClick={onOpenPost} disabled={busy} className="mt-3">현재 글 관리 열기</Button>
       <form className="mt-4 space-y-3 border-t border-neutral-200 pt-4" onSubmit={(event) => { event.preventDefault(); void onSave(status, memo); }}>
@@ -51,7 +51,7 @@ export function RoommatePostDetail({ item, busy, onAction }: { item: AdminRoomma
       <h4 className="mt-4 text-sm font-semibold">{text.habits}</h4>
       <HabitValues habits={item.habits} variant="admin" />
       <p className="mt-4 whitespace-pre-wrap break-words text-sm">{item.description || "소개 없음"}</p>
-      <a href={item.openChatUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block break-all text-sm text-primary-700 underline">오픈채팅 링크</a>
+      <a href={item.openChatUrl} target="_blank" rel="noopener noreferrer" className={`${standaloneLinkClass} text-sm`}>현재 글 오픈채팅 링크</a>
       {item.holdUntil && <p className="mt-4 rounded-md bg-orange-50 p-3 text-sm text-orange-900">작성 보류 종료 {formatDateTime(item.holdUntil)} · {item.holdReason}</p>}
       <label className="mt-4 block text-sm font-semibold">조치 사유 (숨김 시 필수, 최대 300자)<textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} rows={2} className="mt-1 block w-full rounded-md border border-neutral-300 p-2 font-normal" /></label>
       <div className="mt-3 flex flex-wrap gap-2">{(["hide", "restore", "delete"] as const).map((value) => <button type="button" key={value} className={buttonClass} disabled={busy || (value === "hide" && (item.status !== "recruiting" || !reason.trim())) || (value === "restore" && item.status !== "hidden") || (value === "delete" && item.status === "deleted")} onClick={() => setAction(value)}>{actionLabels[value]}</button>)}</div>

@@ -24,6 +24,7 @@ import {
   createGraduationModel,
 } from "@/lib/graduation-model";
 import { localizePath, type Dictionary, type Locale } from "@/lib/i18n";
+import { countLabel, formatAcademicCount } from "@/lib/i18n/academic-count";
 
 import {
   buildGraduationShareUrl as buildShareUrl,
@@ -1184,8 +1185,7 @@ function CurriculumCourseSelector({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-semibold text-green-900">
-              {text.courses.verifiedPrefix} {courses.length}
-              {text.courses.countSuffix}
+              {text.courses.verifiedPrefix} {formatAcademicCount(courses.length, text.courses.countSuffix)}
             </p>
             <p className="mt-1 text-xs leading-5 text-green-800">
               {text.courses.description}
@@ -1200,7 +1200,7 @@ function CurriculumCourseSelector({
             {text.courses.reset}
           </button>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-y-3 border-t border-green-200 pt-3 sm:grid-cols-4">
           <CourseSummaryMetric
             label={text.courses.selectedCourses}
             value={summary.courseCount}
@@ -1224,7 +1224,7 @@ function CurriculumCourseSelector({
             }
             unit={text.units.credit}
           />
-        </div>
+        </dl>
       </div>
 
       {summary.conflicts.length > 0 && (
@@ -1278,7 +1278,7 @@ function CurriculumCourseSelector({
                           : "border-neutral-200 hover:border-primary-300 hover:bg-primary-50/40",
                       )}
                     >
-                      <span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
                         <span className="block text-sm font-semibold text-neutral-900">
                           {courseTranslation.text(`courses.${course.id}.name`, course.name)}
                         </span>
@@ -1286,9 +1286,8 @@ function CurriculumCourseSelector({
                           {getCourseCategoryLabel(text, course.category)}
                         </span>
                       </span>
-                      <Badge color={selected ? "blue" : "gray"}>
-                        {course.credits}
-                        {text.units.credit}
+                      <Badge color={selected ? "blue" : "gray"} className="shrink-0 whitespace-nowrap">
+                        {formatAcademicCount(course.credits, text.units.credit)}
                       </Badge>
                     </button>
                   );
@@ -1309,17 +1308,14 @@ function CourseSummaryMetric({
 }: {
   label: string;
   value: number;
-  unit: string;
+  unit: GraduationText["units"]["credit" | "item"];
 }) {
   return (
-    <div className="rounded-lg bg-white p-3">
-      <p className="text-xs text-neutral-500">{label}</p>
-      <p className="mt-1 font-bold text-neutral-900">
-        {value}
-        <span className="ml-1 text-xs font-medium text-neutral-500">
-          {unit}
-        </span>
-      </p>
+    <div className="flex min-w-0 flex-col justify-between gap-1 border-green-200 px-2 text-center even:border-l sm:not-first:border-l">
+      <dt className="text-xs text-balance text-neutral-600">{label}</dt>
+      <dd className="font-bold text-neutral-900 tabular-nums">
+        {formatAcademicCount(value, unit)}
+      </dd>
     </div>
   );
 }
@@ -1362,7 +1358,7 @@ function CreditInput({
           className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 pr-12 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
         />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-500">
-          {text.units.credit}
+          {countLabel(value, text.units.credit)}
         </span>
       </span>
     </label>
@@ -1503,7 +1499,7 @@ function ResultRow({
   text: GraduationText;
 }) {
   const statusLabel = "shortage" in item && item.status === "short"
-    ? text.result.creditShortage.replace("{shortage}", String(item.shortage))
+    ? text.result.creditShortage.replace("{shortage}", formatAcademicCount(item.shortage, text.units.credit))
     : getEvaluationStatusLabel(item.status, text);
   const detail = "required" in item
     ? text.result.requiredInput

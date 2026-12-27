@@ -19,6 +19,7 @@ export default function ShuttleServiceSchedule({route,now,data}:{route:ServiceRo
   const specialDate=choice?.key==="exception"&&choice.date&&context.specialDates.includes(choice.date)?choice.date:context.defaultSpecialDate;
   const categories=[{key:"semester",label:live.semester},...(context.hasVacation?[{key:"vacation",label:live.vacation}]:[]),...(context.period?[{key:"online",label:live.online}]:[]),...(context.specialDates.length?[{key:"exception",label:live.specialName}]:[])];
   const selectedKey=choice?.key??context.defaultKey,key=categories.some(item=>item.key===selectedKey)?selectedKey:context.defaultKey;
+  const segmentedCategories=categories.length===2 && !categories.some(item=>item.key===context.currentKey);
   const selectedSpecial=key==="exception"&&specialDate?serviceTimetable({route,date:specialDate,now,data,view:"special"}):undefined;
   const period=key==="online"?context.period:selectedSpecial?.period;
   const vacations=[...(data.specialPeriods.vacationPeriods??[])].sort((a,b)=>a.startDate.localeCompare(b.startDate));
@@ -48,7 +49,13 @@ export default function ShuttleServiceSchedule({route,now,data}:{route:ServiceRo
     &&(key==="exception"?specialDate===context.date:!regularDate&&friday===context.defaultFriday);
   return <section id="preview-timetable" tabIndex={-1} aria-label={copy.departureTimetable} className="shuttle-timetable p-4 space-y-3">
     <h2 className="text-base font-bold">{directional&&route.id==="hwarangdae"?live.vacationRoute:route.oneWay?`${copy.hwarangdae} → ${copy.school}`:`${copy.school} → ${copy[route.name]} → ${copy.school}`}</h2>
-    {categories.length>1&&<div className="shuttle-table-categories" role="group" aria-label={live.tableCategory} data-category-count={categories.length}>
+    {categories.length>1&&<div
+      className={segmentedCategories?"m3-segmented":"shuttle-table-categories"}
+      role="group"
+      aria-label={live.tableCategory}
+      data-category-count={categories.length}
+      data-selected-index={segmentedCategories?categories.findIndex(item=>item.key===key):undefined}
+    >
       {categories.map(item=><button key={item.key} type="button" aria-label={`${item.label}${context.currentKey===item.key?` ${live.current}`:""}`} aria-pressed={key===item.key} onClick={()=>setChoice({key:item.key,friday})}>{item.label}{context.currentKey===item.key&&<small data-current-table={item.key}>{live.current}</small>}</button>)}
     </div>}
     {key!=="exception"&&<div className="m3-segmented" role="group" aria-label={live.weekdayTable} data-selected-index={friday?1:0}>

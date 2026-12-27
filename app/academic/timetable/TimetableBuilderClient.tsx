@@ -10,7 +10,7 @@ import clsx from "clsx";
 import { Card } from "@/app/components/Card";
 import { buttonStyles } from "@/app/components/Button";
 import { Container } from "@/app/components/Container";
-import { Icon } from "@/app/components/Icon";
+import { countLabel, formatAcademicCount as formatCount } from "@/lib/i18n/academic-count";
 import { Modal } from "@/app/components/Modal";
 import { M3Select } from "@/app/components/M3Select";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
@@ -446,7 +446,7 @@ export function TimetableBuilderClient() {
       setAppliedShareId(shareId);
       setShareMessage(
         missingCount > 0
-          ? text.shareCoursesMissing.replace("{count}", String(missingCount))
+          ? countLabel(missingCount, text.shareCoursesMissing).replace("{count}", String(missingCount))
           : text.shareLoaded,
       );
     }
@@ -1698,17 +1698,12 @@ function CoursePicker({
           allLabel={text.allDepartments}
         />
 
-        <details open={!collapseFilters || undefined} className="group/filters">
+        <details open={!collapseFilters || undefined}>
           <summary className={clsx(
-            "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-neutral-800 [&::-webkit-details-marker]:hidden",
+            "m3-disclosure-trigger text-sm font-semibold text-neutral-800",
             !collapseFilters && "hidden",
           )}>
             {text.advancedFilters}
-            <Icon
-              name="chevron-down"
-              size={16}
-              className="transition-transform group-open/filters:rotate-180"
-            />
           </summary>
           <div className="space-y-4">
             <fieldset aria-describedby={dayFilterHelpId}>
@@ -1800,11 +1795,7 @@ function CoursePicker({
 
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium text-neutral-600">
-            {locale === "ko"
-              ? `${filteredCoursesCount.toLocaleString(numberLocale)}${text.results}`
-              : `${filteredCoursesCount.toLocaleString(numberLocale)} ${
-                  text.results
-                }`}
+            {formatCount(filteredCoursesCount, text.results)}
           </p>
           <button
             type="button"
@@ -2397,13 +2388,6 @@ function Badge({
 
 function getNumberLocale(locale: Locale) {
   return locale === "ko" ? "ko-KR" : "en-US";
-}
-
-function formatCount(value: number, unit: string) {
-  const numberLocale = /^[A-Za-z]/.test(unit) ? "en-US" : "ko-KR";
-  const separator = /^[A-Za-z]/.test(unit) ? " " : "";
-
-  return `${value.toLocaleString(numberLocale)}${separator}${unit}`;
 }
 
 function formatCredits(value: number, text: TimetableDictionary) {

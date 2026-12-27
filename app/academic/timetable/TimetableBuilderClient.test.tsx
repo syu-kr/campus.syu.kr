@@ -257,6 +257,7 @@ describe("timetable recovery and mobile editing", () => {
     expect(within(course).getByText("course-0")).not.toHaveClass("border");
     expect(within(course).getByText("3학점")).not.toHaveClass("border");
     const filters = dialog.querySelector("details")!;
+    expect(filters.querySelector("summary")).toHaveClass("m3-disclosure-trigger");
     expect(filters).not.toHaveAttribute("open");
     expect(within(dialog).getByRole("searchbox")).toBeInTheDocument();
     const department = within(dialog).getByRole("combobox", { name: "학과" });
@@ -362,6 +363,21 @@ describe("timetable recovery and mobile editing", () => {
     } finally {
       download.mockRestore();
     }
+  });
+
+  it("uses singular English course, credit, item and class labels for a single class", () => {
+    responses.timetable = { success: true, data: { year: "2026", semester: "2", courses: [
+      { id: "unit", courseName: "Lab", normalizedName: "Lab", credits: 1, timeSlots: [{ day: "월", startPeriod: 1, endPeriod: 1 }] },
+    ] } };
+    responses.search = "share=current";
+    responses.share = { success: true, data: { year: "2026", semester: "2", courseIds: ["unit"] } };
+    const { container } = render(<LocaleProvider locale="en"><TimetableBuilderClient /></LocaleProvider>);
+    expect(container).toHaveTextContent("1 credit / 1 course");
+    expect(container).toHaveTextContent("1 item");
+    expect(container.querySelector(".m3-academic-agenda-summary")).toHaveTextContent(/1 class$/);
+    expect(container).not.toHaveTextContent(/1 (items|credits|courses|classes)\b/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Use Multiple Timetables" })[0]);
+    expect(screen.getByText("1 credit · 1 course · Conflicts 0 cases")).toBeVisible();
   });
 
   it("compares up to four plans on mobile and keeps courses in their chosen plan", () => {

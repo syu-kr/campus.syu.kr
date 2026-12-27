@@ -457,7 +457,7 @@
 .m3-content[data-site-route="/privacy"] nav[aria-label] a:hover {
   background: var(--forms-container-low);
 }
-.m3-content[data-site-route^="/service/notices"] .rounded-card {
+.m3-content[data-site-route="/service/notices"] .rounded-card {
   border-radius: 18px;
 }
 .m3-content[data-site-route="/service/notices"] a:has(.rounded-card) {
@@ -481,6 +481,8 @@
 @media (max-width: 639px) {
   .m3-content:is([data-site-route^="/campus/roommates"], [data-site-route^="/more"], [data-site-route^="/service/notices"], [data-site-route="/terms"], [data-site-route="/privacy"]) .rounded-card {
     padding: 20px;
+  }
+  .m3-content:is([data-site-route^="/campus/roommates"], [data-site-route^="/more"], [data-site-route="/terms"], [data-site-route="/privacy"]) .rounded-card {
     border-radius: 18px;
   }
   .m3-content[data-site-route^="/more/meet"] .rounded-card:has(button[data-slot]) {

@@ -4,6 +4,7 @@ import {
   normalizeLocale,
   type Locale,
 } from "@/lib/i18n";
+import { formatAcademicCount } from "@/lib/i18n/academic-count";
 
 export type AdmissionType =
   | "freshman"
@@ -412,7 +413,9 @@ function getVerifiedCurriculumAvailability(
       ? text.courses.referenceReason
           .replace("{admissionYear}", admissionYear)
           .replace("{sourceYear}", sourceYear)
-      : "", pendingCount > 0 ? text.courses.partialReviewReason.replace("{count}", String(pendingCount)) : ""]
+      : "", pendingCount > 0 ? text.courses.partialReviewReason.replace(
+        "{count}", formatAcademicCount(pendingCount, text.courses.countSuffix),
+      ) : ""]
       .filter(Boolean).join(" "),
   };
 }

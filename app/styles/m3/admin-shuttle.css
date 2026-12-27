@@ -182,6 +182,10 @@
   justify-self: start;
 }
 
+.admin-shuttle-row .ui-button-ghost.admin-shuttle-remove {
+  color: var(--sys-error);
+}
+
 .admin-shuttle-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -240,6 +244,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 12px;
+}
+
+.admin-shuttle-date-grid:has(.admin-shuttle-remove) {
+  margin-bottom: 8px;
 }
 
 .admin-shuttle-date-row input {

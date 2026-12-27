@@ -267,7 +267,7 @@ export default function NotificationPrivacyPage() {
             href={`https://tools.google.com/dlpage/gaoptout?hl=${locale}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 flex min-h-11 w-fit items-center text-sm text-primary-700 underline"
+            className="mt-3 flex min-h-12 w-fit items-center text-sm text-primary-700 underline"
           >
             {text.analyticsOptOutLink}
           </a>

@@ -18,7 +18,11 @@ it("reviews report evidence and saves a versioned report change without mutating
   render(<RoommateAdmin user={{ uid: "admin-fixture", getIdToken: async () => "token-fixture" } as User} />);
   fireEvent.click(await screen.findByRole("button", { name: /작성자 · 광고/ }));
   expect(screen.getByText("신고 당시 소개")).toBeVisible();
-  expect(screen.getByRole("link", { name: "접수 당시 오픈채팅 링크" })).toHaveAttribute("href", "https://open.kakao.com/o/fixture");
+  const evidence = screen.getByRole("link", { name: "접수 당시 오픈채팅 링크" });
+  expect(evidence).toHaveAttribute("href", "https://open.kakao.com/o/fixture");
+  expect(evidence).toHaveClass("min-h-12", "items-center");
+  expect(evidence).toHaveAttribute("target", "_blank");
+  expect(evidence).toHaveAttribute("rel", "noopener noreferrer");
   expect(screen.getByRole("button", { name: "현재 글 관리 열기" })).toHaveClass("ui-button-secondary");
   expect(screen.getByRole("button", { name: "신고 처리 저장" })).toHaveClass("ui-button-primary");
   fireEvent.change(screen.getByLabelText("신고 처리 상태"), { target: { value: "reviewing" } });
@@ -36,6 +40,7 @@ it("reviews report evidence and saves a versioned report change without mutating
 const privateReport = { id: "private-report", postId: "private-post", reason: "spam", description: "비공개 신고 내용", evidence: { postId: "private-post", nickname: "비공개 작성자", description: "비공개 근거", openChatUrl: "https://open.kakao.com/o/fixture", dorm: "eden", roomSize: 3, version: 1 }, status: "pending", version: 1, memo: "", createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z" };
 const emptyPosts = { items: [], holds: [], nextCursor: null, holdsNextCursor: null, recruitingCount: 0, mailRequests: { dateUtc: "2026-10-04", count: 0, partial: false } };
 const samplePost = { id: "test-post", status: "recruiting", nickname: "작성자", dorm: "eden", roomSize: 2, roommatesNeeded: 1, habits: {},
+  openChatUrl: "https://open.kakao.com/o/current",
   createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z", version: 1 };
 
 it("keeps every missing habit inspectable and separates explicit choices from omissions", async () => {
@@ -47,6 +52,11 @@ it("keeps every missing habit inspectable and separates explicit choices from om
   fireEvent.click(screen.getByRole("button", { name: "모집글" }));
   fireEvent.click(await screen.findByRole("button", { name: /작성자/ }));
   const detail = () => within(screen.getByRole("region", { name: "룸메이트 글 상세" }));
+  const current = detail().getByRole("link", { name: "현재 글 오픈채팅 링크" });
+  expect(current).toHaveAttribute("href", samplePost.openChatUrl);
+  expect(current).toHaveClass("min-h-12", "items-center");
+  expect(current).toHaveAttribute("target", "_blank");
+  expect(current).toHaveAttribute("rel", "noopener noreferrer");
   expect(detail().queryByRole("definition")).toBeNull();
   const labels = detail().getByText("취침, 기상, 청소, 실내 통화, 잠버릇, 흡연, 냉난방, 물건 공유");
   expect(labels).not.toBeVisible();

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/app/components/Button";
 import { useDictionary } from "@/app/components/LocaleProvider";
 
 interface NotificationPayload {
@@ -73,6 +74,27 @@ export function NotificationModal() {
 
   if (!isVisible || !notification) return null;
 
+  const content = (
+    <>
+      {notification.icon && (
+        <Image
+          src={notification.icon}
+          alt={`${notification.title} ${labels.notificationIconAltSuffix}`}
+          width={48}
+          height={48}
+          className="size-12 shrink-0 rounded-lg"
+          loading="lazy"
+        />
+      )}
+      <div className="min-w-0 flex-1 break-words">
+        <h3 id="notification-title" className="font-semibold text-neutral-900">
+          {notification.title}
+        </h3>
+        <p className="mt-1 text-sm text-neutral-600">{notification.body}</p>
+      </div>
+    </>
+  );
+
   return (
     <div
       className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-4"
@@ -80,50 +102,22 @@ export function NotificationModal() {
       aria-live="polite"
       aria-atomic="true"
     >
-      <div
-        className="pointer-events-auto relative w-full max-w-md rounded-lg border border-neutral-200 bg-white p-6 shadow-2xl animate-in slide-in-from-bottom-5"
-      >
-        {notification.url && (
+      <div className="pointer-events-auto flex w-full max-w-md flex-col gap-2 rounded-card bg-white p-4 shadow-2xl animate-in slide-in-from-bottom-5">
+        {notification.url ? (
           <a
             href={notification.url}
             onClick={handleClose}
             aria-label={notification.title}
-            className="absolute inset-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-          />
+            className="flex min-h-12 items-start gap-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+          >
+            {content}
+          </a>
+        ) : (
+          <div className="flex items-start gap-4">{content}</div>
         )}
-        <div className="flex items-start gap-4">
-          {notification.icon && (
-            <Image
-              src={notification.icon}
-              alt={`${notification.title} ${labels.notificationIconAltSuffix}`}
-              width={48}
-              height={48}
-              className="w-12 h-12 rounded-lg flex-shrink-0"
-              loading="lazy"
-            />
-          )}
-          <div className="flex-1 min-w-0">
-            <h3
-              id="notification-title"
-              className="font-semibold text-gray-900 break-words"
-            >
-              {notification.title}
-            </h3>
-            <p className="text-sm text-gray-600 mt-1 break-words">
-              {notification.body}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleClose();
-          }}
-          className="relative mt-4 text-sm text-gray-500 hover:text-gray-700"
-        >
+        <Button variant="ghost" className="self-end" onClick={handleClose}>
           {labels.close}
-        </button>
+        </Button>
       </div>
     </div>
   );

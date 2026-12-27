@@ -227,15 +227,13 @@ export default function WalkExperience({ from }: { from?: Destination }) {
       </p>
       <details className={styles.alternative}>
         <summary>{text.sources}</summary>
-        <p className={styles.note}>
+        <p className={styles.stopActions}>
           <a href="https://map.naver.com/p/search/삼육대학교%20정문?c=15.00,0,0,0,adh&p=DEbg5ddey5SIU4MZkFpkiA,-79,10,80,Float" target="_blank" rel="noreferrer">{text.actualGate}</a>
-          {" · "}
           <a href={referenceView("practice")} target="_blank" rel="noreferrer">{text.practiceVr}</a>
-          {" · "}
           <a href={referenceView("eastGate")} target="_blank" rel="noreferrer">{text.eastView}</a>
-          {" · "}
           <a href="https://www.syu.ac.kr/about-sahmyook/college-guide/vr-campus-tour/" target="_blank" rel="noreferrer">{text.campusVr}</a>
-          {" · "}
+        </p>
+        <p className={styles.note}>
           <a href="https://docs.overturemaps.org/attribution/#buildings">© Overture Maps Foundation</a>
           {" · "}
           <a href="https://zenodo.org/records/8174931">East Asian Buildings · Qian Shi et al.</a>

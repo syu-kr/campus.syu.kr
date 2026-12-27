@@ -128,7 +128,7 @@
 .shuttle-table-categories button[aria-pressed="true"] { background:var(--sys-secondary-container); color:var(--sys-on-secondary-container); border-color:var(--sys-primary); }
 .shuttle-table-categories small { font-size:11px; line-height:14px; border-radius:var(--shape-full); background:var(--sys-surface-low); color:var(--sys-on-surface); padding:1px 8px; }
 @media(prefers-reduced-motion:reduce) { .shuttle-timeline-bus { transition:none; } }
-.shuttle-stop-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.shuttle-stop-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .shuttle-stop-heading h2 { min-width:0; margin:0; }
-.m3-root .m3-site .shuttle-stop-heading>.ui-button { flex:none; min-height:48px; padding:8px 10px; font-size:12px; white-space:nowrap; }
+.m3-root .m3-site .shuttle-stop-heading>.ui-button { flex:none; padding:8px 10px; }
 .shuttle-track-arrow { position:absolute; z-index:2; left:50%; transform:translate(-50%,-50%); color:var(--route-color); pointer-events:none; }

@@ -62,7 +62,9 @@ describe("responsive academic timetable", () => {
     expect(within(dialog).getByText("원본 강의 비고")).toBeInTheDocument();
     expect(within(dialog).getByText(/11교시–12교시/)).toBeInTheDocument();
     expect(within(dialog).getByText("시간 충돌 강의")).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
+    const close = within(dialog).getByRole("button", { name: "닫기" });
+    expect(close).toHaveClass("ui-button-secondary");
+    fireEvent.click(close);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });

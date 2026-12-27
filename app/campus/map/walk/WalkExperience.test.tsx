@@ -32,6 +32,13 @@ it.each(["automatic", "retry"])("keeps the walk on %s WebGL recovery and still r
   vi.mocked(createWalkRenderer).mockReturnValue({ draw, dispose });
   const text = getDictionary("ko").pages.map.walk;
   const { container } = render(<WalkExperience from="fountain" />);
+  expect(screen.getByRole("link", { name: text.back })).toHaveAttribute("href", "/campus/map");
+  fireEvent.click(screen.getByText(text.sources));
+  for (const name of [text.actualGate, text.practiceVr, text.eastView, text.campusVr]) {
+    const link = screen.getByRole("link", { name });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noreferrer");
+  }
   const route = screen.getByText(text.suggestedRoute);
   expect(screen.getByText(text.route)).not.toBeVisible();
   fireEvent.click(route);

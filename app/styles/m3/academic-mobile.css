@@ -50,7 +50,7 @@
   .m3-academic-agenda-course{grid-template-columns:49px minmax(0,1fr) 12px;gap:8px}
   .m3-academic-agenda-copy>strong{font-size:14px}
   .m3-academic-day-picker{gap:4px}
-  .m3-academic-course-details>div{grid-template-columns:74px minmax(0,1fr);gap:8px}
+  .m3-academic-course-details:lang(ko)>div{grid-template-columns:74px minmax(0,1fr);gap:8px}
 }
 @media(hover:hover){.m3-academic-agenda-course:hover{background:var(--academic-surface-low,#f1f4fb)}}
 @media print{.m3-academic-mobile-controls,.m3-academic-agenda{display:none}}

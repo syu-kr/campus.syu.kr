@@ -102,7 +102,10 @@ it("saves nonconsecutive dates and previews the saved draft, then retries a lost
   });
   renderManager();
 
+  const hint = await screen.findByText(/목록에서 초안이나 게시 시간표를 열거나/);
+  expect(hint).toHaveClass("admin-dashboard-help", "text-sm");
   fireEvent.click(await screen.findByRole("button", { name: /기말고사 증편/ }));
+  await waitFor(() => expect(hint).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole("button", { name: "운행 날짜 추가" }));
   const addedDate = screen.getByLabelText("운행 날짜 2 (KST)");
   await waitFor(() => expect(addedDate).toHaveFocus());

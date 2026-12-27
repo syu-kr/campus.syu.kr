@@ -108,6 +108,19 @@ beforeEach(() => {
   authMock.loadError = false;
 });
 
+it("keeps the template editor and choices together without an inner card", () => {
+  render(<SubmissionDetail item={fixtureItem("example")} isSaving={false} isClassifying={false} onStatusChange={vi.fn()} onClassify={vi.fn()} />);
+  const editor = screen.getByRole("textbox", { name: "답변 템플릿 내용" });
+  const panel = editor.closest("section")!;
+  expect(panel).toHaveClass("border-b");
+  expect(panel).not.toHaveClass("border");
+  const choice = within(panel).getByRole("button", { name: "추가 정보 요청" });
+  fireEvent.click(choice);
+  expect(choice).toHaveAttribute("aria-pressed", "true");
+  expect(editor).toHaveDisplayValue(/추가 정보가 필요합니다/);
+  expect(within(panel).getByRole("button", { name: "템플릿 복사" })).toBeEnabled();
+});
+
 describe("admin submission page counts", () => {
   function paginatedResponse(input: string, item: AdminSubmissionItem, pending = 41) {
     const params = new URL(input, "https://campus.test").searchParams;

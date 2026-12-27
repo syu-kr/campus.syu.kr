@@ -95,6 +95,9 @@ it.each(["ko", "en"] as const)("tracks the accepted address and clears success o
   expect(screen.getByRole("status")).toHaveTextContent(text.sent);
   expect(screen.getByRole("link", { name: text.openMailbox })).toHaveAttribute("href", "https://outlook.com/syuin.ac.kr");
   expect(screen.getByRole("link", { name: text.openQuarantine })).toHaveAttribute("href", "https://security.microsoft.com/quarantine?viewid=Email");
+  for (const name of [text.openMailbox, text.openQuarantine]) {
+    expect(screen.getByRole("link", { name })).toHaveClass("min-h-12", "items-center");
+  }
   expect(readPendingEmail()?.email).toBe("student@syuin.ac.kr");
   expect(screen.getByRole("button", { name: text.resendWait(60) })).toBeDisabled();
   fireEvent.change(input, { target: { value: "other@syuin.ac.kr" } });
@@ -134,6 +137,9 @@ it.each(["ko", "en"] as const)("keeps %s verification cancellation below the for
   expect(cancel).toHaveClass("ui-button-secondary");
   expect(cancel).toHaveAttribute("href", locale === "en" ? "/en/campus" : "/campus");
   expect(cancel.parentElement).toContainElement(screen.getByRole("link", { name: dictionary.footer.privacy }));
+  for (const name of [text.mailGuide, dictionary.footer.terms, dictionary.footer.privacy]) {
+    expect(screen.getByRole("link", { name })).toHaveClass("min-h-12", "items-center", "underline");
+  }
   expect(container.querySelector("form")!.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(readPendingEmail()).not.toBeNull();
   cancel.addEventListener("click", (event) => event.preventDefault());

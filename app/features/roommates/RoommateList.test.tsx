@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/app/components/LocaleProvider";
+import { getRoommateText } from "@/lib/i18n/roommates";
 import RoommateList from "./RoommateList";
+import { postTitle } from "./RoommateShared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock("@tanstack/react-query", () => ({ useInfiniteQuery: () => ({
@@ -29,6 +31,12 @@ describe("roommate list filters and cards", () => {
     render(<LocaleProvider locale={locale}><RoommateList /></LocaleProvider>);
     const card = screen.getByRole("article");
     const link = within(card).getByRole("link");
+    const room = locale === "en" ? "3-person room" : "3인실";
+    const text = getRoommateText(locale);
+    expect(within(screen.getByLabelText(text.roomSize)).getByText(room)).toHaveValue("3");
+    expect(link).toHaveAccessibleName(locale === "en" ? "Eden, 3-person room · seeking 1 roommate" : "에덴관 3인실 룸메이트 1명 구해요");
+    expect(postTitle({ dorm: "eden", roomSize: 3, roommatesNeeded: 2 }, text))
+      .toBe(locale === "en" ? "Eden, 3-person room · seeking 2 roommates" : "에덴관 3인실 룸메이트 2명 구해요");
     expect(within(card).getByRole("heading", { level: 2 })).toContainElement(link);
     expect(link).toHaveAttribute("href", `${path}/sample`);
     expect(card).toHaveClass("relative");
