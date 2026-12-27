@@ -432,6 +432,8 @@ export default function MeetRoomPage({ params }: PageProps) {
     );
   }
 
+  const closedWithoutResponses = isClosed && data.participants.length === 0;
+
   return (
     <Container className="py-6 sm:py-8">
       <div className="mb-6">
@@ -454,7 +456,7 @@ export default function MeetRoomPage({ params }: PageProps) {
                 locale,
                 text.missingDeadline,
               )}${text.responseOpenSuffix}`
-            : data.participants.length === 0
+            : closedWithoutResponses
               ? text.closedWithoutResponses
               : text.responseClosed}
         </div>
@@ -684,60 +686,62 @@ export default function MeetRoomPage({ params }: PageProps) {
           )}
         </form>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Card hover={false}>
-            <h2 className="text-base font-semibold text-neutral-900 mb-3">
-              {text.bestSlotsTitle}
-            </h2>
-            {bestSlots.length > 0 ? (
-              <div className="space-y-2">
-                {bestSlots.map(({ slot, count }) => (
-                  <div
-                    key={slot}
-                    className="m3-meet-recommendation rounded-lg border border-blue-200 bg-blue-50 px-3 py-2"
-                  >
-                    <p className="text-sm font-semibold text-blue-900">
-                      {formatMeetSlotLabel(slot, locale)}
-                    </p>
-                    <p className="text-xs text-blue-700">
-                      {formatAvailableCount(count, text)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-neutral-600">
-                {text.noSelectedSlots}
-              </p>
-            )}
-          </Card>
+        {!closedWithoutResponses && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Card hover={false}>
+              <h2 className="text-base font-semibold text-neutral-900 mb-3">
+                {text.bestSlotsTitle}
+              </h2>
+              {bestSlots.length > 0 ? (
+                <div className="space-y-2">
+                  {bestSlots.map(({ slot, count }) => (
+                    <div
+                      key={slot}
+                      className="m3-meet-recommendation rounded-lg border border-blue-200 bg-blue-50 px-3 py-2"
+                    >
+                      <p className="text-sm font-semibold text-blue-900">
+                        {formatMeetSlotLabel(slot, locale)}
+                      </p>
+                      <p className="text-xs text-blue-700">
+                        {formatAvailableCount(count, text)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-neutral-600">
+                  {text.noSelectedSlots}
+                </p>
+              )}
+            </Card>
 
-          <Card hover={false}>
-            <h2 className="text-base font-semibold text-neutral-900 mb-3">
-              {text.participantsPrefix} {data.participants.length}
-              {text.participantsSuffix}
-            </h2>
-            {data.participants.length > 0 ? (
-              <div className="space-y-2">
-                {data.participants.map((participant) => (
-                  <div
-                    key={participant.nickname}
-                    className="flex items-center justify-between rounded-lg border border-neutral-200 px-3 py-2"
-                  >
-                    <span className="text-sm font-medium text-neutral-900">
-                      {participant.nickname}
-                    </span>
-                    <span className="text-xs text-neutral-500">
-                      {formatSlotCount(participant.availability.length, text)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : !isClosed && (
-              <p className="text-sm text-neutral-600">{text.inviteEmpty}</p>
-            )}
-          </Card>
-        </div>
+            <Card hover={false}>
+              <h2 className="text-base font-semibold text-neutral-900 mb-3">
+                {text.participantsPrefix} {data.participants.length}
+                {text.participantsSuffix}
+              </h2>
+              {data.participants.length > 0 ? (
+                <div className="space-y-2">
+                  {data.participants.map((participant) => (
+                    <div
+                      key={participant.nickname}
+                      className="flex items-center justify-between rounded-lg border border-neutral-200 px-3 py-2"
+                    >
+                      <span className="text-sm font-medium text-neutral-900">
+                        {participant.nickname}
+                      </span>
+                      <span className="text-xs text-neutral-500">
+                        {formatSlotCount(participant.availability.length, text)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-neutral-600">{text.inviteEmpty}</p>
+              )}
+            </Card>
+          </div>
+        )}
       </div>
 
       <Modal isOpen={deleteConfirmOpen} title={text.deleteRoom}

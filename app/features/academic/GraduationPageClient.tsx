@@ -504,7 +504,7 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
           </div>
         </details>
       )}
-      <details className="m3-graduation-source-notice mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+      <details className="m3-graduation-source-notice border text-sm leading-6">
         <summary className="m3-disclosure-trigger">{text.sourceGuidanceLabel}</summary>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-5xl">

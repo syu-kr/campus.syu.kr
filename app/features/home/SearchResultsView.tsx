@@ -41,8 +41,8 @@ export function SearchResultsView({
   const hasServices = hasServiceMatches(searchQuery, useRoommatesEnabled());
 
   return (
-    <Container className="min-h-svh py-6 sm:py-8" data-search-return-results={isLoading ? "loading" : "ready"}>
-      <div className="mb-6 space-y-3">
+    <Container data-search-return-results={isLoading ? "loading" : "ready"}>
+      <div className="mb-6 flex flex-col gap-4">
         <SearchBar
           onSearch={onSearch}
           onQueryChange={setDraft}
@@ -51,7 +51,7 @@ export function SearchResultsView({
           placeholder={dictionary.search.compactPlaceholder}
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold text-neutral-900">
+          <h1 className="min-w-0 text-lg font-semibold text-neutral-900 [overflow-wrap:anywhere]">
             <span className="font-semibold text-neutral-900">
               &quot;{searchQuery}&quot;
             </span>{" "}

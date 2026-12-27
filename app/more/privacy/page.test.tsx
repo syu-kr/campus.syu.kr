@@ -58,6 +58,15 @@ describe("NotificationPrivacyPage", () => {
     expect(disablePushNotifications).not.toHaveBeenCalled();
   });
 
+  it("omits the empty button row when notifications are unsupported", () => {
+    Reflect.deleteProperty(window, "Notification");
+    const text = dictionaries.ko.pages.notificationPrivacy;
+    renderPage();
+    const status = screen.getByRole("heading", { name: text.statusTitle }).parentElement!;
+    expect(status).toHaveTextContent(text.permissionStates.unsupported);
+    expect(status.querySelector("button, div:empty")).toBeNull();
+  });
+
   it("defaults analytics on and persists an explicit off choice without changing push", () => {
     renderPage("en");
     const control = screen.getByRole("button", { name: "Allow Google Analytics" });

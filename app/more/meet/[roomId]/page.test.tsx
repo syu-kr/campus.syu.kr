@@ -48,6 +48,14 @@ describe.each(["ko", "en"] as const)("Meet response window (%s)", (locale) => {
     expect(screen.queryAllByText(text.closedWithoutResponses)).toHaveLength(!open && !count ? 1 : 0);
     expect(screen.queryAllByText(text.responseClosed)).toHaveLength(!open && count ? 1 : 0);
     expect(screen.queryAllByText(text.selectHelp)).toHaveLength(open ? 1 : 0);
+    expect(screen.getByRole("heading", { name: open ? text.selectTitle : text.resultTitle })).toBeVisible();
+    const summaries = open || count > 0 ? 1 : 0;
+    expect(screen.queryAllByRole("heading", { name: text.bestSlotsTitle })).toHaveLength(summaries);
+    expect(screen.queryAllByRole("heading", { name: new RegExp("^" + text.participantsPrefix) })).toHaveLength(summaries);
+    if (!open) {
+      expect(screen.queryByText(text.saveAction)).not.toBeInTheDocument();
+      expect(document.querySelector("button[data-slot]")).toBeDisabled();
+    }
   });
 });
 

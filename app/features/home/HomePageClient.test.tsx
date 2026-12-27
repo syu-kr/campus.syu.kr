@@ -203,6 +203,8 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
     const dictionary = getDictionary(locale);
 
     const status = screen.getByRole("status");
+    const results = status.closest("[data-search-return-results]");
+    expect(results).toHaveAttribute("data-search-return-results", "loading");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveAttribute("aria-busy", "true");
     expect(status).toHaveTextContent(dictionary.errorBoundary.loading);
@@ -210,6 +212,8 @@ describe.each(["ko", "en"] as const)("home layout and data for %s", (locale) => 
 
     await act(async () => { finishSearch({ items: [], failedSources: [] }); });
     expect(await screen.findByRole("heading", { name: dictionary.search.noResultsTitle })).toBeInTheDocument();
+    expect(results).toHaveAttribute("data-search-return-results", "ready");
+    expect(results).not.toHaveClass("min-h-svh");
     expect(screen.getByText(dictionary.search.noResultsMessage)).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: dictionary.search.label })).toHaveValue("unmatched-query");

@@ -87,9 +87,9 @@ function SearchBarComponent({
           placeholder={inputPlaceholder}
           className={clsx(
             "min-h-14 w-full px-4 py-3 pl-10 bg-neutral-50 border border-neutral-200 rounded-lg",
-            "pr-28",
+            query || isLoading ? "pr-28" : "pr-14",
             "text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent",
-            "transition-all",
+            "transition-colors",
           )}
           aria-label={dictionary.search.label}
         />

@@ -82,6 +82,7 @@ export function CafeteriaPageClient({
   const todayMenu = !hasStaleMenuData && !todayInfo.isWeekend
     ? weeklyMenus.find((menu) => menu.date === todayInfo.dateStringDash)
     : undefined;
+  const hasTodayMenu = !isLoading && !!todayMenu && !isCafeteriaClosedDay(todayMenu);
 
   return (
     <>
@@ -108,13 +109,18 @@ export function CafeteriaPageClient({
       <Container className="py-6 sm:py-8">
         <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-8">{text.title}</h1>
 
-        <div id="cafeteria-panel" role="region" aria-label={activeRestaurant === "su-lounge" ? text.suLoungeTitle : text.mannaTab}>
+        <div
+          id="cafeteria-panel"
+          role="region"
+          aria-label={activeRestaurant === "su-lounge" ? text.suLoungeTitle : text.mannaTab}
+          data-has-today-menu={activeRestaurant === "su-lounge" ? hasTodayMenu : undefined}
+        >
           {activeRestaurant === "manna" ? (
             <StudentRestaurantMenu today={todayInfo.dateStringDash} firebaseDataEnabled={firebaseDataEnabled} initial={initialStudentRestaurant} />
           ) : (
             <>
               <section id="today-menu" className="scroll-mt-24 md:scroll-mt-40">
-                {!weeklyUnavailable && (!todayMenu || isCafeteriaClosedDay(todayMenu)) && (
+                {!weeklyUnavailable && !hasTodayMenu && (
                   <h2 className="mb-4 text-xl font-bold text-neutral-900">{text.todayMenu}</h2>
                 )}
                 {isLoading && <Skeleton count={1} height="200px" />}
@@ -147,7 +153,7 @@ export function CafeteriaPageClient({
                 {!isLoading && todayMenu && isCafeteriaClosedDay(todayMenu) && (
                   <CafeteriaClosedCard className="mb-8" title={text.closedTodayTitle} message={text.closedTodayMessage} />
                 )}
-                {!isLoading && todayMenu && !isCafeteriaClosedDay(todayMenu) && <TodayMenuCard menu={todayMenu} />}
+                {hasTodayMenu && <TodayMenuCard menu={todayMenu} />}
               </section>
 
               <CafeteriaInfoCards today={todayInfo.dateStringDash} />

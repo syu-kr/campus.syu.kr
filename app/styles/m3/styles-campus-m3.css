@@ -67,11 +67,9 @@
 /* Both restaurants use the same visual hierarchy without adding menu-day controls. */
 /* Attribution stays in normal flow so it cannot share the tabs' sticky position. */
 .m3-content:is([data-site-route="/campus/cafeteria"],:is([data-site-route="/campus/bus-info"]:where(:not(:has([data-shuttle-surface]))),:has(>[data-bus-view="public-transit"])))>.m3-page-translation{position:static;}
-.m3-content:is([data-site-route="/campus/cafeteria"],:has(>[data-bus-view]))>.mx-auto:has(>.m3-segmented){margin-bottom:28px;border:0;background:var(--sys-surface);padding-block:12px;}
-.m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel:not(:has(>section[aria-label])),
-.m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>section[aria-label]{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;}
-.m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel:not(:has(>section[aria-label]))>*,
-.m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>section[aria-label]>*{min-width:0;margin:0;}
+.m3-content:is([data-site-route="/campus/cafeteria"],:has(>[data-bus-view]))>.mx-auto:has(>.m3-segmented){margin-bottom:8px;border:0;background:var(--sys-surface);padding-block:12px;}
+.m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu]{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;}
+.m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu]>*{min-width:0;margin:0;}
 .m3-content[data-site-route="/campus/cafeteria"] #today-menu{display:grid;gap:16px;}
 .m3-content[data-site-route="/campus/cafeteria"] #today-menu>*{margin-block:0;}
 .m3-content[data-site-route="/campus/cafeteria"] #today-menu>.rounded-card{padding:26px;border-radius:24px;background:#edf3ff;border-color:#d5e2fa;}
@@ -129,10 +127,14 @@
 
 /* Reading-room availability and the existing operating-hours table are separate surfaces. */
 .m3-content[data-site-route="/campus/library"]>.mx-auto{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:24px;align-items:start;}
+@media(min-width:1100px){
+  /* Keep the left cards together even when the hours table is taller. Allow for the finals notice. */
+  .m3-content[data-site-route="/campus/library"]>.mx-auto{grid-template-rows:repeat(4,auto) 1fr;}
+}
 .m3-content[data-site-route="/campus/library"]>.mx-auto>*{grid-column:1/-1;min-width:0;margin:0;}
 .m3-content[data-site-route="/campus/library"]>.mx-auto>.rounded-card{grid-column:1;padding:24px;border-radius:22px;}
 .m3-content[data-site-route="/campus/library"]>.mx-auto>.reading-room-card{grid-row:2;padding:16px 26px;border-radius:24px;container-type:inline-size;}
-.m3-content[data-site-route="/campus/library"]>.mx-auto>.mb-6:not(.rounded-card){grid-column:2;grid-row:2 / span 3;padding:26px;border:1px solid var(--cm-outline);border-radius:24px;background:var(--cm-surface);}
+.m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours{grid-column:2;grid-row:2/-1;padding:26px;border:1px solid var(--cm-outline);border-radius:24px;background:var(--cm-surface);}
 .m3-content[data-site-route="/campus/library"] h2{font-size:20px;font-weight:650;}
 .reading-room-row{
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name status action" "usage usage usage";
@@ -200,16 +202,11 @@
 .m3-content[data-site-route="/campus/map"] .map-floor-content{padding:20px;background:var(--cm-low);border-color:var(--cm-outline);}
 
 @media(min-width:1280px){
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel:not(:has(>section[aria-label])),
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>section[aria-label]{grid-template-columns:minmax(0,1fr) 320px;}
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel:not(:has(>section[aria-label]))>*,
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>section[aria-label]>*{grid-column:1/-1;}
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel:not(:has(>section[aria-label]))>#today-menu{grid-column:1;}
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel:not(:has(>section[aria-label]))>.rounded-card{grid-column:2;}
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>section[aria-label]>#today-menu{grid-column:1;}
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>section[aria-label]>.rounded-card{grid-column:2;}
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>.rounded-card .grid.gap-2,
-  .m3-content[data-site-route="/campus/cafeteria"] #cafeteria-panel>section[aria-label]>.rounded-card .grid.gap-2{grid-template-columns:minmax(0,1fr);}
+  .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]{grid-template-columns:minmax(0,1fr) 320px;}
+  .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>*{grid-column:1/-1;}
+  .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>#today-menu{grid-column:1;}
+  .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>.rounded-card{grid-column:2;}
+  .m3-content[data-site-route="/campus/cafeteria"] [data-has-today-menu="true"]>.rounded-card .grid.gap-2{grid-template-columns:minmax(0,1fr);}
 }
 @media(min-width:768px){
   .m3-content:is([data-site-route="/campus/cafeteria"],:has(>[data-bus-view]))>.mx-auto:has(>.m3-segmented){position:sticky;top:var(--header-height);z-index:30;}
@@ -221,7 +218,7 @@
 @media(max-width:1099px){
   .m3-content[data-site-route="/campus/library"]>.mx-auto{grid-template-columns:minmax(0,1fr);gap:22px;}
   .m3-content[data-site-route="/campus/library"]>.mx-auto>.rounded-card,
-  .m3-content[data-site-route="/campus/library"]>.mx-auto>.mb-6:not(.rounded-card){grid-column:1;grid-row:auto;}
+  .m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours{grid-column:1;grid-row:auto;}
   .m3-content[data-site-route="/campus/library"] .space-y-6{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;}
   .m3-content[data-site-route="/campus/library"] .space-y-6>.rounded-card{margin:0;}
   .m3-content:is([data-site-route="/campus/bus-info"]:where(:not(:has([data-shuttle-surface]))),:has(>[data-bus-view="public-transit"])) .rounded-card:has(>#shuttle-map){grid-template-columns:minmax(0,1fr);}
@@ -266,11 +263,11 @@
   .m3-content:is([data-site-route="/campus/bus-info"]:where(:not(:has([data-shuttle-surface]))),:has(>[data-bus-view="public-transit"])) .mx-auto>.space-y-3>[role="button"]{padding:20px;}
   .m3-content:is([data-site-route="/campus/bus-info"]:where(:not(:has([data-shuttle-surface]))),:has(>[data-bus-view="public-transit"])) .mx-auto>.space-y-3>[role="button"] p.font-bold{font-size:25px;}
   .m3-content[data-site-route="/campus/library"]>.mx-auto>.rounded-card,
-  .m3-content[data-site-route="/campus/library"]>.mx-auto>.mb-6:not(.rounded-card){padding:20px;}
+  .m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours{padding:20px;}
   .m3-content[data-site-route="/campus/library"]>.mx-auto>.reading-room-card{padding-block:12px;}
   .m3-content[data-site-route="/campus/library"] .space-y-6{grid-template-columns:minmax(0,1fr);}
   .m3-content[data-site-route="/campus/library"] h2{font-size:18px;}
-  .m3-content[data-site-route="/campus/library"]>.mx-auto>.mb-6:not(.rounded-card)>.flex{align-items:flex-start;flex-wrap:wrap;gap:12px;}
+  .m3-content[data-site-route="/campus/library"]>.mx-auto>.library-hours>.flex{align-items:flex-start;flex-wrap:wrap;gap:12px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card{min-height:124px;padding:22px 18px;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3>.rounded-card:nth-child(even){border-left:0;}
   .m3-content[data-site-route="/campus/phone"] .space-y-3 h2{font-size:15px;}

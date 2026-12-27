@@ -103,6 +103,7 @@ describe("cafeteria menu content and sources", () => {
 
     expect(title.nextElementSibling).toBe(panel);
     expect(panel).toHaveAttribute("aria-label", dictionary.pages.cafeteria.suLoungeTitle);
+    expect(panel).toHaveAttribute("data-has-today-menu", "true");
     expect(panel).toHaveTextContent(dictionary.pages.cafeteria.allergyMessage);
     expect(view.queryByRole("button", { name: dictionary.home.overview.refresh })).toBeNull();
     expect(view.getAllByText("비빔밥")).toHaveLength(1);
@@ -306,6 +307,7 @@ describe("cafeteria selection and weekly menu", () => {
     expect(within(weekly).getByText("다음 주 월요일 메뉴")).toBeInTheDocument();
     expect(within(weekly).queryByText("이번 주 월요일 메뉴")).not.toBeInTheDocument();
     expect(screen.getByText(text.weekendMessage)).toBeInTheDocument();
+    expect(document.getElementById("cafeteria-panel")).toHaveAttribute("data-has-today-menu", "false");
     expect(screen.queryByText(text.staleMenuTitle)).not.toBeInTheDocument();
     expect(screen.queryByText(text.pendingTitle)).not.toBeInTheDocument();
   });

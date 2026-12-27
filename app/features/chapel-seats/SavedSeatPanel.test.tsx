@@ -48,11 +48,16 @@ describe("saved seat action messages", () => {
   it("clears a deletion message when editing an unsuccessful query with no selected seat", () => {
     saveSeat(localStorage, seat("na", "53"));
     const view = render(<SavedSeatPanel searchKey="ga:9" onRestore={onRestore} />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveClass("sr-only");
     fireEvent.click(screen.getByRole("button", { name: "저장 삭제" }));
-    expect(screen.getByRole("status")).toHaveTextContent("저장한 좌석을 삭제했어요.");
+    expect(status).toHaveTextContent("저장한 좌석을 삭제했어요.");
+    expect(status).not.toHaveClass("sr-only");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(localStorage.getItem(SAVED_SEAT_KEY)).toBeNull();
     view.rerender(<SavedSeatPanel searchKey="ga:10" onRestore={onRestore} />);
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(status).toBeEmptyDOMElement();
+    expect(status).toHaveClass("sr-only");
     view.rerender(<SavedSeatPanel searchKey="ga:9" onRestore={onRestore} />);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });

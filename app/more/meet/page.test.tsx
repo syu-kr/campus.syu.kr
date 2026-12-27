@@ -81,6 +81,15 @@ function show(locale: Locale) {
 }
 
 describe.each(["ko", "en"] as const)("Meet invitation navigation privacy (%s)", (locale) => {
+  it("shows a short code example and accepts a code without a URL", () => {
+    const text = show(locale);
+    const input = screen.getByLabelText(text.joinCodeLabel);
+    expect(input).toHaveAttribute("placeholder", expect.stringMatching(/^[^/]{1,6} [A-Za-z0-9_-]{8,16}$/));
+    fireEvent.change(input, { target: { value: "aB3dEf7g" } });
+    fireEvent.click(screen.getByRole("button", { name: text.joinAction }));
+    expect(navigation.push).toHaveBeenCalledWith(localizePath("/more/meet/aB3dEf7g", locale));
+  });
+
   it("disables analytics before joining can emit an automatic history event", () => {
     const text = show(locale);
     expect(analyticsWindow[ANALYTICS_DISABLE_KEY]).toBeUndefined();

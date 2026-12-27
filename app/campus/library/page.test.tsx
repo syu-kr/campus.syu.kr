@@ -10,6 +10,18 @@ import { getPublicContentAlias } from "@/lib/public-content-aliases";
 
 vi.mock("@tanstack/react-query", () => ({ useQuery: vi.fn() }));
 
+it("keeps the page title outside the operating hours column while seats load", () => {
+  vi.mocked(useQuery).mockReturnValue({ isLoading: true, isFetching: true } as ReturnType<typeof useQuery>);
+  render(<LibraryPage />);
+  const text = getDictionary("ko").pages.library;
+  const title = screen.getByRole("heading", { level: 1, name: text.heading });
+  const hours = screen.getByRole("region", { name: text.operatingHours });
+  expect(hours.parentElement).toBe(title.parentElement);
+  expect(hours).toHaveClass("library-hours");
+  expect(title).not.toHaveClass("library-hours");
+  expect(within(hours).getByRole("button", { name: text.semester })).toBeVisible();
+});
+
 it("hides unused rooms from both lists and preserves the eighth room's seat-modal destination", () => {
   vi.mocked(useQuery).mockReturnValue({
     data: {

@@ -156,8 +156,8 @@ export default function SchedulePageClient({
     isPublicHoliday(schedule) ? holidayText.label : schedule.category === "exam" ? text.exam : text.schedule;
 
   return (
-    <Container className="m3-schedule-page pb-6 sm:py-8">
-      <div className="mb-4 sm:mb-8">
+    <Container className="m3-schedule-page pb-6 sm:pb-8">
+      <div className="mb-4">
         <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-2">
           {text.title}
         </h1>

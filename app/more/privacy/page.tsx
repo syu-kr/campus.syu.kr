@@ -173,7 +173,7 @@ export default function NotificationPrivacyPage() {
                 </p>
               )}
 
-              {isReady && (
+              {isReady && (permission !== "unsupported" || hasToken || pendingCleanup?.canRetry) && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {!hasToken && permission !== "unsupported" && (
                     <button

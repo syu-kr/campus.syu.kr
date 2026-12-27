@@ -190,8 +190,8 @@ export function AnnouncementListPage({
       onCompositionStartCapture={onCompositionStartCapture}
       onCompositionEndCapture={onCompositionEndCapture}
     >
-      <div className="mb-8">
-        <h1 className={`text-2xl font-bold text-neutral-900 sm:text-3xl${category === "uisp" ? " max-md:break-keep max-md:text-balance" : ""}`}>
+      <div className={description ? "mb-8" : "mb-4"}>
+        <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl max-md:break-keep max-md:text-balance">
           {title}
         </h1>
         {description && <p className="mt-2 text-neutral-600">{description}</p>}
