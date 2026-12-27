@@ -93,7 +93,7 @@ describe("IndexNow workflow state restoration", () => {
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(readFileSync(path.join(result.cwd, ".cache/indexnow/state.json"), "utf8"))).toEqual({ sourceRun: expectedRun });
-  });
+  }, process.platform === "win32" && !process.env.CI ? 15_000 : undefined);
   it("permits an explicit manual baseline when no trusted state exists", () => {
     const result = runRestore("", "normal", "workflow_dispatch");
     expect(result.status, result.stderr).toBe(0);
