@@ -31,6 +31,7 @@ describe("roommate list filters and cards", () => {
     render(<LocaleProvider locale={locale}><RoommateList /></LocaleProvider>);
     const card = screen.getByRole("article");
     const link = within(card).getByRole("link");
+    expect(within(card).getByText(getRoommateText(locale).statuses.recruiting)).toHaveClass("bg-primary-50", "text-sm", "inline-flex");
     const room = locale === "en" ? "3-person room" : "3인실";
     const text = getRoommateText(locale);
     expect(within(screen.getByLabelText(text.roomSize)).getByText(room)).toHaveValue("3");

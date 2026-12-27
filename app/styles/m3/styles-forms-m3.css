@@ -256,8 +256,8 @@
 .m3-content[data-site-route^="/campus/roommates"] form > #roommate-form-error {
   margin: 0 24px 20px;
 }
-.m3-content[data-site-route="/campus/roommates/me"] div.rounded-card,
-.m3-content[data-site-route^="/campus/roommates"] :is(article, aside, form:has(#roommate-email)) {
+.m3-content[data-site-route="/campus/roommates/me"] :is(div, aside).rounded-card,
+.m3-content[data-site-route^="/campus/roommates"] :is(article, aside, .roommate-auth-card) {
   border-radius: 20px;
   border-color: var(--forms-outline);
   box-shadow: none;
@@ -279,12 +279,12 @@
   border-radius: 12px;
   background: var(--forms-container-low);
 }
-.m3-content[data-site-route^="/campus/roommates"] form:has(#roommate-email) {
+.m3-content[data-site-route^="/campus/roommates"] .roommate-auth-card {
   padding: 28px;
   border: 1px solid var(--forms-outline);
   background: var(--forms-surface);
 }
-.m3-content[data-site-route^="/campus/roommates"] form:has(#roommate-email) > label:has(input[type="checkbox"]) {
+.m3-content[data-site-route^="/campus/roommates"] .roommate-auth-card label:has(input[type="checkbox"]) {
   padding: 12px;
   border-radius: 12px;
   background: var(--forms-container-low);
@@ -521,7 +521,7 @@
     padding-inline: 8px;
     font-size: 12px;
   }
-  .m3-content[data-site-route^="/campus/roommates"] :is(article, form:has(#roommate-email)) {
+  .m3-content[data-site-route^="/campus/roommates"] :is(article, .roommate-auth-card) {
     padding: 20px;
   }
   .m3-content[data-site-route^="/campus/roommates"] form:has([name="nickname"]) > fieldset {

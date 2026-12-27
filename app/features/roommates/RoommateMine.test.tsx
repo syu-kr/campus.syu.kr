@@ -26,6 +26,17 @@ it.each(["ko", "en"] as const)("aligns the empty listing with the hold and preve
   expect(screen.getByRole("link", { name: text.create })).toHaveAttribute("href", locale === "en" ? "/en/campus/roommates/new" : "/campus/roommates/new");
 });
 
+it.each(["recruiting", "completed", "expired", "hidden", "deleted"] as const)("labels the %s listing without suggesting that closed listings are active", status => {
+  mineQuery.mockReturnValue({ data: { post: {
+    id: "mine", dorm: "eden", status, roomSize: 2, roommatesNeeded: 1,
+    nickname: "student", stayStart: "2099-03-01", stayEnd: "2099-06-01", recruitUntil: "2099-03-01", habits: {},
+  } } });
+  render(<RoommateMine />);
+  expect(screen.getByText(getRoommateText("ko").statuses[status])).toHaveClass(
+    "inline-flex", "text-sm", status === "recruiting" ? "bg-primary-50" : "bg-neutral-100",
+  );
+});
+
 it.each(["ko", "en"] as const)("distinguishes deletion from completion and preserves cancellation (%s)", async locale => {
   mineQuery.mockReturnValue({ data: { post: {
     id: "mine", dorm: "eden", status: "recruiting", roomSize: 2, roommatesNeeded: 1,
