@@ -52,6 +52,11 @@ describe.each(["ko", "en"] as const)("Meet response window (%s)", (locale) => {
     const summaries = open || count > 0 ? 1 : 0;
     expect(screen.queryAllByRole("heading", { name: text.bestSlotsTitle })).toHaveLength(summaries);
     expect(screen.queryAllByRole("heading", { name: new RegExp("^" + text.participantsPrefix) })).toHaveLength(summaries);
+    if (count) {
+      const participant = screen.getByText("Test", { selector: "dt" });
+      expect(participant.nextElementSibling).toHaveTextContent(`1${text.countSeparator}${text.slotsUnit}`);
+      expect(screen.getByText(`1${text.countSeparator}${text.availableCountSuffix}`, { selector: "dd" })).toBeVisible();
+    }
     if (!open) {
       expect(screen.queryByText(text.saveAction)).not.toBeInTheDocument();
       expect(document.querySelector("button[data-slot]")).toBeDisabled();

@@ -54,8 +54,10 @@ export function RoommatePostHeading({ post, text }: { post: RoommatePostSummary;
   </>;
 }
 
-export function HabitValues({ habits }: { habits: RoommateHabits }) {
-  const text = getRoommateText(useLocale());
+export function HabitValues({ habits, variant = "student" }: { habits: RoommateHabits; variant?: "student" | "admin" }) {
+  const locale = useLocale();
+  const admin = variant === "admin";
+  const text = getRoommateText(admin ? "ko" : locale);
   const missing: string[] = [];
   const entries = [];
   for (const field of Object.keys(ROOMMATE_HABIT_OPTIONS) as (keyof RoommateHabits)[]) {
@@ -66,15 +68,15 @@ export function HabitValues({ habits }: { habits: RoommateHabits }) {
     }
     const options = Array.isArray(value) ? value : [value];
     entries.push(
-      <div key={field} className="rounded-lg bg-neutral-50 px-3 py-2">
-        <dt className="text-sm text-neutral-500">{text.habitLabels[field]}</dt>
-        <dd className="mt-1 font-medium text-neutral-800">{options.map(option => text.options[option]).join(", ")}</dd>
+      <div key={field} className={admin ? undefined : "rounded-lg bg-neutral-50 px-3 py-2"}>
+        <dt className={admin ? "font-semibold" : "text-sm text-neutral-500"}>{text.habitLabels[field]}</dt>
+        <dd className={admin ? "text-neutral-600" : "mt-1 font-medium text-neutral-800"}>{options.map(option => text.options[option]).join(", ")}</dd>
       </div>,
     );
   }
-  if (!entries.length) return <p className="text-sm text-neutral-600">{text.noHabits}</p>;
+  if (!entries.length && !admin) return <p className="text-sm text-neutral-600">{text.noHabits}</p>;
   return <>
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">{entries}</dl>
+    {entries.length > 0 && <dl className={admin ? "mt-2 grid gap-2 text-sm sm:grid-cols-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>{entries}</dl>}
     {missing.length > 0 && (
       <details className="mt-2 text-sm text-neutral-600">
         <summary className="min-h-12 cursor-pointer py-3 font-medium">

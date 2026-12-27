@@ -1388,10 +1388,6 @@ function ComparisonTimetableCard({
 }) {
   const text = useDictionary().pages.timetable;
   const conflictSummary = getConflictSummary(courses);
-  const totalCredits = courses.reduce(
-    (total, course) => total + (course.credits ?? 0),
-    0,
-  );
   const timetableLabel = formatTimetableLabel(timetableIndex, text);
 
   return (
@@ -1417,17 +1413,15 @@ function ComparisonTimetableCard({
             {isActive && <Badge tone="blue">{text.editing}</Badge>}
           </div>
           <p className="mt-1 text-xs font-medium text-neutral-500">
-            {formatCredits(totalCredits, text)} · {courses.length}
-            {text.coursesUnit} · {text.conflicts} {conflictSummary.pairCount}
-            {text.casesUnit}
+            {formatTimetableSummary(courses, conflictSummary.pairCount, text)}
           </p>
         </div>
-        <div className="flex flex-wrap justify-end gap-1.5">
+        <div className="flex flex-wrap gap-1 sm:gap-2">
           {!isActive && (
             <button
               type="button"
               onClick={onActivate}
-              className={buttonStyles("secondary")}
+              className={buttonStyles("primary")}
             >
               {text.editTimetable}
             </button>
@@ -1446,7 +1440,7 @@ function ComparisonTimetableCard({
               type="button"
               onClick={onRemove}
               aria-label={`${timetableLabel} ${text.deleteTimetable}`}
-              className={buttonStyles("danger")}
+              className={buttonStyles("danger", "ms-1 sm:ms-2")}
             >
               {text.delete}
             </button>
@@ -1521,10 +1515,6 @@ function TimetableExportSurface({
         {timetables.map((timetable, timetableIndex) => {
           const courses = getCoursesForTimetable(timetable, courseById);
           const conflictSummary = getConflictSummary(courses);
-          const totalCredits = courses.reduce(
-            (total, course) => total + (course.credits ?? 0),
-            0,
-          );
 
           return (
             <section
@@ -1536,10 +1526,7 @@ function TimetableExportSurface({
                   {formatTimetableLabel(timetableIndex, text)}
                 </h2>
                 <p className="text-xs font-medium text-neutral-500">
-                  {formatCredits(totalCredits, text)} · {courses.length}
-                  {text.coursesUnit} · {text.conflicts}{" "}
-                  {conflictSummary.pairCount}
-                  {text.casesUnit}
+                  {formatTimetableSummary(courses, conflictSummary.pairCount, text)}
                 </p>
               </div>
               <TimetableGrid
@@ -2421,6 +2408,22 @@ function formatCount(value: number, unit: string) {
 
 function formatCredits(value: number, text: TimetableDictionary) {
   return formatCount(value, text.creditsUnit);
+}
+
+function formatTimetableSummary(
+  courses: LectureTimetableCourse[],
+  conflictCount: number,
+  text: TimetableDictionary,
+) {
+  const totalCredits = courses.reduce(
+    (total, course) => total + (course.credits ?? 0),
+    0,
+  );
+  return [
+    formatCredits(totalCredits, text),
+    formatCount(courses.length, text.coursesUnit),
+    `${text.conflicts} ${formatCount(conflictCount, text.casesUnit)}`,
+  ].join(" · ");
 }
 
 function formatGrade(

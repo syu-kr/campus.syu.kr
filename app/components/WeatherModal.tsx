@@ -246,13 +246,9 @@ function WeatherModalComponent({
           {dictionary.home.dashboard.retry}
         </Button>
       )}
-      <button
-        type="button"
-        onClick={onClose}
-        className="w-full rounded-lg bg-primary-600 px-4 py-2 font-medium text-white transition-colors hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-      >
+      <Button variant="secondary" onClick={onClose} className="w-full">
         {dictionary.weather.close}
-      </button>
+      </Button>
     </Modal>
   );
 }

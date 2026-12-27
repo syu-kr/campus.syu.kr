@@ -17,6 +17,7 @@ import {
   type CompletedCreditInput,
   type CreditCategoryKey,
   type EvaluationStatus,
+  type GraduationEvaluationResult,
   type GraduationSelection,
   type VerifiedCurriculumCourse,
   type GraduationReferenceData,
@@ -741,9 +742,9 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
             {checklistItems.length === 0 ? (
               <EmptyState message={text.empty.checklist} />
             ) : (
-              <div className="space-y-4">
+              <div className="divide-y divide-[var(--sys-outline-variant)]">
                 {checklistItems.map((item) => (
-                  <ChecklistCard
+                  <ChecklistField
                     key={item.id}
                     label={publicText(item.label)}
                     description={item.description ? publicText(item.description) : undefined}
@@ -775,7 +776,7 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
             ) : (
               <div className="space-y-5">
                 <ResultBanner status={evaluation.overallStatus} text={text} />
-                <div className="grid gap-3 sm:grid-cols-3">
+                <dl className="grid grid-cols-3 divide-x divide-[var(--sys-outline-variant)]">
                   <SummaryMetric
                     label={text.metrics.totalChecks}
                     value={evaluation.totalCheckCount}
@@ -792,71 +793,35 @@ export default function GraduationPageClient({ snapshot }: { snapshot: Graduatio
                     }
                     color="yellow"
                   />
-                </div>
+                </dl>
 
-                <div className="space-y-2">
+                <ul role="list" className="divide-y divide-[var(--sys-outline-variant)]">
                   {evaluation.creditItems.map((item) => (
-                    <div
+                    <ResultRow
                       key={item.key}
-                      className="flex flex-col gap-3 rounded-lg border border-neutral-200 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div>
-                        <p className="font-semibold text-neutral-900">
-                          {publicText(item.label)}
-                        </p>
-                        <p className="mt-0.5 text-xs text-neutral-500">
-                          {text.result.requiredInput
-                            .replace("{required}", String(item.required))
-                            .replace("{completed}", String(item.completed))}
-                        </p>
-                        <EvidenceLine
-                          sourceIds={item.sourceIds}
-                          sourcePages={item.sourcePages}
-                          sources={displaySources}
-                          text={text}
-                        />
-                      </div>
-                      <Badge color={getEvaluationBadgeColor(item.status)}>
-                        {item.status === "short"
-                          ? text.result.creditShortage.replace(
-                              "{shortage}",
-                              String(item.shortage),
-                            )
-                          : getEvaluationStatusLabel(item.status, text)}
-                      </Badge>
-                    </div>
+                      item={item}
+                      label={publicText(item.label)}
+                      sources={displaySources}
+                      text={text}
+                    />
                   ))}
-                </div>
+                </ul>
 
                 <div className="space-y-2">
                   <h3 className="text-sm font-bold text-neutral-900">
                     {text.result.checklistResultTitle}
                   </h3>
-                  {evaluation.checklistItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex flex-col gap-3 rounded-lg border border-neutral-200 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div>
-                        <p className="font-semibold text-neutral-900">
-                          {publicText(item.label)}
-                        </p>
-                        <p className="mt-0.5 text-xs text-neutral-500">
-                          {text.result.answerPrefix}{" "}
-                          {formatChecklistAnswer(item.answer, text)}
-                        </p>
-                        <EvidenceLine
-                          sourceIds={item.sourceIds}
-                          sourcePages={item.sourcePages}
-                          sources={displaySources}
-                          text={text}
-                        />
-                      </div>
-                      <Badge color={getEvaluationBadgeColor(item.status)}>
-                        {getEvaluationStatusLabel(item.status, text)}
-                      </Badge>
-                    </div>
-                  ))}
+                  <ul role="list" className="divide-y divide-[var(--sys-outline-variant)]">
+                    {evaluation.checklistItems.map((item) => (
+                      <ResultRow
+                        key={item.id}
+                        item={item}
+                        label={publicText(item.label)}
+                        sources={displaySources}
+                        text={text}
+                      />
+                    ))}
+                  </ul>
                 </div>
 
                 {evaluation.warnings.length > 0 && (
@@ -1284,7 +1249,6 @@ function CurriculumCourseSelector({
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={text.placeholders.courseSearch}
           className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
         />
       </FieldLabel>
@@ -1374,14 +1338,14 @@ function CreditInput({
   onChange: (value: number | undefined) => void;
 }) {
   return (
-    <label className="rounded-lg border border-neutral-200 p-4">
+    <label className="flex min-w-0 flex-col">
       <span className="block text-sm font-semibold text-neutral-900">
         {text.creditCategories[creditKey]}
       </span>
-      <span className="mt-1 block text-xs text-neutral-500">
+      <span className="mt-1 mb-2 text-xs text-neutral-500">
         {text.result.requiredCredits.replace("{required}", String(required))}
       </span>
-      <div className="relative mt-3">
+      <span className="relative mt-auto">
         <input
           type="number"
           min="0"
@@ -1400,12 +1364,12 @@ function CreditInput({
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-500">
           {text.units.credit}
         </span>
-      </div>
+      </span>
     </label>
   );
 }
 
-function ChecklistCard({
+function ChecklistField({
   label,
   description,
   answer,
@@ -1428,7 +1392,7 @@ function ChecklistCard({
   ];
 
   return (
-    <div className="rounded-lg border border-neutral-200 p-4">
+    <div className="py-4 first:pt-0 last:pb-0">
       <p className="font-semibold text-neutral-900">{label}</p>
       {description && (
         <p className="mt-1 text-xs leading-5 text-neutral-500">{description}</p>
@@ -1462,7 +1426,6 @@ function ChecklistCard({
           translate="no"
           value={plan}
           onChange={(event) => onPlan(event.target.value)}
-          placeholder={text.placeholders.checklistPlan}
           className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
         />
       </label>
@@ -1514,15 +1477,54 @@ function SummaryMetric({
   color?: "blue" | "green" | "yellow";
 }) {
   const colors = {
-    blue: "bg-primary-50 text-primary-700",
-    green: "bg-green-50 text-green-700",
-    yellow: "bg-amber-50 text-amber-700",
+    blue: "text-primary-700",
+    green: "text-green-700",
+    yellow: "text-amber-700",
   };
   return (
-    <div className={clsx("rounded-lg p-3 text-center", colors[color])}>
-      <p className="text-xs">{label}</p>
-      <p className="mt-1 text-2xl font-bold">{value}</p>
+    <div className="flex min-w-0 flex-col justify-between gap-1 px-1 text-center">
+      <dt className="text-xs text-balance text-neutral-600">{label}</dt>
+      <dd className={clsx("text-xl font-bold tabular-nums", colors[color])}>
+        {value}
+      </dd>
     </div>
+  );
+}
+
+function ResultRow({
+  item,
+  label,
+  sources,
+  text,
+}: {
+  item: GraduationEvaluationResult["creditItems" | "checklistItems"][number];
+  label: string;
+  sources: GraduationSourceList;
+  text: GraduationText;
+}) {
+  const statusLabel = "shortage" in item && item.status === "short"
+    ? text.result.creditShortage.replace("{shortage}", String(item.shortage))
+    : getEvaluationStatusLabel(item.status, text);
+  const detail = "required" in item
+    ? text.result.requiredInput
+        .replace("{required}", String(item.required))
+        .replace("{completed}", String(item.completed))
+    : `${text.result.answerPrefix} ${formatChecklistAnswer(item.answer, text)}`;
+
+  return (
+    <li className="py-3 text-sm first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="font-semibold text-neutral-900">{label}</p>
+        <Badge color={getEvaluationBadgeColor(item.status)}>{statusLabel}</Badge>
+      </div>
+      <p className="mt-1 text-xs text-neutral-600">{detail}</p>
+      <EvidenceLine
+        sourceIds={item.sourceIds}
+        sourcePages={item.sourcePages}
+        sources={sources}
+        text={text}
+      />
+    </li>
   );
 }
 

@@ -15,7 +15,9 @@ export function Footer({ locale }: { locale: Locale }) {
       <p>{dictionary.footer.tagline}</p>
       <p className="text-xs">© {currentYear} SYU CAMPUS ({dictionary.trust.operatorValue}). All rights reserved.</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <a href="mailto:singhic@outlook.kr">{dictionary.footer.emailContact}</a>
+        <a className="inline-flex min-h-12 items-center" href="mailto:singhic@outlook.kr">
+          {dictionary.footer.emailContact}
+        </a>
         <div className="flex items-center gap-1">
           <a href="https://github.com/syu-kr/campus.syu.kr" target="_blank" rel="noopener noreferrer"
             aria-label={dictionary.footer.githubRepo} title={dictionary.footer.githubTitle}

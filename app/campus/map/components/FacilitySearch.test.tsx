@@ -106,7 +106,11 @@ it("clears results without selecting a building and still selects a subsequent r
   render(<FacilitySearch onSelect={onSelect} />);
   const input = screen.getByRole("textbox", { name: text.searchPlaceholder });
   fireEvent.change(input, { target: { value: buildings[0].name } });
-  fireEvent.click(screen.getByRole("button", { name: text.clearSearch }));
+  const clear = screen.getByRole("button", { name: text.clearSearch });
+  clear.focus();
+  expect(clear).toHaveFocus();
+  fireEvent.click(clear);
+  expect(input).toHaveFocus();
   expect(input).toHaveValue("");
   expect(onSelect).not.toHaveBeenCalled();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();

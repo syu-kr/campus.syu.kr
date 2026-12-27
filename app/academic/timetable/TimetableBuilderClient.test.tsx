@@ -24,6 +24,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/academic/timetable",
   useSearchParams: () => new URLSearchParams(responses.search),
 }));
+vi.mock("html-to-image", () => ({
+  toPng: vi.fn(async () => "data:image/png;base64,AA=="),
+}));
 vi.mock("@tanstack/react-query", async importOriginal => ({
   ...await importOriginal<typeof import("@tanstack/react-query")>(),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
@@ -333,6 +336,34 @@ describe("timetable recovery and mobile editing", () => {
     }
   });
 
+  it.each([
+    ["ko", "6학점 · 2과목 · 충돌 0건", "0학점 · 0과목 · 충돌 0건"],
+    ["en", "6 credits · 2 courses · Conflicts 0 cases", "0 credits · 0 courses · Conflicts 0 cases"],
+  ] as const)("uses the same localized counts in comparison and image export (%s)", async (locale, filled, empty) => {
+    const text = getDictionary(locale).pages.timetable;
+    setManyCourses();
+    responses.search = "share=current";
+    responses.share = { success: true, data: { year: "2026", semester: "2", courseIds: ["course-0", "course-1"] } };
+    const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      render(<LocaleProvider locale={locale}><TimetableBuilderClient /></LocaleProvider>);
+      fireEvent.click(screen.getAllByRole("button", { name: text.enterCompareMode })[0]);
+      expect(screen.getByText(filled)).toBeVisible();
+      expect(screen.getByText(empty)).toBeVisible();
+
+      fireEvent.click(screen.getByRole("button", { name: text.downloadImage }));
+      const exported = screen.getByRole("heading", { name: text.weeklyTimetable, level: 1, hidden: true })
+        .closest<HTMLElement>('[aria-hidden="true"]')!;
+      expect(within(exported).getByText(filled)).toBeInTheDocument();
+      expect(within(exported).getByText(empty)).toBeInTheDocument();
+      expect(await screen.findByText(text.imageDownloaded)).toBeVisible();
+      expect(download).toHaveBeenCalledOnce();
+      expect(exported).not.toBeInTheDocument();
+    } finally {
+      download.mockRestore();
+    }
+  });
+
   it("compares up to four plans on mobile and keeps courses in their chosen plan", () => {
     const { container } = render(<TimetableBuilderClient />);
     fireEvent.click(screen.getAllByRole("button", { name: "여러 시간표로" })[0]);
@@ -343,7 +374,13 @@ describe("timetable recovery and mobile editing", () => {
     expect(container.querySelectorAll(".m3-timetable-comparison-card")).toHaveLength(4);
     expect(addPlan).toBeDisabled();
     const thirdPlan = container.querySelectorAll<HTMLElement>(".m3-timetable-comparison-card")[2];
-    fireEvent.click(within(thirdPlan).getByRole("button", { name: "선택" }));
+    const select = within(thirdPlan).getByRole("button", { name: "선택" });
+    const duplicate = within(thirdPlan).getByRole("button", { name: /복제$/ });
+    expect(select).toHaveClass("ui-button-primary");
+    expect(duplicate).toHaveClass("ui-button-secondary");
+    expect(duplicate).toBeDisabled();
+    expect(within(thirdPlan).getByRole("button", { name: /삭제$/ })).toHaveClass("ui-button-danger");
+    fireEvent.click(select);
     fireEvent.click(screen.getAllByRole("button", { name: "강의 추가" }).at(-1)!);
     const picker = screen.getByRole("dialog");
     fireEvent.click(within(picker).getByRole("button", { name: "추가" }));

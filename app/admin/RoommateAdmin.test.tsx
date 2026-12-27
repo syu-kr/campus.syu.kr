@@ -19,6 +19,8 @@ it("reviews report evidence and saves a versioned report change without mutating
   fireEvent.click(await screen.findByRole("button", { name: /작성자 · 광고/ }));
   expect(screen.getByText("신고 당시 소개")).toBeVisible();
   expect(screen.getByRole("link", { name: "접수 당시 오픈채팅 링크" })).toHaveAttribute("href", "https://open.kakao.com/o/fixture");
+  expect(screen.getByRole("button", { name: "현재 글 관리 열기" })).toHaveClass("ui-button-secondary");
+  expect(screen.getByRole("button", { name: "신고 처리 저장" })).toHaveClass("ui-button-primary");
   fireEvent.change(screen.getByLabelText("신고 처리 상태"), { target: { value: "reviewing" } });
   fireEvent.change(screen.getByLabelText("처리 메모 (선택, 최대 300자)"), { target: { value: "검토 시작" } });
   fireEvent.click(screen.getByRole("button", { name: "신고 처리 저장" }));
@@ -33,6 +35,28 @@ it("reviews report evidence and saves a versioned report change without mutating
 
 const privateReport = { id: "private-report", postId: "private-post", reason: "spam", description: "비공개 신고 내용", evidence: { postId: "private-post", nickname: "비공개 작성자", description: "비공개 근거", openChatUrl: "https://open.kakao.com/o/fixture", dorm: "eden", roomSize: 3, version: 1 }, status: "pending", version: 1, memo: "", createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z" };
 const emptyPosts = { items: [], holds: [], nextCursor: null, holdsNextCursor: null, recruitingCount: 0, mailRequests: { dateUtc: "2026-10-04", count: 0, partial: false } };
+const samplePost = { id: "test-post", status: "recruiting", nickname: "작성자", dorm: "eden", roomSize: 2, roommatesNeeded: 1, habits: {},
+  createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z", version: 1 };
+
+it("keeps every missing habit inspectable and separates explicit choices from omissions", async () => {
+  const partial = { ...samplePost, id: "partial-post", nickname: "두번째", habits: { sleepHabits: ["none"], smoking: "nonsmoker", temperature: [] } };
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => Response.json(input.startsWith("/api/admin/roommate-reports")
+    ? { items: [], pendingCount: 0, nextCursor: null }
+    : { ...emptyPosts, items: [samplePost, partial] })));
+  render(<RoommateAdmin user={{ uid: "admin", getIdToken: async () => "fixture-token" } as User} />);
+  fireEvent.click(screen.getByRole("button", { name: "모집글" }));
+  fireEvent.click(await screen.findByRole("button", { name: /작성자/ }));
+  const detail = () => within(screen.getByRole("region", { name: "룸메이트 글 상세" }));
+  expect(detail().queryByRole("definition")).toBeNull();
+  const labels = detail().getByText("취침, 기상, 청소, 실내 통화, 잠버릇, 흡연, 냉난방, 물건 공유");
+  expect(labels).not.toBeVisible();
+  fireEvent.click(detail().getByText("미기재 8개"));
+  expect(labels).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /두번째/ }));
+  expect(detail().getAllByRole("definition").map(dd => dd.textContent)).toEqual(["없음", "비흡연"]);
+  fireEvent.click(detail().getByText("미기재 6개"));
+  expect(detail().getByText("취침, 기상, 청소, 실내 통화, 냉난방, 물건 공유")).toBeVisible();
+});
 
 it("keeps counts read-only, preserves partial totals and switches the selected management view", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: string) => Response.json(input.startsWith("/api/admin/roommate-reports")
@@ -54,8 +78,7 @@ it.each([
   ["recruiting", "글 숨김 · 작성 30일 보류", "글 숨김", "primary"],
   ["hidden", "숨김 글 복구", "글 복구", "primary"],
 ])("names the final action for a %s post when opening %s", async (status, trigger, confirm, variant) => {
-  const post = { id: "test-post", status, nickname: "작성자", dorm: "eden", roomSize: 2, roommatesNeeded: 1, habits: {},
-    createdAt: "2026-10-01T00:00:00Z", expiresAt: "2026-10-31T00:00:00Z", version: 1 };
+  const post = { ...samplePost, status };
   const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
     if (init?.method === "PATCH") return Response.json({ success: true });
     return Response.json(input.startsWith("/api/admin/roommate-reports")

@@ -284,11 +284,6 @@
 .m3-graduation-pending-step>summary h2{margin:0;color:var(--sys-on-surface);font-size:var(--type-title-size);}
 .m3-graduation-pending-step>div{padding:12px 0 16px;}
 .m3-timetable-loading>p{margin:0;color:var(--sys-on-surface-variant);font-size:var(--type-label-size);}
-.m3-content[data-site-route="/academic/graduation"] label.border{
-  min-width:0;
-  border-radius:16px;
-  background:#fafbfe;
-}
 .m3-content[data-site-route="/academic/graduation"] aside>.rounded-card:first-child{
   background:var(--academic-surface-low);
   border-color:transparent;
