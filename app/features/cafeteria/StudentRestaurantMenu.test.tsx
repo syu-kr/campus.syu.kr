@@ -195,7 +195,9 @@ describe("Manna House menu", () => {
     replies.mockResolvedValue(Response.json({
       ...menu, days: [{ ...menu.days[0], date: "2026-10-19", lunch: ["Fresh lunch"] }],
     }));
-    fireEvent.click(screen.getByRole("button", { name: copy.home.dashboard.retry }));
+    const retry = screen.getByRole("button", { name: copy.home.dashboard.retry });
+    expect(retry).toHaveClass("ui-button-secondary");
+    fireEvent.click(retry);
     expect(await screen.findByText("Fresh lunch")).toBeInTheDocument();
     expect(screen.queryByText(copy.pages.cafeteria.studentRestaurant.empty)).not.toBeInTheDocument();
     expect(screen.getByText(copy.pages.cafeteria.studentRestaurant.extractionNote)).toBeInTheDocument();

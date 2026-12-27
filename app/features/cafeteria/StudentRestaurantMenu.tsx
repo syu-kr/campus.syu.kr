@@ -111,7 +111,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
             className="mb-8"
             title={text.errorTitle}
             message={text.errorMessage}
-            action={<Button onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>}
+            action={<Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>}
           />
         )}
         {!isWeekend && !todayMenu && weekNotice && <div className="mb-8">{weekNotice}</div>}
@@ -130,7 +130,7 @@ export function StudentRestaurantMenu({ today, firebaseDataEnabled = false, init
       <section hidden={!showWeeklyMenu} className="mb-8" aria-labelledby="manna-weekly-heading">
         <h2 id="manna-weekly-heading" className="mb-4 text-lg font-bold text-neutral-900">{cafeteriaText.weeklyMenu}</h2>
         {isWeekend && isError && <StateCard type="error" message={text.errorMessage}
-          action={<Button onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>} />}
+          action={<Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>{dictionary.home.dashboard.retry}</Button>} />}
         {isConfigured && isPending && <Skeleton count={3} height="200px" />}
         {isWeekend && weekNotice}
         <div className="space-y-6">

@@ -240,9 +240,7 @@ export default function CampusTipsPage({ initialTips }: { initialTips?: CampusTi
           title={dictionary.home.dashboard.loadFailedTitle}
           message={dictionary.home.dashboard.loadFailedMessage}
           action={
-            <Button
-              onClick={() => refetch()}
-            >
+            <Button variant="secondary" onClick={() => refetch()}>
               {dictionary.home.dashboard.retry}
             </Button>
           }
