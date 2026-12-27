@@ -82,6 +82,23 @@ describe("managed content editing", () => {
     expect(screen.getByLabelText("제목")).toHaveValue("보존할 제목");
   });
 
+  it.each([["notice", "새 공지"], ["banner", "새 배너"]] as const)("identifies the destructive switch to a new %s draft", (kind, label) => {
+    const onSaved = vi.fn();
+    render(<ManagedContentManager kind={kind} user={user} items={[]} mediaAvailable onSaved={onSaved} onReload={vi.fn()} />);
+    const create = screen.getByRole("button", { name: label });
+    fireEvent.click(create);
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: "작성 중인 제목" } });
+    fireEvent.click(create);
+    const dialog = within(screen.getByRole("dialog", { name: "작성 중인 내용 변경" }));
+    expect(dialog.getByRole("button", { name: "계속 작성" })).toHaveClass("ui-button-secondary");
+    const discard = dialog.getByRole("button", { name: "저장하지 않고 이동" });
+    expect(discard).toHaveClass("ui-button-danger");
+    expect(discard).not.toHaveFocus();
+    fireEvent.click(discard);
+    expect(screen.getByLabelText("제목")).toHaveValue("");
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   it("warns before closing an unsaved draft and opens preview links without leaving the editor", () => {
     render(view());open();
     const clean = new Event("beforeunload", { cancelable: true });window.dispatchEvent(clean);expect(clean.defaultPrevented).toBe(false);

@@ -161,7 +161,20 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
         <div className="admin-content-actions"><Button variant="secondary" disabled={busy} onClick={() => setConfirm(null)}>취소</Button><Button disabled={busy || (confirm === "publish" && draft.kind === "notice" && Boolean(draft.english) && !englishReviewed)} onClick={() => { if (confirm) void mutate(confirm); }}>{busy ? "처리 중…" : confirm ? `${actionNames[confirm]}하기` : "확인"}</Button></div>
       </>}
     </Modal>
-    <Modal isOpen={Boolean(switchTo)} title="작성 중인 내용 변경" onClose={() => setSwitchTo(null)} size="sm"><p>저장하지 않은 내용을 버리고 다른 항목을 열까요?</p><div className="admin-content-actions"><Button variant="secondary" onClick={() => setSwitchTo(null)}>계속 작성</Button><Button onClick={() => { if (switchTo) { const item = switchTo; setSwitchTo(null); setEditing(item); setDraft(structuredClone(item.draft)); setError(""); setNotice(""); } }}>변경하기</Button></div></Modal>
+    <Modal isOpen={Boolean(switchTo)} title="작성 중인 내용 변경" onClose={() => setSwitchTo(null)} size="sm">
+      <p>저장하지 않은 내용을 버리고 다른 항목을 열까요?</p>
+      <div className="admin-content-actions">
+        <Button variant="secondary" onClick={() => setSwitchTo(null)}>계속 작성</Button>
+        <Button variant="danger" onClick={() => {
+          if (!switchTo) return;
+          setEditing(switchTo);
+          setDraft(structuredClone(switchTo.draft));
+          setSwitchTo(null);
+          setError("");
+          setNotice("");
+        }}>저장하지 않고 이동</Button>
+      </div>
+    </Modal>
   </section>;
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {

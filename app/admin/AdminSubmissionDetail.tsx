@@ -244,7 +244,7 @@ function AiClassificationPanel({
 
       {classification ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-700">
             <span
               className={`rounded-md px-2 py-1 text-xs font-semibold ring-1 ${aiUrgencyClass(
                 classification.urgency,
@@ -252,14 +252,10 @@ function AiClassificationPanel({
             >
               긴급도 {aiUrgencyLabels[classification.urgency]}
             </span>
-            <span className="rounded-md bg-white px-2 py-1 text-xs font-semibold text-neutral-700 ring-1 ring-neutral-200">
-              {aiCategoryLabels[classification.category]}
-            </span>
-            <span className="rounded-md bg-white px-2 py-1 text-xs font-semibold text-neutral-700 ring-1 ring-neutral-200">
-              신뢰도 {aiConfidenceLabels[classification.confidence]}
-            </span>
+            <span>{aiCategoryLabels[classification.category]}</span>
+            <span>신뢰도 {aiConfidenceLabels[classification.confidence]}</span>
           </div>
-          <p className="rounded-md bg-white p-3 text-sm leading-6 text-neutral-700 ring-1 ring-neutral-200">
+          <p className="text-sm leading-6 text-neutral-700">
             {classification.handlingHint}
           </p>
           <p className="text-xs text-neutral-500">

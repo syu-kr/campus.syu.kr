@@ -108,6 +108,53 @@ beforeEach(() => {
   authMock.loadError = false;
 });
 
+it("keeps the checkbox label targets separate from opening a submission", async () => {
+  const first = fixtureItem("first");
+  const second = { ...fixtureItem("second"), id: "second-id" };
+  const requests = mockRequests(() => Response.json({
+    submissions: [first, second],
+    counts: { pending: 2, reviewing: 0, accepted: 0, rejected: 0, done: 0 },
+    pagination: { page: 1, limit: 20, total: 2, totalPages: 1, hasNext: false, nextCursor: null },
+  }));
+  render(<AdminPage />);
+  await emitAuth(fixtureUser("operator"));
+  await screen.findByText(first.contact);
+  const all = screen.getByRole("checkbox", { name: "현재 페이지 항목 전체 선택" });
+  const row = screen.getByRole("checkbox", { name: `${second.title} 선택` });
+  const open = screen.getByRole("button", { name: /second private inquiry/ });
+  expect(all.closest("label")).toHaveClass("size-12");
+  expect(row.closest("label")).toHaveClass("size-12");
+  expect(row.closest("label")).not.toContainElement(open);
+  fireEvent.click(row.closest("label")!);
+  expect(row).toBeChecked();
+  expect(all).not.toBeChecked();
+  expect(screen.getByText(first.contact)).toBeVisible();
+  fireEvent.click(all.closest("label")!);
+  expect(all).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: `${first.title} 선택` })).toBeChecked();
+  fireEvent.click(open);
+  expect(screen.getByText(second.contact)).toBeVisible();
+  expect(all).toBeChecked();
+  expect(requests.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+});
+
+it("keeps only the urgency badge outlined among read-only classification values", () => {
+  const item: AdminSubmissionItem = { ...fixtureItem("example"), aiClassification: {
+    category: "bug", urgency: "high", confidence: "medium", handlingHint: "오류 재현 확인",
+    generatedAt: "2026-10-01T00:00:00Z", sourceHash: "fixture",
+  } };
+  const classify = vi.fn();
+  render(<SubmissionDetail item={item} isSaving={false} isClassifying={false} onStatusChange={vi.fn()} onClassify={classify} />);
+  const panel = within(screen.getByRole("heading", { name: "AI 분류" }).closest("section")!);
+  expect(panel.getByText("긴급도 높음")).toHaveClass("ring-1");
+  for (const value of ["오류", "신뢰도 중간", "오류 재현 확인"]) {
+    expect(panel.getByText(value)).not.toHaveClass("ring-1");
+    expect(panel.getByText(value)).not.toHaveClass("bg-white");
+  }
+  fireEvent.click(panel.getByRole("button", { name: "분류 확인" }));
+  expect(classify).toHaveBeenCalledWith(item);
+});
+
 it("keeps the template editor and choices together without an inner card", () => {
   render(<SubmissionDetail item={fixtureItem("example")} isSaving={false} isClassifying={false} onStatusChange={vi.fn()} onClassify={vi.fn()} />);
   const editor = screen.getByRole("textbox", { name: "답변 템플릿 내용" });
