@@ -334,7 +334,7 @@ function EnglishTermsPage({ accessAnnounced, accessEffective }: { accessAnnounce
               university email verification, including the dorm roommate board,
               are available after verifying an @syuin.ac.kr email address.
             </p>}
-            <div className="p-3 bg-orange-50 border border-orange-200 rounded mb-3">
+            <div className="mb-3 rounded-lg bg-orange-50 p-3">
               <p className="text-sm text-orange-900 font-semibold flex items-center gap-2">
                 <Icon
                   name="alert-circle"
@@ -551,7 +551,7 @@ export default async function TermsPage() {
               있습니다. 기숙사 룸메이트 게시판 등 학교 이메일 인증이 필요한
               기능은 @syuin.ac.kr 이메일을 인증한 뒤 이용할 수 있습니다.
             </p>}
-            <div className="p-3 bg-orange-50 border border-orange-200 rounded mb-3">
+            <div className="mb-3 rounded-lg bg-orange-50 p-3">
               <p className="text-sm text-orange-900 font-semibold flex items-center gap-2">
                 <Icon
                   name="alert-circle"
