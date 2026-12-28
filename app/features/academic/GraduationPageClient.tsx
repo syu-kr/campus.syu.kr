@@ -1405,7 +1405,7 @@ function ChecklistField({
         <p className="mt-1 text-xs leading-5 text-neutral-500">{description}</p>
       )}
       <p className="mt-1 text-xs leading-5 text-neutral-500">{text.checklist.requiredHint}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 grid max-w-xs grid-cols-2 gap-2">
         {choices.map((choice) => (
           <button
             key={choice.value}
@@ -1413,10 +1413,10 @@ function ChecklistField({
             onClick={() => onAnswer(choice.value)}
             aria-pressed={answer === choice.value}
             className={clsx(
-              "inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition",
+              "inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-sm font-semibold transition-colors",
               answer === choice.value
-                ? "border-primary-500 bg-primary-50 text-primary-700"
-                : "border-neutral-200 text-neutral-600 hover:bg-neutral-50",
+                ? "bg-primary-50 text-primary-700"
+                : "text-neutral-600 hover:bg-neutral-50",
             )}
           >
             {choice.label}
