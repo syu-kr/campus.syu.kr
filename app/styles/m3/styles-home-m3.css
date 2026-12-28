@@ -63,14 +63,15 @@
 .m3-home-content>div.border-b [role=group] button{min-height:48px;height:48px;font-size:14px;font-weight:600;padding:7px 15px;background:transparent;color:var(--m3-muted);border-radius:22px}
 .m3-home-content>div.border-b [role=group] button[aria-pressed=true]{background:var(--m3-primary-container);color:#15336f}
 .m3-home-content>div.border-b article{border:0!important;border-top:1px solid var(--m3-outline)!important;border-radius:0!important;padding:18px 4px!important;background:transparent!important;box-shadow:none}
-.m3-home-content>div.border-b article>.pointer-events-none{display:grid;grid-template-columns:100px minmax(0,1fr) 180px;align-items:center;gap:8px 20px}
+.m3-home-content>div.border-b article>.pointer-events-none{display:grid;grid-template-columns:100px minmax(0,1fr) 200px;align-items:center;gap:8px 20px}
 .m3-home-content>div.border-b article h3{font-size:15px;font-weight:550;line-height:1.6;grid-column:2}
 .m3-home-content>div.border-b article .pointer-events-none>div:first-child{grid-column:1;grid-row:1}
 .m3-home-content>div.border-b article .pointer-events-none>div:first-child>span{border-radius:7px;background:transparent;padding:0}
 .m3-home-content>div.border-b article>.pointer-events-none>.notice-inline-summary{grid-column:2/-1;grid-row:2;min-width:0;width:100%;align-self:start}
 .m3-home-content>div.border-b article>.pointer-events-none>.home-service-notice-excerpt{grid-column:2/-1;grid-row:2;min-width:0;margin:0;font-size:13px;line-height:1.6;color:var(--m3-muted)}
-.m3-home-content>div.border-b article .pointer-events-none>div:last-child{grid-column:3;grid-row:1;border:0;padding:0;gap:12px}
-.m3-home-content>div.border-b article .pointer-events-none>div:last-child>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m3-home-content>div.border-b article .pointer-events-none>div:last-child{grid-column:3;grid-row:1;min-width:0;border:0;padding:0;flex-wrap:wrap;justify-content:flex-end;gap:2px 12px}
+.m3-home-content>div.border-b article .pointer-events-none>div:last-child>span:last-child{min-width:0;overflow-wrap:anywhere}
+@media(min-width:900px){.m3-home-content>div.border-b article .pointer-events-none>div:last-child>span:last-child{text-align:right}}
 .m3-home-content>div.border-b .space-y-3>*{margin:0}
 .m3-home-content>div.mt-8>.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .m3-home-content>div.mt-8>.grid>a{border:0;background:#edf1f8;border-radius:20px;padding:20px}

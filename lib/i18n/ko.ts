@@ -117,7 +117,7 @@ export const koDictionary = {
       clear: "검색어 삭제",
       submit: "검색 실행",
       resultSuffix: "검색 결과",
-      previewLabel: "건 표시",
+      previewLabel: "건 미리보기",
       previewNotice: "미리보기 최대 100건(최근 공지 최대 60건 포함)",
       partialFailure: "일부 검색 정보를 불러오지 못했습니다:",
       partialNoResults: "불러온 정보에서는 검색 결과를 찾지 못했습니다. 확인하지 못한 항목은 다시 검색하거나 해당 메뉴에서 확인해 주세요.",
