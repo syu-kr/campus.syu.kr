@@ -12,6 +12,30 @@ function view(onSaved = vi.fn(), account = user) { return <ManagedContentManager
 function open() { fireEvent.click(screen.getByRole("button", { name: /원본 공지/ })); }
 
 describe("managed content editing", () => {
+  it("expands whole rows on narrow screens and keeps the selected row visible after collapsing", () => {
+    const items = [1, 2, 3, 4].map(id => ({ ...item, id: String(id), draft: { ...draft, title: `공지 ${id}` } }));
+    render(<ManagedContentManager kind="notice" user={user} items={items} mediaAvailable onSaved={vi.fn()} onReload={vi.fn()} />);
+    const list = screen.getByRole("list");
+    const more = screen.getByRole("button", { name: "2건 더 보기", expanded: false });
+    expect(more).toHaveAttribute("aria-controls", list.id);
+    const extraRows = () => Array.from(list.querySelectorAll(".admin-content-list-extra strong"), el => el.textContent);
+    expect(extraRows()).toEqual(["공지 3", "공지 4"]);
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(extraRows()).toEqual([]);
+    fireEvent.click(within(list).getByRole("button", { name: /공지 4/ }));
+    fireEvent.click(screen.getByRole("button", { name: "목록 접기" }));
+    expect(extraRows()).toEqual(["공지 3"]);
+    expect(more).toHaveTextContent("1건 더 보기");
+    expect(within(list).getByRole("button", { pressed: true })).toHaveTextContent("공지 4");
+    fireEvent.click(more);
+    const query = screen.getByRole("searchbox");
+    fireEvent.change(query, { target: { value: "공지 3" } });
+    expect(screen.queryByRole("button", { name: /더 보기|목록 접기/ })).not.toBeInTheDocument();
+    fireEvent.change(query, { target: { value: "" } });
+    expect(extraRows()).toEqual(["공지 3"]);
+  });
+
   it("marks only the entry currently open for editing, including after a change of selection", () => {
     const second = { ...item, id: "next", draft: { ...draft, title: "다음 공지" } };
     render(<ManagedContentManager kind="notice" user={user} items={[item, second]} mediaAvailable onSaved={vi.fn()} onReload={vi.fn()} />);
@@ -60,6 +84,7 @@ describe("managed content editing", () => {
       return Response.json({ item: { ...item, draft: body.draft, published: body.action === "publish" ? body.draft : draft, revision: body.action === "publish" ? 3 : 2 } });
     });
     vi.stubGlobal("fetch", fetcher); render(view(onSaved)); open();
+    expect(screen.getByRole("button", { name: "초안 저장" }).parentElement).toHaveClass("admin-published-actions");
     fireEvent.change(screen.getByLabelText("제목"), { target: { value: "수정한 공지" } });
     fireEvent.click(screen.getByRole("button", { name: "초안 저장" }));
     expect(await screen.findByRole("status")).toHaveTextContent("현재 게시본은 유지");
@@ -167,11 +192,17 @@ describe("managed content editing", () => {
     vi.stubGlobal("fetch", fetcher);
     render(<ManagedContentManager kind="banner" user={user} items={[banner]} mediaAvailable onSaved={vi.fn()} onReload={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /제휴 안내/ }));
+    const mobile = screen.getByLabelText("모바일 이미지");
+    expect(mobile).toBeDisabled();
+    expect(mobile).toHaveAccessibleDescription(/데스크톱 이미지를 먼저 업로드/);
+    expect(screen.getByRole("button", { name: "초안 저장" }).parentElement).not.toHaveClass("admin-published-actions");
     const file = new File(["fixture image"], "banner.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText("데스크톱 이미지"), { target: { files: [file] } });
     expect(fetcher).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "데스크톱 이미지 업로드" }));
     expect(await screen.findByText("이미지 준비됨")).toBeInTheDocument();
+    expect(mobile).toBeEnabled();
+    expect(mobile).toHaveAccessibleDescription(/PNG·JPEG·WebP/);
     expect(fetcher.mock.calls[0][0]).toBe("/api/admin/content/media");
     expect(fetcher.mock.calls[0][1].body.get("file")).toBe(file);
     expect(fetcher).toHaveBeenCalledOnce();

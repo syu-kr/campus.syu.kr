@@ -17,6 +17,8 @@ it("reviews report evidence and saves a versioned report change without mutating
   vi.stubGlobal("fetch", fetchMock);
   render(<RoommateAdmin user={{ uid: "admin-fixture", getIdToken: async () => "token-fixture" } as User} />);
   fireEvent.click(await screen.findByRole("button", { name: /작성자 · 광고/ }));
+  expect(screen.getByRole("region", { name: "룸메이트 관리" })).not.toHaveClass("border");
+  expect(screen.getByRole("heading", { name: "룸메이트 관리" }).closest(".admin-content-heading")).toBeInTheDocument();
   expect(screen.getByText("신고 당시 소개")).toBeVisible();
   const snapshot = screen.getByRole("heading", { name: /접수 당시 글 \(version/ }).parentElement!;
   expect(snapshot).toHaveClass("border-t");

@@ -381,6 +381,8 @@ it("renders timetable and predictions together in preview with the operating exa
   expect(screen.getByRole("region",{name:"출발 시간표"})).toBeVisible();
   const heading=screen.getByRole("heading",{name:"전체 정류장 도착예상"});
   const arrivals=screen.getByRole("region",{name:"전체 정류장 도착예상"}),timetable=screen.getByRole("region",{name:"출발 시간표"});
+  expect(heading).toHaveClass("text-base");
+  expect(within(timetable).getByRole("heading",{level:2})).toHaveClass("text-base");
   expect(arrivals.compareDocumentPosition(timetable)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByRole("region",{name:"곧 출발하는 버스"})).not.toBeInTheDocument();
   expect(within(heading.parentElement!).getByRole("button",{name:"셔틀 위치 보기"})).toBeVisible();

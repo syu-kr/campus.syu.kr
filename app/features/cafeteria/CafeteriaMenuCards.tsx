@@ -239,7 +239,7 @@ export function CafeteriaInfoCards({
         </p>}
       </Card>
 
-      <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3">
+      <div className="mb-8 rounded-lg bg-amber-50/70 px-4 py-3">
         <p className="flex items-start gap-2 text-sm leading-6 text-amber-900">
           <Icon
             name="alert-circle"

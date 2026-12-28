@@ -7,10 +7,11 @@ import type { SearchCategoryItem } from "@/lib/home";
 import { getAnnouncementDetailPath, getPublicUispNoticeUrl } from "@/lib/announcement-path";
 import { getSearchSnippet, highlightText } from "@/lib/search";
 import { localizePath } from "@/lib/i18n";
-import { formatDateWithYear, getCategoryLabel } from "@/lib/utils";
+import type { Locale } from "@/lib/i18n/routing";
+import { formatDateRange, formatDateWithYear } from "@/lib/utils";
+import { isPublicHoliday } from "@/app/features/academic/schedule-calendar";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Badge } from "./Badge";
-import { Card } from "./Card";
 import { AnnouncementAiSummary } from "./AnnouncementAiSummary";
 import { PhoneCallButton } from "./PhoneCallButton";
 import { getPhoneDisplayText } from "@/lib/phone";
@@ -32,43 +33,55 @@ export function SearchResultCard({ item, query = "" }: SearchResultCardProps) {
   return <AnnouncementSearchResultCard announcement={item as Announcement} query={query} />;
 }
 
+// Unlike the monthly schedule, a search preview has no year heading.
+function formatPreviewDates({ startDate, endDate }: AcademicSchedule, locale: Locale) {
+  if (startDate === endDate) return formatDateRange(startDate, endDate, locale);
+  const year = startDate.slice(0, 4);
+  if (year !== endDate.slice(0, 4)) {
+    return [startDate, endDate]
+      .map(date => formatDateRange(date, date, locale))
+      .join(locale === "ko" ? " ~ " : " - ");
+  }
+  const range = formatDateRange(startDate, endDate, locale);
+  return locale === "ko" ? `${year}.${range}` : `${range}, ${year}`;
+}
+
 function ScheduleSearchResultCard({ item, query }: { item: AcademicSchedule; query: string }) {
   const dictionary = useDictionary(), locale = useLocale();
-  const translation = useContentTranslation({ kind: "schedule", id: item.id }, { title: item.title, ...(item.description ? { description: item.description } : {}) });
+  const text = dictionary.pages.academicSchedule;
+  const label = isPublicHoliday(item) ? dictionary.publicHolidays.label : item.category === "exam" ? text.exam : text.schedule;
+  const description = item.description?.trim() === item.title.trim() ? undefined : item.description?.trim();
+  const translation = useContentTranslation({ kind: "schedule", id: item.id }, { title: item.title, ...(description ? { description } : {}) });
+  const title = translation.text("title", item.title);
+  const detail = description && translation.text("description", description);
   return (
-      <Link
-        data-search-result-id={`schedule:${item.id}`}
-        onClick={() => trackCampusAnalytics("site_search_result_click", "schedule")}
-        href={{
-          pathname: localizePath("/academic/schedule", locale),
-          query: query ? { search: query } : undefined,
-        }}
-        className="block rounded-card focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-        aria-label={translation.text("title", item.title)}
-      >
-        <Card key={item.id} clickable className="border border-neutral-200">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex-1">
-              <h3 lang={translation.lang} className="font-medium text-neutral-900">
-                {highlightText(translation.text("title", item.title), query)}
-              </h3>
-              <p className="mt-1 text-xs text-neutral-600">
-                {item.startDate}
-                {item.startDate !== item.endDate ? ` ~ ${item.endDate}` : ""}
-              </p>
-              {item.description && (
-                <p lang={translation.lang} className="mt-2 line-clamp-2 text-xs text-neutral-600">
-                  {highlightText(getSearchSnippet(translation.text("description", item.description), query), query)}
-                </p>
-              )}
-            </div>
-            <Badge color="gray" size="sm">
-              {getCategoryLabel(item.category, dictionary.categories)}
-            </Badge>
-          </div>
-        </Card>
-      </Link>
-    );
+    <Link
+      data-search-result-id={`schedule:${item.id}`}
+      onClick={() => trackCampusAnalytics("site_search_result_click", "schedule")}
+      href={{
+        pathname: localizePath("/academic/schedule", locale),
+        query: query ? { search: query } : undefined,
+      }}
+      className="flex items-start justify-between gap-3 px-4 py-3 first:rounded-t-card last:rounded-b-card hover:bg-neutral-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+      aria-label={title}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex items-center gap-2">
+          {item.category === "exam" && <span className="size-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" />}
+          <h3 lang={translation.lang} className="wrap-anywhere font-semibold text-neutral-900">
+            {highlightText(title, query)}
+          </h3>
+        </div>
+        <p className="text-xs text-neutral-600">{formatPreviewDates(item, locale)}</p>
+        {detail && detail.trim() !== title.trim() && (
+          <p lang={translation.lang} className="mt-1 line-clamp-2 text-sm text-neutral-600">
+            {highlightText(getSearchSnippet(detail, query), query)}
+          </p>
+        )}
+      </div>
+      <span className="text-xs font-semibold text-neutral-600">{label}</span>
+    </Link>
+  );
 }
 
 function AnnouncementSearchResultCard({ announcement, query }: { announcement: Announcement; query: string }) {

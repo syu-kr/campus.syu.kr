@@ -85,15 +85,15 @@ export function FooterShareButton() {
             readOnly
             value={url}
             onFocus={(event) => event.target.select()}
-            className="mt-2 w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm font-normal text-neutral-700"
+            className="mt-1 block w-full cursor-text select-all border-0 py-2 text-sm font-normal text-neutral-700"
           />
         </label>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => void handleShare(false)} disabled={isSharing}>
+          <Button className="flex-auto" onClick={() => void handleShare(false)} disabled={isSharing}>
             {text.shareCopyAction}
           </Button>
           {isOpen && typeof navigator.share === "function" && (
-            <Button variant="secondary" onClick={() => void handleShare(true)} disabled={isSharing}>
+            <Button variant="secondary" className="flex-auto" onClick={() => void handleShare(true)} disabled={isSharing}>
               {text.shareDeviceAction}
             </Button>
           )}

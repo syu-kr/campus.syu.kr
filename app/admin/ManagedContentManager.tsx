@@ -27,6 +27,7 @@ function fresh(kind: ManagedContentKind): ManagedContentRecord {
   return { id: kind === "banner" ? uuid : "", draft, published: null, publishedAt: null, revision: 0, updatedAt: new Date().toISOString(), archived: false, source: "database" };
 }
 const copy = { notice: "공지", banner: "배너" };
+const mobilePreviewSize = 2;
 const actionNames: Record<Exclude<ContentAction, "save">, string> = { publish: "게시", unpublish: "노출 중단", archive: "보관", restore: "복원" };
 
 export function ManagedContentManager({ kind, user, items, mediaAvailable, onSaved, onReload, onAccessLost }: {
@@ -36,6 +37,8 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
   const [editing, setEditing] = useState<ManagedContentRecord | null>(null);
   const [draft, setDraft] = useState<ManagedContentDraft | null>(null);
   const [query, setQuery] = useState("");
+  const [listExpanded, setListExpanded] = useState(false);
+  const listId = useId();
   const [error, setError] = useState(""); const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Exclude<ContentAction, "save"> | null>(null);
@@ -110,16 +113,26 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
   }
   if (accessLost) return <p role="alert" className="admin-content-error">관리자 세션 또는 권한을 확인하지 못했습니다. 다시 로그인해 주세요.</p>;
   const filtered = items.filter(item => item.draft.kind === kind && `${item.draft.title} ${publicationLabel(item)}`.toLowerCase().includes(query.toLowerCase().trim()));
+  const outsidePreview = (item: ManagedContentRecord, index: number) => index >= mobilePreviewSize && item.id !== editing?.id;
+  const remaining = filtered.filter(outsidePreview).length;
   return <section className="admin-content-manager">
     <div className="admin-content-heading"><div><h2>{copy[kind]} 관리</h2><p>초안과 게시본을 나누어 관리합니다. 시간은 모두 한국 시간입니다.</p></div><Button onClick={() => choose(fresh(kind))} disabled={busy}>새 {copy[kind]}</Button></div>
     <div className="admin-content-workspace">
-      <aside className="admin-content-list"><label><span>{copy[kind]} 검색</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="제목 또는 상태 검색" /></label>
-        <Button variant="ghost" onClick={onReload} disabled={busy}>목록 새로고침</Button>
+      <aside className="admin-content-list"><label><span>{copy[kind]} 검색</span><input type="search" value={query} onChange={event => { setQuery(event.target.value); setListExpanded(false); }} placeholder="제목 또는 상태 검색" /></label>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={onReload} disabled={busy}>목록 새로고침</Button>
+          {remaining > 0 && (
+            <Button variant="ghost" className="admin-content-list-toggle" aria-controls={listId}
+              aria-expanded={listExpanded} onClick={() => setListExpanded(value => !value)}>
+              {listExpanded ? "목록 접기" : `${remaining}건 더 보기`}
+            </Button>
+          )}
+        </div>
         {filtered.length === 0 && <p>표시할 {copy[kind]}가 없습니다.</p>}
-        <ul>{filtered.map(item => {
+        <ul id={listId}>{filtered.map((item, index) => {
           const selected = editing?.id === item.id;
           return (
-            <li key={item.id}>
+            <li key={item.id} className={!listExpanded && outsidePreview(item, index) ? "admin-content-list-extra" : undefined}>
               <button type="button" disabled={busy} aria-pressed={selected} onClick={() => choose(item)}>
                 <strong className="grid grid-cols-[minmax(0,1fr)_20px] items-center gap-2">
                   {item.draft.title}
@@ -149,7 +162,7 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
               <SelectField id="banner-placement" label="노출 위치" value={draft.placement} onChange={value => update({ placement: value as ManagedBannerDraft["placement"], ...(value === "popup" ? { dismissible: true } : {}) })} options={[["home", "홈 카드 배너"], ["site-top", "사이트 상단 안내"], ["popup", "팝업 공지"]]} />
               <Field label="안내 문구"><textarea value={draft.description} maxLength={500} rows={3} onChange={event => update({ description: event.target.value })} /></Field>
               <UploadField key={`${editing.id}-desktop`} label="데스크톱 이미지" value={draft.imageDesktop} available={mediaAvailable} busy={busy} onUpload={file => void upload("imageDesktop", file)} onClear={() => update({ imageDesktop: "", imageMobile: "" })} />
-              <UploadField key={`${editing.id}-mobile`} label="모바일 이미지" value={draft.imageMobile} available={mediaAvailable} busy={busy || !draft.imageDesktop} onUpload={file => void upload("imageMobile", file)} onClear={() => update({ imageMobile: "" })} />
+              <UploadField key={`${editing.id}-mobile`} label="모바일 이미지" value={draft.imageMobile} available={mediaAvailable} busy={busy} needsDesktop={!draft.imageDesktop} onUpload={file => void upload("imageMobile", file)} onClear={() => update({ imageMobile: "" })} />
               <Field label="이미지 설명"><input value={draft.imageAlt} maxLength={180} onChange={event => update({ imageAlt: event.target.value })} /><small>이미지의 핵심 내용을 적어주세요.</small></Field>
               <Field label="연결 주소"><input value={draft.link} maxLength={2048} placeholder="/service/notices 또는 https://…" onChange={event => update({ link: event.target.value })} /></Field>
               <Field label="노출 우선순위"><input type="number" min={0} max={1000} value={draft.priority} onChange={event => update({ priority: Number(event.target.value) })} /><small>숫자가 클수록 먼저 표시합니다.</small></Field>
@@ -160,7 +173,9 @@ export function ManagedContentManager({ kind, user, items, mediaAvailable, onSav
             <small>비워두면 게시 즉시 시작하며, 종료 시간을 지정하지 않으면 계속 표시합니다.</small>
           </fieldset>
           {error && !confirm && <p className="admin-content-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-          <div className="admin-content-actions"><Button type="submit" variant="secondary" disabled={busy || !draft.title.trim()}>초안 저장</Button><Button disabled={busy || !draft.title.trim() || editing.archived} onClick={() => { setEnglishReviewed(false); setConfirm("publish"); }}>게시 검토</Button>
+          <div className={editing.published ? "admin-content-actions admin-published-actions" : "admin-content-actions"}>
+            <Button type="submit" variant="secondary" disabled={busy || !draft.title.trim()}>초안 저장</Button>
+            <Button disabled={busy || !draft.title.trim() || editing.archived} onClick={() => { setEnglishReviewed(false); setConfirm("publish"); }}>게시 검토</Button>
             {editing.published && <Button variant="secondary" disabled={busy} onClick={() => setConfirm("unpublish")}>노출 중단</Button>}
             <Button variant="ghost" disabled={busy || !editing.id || (editing.revision === 0 && editing.source === "database")} onClick={() => setConfirm(editing.archived ? "restore" : "archive")}>{editing.archived ? "복원" : "보관"}</Button>
           </div>
@@ -202,9 +217,26 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   })}</div>;
 }
 function SelectField({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: string[][]; onChange: (value: string) => void }) { return <div className="admin-content-field"><label id={`${id}-label`} htmlFor={id}>{label}</label><M3Select id={id} value={value} onValueChange={onChange} options={options.map(([option, text]) => ({ value: option, label: text }))} /></div>; }
-function UploadField({ label, value, busy, available, onUpload, onClear }: { label: string; value: string; busy: boolean; available: boolean; onUpload: (file: File) => void; onClear: () => void }) {
+function UploadField({ label, value, busy, available, needsDesktop = false, onUpload, onClear }: { label: string; value: string; busy: boolean; available: boolean; needsDesktop?: boolean; onUpload: (file: File) => void; onClear: () => void }) {
   const [file, setFile] = useState<File | null>(null);
-  return <div className="admin-content-field"><label><span>{label}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || !available} onChange={event => setFile(event.target.files?.[0] ?? null)} /></label><small>{available ? "PNG·JPEG·WebP, 최대 5MB. 업로드 후 초안을 저장하세요." : "이미지 저장소 연결을 확인해야 합니다. 기존 이미지는 유지됩니다."}</small><small>업로드한 이미지는 게시 여부와 관계없이 이미지 주소로 볼 수 있습니다.</small><div className="admin-content-actions"><Button variant="secondary" disabled={busy || !file || !available} onClick={() => { if (file) onUpload(file); }}>{label} 업로드</Button>{value && <Button variant="ghost" disabled={busy} onClick={onClear}>이미지 제외</Button>}</div>{value && <p>이미지 준비됨</p>}</div>;
+  const helpId = useId();
+  const disabled = busy || !available || needsDesktop;
+  const help = !available ? "이미지 저장소 연결을 확인해야 합니다. 기존 이미지는 유지됩니다."
+    : needsDesktop ? "데스크톱 이미지를 먼저 업로드하면 모바일 이미지를 선택할 수 있습니다."
+    : "PNG·JPEG·WebP, 최대 5MB. 업로드 후 초안을 저장하세요.";
+  return <div className="admin-content-field">
+    <label><span>{label}</span>
+      <input type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} aria-describedby={helpId}
+        onChange={event => setFile(event.target.files?.[0] ?? null)} />
+    </label>
+    <small id={helpId}>{help}</small>
+    <small>업로드한 이미지는 게시 여부와 관계없이 이미지 주소로 볼 수 있습니다.</small>
+    <div className="admin-content-actions">
+      <Button variant="secondary" disabled={disabled || !file} onClick={() => { if (file) onUpload(file); }}>{label} 업로드</Button>
+      {value && <Button variant="ghost" disabled={busy || needsDesktop} onClick={onClear}>이미지 제외</Button>}
+    </div>
+    {value && <p>이미지 준비됨</p>}
+  </div>;
 }
 function ContentPreview({ draft }: { draft: ManagedContentDraft }) {
   return <article className="admin-content-preview-surface">

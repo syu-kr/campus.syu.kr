@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/app/components/Button";
+import { Icon } from "@/app/components/Icon";
 import { ANALYTICS_PREFERENCE_EVENT, getAnalyticsEnabled, setAnalyticsEnabled } from "@/lib/analytics-privacy";
 
 function subscribe(onChange: () => void) {
@@ -32,7 +33,7 @@ export function AnalyticsPrivacyControl({ label, enabledLabel, disabledLabel, di
     <>
       <Button
         variant="secondary"
-        className="mt-3"
+        className="m3-analytics-choice mt-3 max-w-full"
         disabled={enabled === null}
         aria-pressed={enabled ?? undefined}
         aria-describedby={failure ? "analytics-preference-status" : undefined}
@@ -44,7 +45,10 @@ export function AnalyticsPrivacyControl({ label, enabledLabel, disabledLabel, di
           if (saved && !enabled) window.location.reload();
         }}
       >
-        {label}{enabled !== null && <span aria-hidden="true"> · {enabled ? enabledLabel : disabledLabel}</span>}
+        <Icon name="check-circle" size={18} className={enabled ? "shrink-0" : "invisible shrink-0"} />
+        <span>{label}{enabled !== null && (
+          <span aria-hidden="true" className="whitespace-nowrap"> · {enabled ? enabledLabel : disabledLabel}</span>
+        )}</span>
       </Button>
       <p id="analytics-preference-status" role="status" className={failure ? "mt-2 text-sm text-neutral-700" : undefined}>
         {failure === "disable" ? disableFailure : failure === "enable" ? enableFailure : null}

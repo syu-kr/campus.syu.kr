@@ -105,6 +105,9 @@ describe("cafeteria menu content and sources", () => {
     expect(panel).toHaveAttribute("aria-label", dictionary.pages.cafeteria.suLoungeTitle);
     expect(panel).toHaveAttribute("data-has-today-menu", "true");
     expect(panel).toHaveTextContent(dictionary.pages.cafeteria.allergyMessage);
+    const allergyNotice = view.getByText(dictionary.pages.cafeteria.allergyTitle).closest("div");
+    expect(allergyNotice).toHaveClass("bg-amber-50/70");
+    expect(allergyNotice).not.toHaveClass("border");
     expect(view.queryByRole("button", { name: dictionary.home.overview.refresh })).toBeNull();
     expect(view.getAllByText("비빔밥")).toHaveLength(1);
     expect(view.getByRole("heading", { name: dictionary.pages.cafeteria.todayMenu })).not.toBeNull();

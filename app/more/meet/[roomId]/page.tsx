@@ -45,6 +45,26 @@ interface PageProps {
 type MeetRoomDictionary = Dictionary["pages"]["meetRoom"];
 type MeetRoomErrors = MeetRoomDictionary["errors"];
 
+const timeColumnWidth = 72;
+const minDateWidth = 96;
+
+function showDateOverflow(viewport: HTMLDivElement | null) {
+  if (!viewport) return;
+  const update = () => {
+    viewport.toggleAttribute("data-more-left", viewport.scrollLeft > 1);
+    viewport.toggleAttribute("data-more-right", viewport.scrollWidth - viewport.clientWidth - viewport.scrollLeft > 1);
+  };
+  update();
+  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+  observer?.observe(viewport);
+  if (viewport.firstElementChild) observer?.observe(viewport.firstElementChild);
+  viewport.addEventListener("scroll", update);
+  return () => {
+    viewport.removeEventListener("scroll", update);
+    observer?.disconnect();
+  };
+}
+
 const meetRoomErrorKeys: Record<string, keyof MeetRoomErrors> = {
   "일정 방 코드 형식이 올바르지 않습니다": "invalidRoomCode",
   "일정 방을 찾을 수 없습니다": "roomNotFound",
@@ -526,19 +546,22 @@ export default function MeetRoomPage({ params }: PageProps) {
             </div>
 
             <div
-              className="hidden overflow-x-auto sm:block"
+              ref={showDateOverflow}
+              className="m3-meet-dates hidden overflow-x-auto sm:block"
               onPointerMove={handleGridPointerMove}
               onPointerUp={handlePointerEnd}
               onPointerLeave={handlePointerEnd}
             >
               <div
-                className="grid min-w-[640px] touch-auto select-none"
+                className="grid touch-auto select-none"
                 style={{
-                  gridTemplateColumns: `72px repeat(${dates.length}, minmax(76px, 1fr))`,
+                  minWidth: timeColumnWidth + dates.length * minDateWidth,
+                  gridTemplateColumns: `${timeColumnWidth}px repeat(${dates.length}, minmax(0, 1fr))`,
                 }}
               >
-                <div className="sticky left-0 z-10 bg-neutral-100 border-b border-r border-neutral-200 p-2 text-xs font-semibold text-neutral-600">
+                <div className="sticky left-0 z-10 flex items-center justify-between bg-neutral-100 border-b border-r border-neutral-200 p-2 text-xs font-semibold text-neutral-600">
                   {text.time}
+                  <span aria-hidden="true" className="m3-meet-direction" />
                 </div>
                 {dates.map((date) => (
                   <div

@@ -83,6 +83,24 @@ describe("public transit details", () => {
     expect(within(screen.getByRole("dialog")).getByText(stop)).toBeVisible();
   });
 
+  it("keeps long directions and arrival times outside the route and crowding row", async () => {
+    const payload = transitPayload(5);
+    const labelEn = "Toward Guri Station / Lotte Department Store";
+    Object.assign(payload.data[0].arrivals[0], {
+      destination: { labelKo: "구리역·롯데백화점 방면", labelEn },
+      crowded1: 2,
+      isLow1: true,
+    });
+    vi.mocked(fetchJson).mockResolvedValue(payload);
+    const card = await openBusDetail("en");
+    const direction = within(card).getByText(labelEn);
+    expect(direction).toHaveClass("wrap-anywhere");
+    expect(direction).not.toHaveClass("truncate");
+    expect(direction.parentElement).toBe(card);
+    expect(within(card).getByText("5 min later").closest("p")?.parentElement).toBe(card);
+    expect(direction.previousElementSibling).toHaveTextContent(getDictionary("en").pages.busInfo.crowded);
+  });
+
   it("keeps the unavailable route distinct without showing an arrival estimate", async () => {
     vi.mocked(fetchJson).mockResolvedValue(transitPayload(0));
     const card = await openBusDetail("en");
