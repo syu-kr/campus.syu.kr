@@ -35,8 +35,13 @@ describe("academic schedule search", () => {
     expect(screen.getByRole("link", { name: "이번 달 일정으로 이동" })).toHaveAttribute("href", "#schedule-month-2026-10");
     expect(screen.getByRole("heading", { name: "겨울방학" })).toBeInTheDocument();
     const input = screen.getByRole("textbox", { name: "일정 검색..." });
+    expect(input.closest(".rounded-card")).toBeNull();
+    const monthStyles = screen.getByRole("heading", { name: "2026.10" }).className;
+    const titleStyles = within(october()).getByRole("heading", { name: "중간고사" }).className;
     fireEvent.change(input, { target: { value: " 중간 " } });
-    expect(october()).not.toHaveClass("rounded-card");
+    expect(october().parentElement?.closest(".rounded-card")).toBeNull();
+    expect(screen.getByRole("heading", { name: "2026.10" }).className).toBe(monthStyles);
+    expect(within(october()).getByRole("heading", { name: "중간고사" }).className).toBe(titleStyles);
     expect(within(october()).getAllByRole("listitem")).toHaveLength(1);
     expect(within(october()).getByText("시험")).toBeVisible();
     expect(screen.getAllByRole("heading", { name: "중간고사" })).toHaveLength(1);

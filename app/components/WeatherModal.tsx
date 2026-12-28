@@ -144,8 +144,8 @@ function WeatherModalComponent({
       <div className="border-t border-neutral-200 pt-5">
         <div className="space-y-3">
           <div className="flex items-center gap-3">
-            <div className="h-5 w-5 flex-shrink-0 text-neutral-600">
-              <svg
+            <div className="grid size-10 shrink-0 place-items-center text-neutral-600">
+              <svg className="size-5"
                 fill="currentColor"
                 viewBox="0 0 24 24"
                 xmlns="http://www.w3.org/2000/svg"
@@ -166,8 +166,8 @@ function WeatherModalComponent({
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="h-5 w-5 flex-shrink-0 text-neutral-600">
-              <svg
+            <div className="grid size-10 shrink-0 place-items-center text-neutral-600">
+              <svg className="size-5"
                 fill="currentColor"
                 viewBox="0 0 24 24"
                 xmlns="http://www.w3.org/2000/svg"

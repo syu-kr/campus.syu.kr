@@ -278,11 +278,6 @@
   background: var(--forms-container);
   color: var(--forms-muted);
 }
-.m3-content[data-site-route^="/campus/roommates"] article dl > div {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--forms-container-low);
-}
 .m3-content[data-site-route^="/campus/roommates"] .roommate-auth-card {
   padding: 28px;
   border: 1px solid var(--forms-outline);
@@ -356,12 +351,6 @@
 }
 .m3-content[data-site-route^="/more/meet"] .rounded-card:has(button[data-slot]) > .border-b {
   padding: 20px 24px;
-  background: var(--forms-container-low);
-}
-.m3-content[data-site-route^="/more/meet"] form > .rounded-lg:has(+ button[type="submit"]) {
-  padding: 12px 16px;
-  border-color: var(--forms-outline);
-  border-radius: 12px;
   background: var(--forms-container-low);
 }
 .m3-content[data-site-route="/more/meet/[roomId]"] .rounded-card h2 {

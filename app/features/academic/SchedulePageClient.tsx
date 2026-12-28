@@ -168,7 +168,7 @@ export default function SchedulePageClient({
           <MonthHeading
             id={id}
             tabIndex={-1}
-            className={`scroll-mt-24 font-semibold text-neutral-900 ${query ? "text-sm" : "text-lg"}`}
+            className="scroll-mt-24 text-lg font-semibold text-neutral-900"
           >
             {month}
           </MonthHeading>
@@ -177,7 +177,7 @@ export default function SchedulePageClient({
         <ul
           role="list"
           aria-labelledby={id}
-          className={`divide-y divide-[var(--sys-outline-variant)] ${query ? "" : "rounded-card bg-white px-4"}`}
+          className="divide-y divide-[var(--sys-outline-variant)] rounded-card bg-white px-4"
         >
           {items.map((schedule) => {
             const holiday = schedule.id.startsWith("public-holiday-");
@@ -190,7 +190,7 @@ export default function SchedulePageClient({
                     )}
                     <PublicContentTranslation source={{ kind: "schedule", id: schedule.id }} content={holiday ? {} : { title: schedule.title }}>
                       {translation => (
-                        <Title lang={holiday ? locale : translation.lang} className={`wrap-anywhere font-semibold text-neutral-900 ${query ? "text-sm" : ""}`}>
+                        <Title lang={holiday ? locale : translation.lang} className="wrap-anywhere font-semibold text-neutral-900">
                           {translation.text("title", scheduleTitle(schedule))}
                         </Title>
                       )}
@@ -398,8 +398,8 @@ export default function SchedulePageClient({
             )}
           </Card>
 
-          <Card className="p-6">
-            <div className="m3-schedule-search relative mb-4">
+          <div className="space-y-4">
+            <div className="m3-schedule-search relative">
               <input
                 ref={searchInput}
                 type="text"
@@ -428,22 +428,18 @@ export default function SchedulePageClient({
             {!query && Boolean(groupedByMonth[thisMonthKey]?.length) && (
               <a
                 href={`#schedule-month-${thisMonthKey.replace(".", "-")}`}
-                className={buttonStyles("secondary", "mt-2")}
+                className={buttonStyles("secondary")}
               >
                 {text.currentMonthSchedules}
               </a>
             )}
+          </div>
 
-            {query && (
-              <div className="mt-4 space-y-6">
-                {months.length ? months.map(renderMonth) : (
-                  <p className="py-6 text-center text-sm text-neutral-600">{text.noSearchResults}</p>
-                )}
-              </div>
+          <div className="space-y-6">
+            {months.length ? months.map(renderMonth) : query && (
+              <p className="py-6 text-center text-sm text-neutral-600">{text.noSearchResults}</p>
             )}
-          </Card>
-
-          {!query && <div className="space-y-6">{months.map(renderMonth)}</div>}
+          </div>
         </div>
       )}
       <SourceAttribution sources={sources} />

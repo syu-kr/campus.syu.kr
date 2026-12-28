@@ -47,9 +47,9 @@ export function SeatRow({ seat }: { seat: ChapelSeat }) {
         ? formatChapelSeatText(text.partialRowHint, { count: rowSeats.length })
         : formatChapelSeatText(text.rowPosition, { position: rowSeats.findIndex((item) => item.id === seat.id) + 1, count: rowSeats.length })}</p>
     </div>
-    <div ref={scrollerRef} className={styles.rowScroller} tabIndex={0} role="group" aria-label={text.rowDetail}>
-      <div className={styles.rowTrack}>
-        <div className={styles.rowDirection}><span>{text.rowStart}</span><span>{text.rowEnd}</span></div>
+    <div className={styles.rowTrack}>
+      <div className={styles.rowDirection}><span>{text.rowStart}</span><span>{text.rowEnd}</span></div>
+      <div ref={scrollerRef} className={styles.rowScroller} tabIndex={0} role="group" aria-label={text.rowDetail}>
         <ol className={styles.rowNumbers}>
           {rowSeats.map((item) => <li key={item.id} data-selected={item.id === seat.id || undefined}>
             <span aria-current={item.id === seat.id ? "true" : undefined}>{item.number}</span>

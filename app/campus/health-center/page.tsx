@@ -3,6 +3,7 @@
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { FacilityContact } from "../FacilityContact";
 import { FacilityNotice } from "../FacilityNotice";
 
 export default function HealthCenterPage() {
@@ -24,13 +25,9 @@ export default function HealthCenterPage() {
             <p className="font-semibold text-neutral-900">{text.location}</p>
             <p className="text-neutral-700">{text.locationName}</p>
           </div>
-          <a
-            href="tel:0233993182"
-            className="flex min-h-12 w-fit flex-col font-semibold hover:underline"
-          >
-            <span className="text-neutral-900">{text.phone}</span>{" "}
-            <span className="text-lg text-primary-700">02-3399-3182</span>
-          </a>
+          <div className="border-[var(--sys-outline-variant)] max-md:border-t">
+            <FacilityContact title={text.phone} phone="02-3399-3182" />
+          </div>
         </div>
       </Card>
 
@@ -49,7 +46,7 @@ export default function HealthCenterPage() {
               </div>
             ))}
           </dl>
-          <div className="text-xs text-neutral-500 border-t pt-3 mt-3">
+          <div className="text-xs text-neutral-500 border-t border-[var(--sys-outline-variant)] pt-3 mt-3">
             {text.vacationNoticeLine1}
             <br />
             {text.vacationNoticeLine2}

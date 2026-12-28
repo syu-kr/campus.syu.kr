@@ -46,7 +46,7 @@ it("keeps existing tips visible while offering a secondary retry after a failed 
 it("shows a hint only at the edges with more filter choices", () => {
   const { container } = render(<CampusTipsPage />);
   expect(screen.getByRole("button", { name: getDictionary("ko").pages.campusTips.suggestAction })).toHaveClass("ui-button-secondary");
-  const rows = container.querySelectorAll(".tip-filter-row");
+  const rows = container.querySelectorAll(".m3-filter-row");
   expect(rows).toHaveLength(2);
   for (const row of rows) {
     expect(row).not.toHaveAttribute("data-more-right");
@@ -58,6 +58,43 @@ it("shows a hint only at the edges with more filter choices", () => {
     fireEvent.scroll(row);
     expect(row).not.toHaveAttribute("data-more-right");
     expect(row).toHaveAttribute("data-more-left");
+  }
+});
+
+it("reveals restored filters without undoing manual scrolling or shifting the page", () => {
+  window.history.replaceState(null, "", "/campus/campus-tips?view=all&category=finance");
+  let resizeRow: (() => void) | undefined;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private update: () => void) {}
+    observe(el: Element) {
+      if (el.querySelector('[data-selection-tone="tonal"]') && el.classList.contains("m3-filter-row")) {
+        resizeRow = this.update;
+      }
+    }
+    disconnect() {}
+  });
+  try {
+    const { container, rerender } = render(<CampusTipsPage />);
+    const row = container.querySelectorAll<HTMLElement>(".m3-filter-row")[1];
+    const selected = row.querySelector<HTMLButtonElement>('[data-selection-value="finance"]')!;
+    expect(selected).toHaveAttribute("aria-pressed", "true");
+    Object.defineProperties(row, { clientWidth: { value: 300 }, scrollWidth: { value: 600 } });
+    row.getBoundingClientRect = () => new DOMRect(16, 0, 300, 48);
+    selected.getBoundingClientRect = () => new DOMRect(396 - row.scrollLeft, 0, 80, 48);
+    resizeRow!();
+    expect(row.scrollLeft).toBe(180);
+    expect(row).toHaveAttribute("data-more-left");
+    row.scrollLeft = 0;
+    fireEvent.scroll(row);
+    rerender(<CampusTipsPage />);
+    expect(row.scrollLeft).toBe(0);
+    // JSDOM does not derive :focus-visible from a programmatic focus.
+    vi.spyOn(selected, "matches").mockImplementation(selector => selector === ":focus-visible");
+    selected.focus();
+    expect(row.scrollLeft).toBe(180);
+    expect(row.scrollTop).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
 

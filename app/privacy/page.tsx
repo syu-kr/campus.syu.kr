@@ -908,7 +908,7 @@ export default async function PrivacyPage() {
           <div className="space-y-3 text-neutral-700">
             <div className="space-y-4">
               <RoommateSharing />
-              <div className="p-3 bg-blue-50 border border-blue-200 rounded">
+              <div className="rounded-lg bg-blue-50 p-3">
                 <p className="font-semibold text-sm text-blue-900 mb-2">
                   개인정보 제3자 제공
                 </p>
@@ -1063,7 +1063,7 @@ export default async function PrivacyPage() {
                 </p>
               </div>
 
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded">
+              <div className="rounded-lg bg-amber-50 p-3">
                 <p className="text-sm font-semibold text-amber-900 mb-2">
                   쿠키 차단에 대한 안내
                 </p>
@@ -1300,7 +1300,7 @@ export default async function PrivacyPage() {
               정보주체는 본 서비스에 대해 언제든지 개인정보
               열람·정정·삭제·처리정지 요구 등의 권리를 행사할 수 있습니다.
             </p>
-            <div className="p-3 bg-blue-50 border border-blue-200 rounded">
+            <div className="rounded-lg bg-blue-50 p-3">
               <p className="text-sm text-blue-900">
                 권리 행사는 페이지 하단의 ‘사이트 문의하기’ 버튼 또는 제9조의
                 이메일로 접수할 수 있으며 지체 없이 처리하겠습니다.

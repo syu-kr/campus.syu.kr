@@ -47,7 +47,9 @@ export function SearchResultSection({
 
             <div className={key === "phoneNumbers"
               ? "rounded-card border border-[var(--sys-outline-variant)] bg-white divide-y divide-[var(--sys-outline-variant)]"
-              : "space-y-2"}
+              : key === "academicSchedule"
+                ? "space-y-2"
+                : "notice-workspace-list divide-y divide-[var(--sys-outline-variant)]"}
             >
               {category.items.slice(0, 3).map((item) => (
                 <SearchResultCard

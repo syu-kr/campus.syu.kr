@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import { Button } from "@/app/components/Button";
 import { Icon } from "@/app/components/Icon";
+import { AdminChoiceButton } from "./AdminChoiceButton";
 import type { AdminPostAction, AdminRoommateHold, AdminRoommatePost, AdminRoommateReport } from "@/lib/server/roommate-admin";
 import { getRoommateText } from "@/lib/i18n/roommates";
 import { AdminRequestError, formatDateTime, getAdminErrorMessage, readAdminApiResponse } from "./AdminSubmissionDetail";
@@ -125,9 +126,7 @@ export function RoommateAdmin({ user, onAccessLost }: { user: User; onAccessLost
       <p className="mt-1 text-xs text-neutral-600">UTC 기준. 실패 포함 앱 요청 수이며 실제 수신·Firebase 잔여 한도가 아닙니다.</p>
       <div role="group" aria-label="룸메이트 관리 항목" className="admin-view-switcher my-4">
         {([["reports", "신고"], ["posts", "모집글"], ["holds", "작성 보류"]] as const).map(([value, label]) => (
-          <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}>
-            {label}
-          </button>
+          <AdminChoiceButton key={value} label={label} selected={view === value} onSelect={() => setView(value)} />
         ))}
       </div>
       {error && <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}{notice && <p role="status" className="mb-4 text-sm text-primary-700">{notice}</p>}{busy && <p role="status" className="mb-3 text-sm text-neutral-600">처리 중…</p>}

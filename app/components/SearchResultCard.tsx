@@ -7,7 +7,7 @@ import type { SearchCategoryItem } from "@/lib/home";
 import { getAnnouncementDetailPath, getPublicUispNoticeUrl } from "@/lib/announcement-path";
 import { getSearchSnippet, highlightText } from "@/lib/search";
 import { localizePath } from "@/lib/i18n";
-import { getCategoryLabel } from "@/lib/utils";
+import { formatDateWithYear, getCategoryLabel } from "@/lib/utils";
 import { useDictionary, useLocale } from "@/app/components/LocaleProvider";
 import { Badge } from "./Badge";
 import { Card } from "./Card";
@@ -84,7 +84,7 @@ function AnnouncementSearchResultCard({ announcement, query }: { announcement: A
   const translation = useContentTranslation({ kind: "announcement", id: announcement.id, category: announcement.category }, { ...announcementTranslationFields(announcement), ...contentFields });
   const translatedContent = translation.translated ? parts.map((part, index) => translation.text(`contentParts.${index}`, part)).join("") : announcement.content;
   return (
-    <Card key={announcement.id} clickable={Boolean(href)} className="relative">
+    <article className="relative px-1 py-4 sm:px-4">
       {href && (
         <Link
           data-search-result-id={internal ? `announcement:${announcement.category}:${announcement.id}` : undefined}
@@ -96,48 +96,35 @@ function AnnouncementSearchResultCard({ announcement, query }: { announcement: A
           prefetch={false}
           target={internal ? undefined : "_blank"}
           rel={internal ? undefined : "noopener noreferrer"}
-          className="absolute inset-0 z-10 rounded-card focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+          className="absolute inset-0 z-10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
           aria-label={translation.text("title", announcement.title)}
         >
           <span className="sr-only">{translation.text("title", announcement.title)}</span>
         </Link>
       )}
-      <div
-        className={
-          href
-            ? "pointer-events-none relative z-20 flex items-start justify-between gap-3"
-            : "flex items-start justify-between gap-3"
-        }
-      >
-        <div className="min-w-0 flex-1">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            {announcement.isPinned && (
-              <Badge color="red" size="sm">
-                {dictionary.labels.pinned}
-              </Badge>
-            )}
-            {announcement.isImportant && (
-              <Badge color="yellow" size="sm">
-                {dictionary.labels.important}
-              </Badge>
-            )}
+      <div className={href ? "pointer-events-none relative z-20" : "relative"}>
+        {(announcement.isPinned || announcement.isImportant) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {announcement.isPinned && <Badge color="red" size="sm">{dictionary.labels.pinned}</Badge>}
+            {announcement.isImportant && <Badge color="yellow" size="sm">{dictionary.labels.important}</Badge>}
           </div>
-          <h3 lang={translation.lang} className="font-medium text-neutral-900 line-clamp-2">
-            {highlightText(translation.text("title", announcement.title), query)}
-          </h3>
-          {announcement.aiSummary?.summary ? (
-            <AnnouncementAiSummary aiSummary={announcement.aiSummary} compact translation={translation} />
-          ) : (
-            <p lang={translation.lang} className="mt-2 text-xs text-neutral-600 line-clamp-2">
-              {highlightText(getSearchSnippet(translatedContent, query), query)}
-            </p>
-          )}
-          <p className="mt-2 text-xs text-neutral-500">
-            {announcement.author} · {announcement.date}
+        )}
+        <h3 lang={translation.lang} className="line-clamp-2 text-base font-semibold leading-[1.65] text-neutral-900">
+          {highlightText(translation.text("title", announcement.title), query)}
+        </h3>
+        {announcement.aiSummary?.summary ? (
+          <AnnouncementAiSummary aiSummary={announcement.aiSummary} translation={translation} />
+        ) : (
+          <p lang={translation.lang} className="line-clamp-2 text-xs text-neutral-600">
+            {highlightText(getSearchSnippet(translatedContent, query), query)}
           </p>
+        )}
+        <div className="flex items-center justify-between gap-3 text-xs text-neutral-500">
+          <span>{formatDateWithYear(announcement.date)}</span>
+          <span lang="ko" translate="no">{announcement.author}</span>
         </div>
       </div>
-    </Card>
+    </article>
   );
 }
 

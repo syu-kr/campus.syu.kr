@@ -1,9 +1,25 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { lookupSeat } from "@/lib/chapel-seats/lookup";
+import { getDictionary } from "@/lib/i18n";
 import { SeatRow } from "./SeatRow";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it.each(["47", "53", "58"])("keeps the aisle labels outside the scroll area for seat %s", number => {
+  const result = lookupSeat("ga", number);
+  if (result.status !== "found") throw new Error("Missing reviewed seat");
+  render(<SeatRow seat={result.seat} />);
+  const text = getDictionary("ko").pages.chapelSeats;
+  const scroller = screen.getByRole("group", { name: text.rowDetail });
+  expect(scroller).toHaveAttribute("tabindex", "0");
+  expect(scroller).not.toContainElement(screen.getByText(text.rowStart));
+  expect(scroller).not.toContainElement(screen.getByText(text.rowEnd));
+  expect(screen.getByRole("list")).toBeVisible();
+  expect(screen.getAllByRole("listitem")).toHaveLength(12);
+  expect(screen.getByText(number)).toHaveAttribute("aria-current", "true");
+  expect(screen.getByText(text.selectedLabel)).toBeInTheDocument();
+});
 
 it("reveals a clipped seat after resizing without undoing manual scrolling", () => {
   let resize!: () => void;

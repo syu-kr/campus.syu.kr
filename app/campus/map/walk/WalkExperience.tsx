@@ -219,7 +219,7 @@ export default function WalkExperience({ from }: { from?: Destination }) {
       </div>
       {ready && <details className={styles.alternative}>
         <summary>{text.stepControls}</summary>
-        <div>{directions.map(action => <Button key={action} variant="secondary"
+        <div className={styles.stepControls}>{directions.map(action => <Button key={action} variant="secondary"
           onClick={() => controls.current?.step(action)}>{text[action]}</Button>)}</div>
       </details>}
       <p className={styles.note}>{text.disclaimer}</p>

@@ -8,7 +8,7 @@ import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { PaginationControls } from "@/app/components/PaginationControls";
 import { SearchBar } from "@/app/components/SearchBar";
-import { SlidingIndicator } from "@/app/components/SlidingIndicator";
+import { FilterRow } from "@/app/components/FilterRow";
 import { Skeleton } from "@/app/components/Skeleton";
 import { StateCard } from "@/app/components/StateCard";
 import { useDictionary } from "@/app/components/LocaleProvider";
@@ -196,6 +196,7 @@ export function CompetitionsPageClient({ initialPage, initialQuery = getCompetit
 
       <FilterRow
         filters={statusFilters}
+        compactGrid
         selected={selectedStatus}
         getLabel={(status) => getStatusFilterLabel(status, text)}
         onChange={handleStatusChange}
@@ -245,50 +246,6 @@ export function CompetitionsPageClient({ initialPage, initialQuery = getCompetit
         />
       )}
     </Container>
-  );
-}
-
-interface FilterRowProps<T extends string> {
-  filters: readonly T[];
-  selected: T;
-  getLabel: (filter: T) => string;
-  onChange: (filter: T) => void;
-  className?: string;
-  secondary?: boolean;
-}
-
-function FilterRow<T extends string>({
-  filters,
-  selected,
-  getLabel,
-  onChange,
-  className = "mb-3",
-  secondary = false,
-}: FilterRowProps<T>) {
-  return (
-    <div className={`-mx-4 overflow-x-auto px-4 ${className}`}>
-      <div className="m3-competition-filters m3-selection-track flex min-w-max gap-2 pb-1" data-selection-tone={secondary ? "tonal" : "primary"}>
-        <SlidingIndicator value={selected} />
-        {filters.map((filter) => (
-          <button
-            key={filter}
-            type="button"
-            onClick={() => onChange(filter)}
-            aria-pressed={selected === filter}
-            data-selection-value={filter}
-            className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-              selected === filter
-                ? secondary
-                  ? "bg-primary-600 text-white"
-                  : "bg-neutral-900 text-white"
-                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-            }`}
-          >
-            {getLabel(filter)}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 

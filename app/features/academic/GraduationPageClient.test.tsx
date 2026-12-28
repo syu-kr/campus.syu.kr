@@ -147,6 +147,8 @@ describe("graduation selection preserves progress", () => {
     renderSavedProgress();
     const completed = screen.getAllByRole("button", { name: "이수" })[0];
     const incomplete = screen.getAllByRole("button", { name: "미이수" })[0];
+    expect(completed.parentElement).toHaveClass("grid", "grid-cols-2");
+    expect(completed.parentElement).toContainElement(incomplete);
     for (const [selected, other] of [[incomplete, completed], [completed, incomplete]]) {
       fireEvent.click(selected);
       expect(selected).toHaveAttribute("aria-pressed", "true");

@@ -108,7 +108,10 @@ it("keeps counts read-only, preserves partial totals and switches the selected m
   const group = within(switcher);
   for (const name of ["신고", "모집글", "작성 보류"]) {
     fireEvent.click(group.getByRole("button", { name }));
-    expect(group.getByRole("button", { pressed: true })).toHaveTextContent(name);
+    const selected = group.getByRole("button", { pressed: true });
+    expect(selected).toHaveTextContent(name);
+    expect(selected.querySelector("svg")).toBeInTheDocument();
+    expect(switcher.querySelectorAll("svg")).toHaveLength(1);
   }
 });
 

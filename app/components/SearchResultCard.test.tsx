@@ -82,6 +82,11 @@ it("keeps the original notice link and localized full AI summary without a dupli
     </LocaleProvider>,
   );
   const sourceLink = screen.getByRole("link", { name: title });
+  expect(sourceLink.closest(".rounded-card")).toBeNull();
+  const row = screen.getByRole("article");
+  expect(row).toContainElement(sourceLink);
+  expect(screen.getByRole("heading", { name: title })).toHaveClass("text-base", "font-semibold");
+  expect(screen.getByText("학생처")).toHaveAttribute("translate", "no");
   expect(sourceLink).toHaveAttribute("href", "https://www.syu.ac.kr/notice/123");
   expect(sourceLink).toHaveAttribute("target", "_blank");
   expect(sourceLink).toHaveAttribute("rel", "noopener noreferrer");
