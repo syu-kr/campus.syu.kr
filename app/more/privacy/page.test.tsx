@@ -95,8 +95,10 @@ describe("NotificationPrivacyPage", () => {
     renderPage("en");
     const control = screen.getByRole("button", { name: "Allow Google Analytics" });
     expect(control).toHaveAttribute("aria-pressed", "true");
+    expect(control.querySelector("svg")?.parentElement).toBeVisible();
     fireEvent.click(control);
     expect(control).toHaveAttribute("aria-pressed", "false");
+    expect(control.querySelector("svg")?.parentElement).toHaveClass("invisible");
     expect(localStorage.getItem("syu_analytics_disabled")).toBe("true");
     expect(enablePushNotifications).not.toHaveBeenCalled();
     expect(disablePushNotifications).not.toHaveBeenCalled();

@@ -27,6 +27,29 @@ afterEach(() => {
 });
 
 describe.each(["ko", "en"] as const)("Meet response window (%s)", (locale) => {
+  it("fits four days in a narrow desktop card and indicates only the remaining scroll directions", async () => {
+    const slots = [5, 6, 7, 8].map(day => slot.replace("10-05", "10-0" + day));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      ...room, room: { ...room.room, dateEnd: "2026-10-08" }, slots,
+    })));
+    await act(async () => {
+      render(<LocaleProvider locale={locale}><Suspense fallback={null}>
+        <MeetRoomPage params={Promise.resolve({ roomId: room.room.id })} />
+      </Suspense></LocaleProvider>);
+    });
+    const viewport = document.querySelector<HTMLElement>(".m3-meet-dates")!;
+    expect(viewport.firstElementChild).toHaveStyle({ minWidth: "456px" });
+    expect(viewport.querySelectorAll("[data-slot]")).toHaveLength(4);
+    expect(viewport).not.toHaveAttribute("data-more-right");
+    Object.defineProperties(viewport, { clientWidth: { value: 400 }, scrollWidth: { value: 456 } });
+    fireEvent.scroll(viewport);
+    expect(viewport).toHaveAttribute("data-more-right");
+    viewport.scrollLeft = 56;
+    fireEvent.scroll(viewport);
+    expect(viewport).toHaveAttribute("data-more-left");
+    expect(viewport).not.toHaveAttribute("data-more-right");
+  });
+
   it.each([
     { open: true, count: 0 },
     { open: false, count: 0 },

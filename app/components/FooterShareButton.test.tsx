@@ -29,6 +29,7 @@ describe("FooterShareButton", () => {
     const input = screen.getByRole("textbox", { name: text.shareLinkLabel }) as HTMLInputElement;
     expect(input).toHaveValue(locale === "en" ? "https://campus.syu.kr/en" : "https://campus.syu.kr/");
     expect(input).toHaveAttribute("readonly");
+    expect(input).toHaveClass("border-0", "select-all");
     input.focus();
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe(input.value.length);
@@ -47,6 +48,8 @@ describe("FooterShareButton", () => {
     const text = dictionaries[locale].footer;
     expect(share).not.toHaveBeenCalled();
     expect(writeText).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: text.shareCopyAction })).toHaveClass("flex-auto");
+    expect(screen.getByRole("button", { name: text.shareDeviceAction })).toHaveClass("flex-auto");
 
     fireEvent.click(screen.getByRole("button", { name: text.shareCopyAction }));
 
