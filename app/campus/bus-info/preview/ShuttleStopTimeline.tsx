@@ -28,7 +28,7 @@ export default function ShuttleStopTimeline({route,locale,labels,selected,onSele
   });
   const toward=(index:number)=>locale==="ko"?`${copy[visits[index].toward]} ${live.toward}`:`${live.toward} ${copy[visits[index].toward]}`;
   return <section id="preview-arrivals" tabIndex={-1} aria-label={live.allStops} className="shuttle-stop-section">
-    <div className="shuttle-stop-heading"><h2 className="text-sm font-bold">{live.allStops}</h2><Button variant="secondary" aria-haspopup="dialog" onClick={onMapOpen}>{live.mapOpen}</Button></div>
+    <div className="shuttle-stop-heading"><h2 className="text-base font-bold">{live.allStops}</h2><Button variant="secondary" aria-haspopup="dialog" onClick={onMapOpen}>{live.mapOpen}</Button></div>
     <div className="shuttle-stop-timeline" style={{"--route-color":route.color,"--half-stop-row":`${50/visits.length}%`,"--extra-bus-space":`${Math.max(0,lanes.length-1)*36}px`} as CSSProperties}>
       <div className="shuttle-stop-track">
         {expectedPins.map(trip=><span key={trip.key} className="shuttle-timeline-bus shuttle-estimated-bus" role="img" aria-label={live.estimatedBadge} data-estimated-trip={trip.key} data-progress={trip.position} style={{top:`${trip.position/(visits.length-1)*100}%`,left:trip.lane*36}}>

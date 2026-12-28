@@ -266,81 +266,76 @@ export default function PublicTransitSection() {
                       : "hover:bg-blue-50",
                 )}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-baseline gap-2 mb-1 flex-wrap">
-                      <p
-                        className={clsx(
-                          "font-bold text-base sm:text-lg",
-                          isNoInfo ? "text-neutral-500" : "text-neutral-900",
-                        )}
-                      >
-                        {arrival.routeName}
-                      </p>
-                      <span
-                        className={clsx(
-                          "text-xs px-2 py-0.5 rounded font-medium",
-                          statusLabel === text.running
-                            ? "bg-blue-100 text-blue-700"
-                            : statusLabel === text.ended
-                              ? "bg-gray-200 text-gray-700"
-                              : "bg-amber-100 text-amber-700",
-                        )}
-                      >
-                        {statusLabel}
-                      </span>
-                      {arrival.isLow1 && !isNoInfo && (
-                        <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded font-medium">
-                          {text.lowFloor}
-                        </span>
+                <div className="mb-1 flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                    <p
+                      className={clsx(
+                        "font-bold text-base sm:text-lg",
+                        isNoInfo ? "text-neutral-500" : "text-neutral-900",
                       )}
-                    </div>
-
-                    {destination && (
-                      <p
-                        className={clsx(
-                          "text-xs sm:text-sm mb-2 truncate",
-                          isNoInfo ? "text-neutral-500" : "text-neutral-600",
-                        )}
-                      >
-                        {destination}
-                      </p>
-                    )}
-
-                    {isNoInfo ? (
-                      <p className="text-xs sm:text-sm text-neutral-500 font-medium">
-                        {text.noArrivalInfo}
-                      </p>
-                    ) : (
-                      <>
-                        <p className="flex flex-wrap items-baseline gap-x-2 text-xs sm:text-sm text-blue-600 font-semibold">
-                          <TransitArrivalValues stops={arrival.locationNo1} minutes={arrival.predictTime1 ?? 0} />
-                        </p>
-
-                        {arrival.predictTime2 !== undefined &&
-                          arrival.predictTime2 > 0 &&
-                          arrival.predictTime2 < Infinity && (
-                            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-neutral-500">
-                              <TransitArrivalValues next stops={arrival.locationNo2} minutes={arrival.predictTime2} />
-                            </p>
-                          )}
-                      </>
+                    >
+                      {arrival.routeName}
+                    </p>
+                    <span
+                      className={clsx(
+                        "text-xs px-2 py-0.5 rounded font-medium",
+                        statusLabel === text.running
+                          ? "bg-blue-100 text-blue-700"
+                          : statusLabel === text.ended
+                            ? "bg-gray-200 text-gray-700"
+                            : "bg-amber-100 text-amber-700",
+                      )}
+                    >
+                      {statusLabel}
+                    </span>
+                    {arrival.isLow1 && !isNoInfo && (
+                      <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded font-medium">
+                        {text.lowFloor}
+                      </span>
                     )}
                   </div>
-
                   {!isNoInfo && (
-                    <div className="ml-2 flex-shrink-0">
-                      <span
-                        className={clsx(
-                          "px-2 sm:px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap",
-                          seatStatus.color,
-                        )}
-                      >
-                        {seatStatus.label}
-                      </span>
-                    </div>
+                    <span
+                      className={clsx(
+                        "shrink-0 px-2 sm:px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap",
+                        seatStatus.color,
+                      )}
+                    >
+                      {seatStatus.label}
+                    </span>
                   )}
                 </div>
+
+                {destination && (
+                  <p
+                    className={clsx(
+                      "text-xs sm:text-sm mb-2 wrap-anywhere",
+                      isNoInfo ? "text-neutral-500" : "text-neutral-600",
+                    )}
+                  >
+                    {destination}
+                  </p>
+                )}
+
+                {isNoInfo ? (
+                  <p className="text-xs sm:text-sm text-neutral-500 font-medium">
+                    {text.noArrivalInfo}
+                  </p>
+                ) : (
+                  <>
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-xs sm:text-sm text-blue-600 font-semibold">
+                      <TransitArrivalValues stops={arrival.locationNo1} minutes={arrival.predictTime1 ?? 0} />
+                    </p>
+
+                    {arrival.predictTime2 !== undefined &&
+                      arrival.predictTime2 > 0 &&
+                      arrival.predictTime2 < Infinity && (
+                        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-neutral-500">
+                          <TransitArrivalValues next stops={arrival.locationNo2} minutes={arrival.predictTime2} />
+                        </p>
+                      )}
+                  </>
+                )}
               </Card>
             );
           })}

@@ -12,7 +12,7 @@
 .shuttle-preview > details { border-radius:var(--shape-card); background:var(--sys-surface-lowest); }
 .shuttle-preview summary { min-height:48px; align-content:center; }
 .m3-root .m3-site .shuttle-preview .m3-segmented { width:100%; }
-@media(max-width:599px) { .shuttle-preview .rounded-card { padding:16px; } .shuttle-preview h1 { font-size:22px; } }
+@media(max-width:599px) { .shuttle-preview .rounded-card { padding:16px; } .shuttle-preview h1 { font-size:26px; line-height:1.4; } }
 .shuttle-timetable-upcoming { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px; margin:16px 0; padding:0; list-style:none; }
 .shuttle-timetable-upcoming li { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; min-width:0; font-size:12px; color:var(--sys-on-surface-variant); }
 .shuttle-timetable-upcoming li[data-primary="true"] { grid-column:1/-1; }
@@ -37,7 +37,12 @@
 @media(min-width:768px) { .shuttle-timetable { scroll-margin-top:calc(var(--header-height,73px) + 104px); } }
 .shuttle-service-columns { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:16px; }
 .shuttle-service-columns>section { min-width:0; border:1px solid var(--sys-outline-variant); border-radius:var(--shape-card); background:var(--sys-surface-lowest); padding:16px; }
-@media(min-width:900px) { .shuttle-service-columns { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); } .shuttle-service-columns>.shuttle-timetable { grid-column:1; grid-row:1; } .shuttle-service-columns>.shuttle-service-route { grid-column:2; grid-row:1; } }
+@media(min-width:900px) {
+  .shuttle-service-columns { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); }
+  .shuttle-service-columns>.shuttle-timetable { grid-column:1; grid-row:1; }
+  .shuttle-service-columns>.shuttle-timetable>h2 { display:flex; align-items:center; min-height:48px; }
+  .shuttle-service-columns>.shuttle-service-route { grid-column:2; grid-row:1; }
+}
 .shuttle-service-arrival { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
 .shuttle-preview .shuttle-service-overview { padding:12px; }
 .shuttle-service-route ol button { min-height:56px; }

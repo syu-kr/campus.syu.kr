@@ -73,6 +73,14 @@ it.each(["ko", "en"] as const)("labels the dated tenant list and associates it w
   );
 });
 
+it("lets the category move below a long facility name in narrow panels", () => {
+  render(<LocaleProvider locale="en"><FacilityPanel buildingId="central-library" /></LocaleProvider>);
+  const name = screen.getByText("Woori Bank Sahmyook University Branch Office");
+  expect(name.parentElement).toHaveClass("flex-wrap");
+  expect(name).toHaveClass("grow", "wrap-anywhere");
+  expect(name.nextElementSibling).toHaveTextContent("Convenience");
+});
+
 it("groups floors in a single card and keeps each toggle independent", () => {
   const building = data.buildings.find(item => item.floors.length > 1)!;
   render(<LocaleProvider locale="ko"><FacilityPanel buildingId={building.id} /></LocaleProvider>);

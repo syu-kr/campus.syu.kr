@@ -198,8 +198,8 @@ export function FacilityPanel({ buildingId, selectedFacility }: FacilityPanelPro
                           }}
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-start gap-2">
-                            <p id={labelId} lang={fixedFacilityName ? "en" : translation.lang} className="min-w-0 wrap-anywhere font-semibold text-neutral-900 text-sm leading-6">
+                          <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
+                            <p id={labelId} lang={fixedFacilityName ? "en" : translation.lang} className="min-w-0 grow basis-36 wrap-anywhere font-semibold text-neutral-900 text-sm leading-6">
                               {fixedFacilityName ?? translation.text(`floors.${floorIndex}.facilities.${facilityIndex}.name`, facility.name)}
                             </p>
                             <Badge
