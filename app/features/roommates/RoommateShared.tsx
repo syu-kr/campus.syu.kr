@@ -96,15 +96,15 @@ export function HabitValues({ habits, variant = "student" }: { habits: RoommateH
     }
     const options = Array.isArray(value) ? value : [value];
     entries.push(
-      <div key={field} className={admin ? undefined : "rounded-lg bg-neutral-50 px-3 py-2"}>
+      <div key={field} className={admin ? undefined : "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 border-[var(--sys-outline-variant)] py-2 max-sm:not-first:border-t sm:nth-[n+3]:border-t"}>
         <dt className={admin ? "font-semibold" : "text-sm text-neutral-500"}>{text.habitLabels[field]}</dt>
-        <dd className={admin ? "text-neutral-600" : "mt-1 font-medium text-neutral-800"}>{options.map(option => text.options[option]).join(", ")}</dd>
+        <dd className={admin ? "text-neutral-600" : "wrap-anywhere font-medium text-neutral-800"}>{options.map(option => text.options[option]).join(", ")}</dd>
       </div>,
     );
   }
   if (!entries.length && !admin) return <p className="text-sm text-neutral-600">{text.noHabits}</p>;
   return <>
-    {entries.length > 0 && <dl className={admin ? "mt-2 grid gap-2 text-sm sm:grid-cols-2" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>{entries}</dl>}
+    {entries.length > 0 && <dl className={admin ? "mt-2 grid gap-2 text-sm sm:grid-cols-2" : "grid gap-x-6 sm:grid-cols-2"}>{entries}</dl>}
     {missing.length > 0 && (
       <details className="mt-2 text-sm text-neutral-600">
         <summary className="min-h-12 cursor-pointer py-3 font-medium">

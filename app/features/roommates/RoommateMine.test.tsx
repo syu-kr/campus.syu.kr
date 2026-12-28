@@ -84,6 +84,11 @@ it("shows every provided field and all choices without a missing group", () => {
     sleepHabits: ["snoring", "talking"], smoking: "nonsmoker", temperature: ["discuss"], sharing: "permission",
   }} />);
   expect(screen.getAllByRole("definition")).toHaveLength(8);
+  for (const definition of screen.getAllByRole("definition")) {
+    expect(definition.parentElement).toHaveClass("grid");
+    expect(definition.parentElement).not.toHaveClass("rounded-lg");
+    expect(definition.previousElementSibling?.tagName).toBe("DT");
+  }
   expect(screen.getByText("코골이, 잠꼬대")).toBeVisible();
   expect(screen.queryByText(/미기재/)).toBeNull();
 });

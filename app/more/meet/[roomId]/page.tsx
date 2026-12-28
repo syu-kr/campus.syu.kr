@@ -651,9 +651,10 @@ export default function MeetRoomPage({ params }: PageProps) {
           )}
 
           {!isClosed && (
-            <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
-              {text.selectedCountPrefix} {formatSlotCount(availability.size, text)}
-            </div>
+            <p className="text-sm text-neutral-700">
+              {text.selectedCountPrefix}{" "}
+              <strong className="font-semibold tabular-nums">{formatSlotCount(availability.size, text)}</strong>
+            </p>
           )}
 
           {!isClosed && (

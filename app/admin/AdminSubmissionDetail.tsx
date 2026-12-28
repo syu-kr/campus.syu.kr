@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/app/components/Button";
 import { Icon } from "@/app/components/Icon";
+import { AdminChoiceButton } from "./AdminChoiceButton";
 import type {
   AdminSubmissionItem,
   AdminSubmissionKind,
@@ -102,13 +103,7 @@ export function SubmissionDetail({
   ) => Promise<void>;
   onClassify: (item: AdminSubmissionItem) => Promise<void>;
 }) {
-  if (!item) {
-    return (
-      <div className="rounded-lg border border-neutral-200 bg-white p-10 text-center text-sm text-neutral-500 shadow-sm">
-        왼쪽 목록에서 접수 항목을 선택하세요.
-      </div>
-    );
-  }
+  if (!item) return null;
 
   return (
     <article className="rounded-lg border border-neutral-200 bg-white shadow-sm">
@@ -314,21 +309,14 @@ function ResponseTemplatePanel({ item }: { item: AdminSubmissionItem }) {
         </p>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div role="group" aria-label="답변 템플릿" className="admin-view-switcher mb-3">
         {responseTemplates.map((template) => (
-          <button
+          <AdminChoiceButton
             key={template.id}
-            type="button"
-            onClick={() => setActiveTemplateId(template.id)}
-            aria-pressed={activeTemplateId === template.id}
-            className={`min-h-12 rounded-full px-2.5 py-1.5 text-sm font-semibold ${
-              activeTemplateId === template.id
-                ? "bg-primary-600 text-white"
-                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-            }`}
-          >
-            {template.label}
-          </button>
+            label={template.label}
+            selected={activeTemplateId === template.id}
+            onSelect={() => setActiveTemplateId(template.id)}
+          />
         ))}
       </div>
 

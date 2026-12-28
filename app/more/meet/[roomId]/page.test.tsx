@@ -201,9 +201,13 @@ describe("Meet availability selection", () => {
     const option = screen.getByRole("option", { name: /0 slots$/ });
     fireEvent.click(slotButtons(slot)[1], { detail: 0 });
     expect(option).toHaveTextContent(/1 slot$/);
-    expect(screen.getByText("Selected available times: 1 slot")).toBeVisible();
+    const total = screen.getByText("Selected available times:");
+    expect(total).toBeVisible();
+    expect(total).not.toHaveClass("border");
+    expect(total.querySelector("strong")).toHaveTextContent("1 slot");
     fireEvent.click(slotButtons(secondSlot)[1], { detail: 0 });
     expect(option).toHaveTextContent(/2 slots$/);
+    expect(total).toHaveTextContent("Selected available times: 2 slots");
     expect(screen.queryByText(/2 slots$/, { selector: "span" })).not.toBeInTheDocument();
   });
 

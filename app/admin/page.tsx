@@ -888,31 +888,29 @@ export default function AdminPage() {
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 text-sm">
-              <button
-                type="button"
-                disabled={page <= 1 || isLoading}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                className="ui-button ui-button-secondary rounded-md border border-neutral-300 bg-white px-3 py-1.5 font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                이전
-              </button>
-              <span className="text-neutral-600">
-                {pagination.page} / {pagination.totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={!pagination.hasNext || isLoading}
-                onClick={() =>
-                  setPage((current) =>
-                    Math.min(pagination.totalPages, current + 1),
-                  )
-                }
-                className="ui-button ui-button-secondary rounded-md border border-neutral-300 bg-white px-3 py-1.5 font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                다음
-              </button>
-            </div>
+            {pagination.totalPages > 1 && (
+              <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 text-sm">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={page <= 1 || isLoading}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  이전
+                </Button>
+                <span className="tabular-nums text-neutral-600">
+                  {pagination.page} / {pagination.totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!pagination.hasNext || isLoading}
+                  onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))}
+                >
+                  다음
+                </Button>
+              </div>
+            )}
           </div>
 
           <SubmissionDetail

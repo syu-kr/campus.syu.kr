@@ -165,9 +165,14 @@ it("keeps the template editor and choices together without an inner card", () =>
   expect(panel).toHaveClass("border-b");
   expect(panel).not.toHaveClass("border");
   const choice = within(panel).getByRole("button", { name: "추가 정보 요청" });
+  const group = within(panel).getByRole("group", { name: "답변 템플릿" });
+  expect(group).toHaveClass("admin-view-switcher");
   expect(choice).toHaveClass("text-sm", "min-h-12");
+  expect(choice.querySelector("svg")).toBeNull();
   fireEvent.click(choice);
   expect(choice).toHaveAttribute("aria-pressed", "true");
+  expect(choice.querySelector("svg")).toBeInTheDocument();
+  expect(group.querySelectorAll("svg")).toHaveLength(1);
   expect(editor).toHaveDisplayValue(/추가 정보가 필요합니다/);
   expect(within(panel).getByRole("button", { name: "템플릿 복사" })).toBeEnabled();
 });
@@ -182,6 +187,28 @@ describe("admin submission page counts", () => {
       pagination: { page, limit: 20, total: 41, totalPages: 3, hasNext: page < 3, nextCursor: page < 3 ? `fixture-cursor-${page}` : null },
     });
   }
+
+  it.each([1, 3])("shows one empty message and keeps navigation only when needed (%i pages)", async (pages) => {
+    const item = fixtureItem("sample");
+    mockRequests((_, __, input) => pages === 1 ? pageResponse(item) : paginatedResponse(input, item));
+    render(<AdminPage />);
+    await emitAuth(fixtureUser("operator"));
+    await screen.findByText(item.contact);
+    const search = screen.getByRole("searchbox", { name: "현재 페이지 접수 내역 검색" });
+    fireEvent.change(search, { target: { value: "없는 항목" } });
+    expect(screen.getByText("조건에 맞는 접수 내역이 없습니다.")).toBeVisible();
+    expect(screen.queryByText(/접수 항목을 선택하세요/)).toBeNull();
+    expect(screen.queryByRole("article")).toBeNull();
+    if (pages === 1) {
+      expect(screen.queryByRole("button", { name: "이전" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "다음" })).toBeNull();
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: "다음" }));
+      expect(await screen.findByText("2 / 3")).toBeVisible();
+    }
+    fireEvent.change(search, { target: { value: "" } });
+    expect(await screen.findByText(item.contact)).toBeVisible();
+  });
 
   it("retains counts while paging and refreshes them for manual reload, filter and session changes", async () => {
     let pending = 41;
