@@ -49,7 +49,10 @@ it("preserves source/status options, query values and page reset alongside movin
   expect(heading.parentElement?.querySelectorAll("p")).toHaveLength(1);
   expect(screen.getByText(text.sourceNotice)).toBeVisible();
   expect(container.querySelectorAll(".m3-sliding-indicator")).toHaveLength(3);
-  expect(container.querySelectorAll('.m3-selection-track[data-selection-tone="tonal"]')).toHaveLength(1);
+  const rows = container.querySelectorAll(".m3-filter-row");
+  expect(rows).toHaveLength(2);
+  expect(rows[0].querySelector('[data-selection-tone="primary"]')).toHaveClass("grid-cols-2");
+  expect(rows[1].querySelector('[data-selection-tone="tonal"]')).toHaveClass("min-w-max");
   fireEvent.click(screen.getByRole("link", { name: "2" }));
   expect(requests.at(-1)).toEqual(["competition-page", "all", "open", "", 2]);
   fireEvent.click(screen.getByRole("button", { name: text.statuses.result }));
