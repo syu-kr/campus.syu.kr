@@ -71,14 +71,22 @@
 .rowHeading { display:flex; justify-content:space-between; align-items:center; gap:12px 24px; }
 .rowSummary { font-size:14px; color:var(--sys-on-surface-variant); }
 .rowPosition { max-width:24rem; font-size:13px; color:var(--sys-on-surface-variant); font-variant-numeric:tabular-nums; text-align:right; }
-.rowScroller { max-width:100%; overflow-x:auto; margin-top:12px; padding-block:10px 12px; overscroll-behavior-x:contain; }
-.rowScroller:focus-visible { outline:2px solid var(--sys-primary); outline-offset:2px; border-radius:6px; }
-.rowTrack { width:max-content; margin-inline:auto; }
-.rowDirection { display:flex; justify-content:space-between; gap:12px; margin-bottom:8px; font-size:12px; color:var(--sys-on-surface-variant); }
-.rowNumbers { display:flex; flex-wrap:nowrap; gap:8px; width:max-content; list-style:none; padding:0; margin:0; }
-.rowNumbers li { position:relative; display:grid; place-items:center; flex:0 0 44px; width:44px; height:52px; border:1px solid var(--sys-outline); border-radius:6px; background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
-.rowNumbers li[data-selected=true] { background:var(--sys-primary); border-color:var(--sys-primary); color:var(--sys-on-primary); }
-.rowCheck { position:absolute; top:-8px; right:-5px; display:grid; place-items:center; width:18px; height:18px; border:1px solid var(--sys-on-surface); border-radius:50%; background:var(--sys-surface-lowest); color:var(--sys-on-surface); font-size:12px; }
+.rowTrack { container-type:inline-size; max-width:832px; margin:16px auto 0; }
+.rowDirection { display:flex; justify-content:space-between; gap:12px; font-size:12px; color:var(--sys-on-surface-variant); }
+.rowScroller { margin-top:8px; overflow-x:auto; padding-block:8px; border-radius:8px; background:var(--sys-surface-low); overscroll-behavior-x:contain; scroll-snap-type:x mandatory; }
+.rowScroller:focus-visible { outline:3px solid var(--sys-primary); outline-offset:2px; }
+/* Keep a whole number of seats in view and a middle position for the selected seat. */
+.rowNumbers { --seats:3; display:grid; grid-auto-flow:column; grid-auto-columns:calc(100% / var(--seats)); justify-content:safe center; list-style:none; padding:0; margin:0; }
+@container (min-width:220px) { .rowNumbers { --seats:5; } }
+@container (min-width:308px) { .rowNumbers { --seats:7; } }
+@container (min-width:396px) { .rowNumbers { --seats:9; } }
+@container (min-width:484px) { .rowNumbers { --seats:11; } }
+@container (min-width:572px) { .rowNumbers { --seats:13; } }
+@container (min-width:660px) { .rowNumbers { --seats:15; } }
+@container (min-width:704px) { .rowNumbers { --seats:16; } }
+.rowNumbers li { position:relative; display:grid; place-items:center; height:48px; scroll-snap-align:center; color:var(--sys-on-surface); font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
+.rowNumbers li[data-selected=true] { background:var(--sys-primary); border-radius:8px; color:var(--sys-on-primary); }
+.rowCheck { position:absolute; top:-6px; right:0; display:grid; place-items:center; width:18px; height:18px; border:1px solid var(--sys-primary); border-radius:50%; background:var(--sys-surface-lowest); color:var(--sys-primary); font-size:12px; }
 @media(max-width:639px) {
   .header h1 { font-size:26px; }
   .search { grid-template-columns:minmax(8.5rem,1fr) minmax(0,1fr); padding:16px; }

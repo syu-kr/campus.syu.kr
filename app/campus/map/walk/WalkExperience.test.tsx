@@ -54,6 +54,11 @@ it.each(["automatic", "retry"])("keeps the walk on %s WebGL recovery and still r
   paint();
   const initial = draw.mock.lastCall![0];
   const canvas = container.querySelector("canvas")!;
+  const controls = screen.getByText(text.stepControls);
+  fireEvent.click(controls);
+  expect(Array.from(controls.closest("details")!.querySelectorAll("button"), button => button.textContent)).toEqual([
+    text.forward, text.backward, text.stepLeft, text.stepRight, text.turnLeft, text.turnRight,
+  ]);
   for (let n = 0; n < 3; ++n) fireEvent.click(screen.getByText(text.forward));
   const walked = draw.mock.lastCall![0];
   expect(walked.z).toBeGreaterThan(initial.z + 2);

@@ -20,6 +20,8 @@ it.each(["ko", "en"] as const)("groups gym facilities and links each contact lab
     });
   }
   for (const { title, phone } of text.contactInfo) {
-    expect(screen.getByRole("link", { name: `${title} ${phone}` })).toHaveAttribute("href", `tel:${phone.replace(/-/g, "")}`);
+    const link = screen.getByRole("link", { name: `${title} ${phone}` });
+    expect(link).toHaveAttribute("href", `tel:${phone.replace(/-/g, "")}`);
+    expect(link).toHaveClass("min-h-12", "w-full", "justify-between");
   }
 });

@@ -3,6 +3,7 @@
 import { Card } from "@/app/components/Card";
 import { Container } from "@/app/components/Container";
 import { useDictionary } from "@/app/components/LocaleProvider";
+import { FacilityContact } from "../FacilityContact";
 import { FacilityNotice } from "../FacilityNotice";
 
 interface GymFacility {
@@ -31,15 +32,8 @@ export default function GymPage() {
             <p className="text-neutral-700">{text.locationName}</p>
           </div>
           <div className="grid divide-y divide-[var(--sys-outline-variant)] border-t border-[var(--sys-outline-variant)] lg:grid-cols-3 lg:gap-x-8 lg:divide-y-0">
-            {text.contactInfo.map((info) => (
-              <a
-                key={info.title}
-                href={`tel:${info.phone.replace(/-/g, "")}`}
-                className="flex min-h-12 flex-wrap items-center justify-between gap-x-2 py-2 hover:underline"
-              >
-                <span className="text-sm font-medium text-neutral-600">{info.title}</span>{" "}
-                <span className="whitespace-nowrap font-semibold text-primary-700">{info.phone}</span>
-              </a>
+            {text.contactInfo.map(({ title, phone }) => (
+              <FacilityContact key={title} title={title} phone={phone} />
             ))}
           </div>
         </div>
