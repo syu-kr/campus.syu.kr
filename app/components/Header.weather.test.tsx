@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchWeather, WEATHER_REFRESH_INTERVAL_MS, type WeatherData } from "@/lib/weather";
 import { getDictionary } from "@/lib/i18n";
 import { Header } from "./Header";
@@ -24,21 +24,36 @@ const text = getDictionary("ko");
 const fetchMock = vi.mocked(fetchWeather);
 let queryClient: QueryClient;
 
+beforeAll(async () => {
+  // Warm the dynamic modal chunk under real timers so fake setTimeout never blocks module loading.
+  await import("./WeatherModal");
+});
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
   queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   fetchMock.mockReset();
 });
 afterEach(() => { queryClient.clear(); vi.useRealTimers(); });
 
+async function flushWeatherUpdate(elapsed = 0) {
+  // Include the next timer tick when React Query notifies its observers.
+  await act(() => vi.advanceTimersByTimeAsync(elapsed + 1));
+}
+
 describe("Header weather query", () => {
   it("shares one refreshed snapshot with the responsive widget and the open modal, keeping stale data usable when refresh fails", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    fetchMock.mockResolvedValueOnce(weather);
+    let resolveWeather!: (value: WeatherData) => void;
+    fetchMock.mockReturnValueOnce(new Promise<WeatherData>(resolve => { resolveWeather = resolve; }));
     render(<QueryClientProvider client={queryClient}><Header /></QueryClientProvider>);
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /날씨: 20°C/ })).toHaveLength(1));
+    expect(screen.getByText("--°C")).toBeInTheDocument();
+    resolveWeather(weather);
+    await flushWeatherUpdate();
     expect(fetchMock).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getAllByRole("button", { name: /날씨: 20°C/ })[0]);
-    const dialog = await screen.findByRole("dialog", { name: text.weather.label });
+    fireEvent.click(screen.getByRole("button", { name: /날씨: 20°C/ }));
+    // WeatherModal is preloaded in beforeAll; flushWeatherUpdate drains dynamic() microtasks without dynamicImportSettled's setTimeout poll.
+    await flushWeatherUpdate();
+    const dialog = screen.getByRole("dialog", { name: text.weather.label });
     expect(dialog).toHaveAccessibleDescription(`20°C ${text.weather.clear}`);
     expect(within(dialog).getByText("20°C")).toBeInTheDocument();
     expect(within(dialog).getByText(text.weather.clear)).toBeInTheDocument();
@@ -48,19 +63,20 @@ describe("Header weather query", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
 
     fetchMock.mockResolvedValueOnce({ ...weather, temperature: 23 });
-    await act(() => vi.advanceTimersByTimeAsync(WEATHER_REFRESH_INTERVAL_MS));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /날씨: 23°C/ })).toHaveLength(1));
+    await flushWeatherUpdate(WEATHER_REFRESH_INTERVAL_MS);
+    expect(screen.getAllByRole("button", { name: /날씨: 23°C/ })).toHaveLength(1);
     expect(within(screen.getByRole("dialog", { name: text.weather.label })).getByText("23°C")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     fetchMock.mockRejectedValueOnce(new Error("Upstream unavailable"));
-    await act(() => vi.advanceTimersByTimeAsync(WEATHER_REFRESH_INTERVAL_MS));
-    await screen.findByText(text.liveData.statuses.error);
+    await flushWeatherUpdate(WEATHER_REFRESH_INTERVAL_MS);
+    expect(screen.getByText(text.liveData.statuses.error)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /날씨: 23°C/ })).toHaveLength(1);
     expect(screen.getAllByText(text.liveData.statuses.stale)).toHaveLength(1);
     fetchMock.mockResolvedValueOnce({ ...weather, temperature: 25 });
     fireEvent.click(within(screen.getByRole("dialog", { name: text.weather.label })).getByRole("button", { name: text.home.dashboard.retry }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /날씨: 25°C/ })).toHaveLength(1));
+    await flushWeatherUpdate();
+    expect(screen.getAllByRole("button", { name: /날씨: 25°C/ })).toHaveLength(1);
     expect(screen.queryByText(text.liveData.statuses.error)).not.toBeInTheDocument();
     expect(screen.queryByText(text.liveData.statuses.stale)).not.toBeInTheDocument();
   });
@@ -68,11 +84,13 @@ describe("Header weather query", () => {
   it("lets an initial failure retry without reloading the page", async () => {
     fetchMock.mockRejectedValueOnce(new Error("Offline"));
     render(<QueryClientProvider client={queryClient}><Header /></QueryClientProvider>);
-    const retries = await screen.findAllByRole("button", { name: `${text.weather.label}: ${text.home.dashboard.retry}` });
+    await flushWeatherUpdate();
+    const retries = screen.getAllByRole("button", { name: `${text.weather.label}: ${text.home.dashboard.retry}` });
     expect(fetchMock).toHaveBeenCalledOnce();
     fetchMock.mockResolvedValueOnce(weather);
     fireEvent.click(retries[0]);
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /날씨: 20°C/ })).toHaveLength(1));
+    await flushWeatherUpdate();
+    expect(screen.getAllByRole("button", { name: /날씨: 20°C/ })).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
