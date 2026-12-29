@@ -16,7 +16,10 @@ vi.mock("@/lib/server/roommate-auth", async (importOriginal) => ({
 
 describe("roommate logout during feature suspension", () => {
   beforeEach(() => vi.stubEnv("ROOMMATES_ENABLED", "false"));
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
   it("keeps a logout control while the feature is suspended without rendering private content", async () => {
     const client = new QueryClient();
     render(<QueryClientProvider client={client}>{await ProtectedRoommatePage({ path: "/campus/roommates", children: <p>private listing</p> })}</QueryClientProvider>);

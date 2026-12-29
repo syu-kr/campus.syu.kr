@@ -36,7 +36,7 @@ const mocked = `git() {
   if [[ "$*" == "diff --cached --quiet" ]]; then [[ "$MOCK_CASE" == "unchanged" ]]; return $?; fi
   if [[ "$*" == "diff --cached --binary -- public/data/phone-numbers.json public/data/schedules-major.json" ]]; then printf '%s' '${stagedDiff}'; return 0; fi
   if [[ "$1" == "ls-remote" ]]; then
-    [[ "$MOCK_CASE" == "remote-failure" ]] && return 28
+    if [[ "$MOCK_CASE" == "remote-failure" ]]; then echo "git $*" >> "$MOCK_TRACE"; return 28; fi
     if grep -q '^git push ' "$MOCK_TRACE"; then
       echo "git $*" >> "$MOCK_TRACE"
       case "$MOCK_CASE" in
@@ -96,6 +96,16 @@ afterEach(() => {
   }
 });
 
+const fullPrecheckScenarios = new Set([
+  "normal",
+  "unchanged",
+  "missing-id",
+  "missing-key",
+  "token-denied",
+  "missing-token",
+  "read-denied",
+]);
+
 function run(scenario: string, attempt = "1", changedPath = "public/data/schedules-major.json") {
   const cwd = mkdtempSync(path.join(os.tmpdir(), "monthly-workflow-"));
   roots.push(cwd);
@@ -117,20 +127,29 @@ function run(scenario: string, attempt = "1", changedPath = "public/data/schedul
     HAS_CLIENT_ID: String(scenario !== "missing-id"),
     HAS_PRIVATE_KEY: String(scenario !== "missing-key"),
   };
-  const execute = (script: string, token: string, branch = "") =>
-    spawnSync(bash, ["--noprofile", "--norc", "-e", "-o", "pipefail", "-c", mocked + script], {
+  const execute = (script: string, token: string, branch = "") => {
+    const result = spawnSync(bash, ["--noprofile", "--norc", "-e", "-o", "pipefail", "-c", mocked + script], {
       cwd, encoding: "utf8", env: { ...env, GH_TOKEN: token, MONTHLY_BRANCH: branch },
     });
+    if (result.error) throw result.error;
+    expect(result.signal, result.stderr).toBeNull();
+    expect(result.status, result.stderr).toBeTypeOf("number");
+    return result;
+  };
 
-  let result = execute(checkChanges, "workflow-test-token");
-  if (result.status === 0 && readFileSync(output, "utf8").includes("changed=true")) {
-    result = execute(checkApp, "");
-    if (result.status === 0) {
-      result = scenario === "token-denied" ? { ...result, status: 38 }
-        : execute(verifyAccess, scenario === "missing-token" ? "" : "app-test-token");
+  function prepare() {
+    // Post-access branch and PR recovery cases share the staged diff and registered App tested in the full flow.
+    if (fullPrecheckScenarios.has(scenario) || changedPath !== "public/data/schedules-major.json") {
+      const changes = execute(checkChanges, "workflow-test-token");
+      if (changes.status !== 0 || !readFileSync(output, "utf8").includes("changed=true")) return changes;
+      const registration = execute(checkApp, "");
+      if (registration.status !== 0) return registration;
+      if (scenario === "token-denied") return { ...registration, status: 38 };
     }
-    if (result.status === 0) result = execute(prepareBranch, "workflow-test-token");
+    const access = execute(verifyAccess, scenario === "missing-token" ? "" : "app-test-token");
+    return access.status === 0 ? execute(prepareBranch, "workflow-test-token") : access;
   }
+  let result = prepare();
   const branch = readFileSync(output, "utf8").match(/^branch=(.+)$/m)?.[1];
   if (result.status === 0 && branch) {
     result = execute(openPullRequest, "app-test-token", branch);
@@ -177,7 +196,7 @@ describe("reviewed monthly crawl PR", () => {
     expect(result.calls.match(/git push /g)).toHaveLength(1);
     expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
     expect(result.branch).toBe(expectedBranch);
-  });
+  }, localWindowsBashTimeout);
 
   it("opens the PR after a failed push when the remote branch is at the expected commit", () => {
     const result = run("push-ack-lost");
@@ -215,9 +234,12 @@ describe("reviewed monthly crawl PR", () => {
   it("reuses an existing matching PR without committing or pushing again", () => {
     const result = run("existing");
     expect(result.status, result.stderr).toBe(0);
+    expect(result.branch).toBe(expectedBranch);
+    expect(result.calls).toContain("compare/main...existing-remote-sha");
+    expect(result.calls.match(/state=open/g)).toHaveLength(1);
     expect(result.stdout).toContain("#42");
     expect(result.calls).not.toMatch(/git (commit|push)|gh api --method POST/);
-  });
+  }, localWindowsBashTimeout);
 
   it("recovers PR creation after the data branch was already pushed", () => {
     const result = run("pr-recovery");
@@ -229,17 +251,19 @@ describe("reviewed monthly crawl PR", () => {
   it("reuses the open PR when one appears during creation", () => {
     const result = run("concurrent-create");
     expect(result.status, result.stderr).toBe(0);
+    expect(result.branch).toBe(expectedBranch);
+    expect(result.calls.match(/state=open/g)).toHaveLength(2);
     expect(result.calls.match(/gh api --method POST /g)).toHaveLength(1);
     expect(result.stdout).toContain("#42");
     expect(result.summary).toContain("Main ref and PR list are readable");
-  });
+  }, localWindowsBashTimeout);
 
   it("does nothing for an unchanged dataset", () => {
     const result = run("unchanged");
     expect(result.status, result.stderr).toBe(0);
     expect(result.calls).toBe("");
     expect(result.branch).toBeUndefined();
-  });
+  }, localWindowsBashTimeout);
 
   it.each([
     "app/page.tsx",
@@ -248,15 +272,27 @@ describe("reviewed monthly crawl PR", () => {
     "public/data/schedules-extra.json",
   ])("rejects a change outside the monthly files: %s", changed => {
     const result = run("normal", "1", changed);
-    expect(result.status).not.toBe(0);
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stdout).toContain(`Refusing a change outside monthly data: ${changed}`);
+    expect(result.branch).toBeUndefined();
     expect(result.calls).toBe("");
-  });
+  }, localWindowsBashTimeout);
 
-  it.each(["data-conflict", "remote-failure", "unexpected-remote-diff"])("does not overwrite or create a PR after %s", scenario => {
+  it.each([
+    ["data-conflict", 1, "Existing monthly branch has different data; refusing to replace it."],
+    ["remote-failure", 28, ""],
+    ["unexpected-remote-diff", 1, "Existing monthly branch has changes outside monthly data."],
+  ] as const)("does not overwrite or create a PR after %s", (scenario, status, reason) => {
     const result = run(scenario);
-    expect(result.status).not.toBe(0);
-    expect(result.calls).not.toMatch(/git (commit|push)|gh api --method POST/);
-  });
+    expect(result.status, result.stderr).toBe(status);
+    expect(result.branch).toBeUndefined();
+    if (scenario === "remote-failure") {
+      expect(result.calls).toContain(`git ls-remote --heads origin refs/heads/${expectedBranch}`);
+    } else {
+      expect(result.stdout).toContain(reason);
+    }
+    expect(result.calls).not.toMatch(/git (commit|push)|gh api --method POST|state=open/);
+  }, localWindowsBashTimeout);
 
   it.each([["missing-id", 1], ["missing-key", 1], ["token-denied", 38], ["missing-token", 1], ["read-denied", 39]] as const)(
     "does not leave an orphan branch after %s", (scenario, status) => {
@@ -266,6 +302,7 @@ describe("reviewed monthly crawl PR", () => {
       expect(result.calls).not.toMatch(/git (commit|push)|gh api --method POST/);
       if (scenario === "missing-id" || scenario === "missing-key") expect(result.summary).toContain("blocked before push");
     },
+    localWindowsBashTimeout,
   );
 
   it("keeps the data branch and reports the manual path after PR creation fails", () => {

@@ -1,8 +1,9 @@
 import { bundledGraduationReference } from "@/lib/graduation";
 import { createGraduationClientReference } from "@/lib/server/graduation-data";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientLocaleProvider } from "@/app/components/LocaleContext";
+import * as translationClient from "@/lib/content-translation-client";
 import { getDictionary } from "@/lib/i18n";
 import GraduationPageClient from "./GraduationPageClient";
 import publicReference from "@/public/data/graduation-requirements-2026.json";
@@ -15,7 +16,22 @@ import {
   GRADUATION_STORAGE_KEY,
 } from "./graduation-persistence";
 
+const localWindowsGraduationTimeout = process.platform === "win32" && !process.env.CI ? 15_000 : undefined;
 const clientReference = createGraduationClientReference(bundledGraduationReference);
+const ffComputerCourses = clientReference.curriculum.courses.filter((course) => course.departmentId === "ff_computer");
+// Keep representative shared, major-specific (matching search) and pending courses while full curriculum cases use clientReference.
+const compactClientReference = {
+  ...clientReference,
+  curriculum: {
+    ...clientReference.curriculum,
+    courses: [
+      ffComputerCourses.find((course) => !course.majorId && course.verificationStatus === "humanVerified")!,
+      ffComputerCourses.find((course) => course.majorId === "cs_cs" && course.verificationStatus === "humanVerified" && course.name.includes("프로그래밍"))!,
+      ffComputerCourses.find((course) => course.majorId === "cs_sw" && course.verificationStatus === "humanVerified")!,
+      ...ffComputerCourses.filter((course) => course.verificationStatus !== "humanVerified"),
+    ],
+  },
+};
 
 const savedState = createGraduationSavedState(
   {
@@ -36,17 +52,20 @@ function readSavedState() {
   return JSON.parse(window.localStorage.getItem(GRADUATION_STORAGE_KEY)!);
 }
 
-function renderSavedProgress(initialState = savedState) {
+function renderSavedProgress(initialState = savedState, snapshot = compactClientReference) {
   window.localStorage.setItem(
     GRADUATION_STORAGE_KEY,
     JSON.stringify(initialState),
   );
-  render(<GraduationPageClient snapshot={clientReference} />);
+  render(<GraduationPageClient snapshot={snapshot} />);
   return screen.getByRole("textbox", { name: /입학년도/ });
 }
 
 describe("graduation selection preserves progress", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   beforeEach(() => {
     window.history.replaceState(null, "", "/academic/graduation");
@@ -60,7 +79,7 @@ describe("graduation selection preserves progress", () => {
   });
 
   it("starts with the next available condition and keeps pending steps compact without dropping their guidance", () => {
-    render(<GraduationPageClient snapshot={clientReference} />);
+    render(<GraduationPageClient snapshot={compactClientReference} />);
     const handbook = publicSources.sources.find(source => source.id === "syu-2026-handbook")!;
     const source = screen.getByText(handbook.title, { selector: "li p" }).closest("li");
     expect(source).toHaveTextContent(handbook.scope);
@@ -73,16 +92,23 @@ describe("graduation selection preserves progress", () => {
     pending.open = true;
     expect(screen.getByText("내 조건을 모두 선택하면 입력할 학점 항목이 표시됩니다.")).toBeVisible();
 
-    const year = screen.getByRole("textbox", { name: /입학년도/ });
+    const conditions = within(screen.getByRole("heading", { name: "1. 내 조건 선택" }).parentElement!);
+    const year = conditions.getByRole("textbox", { name: /입학년도/ });
     fireEvent.change(year, { target: { value: "2024" } });
     fireEvent.blur(year);
-    expect(screen.getByRole("button", { name: "미래융합대학" })).toBeVisible();
-    expect(screen.getByText("대학을 먼저 선택하세요.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "미래융합대학" }));
-    expect(screen.getByRole("button", { name: /^컴퓨터공학부/ })).toBeVisible();
-  });
+    const college = conditions.getByRole("button", { name: "미래융합대학" });
+    expect(college).toBeVisible();
+    expect(conditions.getByText("대학을 먼저 선택하세요.")).toBeVisible();
+    fireEvent.click(college);
+    expect(conditions.getByRole("button", { name: /^컴퓨터공학부/ })).toBeVisible();
+  }, localWindowsGraduationTimeout);
 
-  it("translates only published reference paths while preserving private progress", async () => {
+  async function renderTranslatedProgress(snapshot = clientReference) {
+    // Use a fresh queue so a cached translation cannot skip the next test's request.
+    vi.resetModules();
+    const freshClient = await import("@/lib/content-translation-client");
+    vi.spyOn(translationClient, "watchContentTranslation").mockImplementation(freshClient.watchContentTranslation);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const fetch = vi.fn(async (_url: unknown, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
       const results = body.requests.map((request: { source: { id: string }; fields: string[] }) => {
@@ -99,19 +125,35 @@ describe("graduation selection preserves progress", () => {
     vi.stubGlobal("fetch", fetch);
     const dictionary = getDictionary("en");
     localStorage.setItem(GRADUATION_STORAGE_KEY, JSON.stringify(savedState));
-    render(<ClientLocaleProvider locale="en" dictionary={dictionary}><GraduationPageClient snapshot={clientReference} /></ClientLocaleProvider>);
-    const original = localStorage.getItem(GRADUATION_STORAGE_KEY);
-    expect(screen.getByRole("button", { name: "미래융합대학" }).querySelector("span")).toHaveAttribute("lang", "ko");
-    expect(await screen.findByRole("button", { name: "English colleges.4.name" })).toBeInTheDocument();
+    render(<ClientLocaleProvider locale="en" dictionary={dictionary}><GraduationPageClient snapshot={snapshot} /></ClientLocaleProvider>);
+    return fetch;
+  }
+
+  it("requests only published graduation fields without sending private progress", async () => {
+    const fetch = await renderTranslatedProgress(clientReference);
+    await act(async () => { await vi.runAllTimersAsync(); });
     const requests = fetch.mock.calls.flatMap(([, init]) => JSON.parse(init.body as string).requests);
     const request = requests.find(item => item.source.id === "2026" && item.fields.includes("metadata.sourceTitle"));
     expect(request.source).toEqual({ kind: "graduation", id: "2026" });
     expect(request.fields.length).toBeLessThanOrEqual(40);
     expect(request.fields).toContain("metadata.sourceTitle");
     expect(request.fields.some((field: string) => /requirementProfiles\.\d+\.graduationConditions\.\d+/.test(field))).toBe(true);
-    expect(JSON.stringify(requests)).not.toContain("COURSE-1");
-    expect(JSON.stringify(requests)).not.toContain("남은 학기 계획");
-    expect(JSON.stringify(requests)).not.toContain("completedCredits");
+    const payload = JSON.stringify(requests);
+    expect(payload).not.toContain("COURSE-1");
+    expect(payload).not.toContain("남은 학기 계획");
+    expect(payload).not.toContain("completedCredits");
+  }, localWindowsGraduationTimeout);
+
+  it("replaces the Korean college label in place without changing saved progress", async () => {
+    await renderTranslatedProgress(compactClientReference);
+    const original = localStorage.getItem(GRADUATION_STORAGE_KEY);
+    const label = screen.getByText("미래융합대학", { selector: "button > span" });
+    expect(label).toHaveAttribute("lang", "ko");
+    const button = label.closest("button");
+    expect(button).toHaveAccessibleName("미래융합대학");
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(button).toBeVisible();
+    expect(button).toHaveAccessibleName("English colleges.4.name");
     expect(document.querySelector(".m3-content-translation")).toBeNull();
     expect(localStorage.getItem(GRADUATION_STORAGE_KEY)).toBe(original);
   });
@@ -173,6 +215,7 @@ describe("graduation selection preserves progress", () => {
     fireEvent.change(plan, { target: { value: "담당 부서에 확인" } });
 
     expect(courseSearch).toHaveAccessibleName("과목명 또는 이수구분 검색");
+    expect(screen.getByText(/프로그래밍/)).toBeVisible();
     expect(plan).toHaveAccessibleName(
       /.+:\s*확인 방법이나 이수 계획을 메모하세요/,
     );
@@ -209,7 +252,7 @@ describe("graduation selection preserves progress", () => {
     expect(course).toHaveAttribute("aria-pressed", "false");
     expect(course.querySelector("svg")).toBeNull();
     expect(totals[0]).toHaveTextContent(/^0 items$/);
-  });
+  }, localWindowsGraduationTimeout);
 
   it("keeps credits, status counts and evidence together as progress changes", () => {
     renderSavedProgress();
@@ -250,11 +293,11 @@ describe("graduation selection preserves progress", () => {
       label: "별도 쪽 확인", description: "", sourceIds: ["syu-2026-handbook"], sourcePages: [99],
       verificationStatus: "verified" as const,
     };
-    const source = { ...clientReference.sources.sources[0], id: "department", title: "학과별 자료" };
+    const source = { ...compactClientReference.sources.sources[0], id: "department", title: "학과별 자료" };
     const rules = [rule, { ...rule, id: "other-source", label: "학과별 확인", sourceIds: [source.id] }];
     localStorage.setItem(GRADUATION_STORAGE_KEY, JSON.stringify(savedState));
     render(<GraduationPageClient snapshot={{
-      ...clientReference, departmentRules: { rules }, sources: { sources: [...clientReference.sources.sources, source] },
+      ...compactClientReference, departmentRules: { rules }, sources: { sources: [...compactClientReference.sources.sources, source] },
     }} />);
     const results = within(screen.getByRole("heading", { name: "5. 진단 결과" }).parentElement!);
     expect(results.getByText(/별도 표시가 없는 항목의 근거/)).toHaveTextContent("근거 쪽: 7, 362, 363, 365");
@@ -264,8 +307,8 @@ describe("graduation selection preserves progress", () => {
 
   it("does not imply shared evidence when a department reference is unavailable", () => {
     localStorage.setItem(GRADUATION_STORAGE_KEY, JSON.stringify(savedState));
-    render(<GraduationPageClient snapshot={{ ...clientReference, departmentRules: { rules: [{
-      id: "unknown", departmentId: "ff_computer", sourceYear: clientReference.requirements.metadata.sourceYear,
+    render(<GraduationPageClient snapshot={{ ...compactClientReference, departmentRules: { rules: [{
+      id: "unknown", departmentId: "ff_computer", sourceYear: compactClientReference.requirements.metadata.sourceYear,
       label: "확인 중인 자료", description: "", sourceIds: ["unavailable"], verificationStatus: "needsReview",
     }] } }} />);
     const results = within(screen.getByRole("heading", { name: "5. 진단 결과" }).parentElement!);
@@ -282,7 +325,7 @@ describe("graduation selection preserves progress", () => {
     window.localStorage.setItem(GRADUATION_STORAGE_KEY, JSON.stringify(savedState));
     render(
       <ClientLocaleProvider locale={locale} dictionary={dictionary}>
-        <GraduationPageClient snapshot={clientReference} />
+        <GraduationPageClient snapshot={compactClientReference} />
       </ClientLocaleProvider>,
     );
 
@@ -425,11 +468,12 @@ describe("graduation selection preserves progress", () => {
       throw new DOMException("Storage unavailable", "SecurityError");
     });
 
-    render(<GraduationPageClient snapshot={clientReference} />);
+    render(<GraduationPageClient snapshot={compactClientReference} />);
 
     expect(screen.getByRole("textbox", { name: /입학년도/ })).toHaveValue("2024");
     expect(screen.getByText(/자동 저장할 수 없습니다/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "소프트웨어전공" }));
+    const conditions = within(screen.getByRole("heading", { name: "1. 내 조건 선택" }).parentElement!);
+    fireEvent.click(conditions.getByRole("button", { name: "소프트웨어전공" }));
     expect(screen.getByRole("dialog", { name: "입력한 이수 현황을 초기화할까요?" })).toBeInTheDocument();
   });
 
@@ -443,7 +487,7 @@ describe("graduation selection preserves progress", () => {
       throw new DOMException("Storage unavailable", "SecurityError");
     });
 
-    render(<GraduationPageClient snapshot={clientReference} />);
+    render(<GraduationPageClient snapshot={compactClientReference} />);
 
     expect(screen.getByText(/자동 저장할 수 없습니다/)).toBeInTheDocument();
     expect(write).not.toHaveBeenCalled();
@@ -461,7 +505,7 @@ describe("graduation selection preserves progress", () => {
     );
     const write = vi.spyOn(Storage.prototype, "setItem");
 
-    render(<GraduationPageClient snapshot={clientReference} />);
+    render(<GraduationPageClient snapshot={compactClientReference} />);
 
     expect(readSavedState()).toEqual(savedState);
     expect(write).not.toHaveBeenCalled();
@@ -471,7 +515,7 @@ describe("graduation selection preserves progress", () => {
     renderSavedProgress({
       ...savedState,
       selection: { ...savedState.selection, admissionYear: "2026", collegeId: "nursing", departmentId: "nursing_nursing", majorId: undefined },
-    });
+    }, clientReference);
     expect(screen.getByText(/^2026학년도 요람 기준으로 업데이트했습니다/)).toBeInTheDocument();
     expect(screen.getByText("참고 요구학점 130")).toBeInTheDocument();
     expect(screen.queryByText("참고 요구학점 150")).not.toBeInTheDocument();
