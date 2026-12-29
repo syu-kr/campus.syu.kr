@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildings, entranceView, greenery, landmarks } from "./campusWorld";
 import { insideRing } from "./groundMovement";
 import { lakeTrailFinish } from "./lakePaving";
@@ -159,9 +159,26 @@ describe("mapped campus scene", () => {
       expect(area).toBeCloseTo(Math.abs(ringArea(feature.points)), 4);
     }
   });
+});
 
-  it("packs finite mobile geometry and extends mapped asphalt beneath the spawn point", () => {
-    const scene = createScene();
+const localWindowsSceneTimeout = process.platform === "win32" && !process.env.CI ? 20_000 : undefined;
+
+describe("full campus scene", () => {
+  let scene: ReturnType<typeof createScene>;
+  let packedScene: ReturnType<typeof packSceneBuffers> | undefined;
+
+  beforeAll(() => {
+    scene = createScene();
+  }, localWindowsSceneTimeout);
+
+  function getPackedScene() {
+    // Packing compacts both arrays in place. Keep the shared geometry intact in any test order.
+    return packedScene ??= packSceneBuffers({
+      ...scene, positions: scene.positions.slice(), colors: scene.colors.slice(),
+    });
+  }
+
+  it("covers the spawn point and crossings with asphalt and keeps the trail outside the lake", () => {
     const { positions, colors, ranges } = scene;
     expect(positions.length % 9).toBe(0);
     expect(positions.length).toBe(colors.length);
@@ -202,10 +219,12 @@ describe("mapped campus scene", () => {
         expect(insideRing(positions[i], positions[i + 2], lake)).toBe(false);
       }
     }
-    const originalBits = new Uint32Array(positions.slice().buffer);
-    const originalColors = colors.slice();
-    const skyline = reflectionHeights(scene, buildings);
-    const packed = packSceneBuffers(scene);
+  }, localWindowsSceneTimeout);
+
+  it("reconstructs every original triangle and color from the packed draw ranges", () => {
+    const { positions, colors, ranges } = scene;
+    const originalBits = new Uint32Array(positions.buffer, positions.byteOffset, positions.length);
+    const packed = getPackedScene();
     const bits = new Uint32Array(packed.positions.buffer, packed.positions.byteOffset, packed.positions.length);
     expect(packed.ranges).toHaveLength(ranges.length);
     expect(packed.ranges.some(r => r.vertexBase > 0)).toBe(true);
@@ -221,12 +240,17 @@ describe("mapped campus scene", () => {
         const v = elements ? (byteBase ?? vertexBase) + elements[j] : start + j;
         for (let k = 0; k < 3; k++) {
           const a = (ranges[i].start + j) * 3 + k, b = v * 3 + k;
-          if (originalBits[a] !== bits[b] || originalColors[a] !== packed.colors[b]) {
+          if (originalBits[a] !== bits[b] || colors[a] !== packed.colors[b]) {
             throw new Error(`Vertex mismatch in ${batch.layer} range ${i}, vertex ${j}`);
           }
         }
       }
     }
+  }, localWindowsSceneTimeout);
+
+  it("preserves encoded position precision and fits the mobile memory budget", () => {
+    const packed = getPackedScene();
+    const skyline = reflectionHeights(scene, buildings);
     // The label atlas draws two triangles per label, with XYZ and UV per vertex.
     const labelBytes = scene.labels.length * 6 * 5 * Float32Array.BYTES_PER_ELEMENT;
     const encoded = encodeScenePositions(packed.positions, packed.ranges);
@@ -260,5 +284,5 @@ describe("mapped campus scene", () => {
     expect(extra).toBe(data.byteLength);
     const geometryBytes = high.byteLength + data.byteLength + packed.indices.byteLength;
     expect(geometryBytes + labelBytes + skyline.byteLength).toBeLessThanOrEqual(8 * 1024 * 1024);
-  });
+  }, localWindowsSceneTimeout);
 });

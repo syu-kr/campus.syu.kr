@@ -50,6 +50,8 @@ import { scienceTwoLanePosts } from "./scienceTwoSchoolRoad";
 import { artDesignEastEntrance, artDesignEntrance, artDesignWestEntrance, greenhouseEntrance, sportsEntrance, sportsRampApproach } from "./surveyedEntrances";
 import { futsalEntrance } from "./futsalEntrance";
 
+const localWindowsLongWalkTimeout = process.platform === "win32" && !process.env.CI ? 15_000 : undefined;
+
 const entranceApproaches = [
   ["hall", centennialEntrance.approach],
   ["library", libraryEntrance.approach],
@@ -261,7 +263,7 @@ it("walks from the library to the practice entrance and back around the campus l
     position = moveOnCampus(position, stop.x - position.x, stop.z - position.z);
     expect(Math.hypot(position.x - stop.x, position.z - stop.z), JSON.stringify(stop)).toBeLessThan(0.05);
   }
-});
+}, localWindowsLongWalkTimeout);
 
 it("walks over the school-zone speed humps and leaves both crossings and the side lane open", () => {
   expect(walkingGroundHeight(46.6, 526.8)).toBeCloseTo(0.038);
@@ -332,20 +334,31 @@ it("only starts with a visit at the fountain overlook itself", () => {
   }
 });
 
-it("enters the visit radius on each of the 84 public approaches, including a return to the fountain", () => {
-  const approaches = new Map<campus.Destination, readonly campus.WorldPoint[]>([
-    ...entranceApproaches, ...otherEntranceApproaches,
-    ["foodLab", foodLabFrontage.approach],
-    ["fountain", [{ x: -141, z: 543.3 }]],
-  ]);
+const visitApproaches = new Map<campus.Destination, readonly campus.WorldPoint[]>([
+  ...entranceApproaches, ...otherEntranceApproaches,
+  ["foodLab", foodLabFrontage.approach],
+  ["fountain", [{ x: -141, z: 543.3 }]],
+]);
+const visitGroupSize = 12;
+const visitGroups = Array.from({ length: Math.ceil(campus.destinations.length / visitGroupSize) }, (_, index) => ({
+  group: index + 1,
+  stops: campus.destinations.slice(index * visitGroupSize, (index + 1) * visitGroupSize),
+}));
+
+it("checks every public approach once, including a return to the fountain", () => {
   expect(campus.destinations).toHaveLength(84);
-  for (const id of campus.destinations) {
+  expect(new Set(campus.destinations).size).toBe(84);
+  expect(visitGroups.flatMap(({ stops }) => stops)).toEqual(campus.destinations);
+});
+
+it.each(visitGroups)("enters the visit radius on each public approach in group $group", ({ stops }) => {
+  for (const id of stops) {
     const goal = campus.landmarks[id];
     const radius = id === "eastGate" ? 2 : 1.8;
     expect(nearbyDestination({ ...goal, x: goal.x + radius + 0.01 }), id).toBeNull();
     expect(nearbyDestination({ ...goal, x: goal.x + radius - 0.01 }), id).toBe(id);
     const start = campus.startingView(id);
-    const reached = walkThrough(start, [...(approaches.get(id) ?? []), goal]);
+    const reached = walkThrough(start, [...(visitApproaches.get(id) ?? []), goal]);
     expect(nearbyDestination(reached), id).toBe(id);
   }
 });
@@ -470,7 +483,7 @@ it("walks continuously from the main gate past Zion Hall to the eastern lakeshor
   const edge = moveOnCampus(lakeside, middle.x - lakeside.x, middle.z - lakeside.z);
   expect(insideRing(edge.x, edge.z, water)).toBe(false);
   expect(Math.hypot(edge.x - lakeside.x, edge.z - lakeside.z)).toBeGreaterThan(3);
-});
+}, localWindowsLongWalkTimeout);
 
 it("connects the library to Solomon Plaza, the fountain, the sports court and the eastern lane", () => {
   const road = (id: number) => campus.roads.find(way => way.id === id)!.points;
