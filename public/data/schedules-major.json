@@ -592,20 +592,20 @@
     "description": "본수강신청"
   },
   {
+    "id": "schedule-acb5f6d123ee",
+    "title": "MVP CAMP(1차)",
+    "startDate": "2027.02.15",
+    "endDate": "2027.02.17",
+    "category": "event",
+    "description": "MVP CAMP(1차)"
+  },
+  {
     "id": "schedule-8c3b917f8c3c",
     "title": "재학생 등록기간",
     "startDate": "2027.02.17",
     "endDate": "2027.02.23",
     "category": "event",
     "description": "재학생 등록기간"
-  },
-  {
-    "id": "schedule-d323292c8878",
-    "title": "MVP CAMP(1차)",
-    "startDate": "2027.02.17",
-    "endDate": "2027.02.19",
-    "category": "event",
-    "description": "MVP CAMP(1차)"
   },
   {
     "id": "schedule-fefb7e784da6",
